@@ -14,8 +14,9 @@ Monte-Carlo-Simulation.
 
 | Ergebnis | Datei |
 |---|---|
-| Rechenkern (Prototyp, reine Funktionen, Browser und Node) | `src/kalk-kern.js` |
-| Abgleich mit der V6.1: Referenzfall A, 86 Prüfungen, alle bestanden | `test/kalk-kern-test.js`, `test/daten/kalk-v61-fallA.json` |
+| Rechenkern (reine Funktionen, Browser und Node): Kostenträger-Stückkostenrechnung, Excel-Modus für die Abnahme | `src/kalk-kern.js` |
+| Abgleich mit der V6.1: Referenzfall A, 86 Prüfungen, alle bestanden | `test/kalk-kern-test.js`, `test/fall-a.js`, `test/daten/kalk-v61-fallA.json` |
+| Kostenträgerrechnung: Preise wie V6.1 über den Kostenweg, Laufzeitumsatz, Überleitung, Preisregeln, Treiber, Bänder, Abruf, Eingabeprüfung; 86 Prüfungen | `test/kostentraeger-test.js` |
 | Erzeugung der Sollwerte aus der Excel-Mappe (LibreOffice) | `tools/referenzfall/` |
 | Konzept Rechenkern: Datenmodell, Rechenregeln, Preisbaustein-Modell, Befunde der V6.1, Schnittstellen, Szenarien | `docs/KONZEPT-RECHENKERN.md` |
 | Bedienkonzept | `docs/KONZEPT-UX.md` |
@@ -27,12 +28,13 @@ npm test
 
 ```js
 const K = require('./src/kalk-kern.js');
-const R = K.rechne(projekt);              // Vorschlag (korrigierte Regeln)
-const E = K.rechne(projekt, { excel: true }); // rechnet wie die V6.1, für den Abgleich
-// R.gv[jahr], R.bloecke, R.preise, R.hinweise
+const R = K.rechne(projekt);                  // Kostenträgerrechnung nach docs/ENTSCHEIDUNGEN.md
+const E = K.rechne(projekt, { excel: true }); // rechnet wie die V6.1, für die Abnahme
+// R.kostentraeger, R.laufzeitumsatz, R.ueberleitung (Ampel, EBITA, Freigabe), R.gv[jahr], R.hinweise
+// Bei Eingabefehlern: R.gesperrt === true, R.fehler; K.pruefe(projekt) prüft allein
 ```
 
-Ein Lauf dauert rund 0,13 ms; 10.000 Monte-Carlo-Läufe brauchen damit gut eine Sekunde.
+Ein Lauf dauert rund 0,2 ms, mit fünf Bandpreisen rund 1 ms.
 
 ## Nächste Schritte
 

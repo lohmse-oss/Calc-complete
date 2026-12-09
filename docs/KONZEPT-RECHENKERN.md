@@ -4,7 +4,8 @@ Stand: Dezember 2026 · Grundlage: Excel-Vorlage `LOG_KALKULATIONSTOOL V6.1`, Pr
 
 Ziel von Phase 0 ist ein **Rechenkern**, der die Kalkulation der V6.1 fachlich nachbildet und gegen sie geprüft ist, ohne ihre
 Blatt- und Zellstruktur zu übernehmen. Auf ihm bauen die Oberfläche (siehe [KONZEPT-UX.md](KONZEPT-UX.md)), die Szenarien und
-die Monte-Carlo-Simulation auf. Der Prototyp liegt in `src/kalk-kern.js`, der Abgleich mit der V6.1 in `test/kalk-kern-test.js`, die Erzeugung der Sollwerte in `tools/referenzfall/`.
+die Monte-Carlo-Simulation auf. Der Kern liegt in `src/kalk-kern.js`, der Abgleich mit der V6.1 in `test/kalk-kern-test.js`, die Prüfungen der
+Kostenträgerrechnung in `test/kostentraeger-test.js`, Referenzfall A in `test/fall-a.js` und die Erzeugung der Sollwerte in `tools/referenzfall/`.
 
 ## 1 Ergebnis von Phase 0 in Kürze
 
@@ -14,7 +15,10 @@ die Monte-Carlo-Simulation auf. Der Prototyp liegt in `src/kalk-kern.js`, der Ab
 - Der **Prototyp des Kerns** rechnet den Referenzfall A (zwei Funktionen in zwei Schichtmodellen, Overhead, zwei Investitionen mit
   Restwert und Zinsen, Leasing, Verbrauch mit Inflation, Fremdleistung, zwei Mietflächen, Projektierungsphase, drei Preisbausteine
   mit fix/variabel, Teiljahr am Ende, abweichende Sätze je Kostenblock) **in allen 86 Prüfungen wie die V6.1** (Abweichung unter 10⁻⁹ relativ, also centgenau).
-- Ein Lauf dauert **0,13 ms**. 10.000 Monte-Carlo-Läufe brauchen also gut eine Sekunde, im Browser in einem Web Worker.
+- Seit Dezember 2026 rechnet der Kern standardmäßig als **Kostenträger-Stückkostenrechnung** nach den Entscheidungen vom 09.12.2026
+  (Abschnitt 5). Der Excel-Modus bildet die V6.1 weiter nach und dient der Abnahme. Auch über den neuen Weg (Kosten statt Umsatz
+  verteilen) ergeben sich im Excel-Modus die Preise der V6.1 centgenau.
+- Ein Lauf dauert rund **0,2 ms**, mit fünf Bandpreisen rund 1 ms. 10.000 Monte-Carlo-Läufe brauchen also wenige Sekunden, im Browser in einem Web Worker.
 - Beim Nachbauen sind **zwölf Befunde** in der V6.1 aufgefallen (Abschnitt 6). Zwei davon verändern den Angebotspreis:
   Im Referenzfall fehlen im Preisblatt **281.604 €** (7,7 % des Angebotswerts), die die Management-Summary als Umsatz ausweist.
 
@@ -44,19 +48,20 @@ und in der Kalkulation nur übernommen (ggf. mit sichtbarer Übersteuerung, sieh
 | Bereich | Inhalt (Auszug) | Herkunft |
 |---|---|---|
 | `zeitraum` | SOP, EOP; Vergabe, Projektierungsphase | manuell |
-| `kalender` | Feiertage je Jahr (aus Land/Bundesland), Urlaub, Freistellung, Krankheit, Stunden je Tag, Kunden-AT (künftig aus Prozesszeitentool und Abdeckungsplaner), AZ je Schicht, Inflation je Jahr | Stammdaten ([`src/feiertage.js`](https://github.com/lohmse-oss/Prozessplaner/blob/main/src/feiertage.js) (Prozessplaner)), manuell |
+| `kalender` | Feiertage je Jahr (aus Land/Bundesland), Urlaub, Freistellung, Krankheit, Stunden je Tag, Kunden-AT (ein Wert je Projekt; künftig aus Prozesszeitentool und Abdeckungsplaner), AZ je Schicht, Inflation je Jahr | Stammdaten ([`src/feiertage.js`](https://github.com/lohmse-oss/Prozessplaner/blob/main/src/feiertage.js) (Prozessplaner)), manuell |
 | `saetze` | `standard` und je Kostenblock (`personal`, `capex`, `opex`, `fremd`, `miete`, `sopro`, `implementierung`): Gewinn, Risiko, HV, BU, NL, Verhandlung | Gesellschaft (Stammdaten), manuell |
 | `lohn` | Tarif je Lohngruppe und Jahr, Steigerung je Lohngruppe und Jahr, Prämien, SV-AG, Lohnnebengemeinkosten | Stammdaten |
 | `schichtzonen`, `schichtmodelle` | Zuschlagszonen (MO–FR/SA/SO × Früh/Spät/Nacht), Belegung 7 × 24 je Modell, Wochen-Korrektur | **Prozesszeitentool** (Abdeckung/Betriebsregime) |
-| `personal` | Funktion, Lohngruppe, Zulage, Schichtmodell, FTE je Jahr (künftig Brutto-FTE je Bereich und Jahr aus der Abdeckungsrechnung, siehe R4) | **Prozesszeitentool** (`uebergabe.js`) |
+| `personal` | Funktion, Lohngruppe, Zulage, Schichtmodell, `fteBrutto` je Jahr aus der Abdeckungsrechnung (sonst `fteNetto` und Bruttofaktor, siehe R4) | **Prozesszeitentool** (`uebergabe.js`) |
 | `overhead` | Funktion, Jahresgehalt, Zuschlag, FTE | manuell / Standortteam-Vorlagen |
-| `capex`, `kapital` | Investitionen (Preis, Menge, Jahre, Restwert, Zinsen ja/nein, Kategorie); Zins, Wartung (ROCE entfällt) | **Lagerplaner** (Regale, FFZ, Ausstattung: BOM), manuell |
-| `positionen` | Monatspositionen mit Block `opex`, `fremd`, `miete`, `sopro`: Preis je Monat, Menge je Jahr, Inflation ja/nein | **Lagerplaner** (Flächen), Prozesszeitentool (Geräte), manuell |
-| `implementierung` | Projektierungsmonate, Umlage (`jahr1`/`laufzeit`), Implementierungsteams | manuell |
-| `preise` | Preisbausteine mit Menge je Jahr | **PCF** (Katalog), Prozesszeitentool (Mengengerüst) |
-| `verteilung` | je Kostenposition: Anteil fix, Anteile je Preisbaustein | Vorschlag aus den **Stunden-Anteilen** des Prozesszeitentools, manuell |
+| `capex`, `kapital` | Investitionen (Preis, Menge, Abschreibung `vonJahr`–`bisJahr`, Einsatz bis `einsatzBisJahr`, Restwert, Zinsen ja/nein, Kategorie); Zins, Wartungssatz vom Anschaffungswert je Jahr (ROCE entfällt) | **Lagerplaner** (Regale, FFZ, Ausstattung: BOM), manuell |
+| `positionen` | Monatspositionen mit Block `opex`, `fremd`, `miete`, `sopro`: Preis je Monat, Menge je Jahr, Inflation ja/nein, Vorlauf vor SOP (`vorlaufMonate`) | **Lagerplaner** (Flächen), Prozesszeitentool (Geräte), manuell |
+| `implementierung` | Projektierungsmonate, Umlage der Kosten (`jahr1`/`laufzeit`), Implementierungsteams, Verrechnung (`einmalpreis` Standard, `umlage`, `keine` mit Begründung) | manuell |
+| `preise` | Preisbausteine: Abrechnungsart `art`, `einheit`, Menge je Jahr (`mengen`, `mindestmengen`), `status` (`plan`, `abruf`, `unverbindlich`), Alternativ`gruppe` mit `aktiv`, `option`, `los`, `preisregel`, `preisVonHand` mit `begruendung`, `bezug` (Prozent oder Aufschlag auf einen anderen Baustein), `funktion` (Stundensatz für Abruf), `baender` (Anteile der Planmenge) | **PCF** (Katalog), Prozesszeitentool (Mengengerüst) |
+| `verteilung` | je Kostenposition: feste `anteile` oder `treiber` (Gewicht je Preisbaustein, z. B. Stunden je Einheit) mit `mindest` und `stufe`; `korrektur` von Hand; `fix` nur als gesetzte Übersteuerung | Vorschlag aus den **Stunden-Anteilen** des Prozesszeitentools, manuell |
+| `preisregel`, `preisformel`, `zielmarge` | Standard-Preisregel des Angebots (`festpreis`); Personalanteil, Lohnsteigerung, Inflation, Abschlag für Gleitklausel und Kundenformel; Zielmarge (EBITA) der Gesellschaft | Vertrieb, Stammdaten |
 
-Der vollständige Referenzfall steht als Beispiel in `test/kalk-kern-test.js`.
+Der vollständige Referenzfall steht als Beispiel in `test/fall-a.js`, Abwandlungen mit den neuen Feldern in `test/kostentraeger-test.js`.
 
 ## 4 Rechenregeln
 
@@ -81,23 +86,23 @@ Grundlohn₁ = Tarif(Lohngruppe, Startjahr) + Zulage; Grundlohnₙ = Grundlohn�
 Produktivlohn = Grundlohn × (1 + Quote bezahlte Abwesenheit + Prämien + Schichtzuschlag).
 AG-Lohn je Stunde = Produktivlohn × (1 + SV-AG) + Grundlohn × Lohnnebengemeinkosten.
 FTE brutto = FTE netto × (1 + Bruttofaktor). **Kosten** = AG-Lohn × produktive Stunden × FTE brutto × Monate / 12.
-*Künftig* ([ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md) Nr. 16): Die Brutto-FTE kommen aus der Abdeckungsrechnung des Prozesszeitentools
+*Standard* ([ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md) Nr. 16): Die Brutto-FTE kommen aus der Abdeckungsrechnung des Prozesszeitentools
 (Leistung → Abdeckung → Netto-FTE → Ausfall → Brutto-FTE, je Funktion, Bereich und Jahr). Der Kern rechnet daraus nur die Kosten je
 Kopf; Bruttofaktor und R3 bleiben für den Excel-Modus und die Grobkalkulation ohne Planung.
 
 **R5 Indirektes Personal:** Kosten = Jahresgehalt × (1 + Steigerung)ⁿ × (1 + Zuschlag) × (1 + SV-AG) × FTE × Monate / 12.
 
 **R6 Investitionen:** Umlage je Monat = Wert / Monate im Abschreibungszeitraum. AfA = Umlage × Monate im Jahr.
-Wartung = AfA × Wartungssatz (künftig Anschaffungswert × Satz je Jahr, Nr. 17); ROCE = AfA × ROCE-Satz (nur mit Schalter; entfällt künftig); kalkulatorische Zinsen = Annuität(Zins/12, Monate, Wert)
+Wartung = AfA × Wartungssatz (Standard: Anschaffungswert × Satz × Monate im Einsatz / 12, Nr. 17); ROCE = AfA × ROCE-Satz (nur im Excel-Modus); kalkulatorische Zinsen = Annuität(Zins/12, Monate, Wert)
 × Monate − AfA (nur mit Schalter). Restwertanteil = Restwert / Monate × Monate im Jahr.
-**Preisrelevante Kosten** = AfA + Wartung + ROCE − Restwertanteil.
+**Preisrelevante Kosten** = AfA + Wartung + ROCE − Restwertanteil (Excel-Modus); Standard: AfA + Wartung + Zinsen − Restwertanteil, in Übersicht und Preisen gleich.
 
 **R7 Monatspositionen** (Leasing, Verbräuche, Fremdleistung, Miete, Sonderprozesse): Preis je Monat × Menge × Monate;
 mit Inflation steigt der Preis ab dem zweiten Jahr um den Index des Jahres.
 
 **R8 Implementierung:** Miete und OPEX der Projektierungsphase (Monatskosten × Projektierungsmonate) plus Teams
-(Mann-Wochen × Wochenstunden × Stundensatz); Umlage ins erste Jahr oder anteilig über die Laufzeit. Künftig mit Startmonat je
-Position der Projektierungsphase (Nr. 19).
+(Mann-Wochen × Wochenstunden × Stundensatz); Umlage ins erste Jahr oder anteilig über die Laufzeit. Standard: je
+Position ein Vorlauf in Monaten vor SOP (`vorlaufMonate`, Nr. 19), ohne Angabe die ganze Projektierungsphase.
 
 **R9 Preisbildung im Hundert** je Position mit den Sätzen ihres Kostenblocks:
 Umsatz ohne Verhandlung = Kosten / (1 − Gewinn − Risiko − HV − BU − NL); Gewinn, Risiko und Umlagen sind die Anteile daran.
@@ -116,11 +121,12 @@ Kategorien-Auswertung, FFZ-Regiestundensatz, Implementierungsteams mit Selbstkos
 Wechselkurse/Angebotswährung, OtO-Werte (gewichtetes Mittel), Vollkosten-Stundensatz und FTE-Kennzahlen, Bid-Historie.
 Alle folgen denselben Mustern und kommen in Phase 1 dazu.
 
-## 5 Preisbaustein-Modell (Zielbild)
+## 5 Preisbaustein-Modell
 
 Die Kalkulation arbeitet als **Kostenträger-Stückkostenrechnung von unten nach oben** (bottom-up). Target Costing entfällt, weil
-Zielpreise der Kunden nie vorliegen; ROCE entfällt ebenfalls. Der Prototyp rechnet noch nach R9–R12 wie die V6.1: Er verteilt den
-Umsatz. Der Umbau folgt den Entscheidungen vom 09.12.2026 in [ENTSCHEIDUNGEN.md](ENTSCHEIDUNGEN.md). Dieses Kapitel beschreibt das Zielbild. Es beruht auf
+Zielpreise der Kunden nie vorliegen; ROCE entfällt ebenfalls. Grundlage sind die Entscheidungen vom 09.12.2026 in
+[ENTSCHEIDUNGEN.md](ENTSCHEIDUNGEN.md). Der Kern rechnet seit Dezember 2026 so; R9–R12 gelten nur noch im Excel-Modus. Was davon
+umgesetzt ist, steht in 5.9. Das Kapitel beruht auf
 Referenzfall A, drei echten Kalkulationen (P1–P3, anonymisiert) und zehn Kundenpreisblättern.
 
 ### 5.1 Kostenträger und Stückkosten
@@ -275,6 +281,33 @@ Diese Objekte bauen die Praxisfälle heute von Hand um die Vorlage herum. Im Mod
   (P2: 27 % darunter, P1: rund 9 %). Das spricht für eingefrorene Stände (5.7) und die Überleitung (5.4).
 - **Eigen- und Fremdpersonal:** In P1 ist ein großer Teil des Personals Fremdpersonal. Es braucht eine eigene Kostenart mit dem Stundensatz des Dienstleisters statt der Lohnkette.
 
+### 5.9 Umsetzung im Kern
+
+`rechne(P)` liefert neben der Kostenrechnung (Abschnitt 4) die Kostenträger, den Laufzeitumsatz und die Überleitung:
+
+| Ergebnis | Inhalt |
+|---|---|
+| `kostentraeger` | je Preisbaustein: Abrechnungsart und -mengen, Selbstkosten gesamt/fix/variabel und je Einheit (auch bei Mindestmenge), Personalanteil, Kosten je Kostenart, kalkulierter Umsatz, Preis je Jahr nach Preisregel (Angebot und Walkaway, auf Cent), Quelle des Preises (`kalkulation`, `stundensatz`, `bezug`, `hand`), Bandpreise |
+| `laufzeitumsatz` | Angebot und Walkaway, je Jahr und je Los; getrennte Zeilen für Abruf, unverbindliche Mengen, nicht aktive Alternativen und Optionen |
+| `ueberleitung` | kalkulierter Umsatz, Zeilen mit Betrag, Ampel und Begründung, EBITA und Marge gesamt und je Jahr, Freigabestufe (`regulaer`, `vertriebsleitung`, `geschaeftsfuehrung`, `gesperrt`) |
+| `fehler`, `gesperrt` | Eingabefehler; mit Fehlern liefert `rechne` keine Zahlen. `pruefe(P)` prüft allein |
+
+Rechenregeln der Umsetzung:
+
+- **Treiber:** Die Ressource einer Kostenposition (Brutto-FTE, FTE im Overhead, Stück bei Investitionen, Menge bei Monatspositionen)
+  folgt dem Treibervolumen Σ Gewicht × Menge. Sie wird in ganzen Stufen gerundet (Standard: 1 bei Personal und Investitionen, stetig
+  bei Monatspositionen) und fällt nie unter die Mindestbesetzung. Kostenfaktor = gestufte Ressource bei neuer Menge ÷ gestufte
+  Ressource bei Planmenge. Der Fixanteil ist der Kostenfaktor bei Menge 0, also die Mindestbesetzung.
+- **Bandpreise:** Je Band rechnet der Kern an fünf Stützstellen zwischen Unter- und Obergrenze neu; maßgeblich ist der höchste
+  Stückpreis im Band. Damit deckt der Bandpreis die Selbstkosten an jeder Stelle des Bandes, auch nach einer Personalstufe.
+- **Preisregeln:** Festpreis = kalkulierter Umsatz ÷ Abrechnungsmenge über die Laufzeit. Gleitklausel und Kundenformel setzen einen
+  Basispreis so, dass die Summe über die Laufzeit dem kalkulierten Umsatz entspricht; die Jahre folgen dem Index.
+- **Abruf:** Preis = AG-Lohn je Stunde der Funktion mit den Zuschlägen des Personals, als Festpreis gewichtet nach Monaten.
+
+Noch nicht im Kern: Kostenausweis im Kundenformat (Nr. 10, Regel offen), Varianten, eingefrorene Stände und deren Vergleich,
+Richtwerte, Eigen- und Fremdpersonal getrennt, Monte-Carlo, ein Optionszeitraum über EOP hinaus, die Kunden-Arbeitstage aus dem
+Prozesszeitentool und der Import aus der V6.1.
+
 ## 6 Befunde aus der V6.1
 
 Die Werte stammen aus Referenzfall A. „Excel-Modus“ heißt: Der Kern bildet das Verhalten mit `rechne(P, { excel: true })`
@@ -343,9 +376,8 @@ Alle Grundsatzfragen sind am 09.12.2026 entschieden, Einzelheiten in [ENTSCHEIDU
 Werte: Zielmarge und Risikosatz je Gesellschaft, die Schwelle für die Risikoprüfung und die Regel für den Kostenausweis im
 Kundenformat.
 
-1. Kern auf das Preisbaustein-Modell (Abschnitt 5) umbauen: Kosten statt Umsatz verteilen, Verteilschlüssel aus Treibern,
-   Fixanteil aus Treibern, Bandpreise je Band, Abrechnungsart, Preisregel (Standard Festpreis), Laufzeitumsatz und Überleitung,
-   Eingabeprüfung. Fall A bleibt als Golden-Test im Excel-Modus bestehen.
+1. Erledigt (Dezember 2026): Kern auf das Preisbaustein-Modell umgebaut (Abschnitt 5.9). Als Nächstes die Lücken aus 5.9
+   schließen: Stände und Varianten, Eigen- und Fremdpersonal, Monte-Carlo, Kostenausweis im Kundenformat.
 2. Übergabe aus dem Prozesszeitentool auf Brutto-FTE je Funktion, Bereich und Jahr umstellen; später die Kunden-Arbeitstage aus
    Prozesszeitentool und Abdeckungsplaner übernehmen.
 3. Referenzfälle B–D anlegen (C = P2, anonymisiert); Kern um die Bausteine aus Abschnitt 4 (Ende) ergänzen. Der Referenztest

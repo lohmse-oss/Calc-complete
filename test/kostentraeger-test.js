@@ -1,0 +1,202 @@
+/* Kostenträgerrechnung (KONZEPT-RECHENKERN.md Abschnitt 5, Entscheidungen vom 09.12.2026).
+   Teil 1 prüft im Excel-Modus gegen die V6.1: Kosten statt Umsatz verteilen ergibt dieselben Preise.
+   Die übrigen Teile prüfen die neuen Regeln an Referenzfall A und Abwandlungen davon. Aufruf: node test/kostentraeger-test.js */
+const K = require('../src/kalk-kern.js');
+const { g, projekt } = require('./fall-a.js');
+let fails = 0, n = 0;
+const near = (ist, soll, label, tol) => {
+  n++;
+  const ok = typeof ist === 'number' && Math.abs(ist - soll) <= (tol === undefined ? 1e-9 * Math.max(1, Math.abs(soll)) : tol);
+  if (!ok) { fails++; console.log('FEHLER', label, 'ist', ist, 'soll', soll); }
+};
+const ok = (bed, label) => { n++; if (!bed) { fails++; console.log('FEHLER', label); } };
+const cent = (v) => Math.round(v * 100 + 1e-7) / 100;
+const J = [2028, 2029, 2030];
+const kt = (R, id) => R.kostentraeger.find((p) => p.id === id);
+const summe = (a) => a.reduce((s, x) => s + x, 0);
+const zeilenSumme = (R) => summe(R.ueberleitung.zeilen.map((z) => z.betrag));
+const faktorPersonal = 1 / (1 - 0.06 - 0.01 - 0.05 - 0.025 - 0.02) / (1 - 0.04);   // Standardsätze im Hundert
+
+// ── 1 Excel-Modus: Kostenträgerweg gegen PREISE der V6.1 ──
+const E = K.rechne(projekt(), { excel: true });
+['6', '7', '8'].forEach((r, i) => {
+  const p = E.kostentraeger[i];
+  near(p.preisKalkuliert, g('PREISE!S' + r), 'Kostenträger ' + p.name + ': Preis wie V6.1');
+  near(p.preisFix, g('PREISE!T' + r), 'Kostenträger ' + p.name + ': Preis fix wie V6.1');
+  near(p.preisVariabel, g('PREISE!U' + r), 'Kostenträger ' + p.name + ': Preis variabel wie V6.1');
+});
+near(E.laufzeitumsatz.angebot, summe(E.kostentraeger.map((p, i) => cent(g('PREISE!S' + (6 + i))) * p.menge)), 'Laufzeitumsatz = gerundete V6.1-Preise × Menge', 1e-6);
+const zinsZeile = E.ueberleitung.zeilen.find((z) => z.art === 'zinsen');
+near(E.ueberleitung.kalkuliert + zinsZeile.betrag, g('CBD!AJ274'), 'Überleitung: kalkuliert ohne Zinsen = Umsatzbasis CBD', 1e-6);
+near(E.ueberleitung.zeilen.find((z) => /Implementierung/.test(z.text)).betrag, -summe(J.map((j) => E.implementierung[0].preis[j].umsatzMitV)), 'Überleitung: Implementierung fehlt im Preisblatt');
+near(E.ueberleitung.kalkuliert + zeilenSumme(E), E.laufzeitumsatz.angebot, 'Überleitung Excel-Modus geht auf', 1e-6);
+ok(E.ueberleitung.freigabe.stufe === 'gesperrt', 'Excel-Modus: rote Zeilen sperren die Freigabe');
+ok(E.ueberleitung.zeilen.some((z) => z.art === 'rundung' && z.ampel === 'gruen'), 'Rundung ist grün');
+
+// ── 2 Standard: Referenzfall A als Kostenträgerrechnung ──
+const S = K.rechne(projekt());
+ok(!S.gesperrt && S.fehler.length === 0, 'Standard rechnet ohne Fehler');
+near(summe(J.map((j) => S.gv[j].umsatzMitV)), summe(J.map((j) => S.gv[j].umsatzPreise)), 'eine Kostendefinition: Übersicht = Preisbasis');
+const imp = kt(S, 'implementierung');
+ok(imp && imp.art === 'einmal' && imp.imLaufzeitumsatz && imp.auto, 'Implementierung ist eigener Kostenträger mit Einmalpreis');
+near(imp.preis, cent(summe(J.map((j) => S.implementierung[0].preis[j].umsatzMitV))), 'Einmalpreis Implementierung');
+ok(imp.mengen[2028] === 1 && imp.mengen[2029] === 0, 'Einmalpreis im ersten Jahr');
+ok(!S.ueberleitung.zeilen.some((z) => z.ampel === 'rot') && S.ueberleitung.freigabe.stufe === 'regulaer', 'keine roten Zeilen, reguläre Freigabe');
+near(S.ueberleitung.kalkuliert + zeilenSumme(S), S.laufzeitumsatz.angebot, 'Überleitung geht auf', 1e-6);
+near(summe(S.kostentraeger.map((p) => p.umsatzKalkuliert)), S.ueberleitung.kalkuliert, 'alles verteilt: Summe der Kostenträger = kalkuliert', 1e-6);
+const ffz = S.capex[0];
+near(ffz.jahre[2028].wartung, 90000 * 0.07, 'Wartung = Anschaffungswert × Satz');
+near(ffz.kosten[2028], ffz.jahre[2028].afa + ffz.jahre[2028].wartung + ffz.jahre[2028].zinsen - ffz.jahre[2028].restwert, 'Zinsen in den Selbstkosten, Restwert abgezogen');
+near(S.capex[1].jahre[2030].wartung, 8000 * 0.07 * 6 / 12, 'Wartung bis Projektende, auch nach der Abschreibung');
+const pb1 = kt(S, 'pb1');
+ok(pb1.preise[2028] === pb1.preise[2029] && pb1.preise[2029] === pb1.preise[2030], 'Festpreis ist der Standard');
+near(pb1.selbstkosten.fix + pb1.selbstkosten.variabel, pb1.selbstkosten.gesamt, 'Selbstkosten fix + variabel');
+near(pb1.selbstkosten.jeEinheit * pb1.menge, pb1.selbstkosten.gesamt, 'Selbstkosten je Einheit');
+near(summe(J.map((j) => S.ueberleitung.margeJahr[j].ebita)), S.ueberleitung.ebita, 'EBITA je Jahr ergibt EBITA gesamt', 1e-6);
+ok(S.hinweise.some((h) => /Fixanteil von Hand gesetzt/.test(h)), 'Hinweis: Fixanteil gesetzt statt aus Treibern');
+ok(S.hinweise.some((h) => /Grobkalkulation/.test(h)), 'Hinweis: Brutto-FTE ohne Prozesszeitentool');
+ok(S.hinweise.some((h) => /Lager FTE 2029, 2030: wie Vorjahr/.test(h)), 'Hinweis: wie Vorjahr');
+near(S.laufzeitumsatz.walkaway, S.laufzeitumsatz.angebot * 0.96, 'Walkaway = Angebot ohne Verhandlungsaufschlag (bis auf Rundung)', 0.01 * summe(S.kostentraeger.map((p) => p.menge)));
+
+// ── 3 Preisregeln ──
+const PJ = projekt(); PJ.preisregel = 'jahr';
+const RJ = K.rechne(PJ), pj = kt(RJ, 'pb1');
+ok(pj.preise[2028] !== pj.preise[2029], 'Jahrespreise unterscheiden sich');
+near(pj.umsatz, pj.umsatzKalkuliert, 'Jahrespreise: Umsatz wie kalkuliert (bis auf Rundung)', 0.005 * pj.menge);
+const PG = projekt(); PG.preisregel = 'gleitklausel';
+const RG = K.rechne(PG), pg = kt(RG, 'pb1'), a = pg.personalanteil;
+near(pg.preise[2029] / pg.preise[2028], (a * 1.025 + (1 - a) * 1.02) / 1, 'Gleitklausel: Personalanteil nach Lohn, Rest nach Inflation', 1e-3);
+near(pg.umsatz, pg.umsatzKalkuliert, 'Gleitklausel: Summe wie kalkuliert (bis auf Rundung)', 0.005 * pg.menge);
+const PK = projekt(); PK.preisregel = 'kunde'; PK.preisformel = { abschlag: 0.01 };
+const pk = kt(K.rechne(PK), 'pb1');
+near(pk.preise[2029] / pk.preise[2028], (1 + pk.personalanteil * 0.025) * 0.99, 'Kundenformel: nur Personalanteil gleitet, mit Abschlag', 1e-3);
+
+// ── 4 Treiber: Verteilschlüssel und Fixanteil aus Treibern ──
+function mitTreibern() {
+  const P = projekt();
+  Object.keys(P.verteilung).forEach((id) => { P.verteilung[id] = { fix: 1, anteile: { pb3: 1 } }; });
+  P.verteilung['p-lager'] = { treiber: { pb1: 0.05, pb2: 0.01 }, mindest: 2 };   // Stunden je Einheit, mindestens 2 Köpfe
+  return P;
+}
+const RT = K.rechne(mitTreibern()), lager = RT.personal[0];
+const fixLager = summe(J.map((j) => lager.kosten[j] * 2 / Math.max(2, Math.ceil(lager.jahre[j].fteBrutto - 1e-9))));
+near(kt(RT, 'pb1').selbstkosten.fix + kt(RT, 'pb2').selbstkosten.fix, fixLager, 'Fixanteil aus Treibern = Mindestbesetzung', 1e-6);
+const anteil2028 = 0.05 * 40000 / (0.05 * 40000 + 0.01 * 300000);
+near(kt(RT, 'pb1').kostenarten.personal, summe(J.map((j) => {
+  const m1 = { 2028: 40000, 2029: 42000, 2030: 21000 }[j], m2 = { 2028: 300000, 2029: 310000, 2030: 160000 }[j];
+  return lager.kosten[j] * 0.05 * m1 / (0.05 * m1 + 0.01 * m2);
+})), 'Verteilschlüssel aus Treibern (Zeit je Einheit × Menge)', 1e-6);
+ok(anteil2028 === 0.4, 'Schlüssel 2028 = 40 %');
+ok(!RT.hinweise.some((h) => /Fixanteil von Hand gesetzt.*Lager/.test(h)), 'kein Hinweis „von Hand“ bei Treibern');
+
+// ── 5 Bandpreise je Band neu gerechnet ──
+function mitBaendern(treiber) {
+  const P = treiber ? mitTreibern() : projekt();
+  if (treiber) P.verteilung['p-stapler'] = { treiber: { pb1: 1 }, mindest: 1 };
+  P.preise[0].baender = [{ von: 0.5, bis: 0.75 }, { von: 0.75, bis: 1 }, { von: 1, bis: 1.25 }];
+  return K.rechne(P);
+}
+const RB = mitBaendern(true), bb = kt(RB, 'pb1');
+ok(bb.baender.length === 3, 'drei Bänder');
+bb.baender.forEach((b, i) => ok(b.preis >= cent(b.selbstkostenJeEinheit), 'Band ' + (i + 1) + ': Preis nicht unter Selbstkosten'));
+ok(bb.baender[0].preis > bb.baender[2].preis, 'unteres Band teurer als oberes');
+ok(bb.baender[2].preis >= cent(bb.preisKalkuliert) - 0.005, 'Band mit Planmenge mindestens zum Planpreis');
+const RB0 = mitBaendern(false);
+ok(kt(RB0, 'pb1').baender[0].preis > bb.baender[0].preis, 'mit Treibern ist das untere Band günstiger als die Fixkostenkurve');
+ok(RB0.hinweise.some((h) => /Bandpreise ohne Treiber/.test(h)), 'Hinweis: Bänder ohne Treiber');
+
+// ── 6 Abruf über den Stundensatz ──
+const PA = projekt();
+PA.preise.push({ id: 'ab-lager', name: 'Regiestunde Lager', art: 'stunde', status: 'abruf', funktion: 'p-lager' });
+const RA = K.rechne(PA), ab = kt(RA, 'ab-lager');
+const satz = summe(J.map((j) => RA.personal[0].stundensatz[j] * faktorPersonal * RA.monate[j])) / RA.laufzeitMonate;
+ok(ab.quelle === 'stundensatz' && !ab.imLaufzeitumsatz && ab.getrennt === 'abruf', 'Abruf: Stundensatz, nicht im Laufzeitumsatz');
+near(ab.preis, cent(satz), 'Abrufpreis = Stundensatz mit vollen Zuschlägen');
+near(RA.laufzeitumsatz.angebot, S.laufzeitumsatz.angebot, 'Abruf ändert den Laufzeitumsatz nicht');
+ok(RA.laufzeitumsatz.getrennt.some((x) => x.id === 'ab-lager'), 'Abruf steht in eigener Zeile');
+
+// ── 7 Alternativgruppen ──
+const PL = projekt();
+PL.preise.push({ id: 'alt-a', name: 'Variante Schichtmodell A', gruppe: 'sm', mengen: { 2028: 12, 2029: 12, 2030: 6 } },
+  { id: 'alt-b', name: 'Variante Schichtmodell B', gruppe: 'sm', mengen: { 2028: 12, 2029: 12, 2030: 6 } });
+PL.verteilung['mi-buero'] = { fix: 1, anteile: { 'alt-b': 1 } };
+const RL = K.rechne(PL);
+ok(kt(RL, 'alt-a').aktiv && !kt(RL, 'alt-b').aktiv, 'ohne Angabe ist die erste Alternative aktiv');
+ok(RL.ueberleitung.zeilen.some((z) => z.ampel === 'rot' && /nicht aktive Alternative/.test(z.text)), 'Kosten auf inaktiver Alternative: rot');
+ok(RL.ueberleitung.freigabe.stufe === 'gesperrt', 'rot sperrt die Freigabe');
+PL.preise[PL.preise.length - 1].aktiv = true;
+ok(kt(K.rechne(PL), 'alt-b').imLaufzeitumsatz, 'aktive Alternative zählt im Laufzeitumsatz');
+
+// ── 8 Preise von Hand und Freigabe nach Zielmarge ──
+function mitHandpreis(begruendung, ziel) {
+  const P = projekt();
+  P.preise[0].preisVonHand = cent(pb1.preisKalkuliert) - 0.5;
+  if (begruendung) P.preise[0].begruendung = begruendung;
+  if (ziel !== undefined) P.zielmarge = ziel;
+  return K.rechne(P);
+}
+const RH = mitHandpreis('Wettbewerbspreis', 0.05), hz = RH.ueberleitung.zeilen.find((z) => z.art === 'hand');
+ok(hz && hz.ampel === 'gelb' && hz.betrag < 0, 'Preis von Hand mit Begründung: gelb');
+near(hz.betrag, (cent(pb1.preisKalkuliert) - 0.5) * pb1.menge - pb1.umsatzKalkuliert, 'Wirkung des Handpreises', 1e-6);
+ok(RH.ueberleitung.freigabe.stufe === 'vertriebsleitung', 'Zielmarge gehalten: Vertriebsleitung');
+ok(mitHandpreis('Wettbewerbspreis', 0.2).ueberleitung.freigabe.stufe === 'geschaeftsfuehrung', 'Zielmarge verfehlt: Geschäftsführung');
+ok(mitHandpreis('').ueberleitung.freigabe.stufe === 'gesperrt', 'Preis von Hand ohne Begründung: rot');
+
+// ── 9 Bezug auf eine andere Position ──
+const PZ = projekt();
+PZ.preise.push({ id: 'nacht', name: 'Nachtzuschlag Kommission', status: 'unverbindlich', bezug: { id: 'pb2', prozent: 0.25 }, mengen: { 2028: 1000 } });
+const nz = kt(K.rechne(PZ), 'nacht');
+near(nz.preis, cent(kt(S, 'pb2').preisKalkuliert * 1.25), 'Bezug: 25 % auf Kommission', 0.006);
+ok(!nz.imLaufzeitumsatz && nz.getrennt === 'unverbindlich', 'unverbindliche Menge nicht im Laufzeitumsatz');
+
+// ── 10 Eingabeprüfung: Fehler sperren das Ergebnis ──
+function fehler(aendern, muster, o) {
+  const P = projekt(); aendern(P);
+  const R = K.rechne(P, o);
+  ok(R.gesperrt && R.fehler.some((f) => muster.test(f)), 'Eingabeprüfung: ' + muster);
+}
+fehler((P) => { P.saetze.standard.gewinn = 0.9; }, /ab 100 %/);
+fehler((P) => { P.saetze.standard.gewinn = 0.9; }, /ab 100 %/, { excel: true });
+fehler((P) => { P.positionen[0].preisMonat = '1.200'; }, /„1\.200“ ist keine Zahl/);
+fehler((P) => { P.capex[0].restwert = 1e6; }, /Restwert größer/);
+fehler((P) => { delete P.lohn.tarif[7]; }, /Tarif für Lohngruppe 7/);
+fehler((P) => { P.zeitraum.eop = '2027-01-01'; }, /Ende .* vor dem Start/);
+fehler((P) => { P.verteilung['op-strom'].anteile.pbx = 0.1; }, /unbekannten Preisbaustein pbx/);
+fehler((P) => { P.preise.push({ id: 'g1', name: 'A', gruppe: 'g', aktiv: true }, { id: 'g2', name: 'B', gruppe: 'g', aktiv: true }); }, /mehr als eine Position aktiv/);
+fehler((P) => { P.preise.push({ id: 'ab', name: 'Abruf', status: 'abruf' }); }, /ohne Preisquelle/);
+
+// ── 11 Wie Vorjahr ──
+const PV = projekt(); PV.preise[0].mengen = { 2028: 40000, 2029: 42000 };
+const RV = K.rechne(PV);
+ok(kt(RV, 'pb1').mengen[2030] === 42000, 'fehlendes Jahr wie Vorjahr');
+ok(RV.hinweise.some((h) => /Wareneingang Palette Menge 2030: wie Vorjahr/.test(h)), 'Hinweis zur Übernahme');
+
+// ── 12 Brutto-FTE aus dem Prozesszeitentool ──
+const PB = projekt(); PB.personal[0].fteBrutto = { 2028: 6 };
+const RP = K.rechne(PB), lp = RP.personal[0];
+ok(lp.quelleFte === 'prozesszeitentool' && lp.jahre[2029].fteBrutto === 6, 'Brutto-FTE übernommen (wie Vorjahr)');
+near(lp.kosten[2028], lp.jahre[2028].agLohnStunde * RP.kalender[2028].prodStunden * 6, 'Kosten aus Brutto-FTE ohne Bruttofaktor');
+ok(!RP.hinweise.some((h) => /Grobkalkulation\): Lager/.test(h)), 'Lager nicht mehr als Grobkalkulation gemeldet');
+
+// ── 13 Vorlauf in der Projektierungsphase ──
+const PO = projekt(); PO.positionen[3].vorlaufMonate = 2;
+const RO = K.rechne(PO);
+near(RO.implementierung[0].posten.find((x) => x.name === 'Halle').kosten, 27500 * 2, 'Halle nur 2 Monate vor SOP');
+near(S.implementierung[0].kosten[2028] - RO.implementierung[0].kosten[2028], 27500 * 4, 'Implementierung um 4 Monate Miete kleiner');
+
+// ── 14 Mindestmenge, Lose, Verrechnung der Implementierung ──
+const PM = projekt(); PM.preise[0].mindestmengen = { 2028: 30000, 2029: 30000, 2030: 15000 };
+const sm = kt(K.rechne(PM), 'pb1').selbstkosten;
+near(sm.jeEinheitMindestmenge, sm.gesamt / 75000, 'Selbstkosten je Einheit bei Mindestmenge (Kosten ohne Treiber bleiben)', 1e-9);
+const PS = projekt(); PS.preise[0].los = 'L1'; PS.preise[1].los = 'L2'; PS.preise[2].los = 'L1';
+const RS = K.rechne(PS);
+near(RS.laufzeitumsatz.jeLos.L1, kt(RS, 'pb1').umsatz + kt(RS, 'pb3').umsatz, 'Laufzeitumsatz je Los');
+const PN = projekt(); PN.implementierung.verrechnung = 'keine'; PN.implementierung.begruendung = 'Investition in den Kunden';
+const RN = K.rechne(PN);
+ok(!kt(RN, 'implementierung') && RN.ueberleitung.zeilen.some((z) => z.art === 'nicht-verrechnet' && z.ampel === 'gelb'), 'Implementierung bewusst nicht verrechnet: gelb');
+const PU = projekt(); PU.implementierung.verrechnung = 'umlage';
+const RU = K.rechne(PU);
+ok(RU.ueberleitung.freigabe.stufe === 'gesperrt' && RU.hinweise.some((h) => /vorzeitiger Kündigung/.test(h)), 'Umlage ohne Zuordnung: rot und Hinweis');
+
+console.log(fails ? fails + ' von ' + n + ' Prüfungen fehlgeschlagen' : 'Kostenträgerrechnung: alle ' + n + ' Prüfungen bestanden');
+process.exit(fails ? 1 : 0);

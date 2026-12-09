@@ -1,20 +1,29 @@
-/* Rechenkern der Kalkulation (Prototyp Phase 0). Reine Funktionen ohne Oberfläche; Browser: window.PZKALK, Node: require.
- * Bildet die Rechenlogik der Excel-Vorlage LOG_KALKULATIONSTOOL V6.1 fachlich nach, nicht zellweise.
- * Spezifikation und Abweichungen zur Excel-Mappe: docs/KONZEPT-RECHENKERN.md
+/* Rechenkern der Kalkulation. Reine Funktionen ohne Oberfläche; Browser: window.PZKALK, Node: require.
+ * Standard ist die Kostenträger-Stückkostenrechnung nach docs/ENTSCHEIDUNGEN.md (09.12.2026). Der Excel-Modus bildet die
+ * Vorlage LOG_KALKULATIONSTOOL V6.1 nach und dient nur der Abnahme.
+ * Spezifikation: docs/KONZEPT-RECHENKERN.md (Abschnitt 3 Datenmodell, 4 Rechenregeln, 5 Preisbaustein-Modell)
  *
- *   rechne(P, o)        P = Projekt der Kalkulation (Aufbau siehe Konzept, Abschnitt 3), o = { excel: true } bildet bekannte Excel-Eigenheiten nach
- *                       → { jahre, monate, kalender, schicht, personal, overhead, capex, positionen, bloecke, gv, verteilung, preise, hinweise }
+ *   pruefe(P)           Eingabeprüfung → { fehler: [], hinweise: [] }. Fehler sperren das Ergebnis.
+ *   rechne(P, o)        P = Projekt der Kalkulation, o = { excel: true } rechnet wie die V6.1
+ *                       → { jahre, monate, laufzeitMonate, kalender, schicht, personal, overhead, capex, positionen, implementierung,
+ *                           bloecke, gv, kostentraeger, laufzeitumsatz, ueberleitung, preise, hinweise, fehler: [], gesperrt: false }
+ *                       Bei Eingabefehlern nur { gesperrt: true, fehler, hinweise }.
  *   zeitachse(sop, eop) Projektjahre und Monate je Jahr (wie MGMT Zeile 40/42)
  *   schichtmodell(m, zonenSaetze, o)   Kennzahlen eines Schichtmodells aus der Belegung 7 Tage × 24 Stunden
  *   zuschlag(kosten, s) Preisbildung im Hundert: Umsatz = Kosten / (1 − Gewinn − Risiko − Umlagen), Verhandlung = Umsatz / (1 − v) − Umsatz
  *
- * Alle Beträge in Euro je Projektjahr (Teiljahre anteilig nach Monaten). Kein Runden im Kern; gerundet wird nur in der Anzeige.
+ * Alle Beträge in Euro je Projektjahr (Teiljahre anteilig nach Monaten). Gerundet werden nur die Preise (auf Cent).
  */
 (function (root) {
   'use strict';
 
   var BLOECKE = ['personal', 'capex', 'opex', 'fremd', 'miete', 'sopro', 'implementierung'];
   var SATZ_FELDER = ['gewinn', 'risiko', 'hv', 'bu', 'nl', 'verhandlung'];
+  var ARTEN = ['stueck', 'stunde', 'monat', 'jahr', 'einmal', 'aufwand'];
+  var STATUS = ['plan', 'abruf', 'unverbindlich'];
+  var REGELN = ['festpreis', 'jahr', 'gleitklausel', 'kunde'];
+  var VERRECHNUNG = ['einmalpreis', 'umlage', 'keine'];
+  var POS_BLOECKE = ['opex', 'fremd', 'miete', 'sopro'];
 
   function num(v, d) { return typeof v === 'number' && isFinite(v) ? v : (d === undefined ? 0 : d); }
   function sum(a) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i]; return s; }
@@ -25,6 +34,23 @@
   function tageZwischen(a, b) { return Math.round((b - a) / 864e5); }
   function rundeAb(v, d) { var f = Math.pow(10, d); return Math.floor(v * f + 1e-9) / f; }
   function rundeAuf(v, d) { var f = Math.pow(10, d); return Math.ceil(v * f - 1e-9) / f; }
+  function cent(v) { return (v < 0 ? -1 : 1) * Math.round(Math.abs(v) * 100 + 1e-7) / 100; }
+  function pct(v) { return (v * 100).toFixed(1).replace('.', ',') + ' %'; }
+  function byId(l, id) { for (var i = 0; i < (l || []).length; i++) if (l[i].id === id) return l[i]; return null; }
+  function erster(m) { var k = Object.keys(m); for (var i = 0; i < k.length; i++) if (m[k[i]] !== null) return m[k[i]]; return null; }
+
+  // Jahreswert mit der Regel „wie Vorjahr“ (nicht im Excel-Modus): fehlt ein Jahr in einer Jahresliste, gilt der letzte Wert davor
+  function wertJahr(ctx, m, j, d, label) {
+    if (ctx.excel || m === null || m === undefined || typeof m !== 'object' || m[j] !== undefined) return jahresWert(m, j, d);
+    var js = ctx.jahre;
+    for (var k = js.indexOf(j) - 1; k >= 0; k--) {
+      if (m[js[k]] !== undefined) {
+        if (label) { var l = ctx.vorjahr[label] = ctx.vorjahr[label] || []; if (l.indexOf(j) < 0) l.push(j); }
+        return m[js[k]];
+      }
+    }
+    return d;
+  }
 
   // Wochenendtage eines Jahres (Samstage + Sonntage), statt der Stammdatentabelle DB!AA8
   function wochenendtage(j) {
@@ -58,10 +84,10 @@
   }
 
   // Kalender je Jahr: Anwesenheit, produktive Stunden, Quote der bezahlten Abwesenheit (FTE_PROD K8–K23)
-  function kalender(P, jahre) {
+  function kalender(P, jahre, ctx) {
     var k = P.kalender || {}, out = {};
     jahre.forEach(function (j) {
-      var tage = tageImJahr(j), we = wochenendtage(j), ft = num(jahresWert(k.feiertage, j, 0));
+      var tage = tageImJahr(j), we = wochenendtage(j), ft = num(wertJahr(ctx, k.feiertage, j, 0, 'Feiertage'));
       var u = num(k.urlaub, 30), f = num(k.freistellung, 0), kr = num(k.krankheit, 10), hTag = num(k.stundenTag, 8);
       var anw = tage - we - ft - u - f - kr;
       out[j] = { tage: tage, wochenende: we, feiertage: ft, anwesenheit: anw, prodStunden: anw * hTag, quoteBezahlteAbwesenheit: (ft + u + f + kr) / anw };
@@ -95,101 +121,544 @@
   }
   function bruttofaktor(sm, verfuegbar) { return verfuegbar ? sm.leistungsstunden / verfuegbar - 1 : 0; }
 
-  // Direktes Personal (FTE_PROD): Stundenlohnkette und Jahreskosten je Funktion
-  function personal(P, ach, kal, schicht, o) {
+  // Direktes Personal (FTE_PROD): Stundenlohnkette und Jahreskosten je Funktion.
+  // Brutto-FTE kommen aus der Abdeckungsrechnung des Prozesszeitentools (fteBrutto, Entscheidung Nr. 16). Nur ohne sie
+  // (Grobkalkulation, Excel-Modus) rechnet der Kern den Bruttofaktor aus dem Schichtmodell.
+  function personal(P, ach, kal, schicht, ctx) {
     var L = P.lohn || {}, j0 = ach.jahre[0], prodMax = Math.max.apply(null, ach.jahre.map(function (j) { return kal[j].prodStunden; }));
     return (P.personal || []).map(function (f) {
-      var sm = schicht[f.schichtmodell], zeilen = {}, grund = null, kosten = {};
+      var sm = schicht[f.schichtmodell], zeilen = {}, grund = null, kosten = {}, ressource = {}, stundensatz = {};
+      var ausPzt = !ctx.excel && f.fteBrutto !== undefined && f.fteBrutto !== null;
       ach.jahre.forEach(function (j, i) {
         var tarif = num(jahresWert((L.tarif || {})[f.lg], j0, 0));
         grund = i === 0 ? tarif + num(f.zulage) : grund * (1 + num(jahresWert((L.steigerung || {})[f.lg], j, num(L.steigerungStandard))));
         var soz = grund * kal[j].quoteBezahlteAbwesenheit, praem = grund * num(L.praemien), sz = grund * (sm ? sm.zuschlag : 0);
         var prod = grund + soz + praem + sz, ag = prod * (1 + num(L.svAG)) + grund * num(L.lohnnebengemeinkosten);
-        var verf = o.excel ? prodMax : kal[j].prodStunden;
-        var bf = sm ? bruttofaktor(sm, verf) : 0, netto = num(jahresWert(f.fteNetto, j, i ? zeilen[ach.jahre[i - 1]].fteNetto : 0));
-        var brutto = netto * (1 + bf), k = ag * kal[j].prodStunden * brutto * ach.monate[j] / 12;
+        var netto, brutto, bf;
+        if (ausPzt) {
+          brutto = num(wertJahr(ctx, f.fteBrutto, j, 0, f.name + ' Brutto-FTE'));
+          netto = f.fteNetto !== undefined && f.fteNetto !== null ? num(wertJahr(ctx, f.fteNetto, j, 0)) : null;
+          bf = netto ? brutto / netto - 1 : null;
+        } else {
+          bf = sm ? bruttofaktor(sm, ctx.excel ? prodMax : kal[j].prodStunden) : 0;
+          netto = ctx.excel ? num(jahresWert(f.fteNetto, j, i ? zeilen[ach.jahre[i - 1]].fteNetto : 0)) : num(wertJahr(ctx, f.fteNetto, j, 0, f.name + ' FTE'));
+          brutto = netto * (1 + bf);
+        }
+        var k = ag * kal[j].prodStunden * brutto * ach.monate[j] / 12;
         zeilen[j] = { grundlohn: grund, sozialloehne: soz, praemien: praem, schichtzuschlag: sz, produktivlohn: prod, agLohnStunde: ag, bruttofaktor: bf, fteNetto: netto, fteBrutto: brutto, kosten: k };
-        kosten[j] = k;
+        kosten[j] = k; ressource[j] = brutto; stundensatz[j] = ag;
       });
-      return { id: f.id, name: f.name, block: 'personal', jahre: zeilen, kosten: kosten };
+      if (!ausPzt && !ctx.excel && (P.personal || []).length) ctx.grob.push(f.name);
+      return { id: f.id, name: f.name, typ: 'personal', block: 'personal', quelleFte: ausPzt ? 'prozesszeitentool' : 'bruttofaktor', jahre: zeilen, kosten: kosten, ressource: ressource, stundensatz: stundensatz };
     });
   }
 
   // Indirektes Personal (FTE_OH): Jahresgehalt × (1 + Zuschlag) × (1 + SV-AG), jährliche Steigerung
-  function overhead(P, ach) {
+  function overhead(P, ach, ctx) {
     var L = P.lohn || {};
     return (P.overhead || []).map(function (f) {
-      var kosten = {}, geh = null;
+      var kosten = {}, ressource = {}, geh = null;
       ach.jahre.forEach(function (j, i) {
         geh = i === 0 ? num(f.jahresgehalt) : geh * (1 + num(L.steigerungOverhead));
-        kosten[j] = geh * (1 + num(f.zuschlag)) * (1 + num(L.svAG)) * num(jahresWert(f.fte, j, 0)) * ach.monate[j] / 12;
+        var fte = num(wertJahr(ctx, f.fte, j, 0, f.name + ' FTE'));
+        kosten[j] = geh * (1 + num(f.zuschlag)) * (1 + num(L.svAG)) * fte * ach.monate[j] / 12; ressource[j] = fte;
       });
-      return { id: f.id, name: f.name, block: 'personal', kosten: kosten };
+      return { id: f.id, name: f.name, typ: 'overhead', block: 'personal', kosten: kosten, ressource: ressource };
     });
   }
 
   function pmt(r, n, pv) { return r ? pv * r / (1 - Math.pow(1 + r, -n)) : pv / n; }
 
-  // Investitionen (CAPEX): monatliche Umlage über den Abschreibungszeitraum, Zinsen, ROCE, Wartung, Restwert
-  function capex(P, ach) {
-    var K = P.kapital || {};
+  // Investitionen (CAPEX): monatliche Umlage über den Abschreibungszeitraum, Zinsen, Wartung, Restwert.
+  // Excel-Modus: Wartung als Anteil der AfA, ROCE mit dem Zinsschalter, Zinsen nicht in den Preisen (B1).
+  // Standard: Wartung = Anschaffungswert × Satz je Jahr im Einsatz (Nr. 17), Zinsen in den Selbstkosten (Nr. 2), kein ROCE (E1).
+  function capex(P, ach, ctx) {
+    var K = P.kapital || {}, jl = ach.jahre[ach.jahre.length - 1];
     return (P.capex || []).map(function (c) {
       var wert = num(c.preis) * num(c.menge, 1), monAbschr = 0;
       ach.jahre.forEach(function (j) { if (j >= c.vonJahr && j <= c.bisJahr) monAbschr += ach.monate[j]; });
-      var umlage = monAbschr ? wert / monAbschr : 0, rw = num(c.restwert), out = { id: c.id, name: c.name, block: 'capex', wert: wert, monate: monAbschr, jahre: {}, kosten: {}, zinsen: {}, restwert: {}, kostenMgmt: {} };
+      var umlage = monAbschr ? wert / monAbschr : 0, rw = num(c.restwert), bisEinsatz = c.einsatzBisJahr !== undefined ? c.einsatzBisJahr : jl;
+      var out = { id: c.id, name: c.name, typ: 'capex', block: 'capex', wert: wert, monate: monAbschr, jahre: {}, kosten: {}, zinsen: {}, restwert: {}, kostenMgmt: {}, ressource: {} };
       ach.jahre.forEach(function (j) {
         var m = j >= c.vonJahr && j <= c.bisJahr ? ach.monate[j] : 0, afa = umlage * m;
         var zins = c.zinsen && afa ? pmt(num(K.zins) / 12, monAbschr, wert) * m - afa : 0;
-        var roce = c.zinsen ? afa * num(K.roce) : 0, wart = afa * num(K.wartung), rwAnteil = monAbschr ? rw / monAbschr * m : 0;
+        var rwAnteil = monAbschr ? rw / monAbschr * m : 0, roce, wart;
+        if (ctx.excel) { roce = c.zinsen ? afa * num(K.roce) : 0; wart = afa * num(K.wartung); }
+        else { roce = 0; wart = j >= c.vonJahr && j <= bisEinsatz ? wert * num(K.wartung) * ach.monate[j] / 12 : 0; }
         out.jahre[j] = { afa: afa, roce: roce, wartung: wart, zinsen: zins, restwert: rwAnteil };
-        out.kosten[j] = afa + roce + wart - rwAnteil;          // preisrelevant (CAPEX!CE)
-        out.kostenMgmt[j] = afa + roce + wart;                 // MGMT Zeile 52, ohne Abzug des Restwerts
-        out.zinsen[j] = zins; out.restwert[j] = rwAnteil;
+        if (ctx.excel) {
+          out.kosten[j] = afa + roce + wart - rwAnteil;      // preisrelevant (CAPEX!CE)
+          out.kostenMgmt[j] = afa + roce + wart;             // MGMT Zeile 52, ohne Abzug des Restwerts
+        } else {
+          out.kosten[j] = afa + wart + zins - rwAnteil;      // eine Definition für Übersicht und Preise
+          out.kostenMgmt[j] = out.kosten[j];
+        }
+        out.zinsen[j] = zins; out.restwert[j] = rwAnteil; out.ressource[j] = num(c.menge, 1);
       });
       return out;
     });
   }
 
-  // Monatspositionen (OPEX Leasing/Verbräuche, FREMD, MIETE): Preis je Monat × Menge × Monate, Inflation ab dem zweiten Jahr
-  function positionen(P, ach) {
+  // Monatspositionen (OPEX Leasing/Verbräuche, FREMD, MIETE, SOPRO): Preis je Monat × Menge × Monate, Inflation ab dem zweiten Jahr
+  function positionen(P, ach, ctx) {
     var infl = (P.kalender || {}).inflation;
     return (P.positionen || []).map(function (p) {
-      var kosten = {}, preis = null;
+      var kosten = {}, ressource = {}, preis = null;
       ach.jahre.forEach(function (j, i) {
-        preis = i === 0 ? num(p.preisMonat) : (p.inflation ? preis * (1 + num(jahresWert(infl, j, 0))) : preis);
-        kosten[j] = preis * num(jahresWert(p.menge, j, 1)) * ach.monate[j];
+        preis = i === 0 ? num(p.preisMonat) : (p.inflation ? preis * (1 + num(wertJahr(ctx, infl, j, 0, 'Inflation'))) : preis);
+        var menge = num(wertJahr(ctx, p.menge, j, 1, p.name + ' Menge'));
+        kosten[j] = preis * menge * ach.monate[j]; ressource[j] = menge;
       });
-      return { id: p.id, name: p.name, block: p.block, kosten: kosten };
+      return { id: p.id, name: p.name, typ: 'position', block: p.block, kosten: kosten, ressource: ressource };
     });
   }
 
   // Implementierung (IMP_*): Miete, Leasing und Verbräuche laufen in der Projektierungsphase schon vor SOP an,
-  // dazu Implementierungsteams (Mann-Wochen × Wochenstunden × Stundensatz). Umlage auf Jahr 1 oder anteilig über die Laufzeit
-  function implementierung(P, ach, pos) {
+  // dazu Implementierungsteams (Mann-Wochen × Wochenstunden × Stundensatz). Umlage auf Jahr 1 oder anteilig über die Laufzeit.
+  // Standard: je Position ein Vorlauf in Monaten vor SOP (vorlaufMonate, Nr. 19); ohne Angabe die ganze Projektierungsphase.
+  function implementierung(P, ach, ctx) {
     var I = P.implementierung || {}, mon = num(I.monate), summe = {}, posten = [];
     (P.positionen || []).forEach(function (p) {
       if (!mon || (p.block !== 'miete' && p.block !== 'opex')) return;
-      posten.push({ name: p.name, kosten: num(p.preisMonat) * num(jahresWert(p.menge, ach.jahre[0], 1)) * mon });
+      var m = !ctx.excel && p.vorlaufMonate !== undefined && p.vorlaufMonate !== null ? Math.min(mon, Math.max(0, num(p.vorlaufMonate))) : mon;
+      if (m) posten.push({ name: p.name, monate: m, kosten: num(p.preisMonat) * num(jahresWert(p.menge, ach.jahre[0], 1)) * m });
     });
     (I.team || []).forEach(function (t) { posten.push({ name: t.name, kosten: num(t.mannwochen) * num(t.wochenstunden, 40) * num(t.stundensatz) }); });
     var gesamt = sum(posten.map(function (x) { return x.kosten; }));
     ach.jahre.forEach(function (j, i) { summe[j] = I.umlage === 'laufzeit' ? gesamt * ach.monate[j] / ach.laufzeitMonate : (i === 0 ? gesamt : 0); });
-    return gesamt ? [{ id: 'implementierung', name: 'Implementierung', block: 'implementierung', posten: posten, kosten: summe }] : [];
+    return gesamt ? [{ id: 'implementierung', name: 'Implementierung', typ: 'implementierung', block: 'implementierung', posten: posten, kosten: summe }] : [];
+  }
+
+  // Eingabeprüfung (Nr. 14): Fehler sperren das Ergebnis, statt still weiterzurechnen
+  function pruefe(P) {
+    var fehler = [], hinweise = [];
+    function zahl(v, pfad, jahresliste) {
+      if (v === undefined || v === null) return;
+      if (typeof v === 'number') { if (!isFinite(v)) fehler.push(pfad + ': keine gültige Zahl'); return; }
+      if (jahresliste && typeof v === 'object' && !Array.isArray(v)) { Object.keys(v).forEach(function (k) { zahl(v[k], pfad + ' ' + k, false); }); return; }
+      fehler.push(pfad + ': „' + v + '“ ist keine Zahl');
+    }
+    function eindeutig(liste, was) {
+      var ids = {};
+      (liste || []).forEach(function (x, i) {
+        if (!x || x.id === undefined || x.id === null || x.id === '') fehler.push(was + ' ' + (i + 1) + ': Kennung fehlt');
+        else if (ids[x.id]) fehler.push(was + ' ' + x.id + ': Kennung doppelt'); else ids[x.id] = 1;
+      });
+      return ids;
+    }
+    if (!P || typeof P !== 'object') return { fehler: ['Keine Projektdaten'], hinweise: hinweise };
+    var Z = P.zeitraum || {}, j0 = null;
+    if (!Z.sop || !Z.eop) fehler.push('Zeitraum: SOP und EOP fehlen');
+    else {
+      var a = datum(Z.sop), e = datum(Z.eop);
+      if (isNaN(a.getTime()) || isNaN(e.getTime())) fehler.push('Zeitraum: Datum nicht lesbar (Format JJJJ-MM-TT)');
+      else if (e < a) fehler.push('Zeitraum: Ende (' + Z.eop + ') liegt vor dem Start (' + Z.sop + ')');
+      else j0 = a.getUTCFullYear();
+    }
+    var S = P.saetze || {};
+    Object.keys(S).forEach(function (b) {
+      SATZ_FELDER.forEach(function (f) { var v = (S[b] || {})[f]; zahl(v, 'Sätze ' + b + ' ' + f); if (typeof v === 'number' && v < 0) fehler.push('Sätze ' + b + ' ' + f + ': negativ'); });
+    });
+    ['standard'].concat(BLOECKE).forEach(function (b) {
+      if (b !== 'standard' && !S[b]) return;
+      var s = saetze(P, b === 'standard' ? '_' : b), g = num(s.gewinn) + num(s.risiko) + num(s.hv) + num(s.bu) + num(s.nl);
+      if (g >= 1) fehler.push('Sätze ' + b + ': Gewinn, Risiko und Umlagen ergeben zusammen ' + pct(g) + '; ab 100 % ist kein Preis möglich');
+      if (num(s.verhandlung) >= 1) fehler.push('Sätze ' + b + ': Verhandlungsaufschlag ab 100 % ist nicht möglich');
+    });
+    zahl(P.zielmarge, 'Zielmarge');
+    var K = P.kalender || {};
+    ['urlaub', 'freistellung', 'krankheit', 'stundenTag', 'kundenAT', 'azSchicht'].forEach(function (f) { zahl(K[f], 'Kalender ' + f); });
+    zahl(K.feiertage, 'Kalender Feiertage', true); zahl(K.inflation, 'Kalender Inflation', true);
+    var L = P.lohn || {};
+    Object.keys(L.tarif || {}).forEach(function (lg) { zahl(L.tarif[lg], 'Tarif Lohngruppe ' + lg, true); });
+    Object.keys(L.steigerung || {}).forEach(function (lg) { zahl(L.steigerung[lg], 'Steigerung Lohngruppe ' + lg, true); });
+    ['steigerungStandard', 'steigerungOverhead', 'praemien', 'svAG', 'lohnnebengemeinkosten'].forEach(function (f) { zahl(L[f], 'Lohn ' + f); });
+    var sms = {}; (P.schichtmodelle || []).forEach(function (m) { if (m && m.id) sms[m.id] = 1; });
+    var persIds = eindeutig(P.personal, 'Personal');
+    (P.personal || []).forEach(function (f) {
+      var n = 'Personal ' + (f.name || f.id);
+      zahl(f.zulage, n + ' Zulage'); zahl(f.fteNetto, n + ' FTE', true); zahl(f.fteBrutto, n + ' Brutto-FTE', true);
+      if (f.schichtmodell && !sms[f.schichtmodell]) fehler.push(n + ': Schichtmodell ' + f.schichtmodell + ' fehlt');
+      var t = (L.tarif || {})[f.lg];
+      if (j0 !== null && (t === undefined || t === null || jahresWert(t, j0, undefined) === undefined)) fehler.push(n + ': Tarif für Lohngruppe ' + f.lg + ' im Startjahr ' + j0 + ' fehlt');
+    });
+    eindeutig(P.overhead, 'Overhead');
+    (P.overhead || []).forEach(function (f) { var n = 'Overhead ' + (f.name || f.id); zahl(f.jahresgehalt, n + ' Jahresgehalt'); zahl(f.zuschlag, n + ' Zuschlag'); zahl(f.fte, n + ' FTE', true); });
+    zahl((P.kapital || {}).zins, 'Kapital Zins'); zahl((P.kapital || {}).wartung, 'Kapital Wartung');
+    eindeutig(P.capex, 'Investition');
+    (P.capex || []).forEach(function (c) {
+      var n = 'Investition ' + (c.name || c.id);
+      ['preis', 'menge', 'restwert', 'vonJahr', 'bisJahr', 'einsatzBisJahr'].forEach(function (f) { zahl(c[f], n + ' ' + f); });
+      if (num(c.restwert) > num(c.preis) * num(c.menge, 1)) fehler.push(n + ': Restwert größer als Anschaffungswert');
+      if (num(c.vonJahr) > num(c.bisJahr)) fehler.push(n + ': Abschreibung endet vor dem Beginn');
+    });
+    eindeutig(P.positionen, 'Position');
+    (P.positionen || []).forEach(function (p) {
+      var n = 'Position ' + (p.name || p.id);
+      zahl(p.preisMonat, n + ' Preis je Monat'); zahl(p.menge, n + ' Menge', true); zahl(p.vorlaufMonate, n + ' Vorlauf');
+      if (POS_BLOECKE.indexOf(p.block) < 0) fehler.push(n + ': Kostenblock „' + p.block + '“ unbekannt (' + POS_BLOECKE.join(', ') + ')');
+    });
+    var I = P.implementierung || {};
+    if (I.verrechnung !== undefined && VERRECHNUNG.indexOf(I.verrechnung) < 0) fehler.push('Implementierung: Verrechnung „' + I.verrechnung + '“ unbekannt (' + VERRECHNUNG.join(', ') + ')');
+    if (P.preisregel !== undefined && REGELN.indexOf(P.preisregel) < 0) fehler.push('Preisregel „' + P.preisregel + '“ unbekannt (' + REGELN.join(', ') + ')');
+    var F = P.preisformel || {};
+    zahl(F.personalanteil, 'Preisformel Personalanteil'); zahl(F.abschlag, 'Preisformel Abschlag'); zahl(F.lohnsteigerung, 'Preisformel Lohnsteigerung', true); zahl(F.inflation, 'Preisformel Inflation', true);
+    var pbIds = eindeutig(P.preise, 'Preisbaustein'), gruppen = {};
+    (P.preise || []).forEach(function (p) {
+      var n = 'Preisbaustein ' + (p.name || p.id);
+      zahl(p.mengen, n + ' Menge', true); zahl(p.mindestmengen, n + ' Mindestmenge', true); zahl(p.preisVonHand, n + ' Preis von Hand', true);
+      if (p.art !== undefined && ARTEN.indexOf(p.art) < 0) fehler.push(n + ': Abrechnungsart „' + p.art + '“ unbekannt (' + ARTEN.join(', ') + ')');
+      if (p.status !== undefined && STATUS.indexOf(p.status) < 0) fehler.push(n + ': Mengenstatus „' + p.status + '“ unbekannt (' + STATUS.join(', ') + ')');
+      if (p.preisregel !== undefined && REGELN.indexOf(p.preisregel) < 0) fehler.push(n + ': Preisregel „' + p.preisregel + '“ unbekannt (' + REGELN.join(', ') + ')');
+      if (p.bezug) {
+        if (!pbIds[p.bezug.id]) fehler.push(n + ': Bezug auf unbekannten Preisbaustein ' + p.bezug.id);
+        else if (p.bezug.id === p.id) fehler.push(n + ': Bezug auf sich selbst');
+        zahl(p.bezug.prozent, n + ' Bezug Prozent'); zahl(p.bezug.aufschlag, n + ' Bezug Aufschlag');
+      }
+      if (p.funktion && !persIds[p.funktion]) fehler.push(n + ': Funktion ' + p.funktion + ' fehlt im Personal');
+      if (p.status === 'abruf' && !p.funktion && !p.bezug && (p.preisVonHand === undefined || p.preisVonHand === null)) fehler.push(n + ': Abrufposition ohne Preisquelle (Funktion für den Stundensatz, Bezug oder Preis von Hand)');
+      (Array.isArray(p.baender) ? p.baender : (p.baender ? [null] : [])).forEach(function (b, i) {
+        if (!b || typeof b.von !== 'number' || typeof b.bis !== 'number' || b.von < 0 || b.bis < b.von) fehler.push(n + ': Band ' + (i + 1) + ' braucht von ≤ bis als Anteil der Planmenge');
+      });
+      if (p.gruppe) (gruppen[p.gruppe] = gruppen[p.gruppe] || []).push(p);
+    });
+    Object.keys(gruppen).forEach(function (g) { if (gruppen[g].filter(function (p) { return p.aktiv === true; }).length > 1) fehler.push('Alternativgruppe ' + g + ': mehr als eine Position aktiv'); });
+    var posIds = {};
+    [].concat(P.personal || [], P.overhead || [], P.capex || [], P.positionen || []).forEach(function (x) { if (x && x.id) posIds[x.id] = 1; });
+    posIds.implementierung = 1;
+    Object.keys(P.verteilung || {}).forEach(function (id) {
+      var v = P.verteilung[id] || {}, n = 'Verteilung ' + id;
+      if (!posIds[id]) hinweise.push(n + ': keine Kostenposition mit dieser Kennung');
+      zahl(v.fix, n + ' Fixanteil'); zahl(v.mindest, n + ' Mindestbesetzung'); zahl(v.stufe, n + ' Stufe');
+      if (typeof v.fix === 'number' && (v.fix < 0 || v.fix > 1)) fehler.push(n + ': Fixanteil außerhalb 0–100 %');
+      ['anteile', 'treiber', 'korrektur'].forEach(function (f) {
+        Object.keys(v[f] || {}).forEach(function (pb) {
+          zahl(v[f][pb], n + ' ' + f + ' ' + pb);
+          if (!pbIds[pb] && !(id === 'implementierung' && pb === 'implementierung')) fehler.push(n + ': ' + f + ' verweist auf unbekannten Preisbaustein ' + pb);
+        });
+      });
+    });
+    return { fehler: fehler, hinweise: hinweise };
+  }
+
+  // ───────────── Kostenträgerrechnung (Abschnitt 5) ─────────────
+
+  // Abrechnungsmenge je Jahr aus der Abrechnungsart; mengen übersteuern immer
+  function abrechnungsmengen(p, ctx, ach) {
+    var m = {};
+    ach.jahre.forEach(function (j, i) {
+      if (p.mengen !== undefined && p.mengen !== null) m[j] = num(wertJahr(ctx, p.mengen, j, 0, (p.name || p.id) + ' Menge'));
+      else if (p.art === 'monat') m[j] = ach.monate[j];
+      else if (p.art === 'jahr' || p.art === 'aufwand') m[j] = ach.monate[j] / 12;
+      else if (p.art === 'einmal') m[j] = i === 0 ? 1 : 0;
+      else m[j] = 0;
+    });
+    return m;
+  }
+
+  // Preisbausteine mit Status, Alternativgruppe und Abrechnungsmengen; die Implementierung wird ein eigener Kostenträger (Nr. 2)
+  function preisbausteine(P, ctx, ach, hatImpl) {
+    var I = P.implementierung || {}, vt = {}, liste = [], ids = {}, gruppen = {};
+    Object.keys(P.verteilung || {}).forEach(function (k) { vt[k] = P.verteilung[k]; });
+    (P.preise || []).forEach(function (p) { var q = {}; Object.keys(p).forEach(function (k) { q[k] = p[k]; }); liste.push(q); ids[q.id] = q; });
+    if (!ctx.excel && hatImpl && (I.verrechnung || 'einmalpreis') === 'einmalpreis' && !vt.implementierung) {
+      var id = ids.implementierung ? 'pb-implementierung' : 'implementierung', q = { id: id, name: 'Implementierung (Einmalpreis)', art: 'einmal', auto: true };
+      liste.push(q); ids[id] = q; vt.implementierung = { anteile: {}, fix: 1 }; vt.implementierung.anteile[id] = 1;
+    }
+    liste.forEach(function (p) { if (p.gruppe) (gruppen[p.gruppe] = gruppen[p.gruppe] || []).push(p); });
+    liste.forEach(function (p) {
+      p.art = p.art || 'stueck'; p.status = p.status || 'plan'; p.preisregel = p.preisregel || P.preisregel || 'festpreis';
+      var g = p.gruppe ? gruppen[p.gruppe] : null;
+      p.aktiv = !g ? p.aktiv !== false : (g.some(function (x) { return x.aktiv === true; }) ? p.aktiv === true : g[0] === p);
+      p.mengenPlan = abrechnungsmengen(p, ctx, ach);
+      p.imLaufzeitumsatz = p.status === 'plan' && p.aktiv && !p.option;
+      p.getrennt = p.imLaufzeitumsatz ? null : (p.option ? 'option' : (!p.aktiv ? 'alternative' : p.status));
+      p.quelle = p.preisVonHand !== undefined && p.preisVonHand !== null ? 'hand' : (p.bezug ? 'bezug' : (p.status === 'abruf' && p.funktion ? 'stundensatz' : 'kalkulation'));
+    });
+    return { liste: liste, ids: ids, vt: vt };
+  }
+
+  // Kostenfaktor einer Kostenposition bei veränderter Menge (Treiber, Nr. 3 und 4): Die Ressource (FTE, Stück, Menge) folgt dem
+  // Treibervolumen Σ Gewicht × Menge, in ganzen Stufen und nie unter der Mindestbesetzung. scen = null steht für Menge 0 (Fixanteil).
+  function kostenFaktor(x, v, plan, scen, j) {
+    if (!v || !v.treiber || !x.ressource) return 1;
+    var d0 = 0, d1 = 0;
+    Object.keys(v.treiber).forEach(function (id) { var w = num(v.treiber[id]); d0 += w * num((plan[id] || {})[j]); if (scen) d1 += w * num((scen[id] || {})[j]); });
+    var r0 = num(x.ressource[j]);
+    if (!(d0 > 0) || !(r0 > 0)) return 1;
+    var st = v.stufe !== undefined && v.stufe !== null ? num(v.stufe) : (x.typ === 'position' ? 0 : 1), mind = num(v.mindest);
+    function stufen(r) { return Math.max(mind, st > 0 ? Math.ceil(r / st - 1e-9) * st : r); }
+    var s0 = stufen(r0);
+    return s0 > 0 ? stufen(r0 * d1 / d0) / s0 : 1;
+  }
+
+  // Anteile je Preisbaustein: fest (anteile) oder aus Treibern (Gewicht × Menge des Jahres), plus sichtbare Korrektur von Hand
+  function anteileJahr(v, scen, j) {
+    var a = {}, s = 0;
+    if (v.anteile) Object.keys(v.anteile).forEach(function (id) { a[id] = num(v.anteile[id]); });
+    else if (v.treiber) {
+      Object.keys(v.treiber).forEach(function (id) { a[id] = num(v.treiber[id]) * num((scen[id] || {})[j]); s += a[id]; });
+      if (!(s > 0)) { s = 0; Object.keys(v.treiber).forEach(function (id) { a[id] = num(v.treiber[id]); s += a[id]; }); }
+      if (s > 0) Object.keys(a).forEach(function (id) { a[id] /= s; });
+    }
+    if (v.korrektur) Object.keys(v.korrektur).forEach(function (id) { a[id] = (a[id] || 0) + num(v.korrektur[id]); });
+    return a;
+  }
+
+  var A_FELDER = ['kosten', 'fix', 'personal', 'umsatzMitV', 'umsatzOhneV', 'umsatzMitVFix', 'umsatzOhneVFix', 'gewinn', 'risiko', 'umlagen', 'verhandlung'];
+  function leer() { var a = { bloecke: {} }; A_FELDER.forEach(function (f) { a[f] = 0; }); return a; }
+
+  // CBD: Kosten je Kostenposition und Jahr auf die Kostenträger; Zuschläge im Hundert mit den Sätzen des Kostenblocks (Mischsatz je Kostenträger)
+  function cbd(P, ach, alle, vt, liste, plan, scen) {
+    var A = {}, rest = [];
+    liste.forEach(function (p) { A[p.id] = {}; ach.jahre.forEach(function (j) { A[p.id][j] = leer(); }); });
+    alle.forEach(function (x) {
+      var v = vt[x.id], s = saetze(P, x.block), r = { id: x.id, name: x.name, zugeordnet: !!v, kosten: 0, umsatzMitV: 0, umsatzOhneV: 0, anteil: v ? 0 : 1 };
+      ach.jahre.forEach(function (j) {
+        var kosten = x.kosten[j] * (v ? kostenFaktor(x, v, plan, scen, j) : 1);
+        if (!kosten) return;
+        var fix = !v ? kosten : (typeof v.fix === 'number' ? v.fix * kosten : (v.treiber ? x.kosten[j] * kostenFaktor(x, v, plan, null, j) : kosten));
+        var z = zuschlag(kosten, s), zf = zuschlag(fix, s), a = v ? anteileJahr(v, scen, j) : {}, summe = 0;
+        Object.keys(a).forEach(function (id) {
+          var t = A[id] && A[id][j], q = a[id];
+          if (!t) return;
+          summe += q;
+          t.kosten += kosten * q; t.fix += fix * q; if (x.block === 'personal') t.personal += kosten * q;
+          t.umsatzMitV += z.umsatzMitV * q; t.umsatzOhneV += z.umsatzOhneV * q; t.umsatzMitVFix += zf.umsatzMitV * q; t.umsatzOhneVFix += zf.umsatzOhneV * q;
+          t.gewinn += z.gewinn * q; t.risiko += z.risiko * q; t.umlagen += z.umlagen * q; t.verhandlung += z.verhandlung * q;
+          t.bloecke[x.block] = (t.bloecke[x.block] || 0) + kosten * q;
+        });
+        var o = 1 - summe;
+        if (Math.abs(o) > 1e-9) { r.kosten += kosten * o; r.umsatzMitV += z.umsatzMitV * o; r.umsatzOhneV += z.umsatzOhneV * o; r.anteil = o; }
+      });
+      if (Math.abs(r.umsatzMitV) > 1e-6) rest.push(r);
+    });
+    return { A: A, rest: rest };
+  }
+
+  // Preisindex für Gleitklausel und Kundenformel (Nr. 5): Gleitklausel = Personalanteil × Lohnindex + Rest × Inflationsindex;
+  // Kundenformel = nur der Personalanteil gleitet, dazu ein kumulierter Produktivitätsabschlag je Jahr
+  function preisIndex(P, ach, regel, personalanteil) {
+    var F = P.preisformel || {}, L = P.lohn || {}, infl = (P.kalender || {}).inflation, I = {}, lohn = 1, ver = 1;
+    var a = typeof F.personalanteil === 'number' ? F.personalanteil : personalanteil, ab = num(F.abschlag);
+    ach.jahre.forEach(function (j, i) {
+      if (i > 0) {
+        lohn *= 1 + num(jahresWert(F.lohnsteigerung !== undefined ? F.lohnsteigerung : L.steigerungStandard, j, 0));
+        ver *= 1 + num(jahresWert(F.inflation !== undefined ? F.inflation : infl, j, 0));
+      }
+      I[j] = regel === 'kunde' ? (1 + a * (lohn - 1)) * Math.pow(1 - ab, i) : a * lohn + (1 - a) * ver;
+    });
+    return I;
+  }
+
+  // Preise je Jahr (ungerundet) aus dem verteilten Umsatz U und der Abrechnungsmenge m nach der Preisregel.
+  // Festpreis: ein Preis über die Laufzeit; Jahr: Preis je Jahr; Gleitklausel/Kunde: Basispreis × Index, Summe wie kalkuliert
+  function preisReihe(regel, U, m, jahre, I) {
+    var sU = 0, sM = 0, sMI = 0, p = {};
+    jahre.forEach(function (j) { sU += U[j]; sM += m[j]; if (I) sMI += m[j] * I[j]; });
+    jahre.forEach(function (j) {
+      if (regel === 'jahr') p[j] = m[j] ? U[j] / m[j] : null;
+      else if (I) p[j] = sMI ? sU / sMI * I[j] : null;
+      else p[j] = sM ? sU / sM : null;
+    });
+    return p;
+  }
+
+  function kostentraeger(P, ctx, ach, alle, pers, cx, bloecke, hatImpl, hinweise) {
+    var PB = preisbausteine(P, ctx, ach, hatImpl), liste = PB.liste, vt = PB.vt, jahre = ach.jahre, plan = {}, sP = saetze(P, 'personal');
+    liste.forEach(function (p) { plan[p.id] = p.mengenPlan; });
+    var C = cbd(P, ach, alle, vt, liste, plan, plan);
+
+    // Kalkulierte Werte je Kostenträger: Selbstkosten fix/variabel, Personalanteil, Kostenarten, verteilter Umsatz
+    liste.forEach(function (p) {
+      var S = leer();
+      jahre.forEach(function (j) {
+        var a = C.A[p.id][j];
+        A_FELDER.forEach(function (f) { S[f] += a[f]; });
+        Object.keys(a.bloecke).forEach(function (b) { S.bloecke[b] = (S.bloecke[b] || 0) + a.bloecke[b]; });
+      });
+      var menge = sum(jahre.map(function (j) { return p.mengenPlan[j]; }));
+      p.menge = menge;
+      p.selbstkosten = { gesamt: S.kosten, fix: S.fix, variabel: S.kosten - S.fix, jeEinheit: menge ? S.kosten / menge : null, fixJeEinheit: menge ? S.fix / menge : null, variabelJeEinheit: menge ? (S.kosten - S.fix) / menge : null };
+      p.personalanteil = S.kosten ? S.personal / S.kosten : 0;
+      p.kostenarten = S.bloecke;
+      p.umsatzKalkuliert = S.umsatzMitV; p.walkawayKalkuliert = S.umsatzOhneV;
+      p.preisKalkuliert = menge ? S.umsatzMitV / menge : null;
+      p.preisFix = menge ? S.umsatzMitVFix / menge : null; p.preisVariabel = menge ? (S.umsatzMitV - S.umsatzMitVFix) / menge : null;
+    });
+
+    // Preise je Jahr nach Preisregel, Angebot (mit Verhandlung) und Walkaway (ohne)
+    liste.forEach(function (p) {
+      var I = p.preisregel === 'gleitklausel' || p.preisregel === 'kunde' ? preisIndex(P, ach, p.preisregel, p.personalanteil) : null, U = {}, W = {};
+      if (p.quelle === 'kalkulation') {
+        jahre.forEach(function (j) { U[j] = C.A[p.id][j].umsatzMitV; W[j] = C.A[p.id][j].umsatzOhneV; });
+        p.roh = preisReihe(p.preisregel, U, p.mengenPlan, jahre, I); p.rohW = preisReihe(p.preisregel, W, p.mengenPlan, jahre, I);
+      } else if (p.quelle === 'stundensatz') {
+        // Abruf (Nr. 8): Stundensatz der Funktion je geleisteter Stunde, mit vollen Zuschlägen des Personals
+        var f = byId(pers, p.funktion), w = {}, sw = sum(jahre.map(function (j) { return p.mengenPlan[j]; }));
+        jahre.forEach(function (j) { w[j] = sw ? p.mengenPlan[j] : ach.monate[j]; var z = zuschlag(f ? f.stundensatz[j] : 0, sP); U[j] = z.umsatzMitV * w[j]; W[j] = z.umsatzOhneV * w[j]; });
+        p.roh = preisReihe(p.preisregel, U, w, jahre, I); p.rohW = preisReihe(p.preisregel, W, w, jahre, I);
+      } else if (p.quelle === 'hand') {
+        p.roh = {}; jahre.forEach(function (j) { var h = wertJahr(ctx, p.preisVonHand, j, null); p.roh[j] = typeof h === 'number' ? h : null; });
+        p.rohW = p.roh;
+      }
+    });
+    for (var runde = 0; runde <= liste.length; runde++) {
+      var offen = 0;
+      liste.forEach(function (p) {
+        if (p.quelle !== 'bezug' || p.roh) return;
+        var b = PB.ids[p.bezug.id];
+        if (!b || !b.roh) { offen++; return; }
+        p.roh = {}; p.rohW = {};
+        jahre.forEach(function (j) {
+          p.roh[j] = b.roh[j] === null ? null : b.roh[j] * (1 + num(p.bezug.prozent)) + num(p.bezug.aufschlag);
+          p.rohW[j] = b.rohW[j] === null ? null : b.rohW[j] * (1 + num(p.bezug.prozent)) + num(p.bezug.aufschlag);
+        });
+      });
+      if (!offen) break;
+    }
+    liste.forEach(function (p) {
+      if (!p.roh) { hinweise.push((p.name || p.id) + ': Bezug lässt sich nicht auflösen (Kreis)'); p.roh = {}; p.rohW = {}; jahre.forEach(function (j) { p.roh[j] = null; p.rohW[j] = null; }); }
+      p.preise = {}; p.preiseWalkaway = {}; p.umsatz = 0; p.umsatzWalkaway = 0; p.umsatzRoh = 0;
+      jahre.forEach(function (j) {
+        var r = p.roh[j], w = p.rohW[j];
+        p.preise[j] = r === null || r === undefined ? null : (p.quelle === 'hand' ? r : cent(r));
+        p.preiseWalkaway[j] = w === null || w === undefined ? null : (p.quelle === 'hand' ? w : cent(w));
+        p.umsatz += num(p.preise[j]) * p.mengenPlan[j]; p.umsatzWalkaway += num(p.preiseWalkaway[j]) * p.mengenPlan[j]; p.umsatzRoh += num(r) * p.mengenPlan[j];
+      });
+      p.preis = erster(p.preise); p.preisWalkaway = erster(p.preiseWalkaway);
+    });
+
+    // Bandpreise (Nr. 4): je Band neu rechnen; maßgeblich ist der höchste Stückpreis im Band, damit kein Bandpreis unter den Selbstkosten liegt
+    liste.forEach(function (p) {
+      if (!Array.isArray(p.baender) || !p.baender.length) return;
+      if (p.quelle !== 'kalkulation') { hinweise.push((p.name || p.id) + ': Bandpreise nur für kalkulierte Preise'); return; }
+      var mitTreiber = alle.some(function (x) { var v = vt[x.id]; return v && v.treiber && v.treiber[p.id] !== undefined; });
+      if (!mitTreiber) hinweise.push((p.name || p.id) + ': Bandpreise ohne Treiber – alle zugeordneten Kosten gelten als fix');
+      p.baenderPreise = p.baender.map(function (b) {
+        var von = Math.max(b.von, 0.01), bis = Math.max(b.bis, von), best = null;
+        [0, 0.25, 0.5, 0.75, 1].forEach(function (t) {
+          var f = von + (bis - von) * t, scen = {}, mm = {}, U = 0, W = 0, Kb = 0, M = 0;
+          liste.forEach(function (q) { scen[q.id] = q.mengenPlan; });
+          jahre.forEach(function (j) { mm[j] = p.mengenPlan[j] * f; });
+          scen[p.id] = mm;
+          var Cb = cbd(P, ach, alle, vt, liste, plan, scen);
+          jahre.forEach(function (j) { var a = Cb.A[p.id][j]; U += a.umsatzMitV; W += a.umsatzOhneV; Kb += a.kosten; M += mm[j]; });
+          if (M && (!best || U / M > best.preisRoh)) best = { faktor: f, preisRoh: U / M, walkawayRoh: W / M, selbstkostenJeEinheit: Kb / M };
+        });
+        return { von: b.von, bis: b.bis, preis: best ? cent(best.preisRoh) : null, preisWalkaway: best ? cent(best.walkawayRoh) : null,
+          selbstkostenJeEinheit: best ? best.selbstkostenJeEinheit : null, massgeblichBei: best ? best.faktor : null };
+      });
+    });
+
+    // Selbstkosten je Einheit bei Mindestmenge (Risikosicht, Nr. 1)
+    if (liste.some(function (p) { return p.mindestmengen !== undefined && p.mindestmengen !== null; })) {
+      var scenM = {};
+      liste.forEach(function (p) {
+        if (p.mindestmengen === undefined || p.mindestmengen === null) { scenM[p.id] = p.mengenPlan; return; }
+        scenM[p.id] = {}; jahre.forEach(function (j) { scenM[p.id][j] = num(wertJahr(ctx, p.mindestmengen, j, 0)); });
+      });
+      var Cm = cbd(P, ach, alle, vt, liste, plan, scenM);
+      liste.forEach(function (p) {
+        if (p.mindestmengen === undefined || p.mindestmengen === null) return;
+        var K = 0, M = 0; jahre.forEach(function (j) { K += Cm.A[p.id][j].kosten; M += scenM[p.id][j]; });
+        p.selbstkosten.jeEinheitMindestmenge = M ? K / M : null;
+      });
+    }
+
+    // Laufzeitumsatz (Abschnitt 5.3): aktive Planpositionen, gerundete Preise × Abrechnungsmenge
+    var lzu = { angebot: 0, walkaway: 0, jeJahr: {}, walkawayJeJahr: {}, jeLos: {}, getrennt: [] };
+    jahre.forEach(function (j) { lzu.jeJahr[j] = 0; lzu.walkawayJeJahr[j] = 0; });
+    liste.forEach(function (p) {
+      if (!p.imLaufzeitumsatz) { lzu.getrennt.push({ id: p.id, name: p.name, grund: p.getrennt, preis: p.preis, umsatz: p.umsatz }); return; }
+      lzu.angebot += p.umsatz; lzu.walkaway += p.umsatzWalkaway;
+      jahre.forEach(function (j) { lzu.jeJahr[j] += num(p.preise[j]) * p.mengenPlan[j]; lzu.walkawayJeJahr[j] += num(p.preiseWalkaway[j]) * p.mengenPlan[j]; });
+      if (p.los) lzu.jeLos[p.los] = (lzu.jeLos[p.los] || 0) + p.umsatz;
+    });
+
+    // Überleitung vom kalkulierten Umsatz (alle Kosten mit Zuschlägen, Angebot) zum Laufzeitumsatz, mit Ampel (Abschnitt 5.4)
+    var zeilen = [], kalk = 0, zinsenJ = {}, I = P.implementierung || {};
+    function zeile(text, betrag, ampel, art, begruendung) { if (Math.abs(betrag) >= 0.005) zeilen.push({ text: text, betrag: betrag, ebita: betrag, ampel: ampel, art: art, begruendung: begruendung || '' }); }
+    BLOECKE.forEach(function (b) { jahre.forEach(function (j) { kalk += bloecke[b][j].umsatzMitV; }); });
+    jahre.forEach(function (j) { zinsenJ[j] = ctx.excel ? sum(cx.map(function (c) { return c.zinsen[j]; })) : 0; });
+    if (ctx.excel) {
+      var zinsU = sum(jahre.map(function (j) { return zuschlag(zinsenJ[j], saetze(P, 'capex')).umsatzMitV; }));
+      kalk += zinsU;
+      zeile('Kalkulatorische Zinsen nicht in den Preisen (V6.1, Befund B1)', -zinsU, 'rot', 'zinsen');
+    }
+    C.rest.forEach(function (r) {
+      var keine = !ctx.excel && r.id === 'implementierung' && I.verrechnung === 'keine';
+      if (keine) zeile('Implementierung bewusst nicht verrechnet', -r.umsatzMitV, I.begruendung ? 'gelb' : 'rot', 'nicht-verrechnet', I.begruendung);
+      else zeile(r.name + (r.zugeordnet ? ': ' + pct(r.anteil) + ' keinem Preisbaustein zugeordnet' : ' ist keinem Preisbaustein zugeordnet'), -r.umsatzMitV, 'rot', 'nicht-verteilt');
+    });
+    var GETRENNT = { abruf: ['Kosten auf eine Abrufposition verteilt; Abruf wird über den Stundensatz abgerechnet', 'rot'], unverbindlich: ['unverbindliche Menge, nicht im Laufzeitumsatz', 'gelb'],
+      alternative: ['Kosten auf eine nicht aktive Alternative verteilt', 'rot'], option: ['Option, nicht im Laufzeitumsatz', 'gelb'] };
+    var rundung = 0;
+    liste.forEach(function (p) {
+      var U = p.umsatzKalkuliert;
+      if (!p.imLaufzeitumsatz) { zeile(p.name + ': ' + GETRENNT[p.getrennt][0], -U, GETRENNT[p.getrennt][1], 'getrennt'); return; }
+      if (p.quelle === 'hand') zeile(p.name + ': Preis von Hand', p.umsatz - U, p.begruendung ? 'gelb' : 'rot', 'hand', p.begruendung);
+      else if (p.quelle === 'bezug') zeile(p.name + ': Preis aus Bezug auf ' + (PB.ids[p.bezug.id].name || p.bezug.id), p.umsatz - U, 'gelb', 'bezug', 'automatisch');
+      else { zeile(p.name + ': kalkulierter Umsatz ohne Abrechnungsmenge', p.umsatzRoh - U, 'rot', 'menge'); rundung += p.umsatz - p.umsatzRoh; }
+    });
+    zeile('Rundung der Preise auf Cent', rundung, 'gruen', 'rundung');
+    zeile('Nicht erklärte Abweichung', lzu.angebot - kalk - sum(zeilen.map(function (z) { return z.betrag; })), 'rot', 'offen');
+
+    // EBITA je Jahr und gesamt auf Basis des Laufzeitumsatzes (EBITA = Umsatz − Selbstkosten − Risiko − Umlagen, Nr. 6)
+    var margeJahr = {}, kges = 0, rges = 0, uges = 0;
+    jahre.forEach(function (j) {
+      var k = zinsenJ[j], r = 0, u = 0;
+      BLOECKE.forEach(function (b) { k += bloecke[b][j].kosten; r += bloecke[b][j].risiko; u += bloecke[b][j].umlagen; });
+      var f = lzu.jeJahr[j], e = f - k - r - u;
+      margeJahr[j] = { umsatz: f, selbstkosten: k, risiko: r, umlagen: u, ebita: e, marge: f ? e / f : null };
+      kges += k; rges += r; uges += u;
+    });
+    var ebita = lzu.angebot - kges - rges - uges, ebitaW = lzu.walkaway - kges - rges - uges, marge = lzu.angebot ? ebita / lzu.angebot : null;
+
+    // Freigabe (Nr. 11): rot sperrt; Preise unter der Kalkulation gibt die Vertriebsleitung frei, solange die Zielmarge gehalten wird
+    var rot = zeilen.filter(function (z) { return z.ampel === 'rot'; }), unter = zeilen.filter(function (z) { return z.art === 'hand' && z.betrag < 0; }), ziel = P.zielmarge, freigabe;
+    if (rot.length) freigabe = { stufe: 'gesperrt', grund: rot.length + (rot.length === 1 ? ' rote Zeile' : ' rote Zeilen') + ' in der Überleitung' };
+    else if (unter.length) {
+      if (typeof ziel !== 'number') freigabe = { stufe: 'geschaeftsfuehrung', grund: 'Preise unter der Kalkulation; die Zielmarge der Gesellschaft fehlt' };
+      else if (marge !== null && marge >= ziel) freigabe = { stufe: 'vertriebsleitung', grund: 'Preise unter der Kalkulation; Zielmarge ' + pct(ziel) + ' gehalten (' + pct(marge) + ')' };
+      else freigabe = { stufe: 'geschaeftsfuehrung', grund: 'Preise unter der Kalkulation; Zielmarge ' + pct(ziel) + ' unterschritten (' + (marge === null ? '–' : pct(marge)) + ')' };
+    } else freigabe = { stufe: 'regulaer', grund: 'keine Preise unter der Kalkulation' };
+
+    // Hinweise zur Kostenträgerrechnung
+    if (!ctx.excel) {
+      var gesetzt = alle.filter(function (x) { var v = vt[x.id]; return v && !v.treiber && typeof v.fix === 'number' && v.fix > 0 && v.fix < 1; });
+      if (gesetzt.length) hinweise.push('Fixanteil von Hand gesetzt statt aus Treibern abgeleitet: ' + gesetzt.map(function (x) { return x.name + ' ' + pct(vt[x.id].fix); }).join(', '));
+      if (hatImpl && I.verrechnung === 'umlage') hinweise.push('Implementierung in die laufenden Preise umgelegt: bei vorzeitiger Kündigung fehlt der noch nicht verdiente Rest');
+    }
+
+    var aus = liste.map(function (p) {
+      return { id: p.id, name: p.name, art: p.art, einheit: p.einheit || '', status: p.status, aktiv: p.aktiv, option: !!p.option, gruppe: p.gruppe || null, los: p.los || null, auto: !!p.auto,
+        quelle: p.quelle, preisregel: p.preisregel, imLaufzeitumsatz: p.imLaufzeitumsatz, getrennt: p.getrennt, mengen: p.mengenPlan, menge: p.menge,
+        selbstkosten: p.selbstkosten, personalanteil: p.personalanteil, kostenarten: p.kostenarten,
+        umsatzKalkuliert: p.umsatzKalkuliert, walkawayKalkuliert: p.walkawayKalkuliert, preisKalkuliert: p.preisKalkuliert, preisFix: p.preisFix, preisVariabel: p.preisVariabel,
+        preis: p.preis, preisWalkaway: p.preisWalkaway, preise: p.preise, preiseWalkaway: p.preiseWalkaway, umsatz: p.umsatz, umsatzWalkaway: p.umsatzWalkaway,
+        begruendung: p.begruendung || '', baender: p.baenderPreise || null };
+    });
+    return { liste: aus, laufzeitumsatz: lzu,
+      ueberleitung: { kalkuliert: kalk, zeilen: zeilen, laufzeitumsatz: lzu.angebot, ebita: ebita, marge: marge, ebitaWalkaway: ebitaW, margeWalkaway: lzu.walkaway ? ebitaW / lzu.walkaway : null, margeJahr: margeJahr, freigabe: freigabe } };
   }
 
   function rechne(P, o) {
     o = o || {};
-    var ach = zeitachse(P.zeitraum.sop, P.zeitraum.eop), kal = kalender(P, ach.jahre), hinweise = [];
+    var pr = pruefe(P);
+    if (pr.fehler.length) return { gesperrt: true, fehler: pr.fehler, hinweise: pr.hinweise };
+    var ach = zeitachse(P.zeitraum.sop, P.zeitraum.eop), ctx = { excel: !!o.excel, jahre: ach.jahre, vorjahr: {}, grob: [] }, hinweise = pr.hinweise.slice();
+    var kal = kalender(P, ach.jahre, ctx);
     var k = P.kalender || {}, zon = P.schichtzonen || {}, schicht = {}, sms = P.schichtmodelle || [];
     var tage1 = null;
     sms.forEach(function (m, i) {
       var opt = { azSchicht: k.azSchicht, kundenAT: k.kundenAT };
-      if (o.excel && i > 0 && tage1 !== null) opt.excelTageModell1 = tage1;
+      if (ctx.excel && i > 0 && tage1 !== null) opt.excelTageModell1 = tage1;
       var r = schichtmodell(m, zon, opt); if (i === 0) tage1 = r.aktiveTage;
       schicht[m.id] = r; if (r.warnung) hinweise.push('Schichtmodell ' + m.name + ': ' + r.warnung);
     });
     if (!num(jahresWert(k.feiertage, ach.jahre[0], 0))) hinweise.push('Keine Feiertage hinterlegt: Bundesland/Land fehlt, die Anwesenheit ist zu hoch');
-    var pers = personal(P, ach, kal, schicht, o), oh = overhead(P, ach), cx = capex(P, ach), pos = positionen(P, ach), imp = implementierung(P, ach);
+    var pers = personal(P, ach, kal, schicht, ctx), oh = overhead(P, ach, ctx), cx = capex(P, ach, ctx), pos = positionen(P, ach, ctx), imp = implementierung(P, ach, ctx);
     var alle = [].concat(pers, oh, cx, pos, imp);
 
     // Zuschläge je Position und Block (Preisbildung)
@@ -203,41 +672,57 @@
       });
     });
 
-    // Gewinn- und Verlustrechnung wie MGMT: Kosten enthalten CAPEX ohne Restwertabzug und die kalkulatorischen Zinsen
+    // Gewinn- und Verlustrechnung. Excel-Modus wie MGMT: Kosten mit CAPEX ohne Restwertabzug und mit kalkulatorischen Zinsen.
+    // Standard: eine Kostendefinition für Übersicht und Preise (Zinsen in den Selbstkosten, Restwert abgezogen)
     var gv = {};
     ach.jahre.forEach(function (j) {
       var g = { kosten: 0, gewinn: 0, risiko: 0, umlagen: 0, verhandlung: 0, zinsen: 0, restwert: 0 };
       BLOECKE.forEach(function (b) { var B = bloecke[b][j]; g.kosten += B.kosten; g.gewinn += B.gewinn; g.risiko += B.risiko; g.umlagen += B.umlagen; g.verhandlung += B.verhandlung; });
       cx.forEach(function (c) { g.zinsen += c.zinsen[j]; g.restwert += c.restwert[j]; });
       g.umsatzPreise = g.kosten + g.gewinn + g.risiko + g.umlagen + g.verhandlung;   // was über Preise verteilt wird (CBD)
-      g.kostenMgmt = g.kosten + g.restwert + g.zinsen;
+      g.kostenMgmt = ctx.excel ? g.kosten + g.restwert + g.zinsen : g.kosten;
       g.umsatzOhneV = g.kostenMgmt + g.gewinn + g.risiko + g.umlagen;                // MGMT Zeile 100
       g.umsatzMitV = g.umsatzOhneV + g.verhandlung;                                  // MGMT Zeile 101
       gv[j] = g;
     });
-    var abw = sum(ach.jahre.map(function (j) { return gv[j].umsatzMitV - gv[j].umsatzPreise; }));
-    if (Math.abs(abw) > 0.5) hinweise.push('Umsatz der Übersicht liegt ' + abw.toFixed(2) + ' € über der Summe der Preise (kalkulatorische Zinsen und Restwert werden nicht über Preise verteilt)');
 
-    // Verteilung auf Preisbausteine (CBD) und Preise (PREISE): Umsatz mit Verhandlung über die Laufzeit, fix/variabel
-    var pb = {}, verteilung = P.verteilung || {};
-    (P.preise || []).forEach(function (p) { pb[p.id] = { id: p.id, name: p.name, fix: 0, variabel: 0, menge: sum(ach.jahre.map(function (j) { return num(jahresWert(p.mengen, j, 0)); })) }; });
-    alle.forEach(function (x) {
-      var v = verteilung[x.id]; if (!v) return;
-      var u = sum(ach.jahre.map(function (j) { return x.preis[j].umsatzMitV; })), anteilSumme = 0;
-      Object.keys(v.anteile || {}).forEach(function (id) {
-        if (!pb[id]) return; anteilSumme += v.anteile[id];
-        pb[id].fix += u * num(v.fix) * v.anteile[id]; pb[id].variabel += u * (1 - num(v.fix)) * v.anteile[id];
+    var preise = null;
+    if (ctx.excel) {
+      var abw = sum(ach.jahre.map(function (j) { return gv[j].umsatzMitV - gv[j].umsatzPreise; }));
+      if (Math.abs(abw) > 0.5) hinweise.push('Umsatz der Übersicht liegt ' + abw.toFixed(2) + ' € über der Summe der Preise (kalkulatorische Zinsen und Restwert werden nicht über Preise verteilt)');
+      // Verteilung auf Preisbausteine (CBD) und Preise (PREISE) wie V6.1: Umsatz mit Verhandlung über die Laufzeit, fix/variabel
+      var pb = {}, verteilung = P.verteilung || {};
+      (P.preise || []).forEach(function (p) { pb[p.id] = { id: p.id, name: p.name, fix: 0, variabel: 0, menge: sum(ach.jahre.map(function (j) { return num(jahresWert(p.mengen, j, 0)); })) }; });
+      alle.forEach(function (x) {
+        var v = verteilung[x.id]; if (!v) return;
+        var u = sum(ach.jahre.map(function (j) { return x.preis[j].umsatzMitV; })), anteilSumme = 0;
+        Object.keys(v.anteile || {}).forEach(function (id) {
+          if (!pb[id]) return; anteilSumme += v.anteile[id];
+          pb[id].fix += u * num(v.fix) * v.anteile[id]; pb[id].variabel += u * (1 - num(v.fix)) * v.anteile[id];
+        });
+        if (Math.abs(anteilSumme - 1) > 1e-6) hinweise.push('Verteilung von ' + x.name + ' ergibt ' + (anteilSumme * 100).toFixed(1) + ' % statt 100 %');
       });
-      if (Math.abs(anteilSumme - 1) > 1e-6) hinweise.push('Verteilung von ' + x.name + ' ergibt ' + (anteilSumme * 100).toFixed(1) + ' % statt 100 %');
-    });
-    alle.forEach(function (x) { if (!verteilung[x.id] && sum(ach.jahre.map(function (j) { return x.kosten[j]; }))) hinweise.push(x.name + ' ist keinem Preisbaustein zugeordnet: der Umsatz fehlt in den Preisen'); });
-    var preise = Object.keys(pb).map(function (id) {
-      var p = pb[id], u = p.fix + p.variabel;
-      return { id: id, name: p.name, umsatz: u, menge: p.menge, preis: p.menge ? u / p.menge : null, preisFix: p.menge ? p.fix / p.menge : null, preisVariabel: p.menge ? p.variabel / p.menge : null };
-    });
-    return { jahre: ach.jahre, monate: ach.monate, laufzeitMonate: ach.laufzeitMonate, kalender: kal, schicht: schicht, personal: pers, overhead: oh, capex: cx, positionen: pos, implementierung: imp, bloecke: bloecke, gv: gv, preise: preise, hinweise: hinweise };
+      alle.forEach(function (x) { if (!verteilung[x.id] && sum(ach.jahre.map(function (j) { return x.kosten[j]; }))) hinweise.push(x.name + ' ist keinem Preisbaustein zugeordnet: der Umsatz fehlt in den Preisen'); });
+      preise = Object.keys(pb).map(function (id) {
+        var p = pb[id], u = p.fix + p.variabel;
+        return { id: id, name: p.name, umsatz: u, menge: p.menge, preis: p.menge ? u / p.menge : null, preisFix: p.menge ? p.fix / p.menge : null, preisVariabel: p.menge ? p.variabel / p.menge : null };
+      });
+    }
+
+    var KT = kostentraeger(P, ctx, ach, alle, pers, cx, bloecke, imp.length > 0, hinweise);
+    if (!ctx.excel) {
+      preise = KT.liste.map(function (p) { return { id: p.id, name: p.name, umsatz: p.umsatzKalkuliert, menge: p.menge, preis: p.preisKalkuliert, preisFix: p.preisFix, preisVariabel: p.preisVariabel }; });
+      if (ctx.grob.length) hinweise.push('Brutto-FTE im Kern aus dem Bruttofaktor gerechnet (Grobkalkulation): ' + ctx.grob.join(', ') + '. Mit Planung kommen sie aus dem Prozesszeitentool');
+      if (num((P.kapital || {}).roce)) hinweise.push('ROCE-Satz ist hinterlegt, wird aber nicht mehr gerechnet (Entscheidung E1)');
+      Object.keys(ctx.vorjahr).forEach(function (l) { hinweise.push(l + ' ' + ctx.vorjahr[l].join(', ') + ': wie Vorjahr übernommen'); });
+      var rote = KT.ueberleitung.zeilen.filter(function (z) { return z.ampel === 'rot'; }).length;
+      if (rote) hinweise.push('Überleitung: ' + rote + (rote === 1 ? ' rote Zeile sperrt' : ' rote Zeilen sperren') + ' die Freigabe');
+    }
+    return { jahre: ach.jahre, monate: ach.monate, laufzeitMonate: ach.laufzeitMonate, kalender: kal, schicht: schicht, personal: pers, overhead: oh, capex: cx, positionen: pos, implementierung: imp,
+      bloecke: bloecke, gv: gv, kostentraeger: KT.liste, laufzeitumsatz: KT.laufzeitumsatz, ueberleitung: KT.ueberleitung, preise: preise, hinweise: hinweise, fehler: [], gesperrt: false };
   }
 
-  var API = { rechne: rechne, zeitachse: zeitachse, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage, BLOECKE: BLOECKE };
+  var API = { rechne: rechne, pruefe: pruefe, zeitachse: zeitachse, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
+    BLOECKE: BLOECKE, ARTEN: ARTEN, STATUS: STATUS, REGELN: REGELN };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALK = API;
 })(typeof window !== 'undefined' ? window : this);

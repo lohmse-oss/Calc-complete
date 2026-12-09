@@ -38,6 +38,13 @@ Betrieb, Teil D einzelne Rechenregeln. Alle Punkte sind am 09.12.2026 entschiede
 | 18 | Kunden-Arbeitstage | künftig aus Prozesszeitentool und Abdeckungsplaner; bis dahin ein Wert je Projekt |
 | 19 | Projektierungsphase | Startmonat je Position |
 
+## Stand der Umsetzung im Kern
+
+Umgesetzt (Dezember 2026, `src/kalk-kern.js`): E1, E2, E3, Nr. 1–9, 11, 14, 16, 17 und 19. Teilweise: Nr. 12 (Los/Bereich und
+Treiber-Schlüssel sind da; Varianten, Stände, Richtwerte, Eigen-/Fremdpersonal und Monte-Carlo fehlen noch). Offen: Nr. 10
+(Kostenausweis im Kundenformat, Regel von Controlling und Recht), Nr. 13 (Stände), Nr. 15 (Import aus der V6.1) und Nr. 18
+(Kunden-Arbeitstage aus dem Prozesszeitentool). Einzelheiten in KONZEPT-RECHENKERN.md, Abschnitt 5.9.
+
 ## Belege: drei Praxisfälle (anonymisiert)
 
 Die Belege stammen aus drei echten Kalkulationen, zwei befüllten Kundenpreisblättern und acht weiteren Preisblättern aus
