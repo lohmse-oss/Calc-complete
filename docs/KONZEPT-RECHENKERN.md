@@ -15,7 +15,7 @@ die Monte-Carlo-Simulation auf. Der Prototyp liegt in `src/kalk-kern.js`, der Ab
   Restwert und Zinsen, Leasing, Verbrauch mit Inflation, Fremdleistung, zwei Mietflächen, Projektierungsphase, drei Preisbausteine
   mit fix/variabel, Teiljahr am Ende, abweichende Sätze je Kostenblock) **in allen 86 Prüfungen wie die V6.1** (Abweichung unter 10⁻⁹ relativ, also centgenau).
 - Ein Lauf dauert **0,13 ms**. 10.000 Monte-Carlo-Läufe brauchen also gut eine Sekunde, im Browser in einem Web Worker.
-- Beim Nachbauen sind **zwölf Befunde** in der V6.1 aufgefallen (Abschnitt 5). Zwei davon verändern den Angebotspreis:
+- Beim Nachbauen sind **zwölf Befunde** in der V6.1 aufgefallen (Abschnitt 6). Zwei davon verändern den Angebotspreis:
   Im Referenzfall fehlen im Preisblatt **281.604 €** (7,7 % des Angebotswerts), die die Management-Summary als Umsatz ausweist.
 
 ## 2 Aufbau der V6.1 (Ist)
@@ -44,13 +44,13 @@ und in der Kalkulation nur übernommen (ggf. mit sichtbarer Übersteuerung, sieh
 | Bereich | Inhalt (Auszug) | Herkunft |
 |---|---|---|
 | `zeitraum` | SOP, EOP; Vergabe, Projektierungsphase | manuell |
-| `kalender` | Feiertage je Jahr (aus Land/Bundesland), Urlaub, Freistellung, Krankheit, Stunden je Tag, Kunden-AT, AZ je Schicht, Inflation je Jahr | Stammdaten ([`src/feiertage.js`](https://github.com/lohmse-oss/Prozessplaner/blob/main/src/feiertage.js) (Prozessplaner)), manuell |
+| `kalender` | Feiertage je Jahr (aus Land/Bundesland), Urlaub, Freistellung, Krankheit, Stunden je Tag, Kunden-AT (künftig aus Prozesszeitentool und Abdeckungsplaner), AZ je Schicht, Inflation je Jahr | Stammdaten ([`src/feiertage.js`](https://github.com/lohmse-oss/Prozessplaner/blob/main/src/feiertage.js) (Prozessplaner)), manuell |
 | `saetze` | `standard` und je Kostenblock (`personal`, `capex`, `opex`, `fremd`, `miete`, `sopro`, `implementierung`): Gewinn, Risiko, HV, BU, NL, Verhandlung | Gesellschaft (Stammdaten), manuell |
 | `lohn` | Tarif je Lohngruppe und Jahr, Steigerung je Lohngruppe und Jahr, Prämien, SV-AG, Lohnnebengemeinkosten | Stammdaten |
 | `schichtzonen`, `schichtmodelle` | Zuschlagszonen (MO–FR/SA/SO × Früh/Spät/Nacht), Belegung 7 × 24 je Modell, Wochen-Korrektur | **Prozesszeitentool** (Abdeckung/Betriebsregime) |
-| `personal` | Funktion, Lohngruppe, Zulage, Schichtmodell, FTE netto je Tag und Jahr | **Prozesszeitentool** (`uebergabe.js`) |
+| `personal` | Funktion, Lohngruppe, Zulage, Schichtmodell, FTE je Jahr (künftig Brutto-FTE je Bereich und Jahr aus der Abdeckungsrechnung, siehe R4) | **Prozesszeitentool** (`uebergabe.js`) |
 | `overhead` | Funktion, Jahresgehalt, Zuschlag, FTE | manuell / Standortteam-Vorlagen |
-| `capex`, `kapital` | Investitionen (Preis, Menge, Jahre, Restwert, Zinsen ja/nein, Kategorie); Zins, ROCE, Wartung | **Lagerplaner** (Regale, FFZ, Ausstattung: BOM), manuell |
+| `capex`, `kapital` | Investitionen (Preis, Menge, Jahre, Restwert, Zinsen ja/nein, Kategorie); Zins, Wartung (ROCE entfällt) | **Lagerplaner** (Regale, FFZ, Ausstattung: BOM), manuell |
 | `positionen` | Monatspositionen mit Block `opex`, `fremd`, `miete`, `sopro`: Preis je Monat, Menge je Jahr, Inflation ja/nein | **Lagerplaner** (Flächen), Prozesszeitentool (Geräte), manuell |
 | `implementierung` | Projektierungsmonate, Umlage (`jahr1`/`laufzeit`), Implementierungsteams | manuell |
 | `preise` | Preisbausteine mit Menge je Jahr | **PCF** (Katalog), Prozesszeitentool (Mengengerüst) |
@@ -81,11 +81,14 @@ Grundlohn₁ = Tarif(Lohngruppe, Startjahr) + Zulage; Grundlohnₙ = Grundlohn�
 Produktivlohn = Grundlohn × (1 + Quote bezahlte Abwesenheit + Prämien + Schichtzuschlag).
 AG-Lohn je Stunde = Produktivlohn × (1 + SV-AG) + Grundlohn × Lohnnebengemeinkosten.
 FTE brutto = FTE netto × (1 + Bruttofaktor). **Kosten** = AG-Lohn × produktive Stunden × FTE brutto × Monate / 12.
+*Künftig* ([ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md) Nr. 16): Die Brutto-FTE kommen aus der Abdeckungsrechnung des Prozesszeitentools
+(Leistung → Abdeckung → Netto-FTE → Ausfall → Brutto-FTE, je Funktion, Bereich und Jahr). Der Kern rechnet daraus nur die Kosten je
+Kopf; Bruttofaktor und R3 bleiben für den Excel-Modus und die Grobkalkulation ohne Planung.
 
 **R5 Indirektes Personal:** Kosten = Jahresgehalt × (1 + Steigerung)ⁿ × (1 + Zuschlag) × (1 + SV-AG) × FTE × Monate / 12.
 
 **R6 Investitionen:** Umlage je Monat = Wert / Monate im Abschreibungszeitraum. AfA = Umlage × Monate im Jahr.
-Wartung = AfA × Wartungssatz; ROCE = AfA × ROCE-Satz (nur mit Schalter); kalkulatorische Zinsen = Annuität(Zins/12, Monate, Wert)
+Wartung = AfA × Wartungssatz (künftig Anschaffungswert × Satz je Jahr, Nr. 17); ROCE = AfA × ROCE-Satz (nur mit Schalter; entfällt künftig); kalkulatorische Zinsen = Annuität(Zins/12, Monate, Wert)
 × Monate − AfA (nur mit Schalter). Restwertanteil = Restwert / Monate × Monate im Jahr.
 **Preisrelevante Kosten** = AfA + Wartung + ROCE − Restwertanteil.
 
@@ -93,7 +96,8 @@ Wartung = AfA × Wartungssatz; ROCE = AfA × ROCE-Satz (nur mit Schalter); kalku
 mit Inflation steigt der Preis ab dem zweiten Jahr um den Index des Jahres.
 
 **R8 Implementierung:** Miete und OPEX der Projektierungsphase (Monatskosten × Projektierungsmonate) plus Teams
-(Mann-Wochen × Wochenstunden × Stundensatz); Umlage ins erste Jahr oder anteilig über die Laufzeit.
+(Mann-Wochen × Wochenstunden × Stundensatz); Umlage ins erste Jahr oder anteilig über die Laufzeit. Künftig mit Startmonat je
+Position der Projektierungsphase (Nr. 19).
 
 **R9 Preisbildung im Hundert** je Position mit den Sätzen ihres Kostenblocks:
 Umsatz ohne Verhandlung = Kosten / (1 − Gewinn − Risiko − HV − BU − NL); Gewinn, Risiko und Umlagen sind die Anteile daran.
@@ -112,31 +116,190 @@ Kategorien-Auswertung, FFZ-Regiestundensatz, Implementierungsteams mit Selbstkos
 Wechselkurse/Angebotswährung, OtO-Werte (gewichtetes Mittel), Vollkosten-Stundensatz und FTE-Kennzahlen, Bid-Historie.
 Alle folgen denselben Mustern und kommen in Phase 1 dazu.
 
-## 5 Befunde aus der V6.1
+## 5 Preisbaustein-Modell (Zielbild)
+
+Die Kalkulation arbeitet als **Kostenträger-Stückkostenrechnung von unten nach oben** (bottom-up). Target Costing entfällt, weil
+Zielpreise der Kunden nie vorliegen; ROCE entfällt ebenfalls. Der Prototyp rechnet noch nach R9–R12 wie die V6.1: Er verteilt den
+Umsatz. Der Umbau folgt den Entscheidungen vom 09.12.2026 in [ENTSCHEIDUNGEN.md](ENTSCHEIDUNGEN.md). Dieses Kapitel beschreibt das Zielbild. Es beruht auf
+Referenzfall A, drei echten Kalkulationen (P1–P3, anonymisiert) und zehn Kundenpreisblättern.
+
+### 5.1 Kostenträger und Stückkosten
+
+Der Kostenträger ist der **Preisbaustein**, eins zu eins mit einer PCF-Leistung und ihrer Einheit. Die Kette:
+
+```
+Kostenposition ─ Verteilschlüssel ─► Kostenträger × Kostenart × Jahr (CBD) ─ Zuschläge im Hundert ─► Preis je Abrechnungsmenge
+```
+
+- **Verteilschlüssel** aus Treibern: Zeit je Einheit × Menge, Menge, FTE oder Fläche; sonst ein fester Anteil. Korrekturen von Hand
+  bleiben als sichtbare Übersteuerung mit Begründung stehen (P3 korrigiert heute Anteile mit Ausdrücken wie „0,46 − 0,2“).
+- **Jede Kostenposition** kommt auf einen Kostenträger, ohne Rest. Die Implementierung ist ein eigener Kostenträger mit Einmalpreis;
+  kalkulatorische Zinsen gehören in die Selbstkosten, der Restwert wird abgezogen (erledigt B1 und B2).
+- **Je Kostenträger** stehen Selbstkosten je Einheit, davon fix und variabel, Personalanteil und Ressourcen (FTE, Geräte).
+  Diese Werte fallen nebenbei ab, weil die CBD Kosten mit ihrer Kostenart verteilt statt Umsatz.
+- **Zuschläge** im Hundert am Kostenträger, mit den Sätzen der Kostenart seiner Kosten (Mischsatz). EBITA = Gewinn + Verhandlung;
+  Risiko zählt als Kosten. Der Risikosatz ist pauschal, die Simulation prüft, wie wahrscheinlich die Zielmarge verfehlt wird (Nr. 6).
+- **Stückkosten** werden auf die Planmenge gerechnet; die garantierte Mindestmenge läuft als zweiter Wert für die Risikosicht mit (Nr. 1).
+
+Im Referenzfall A ändert die Umstellung keinen Preis. Neu sind die Stückkosten:
+
+| Kostenträger | Selbstkosten je Einheit | davon fix | variabel | Preis |
+|---|---|---|---|---|
+| Wareneingang Palette | 13,02 € | 8,26 € | 4,77 € | 16,22 € |
+| Kommission Position | 1,29 € | 0,73 € | 0,56 € | 1,61 € |
+| Fixpauschale | 12.817 €/Monat | alles | – | 15.994 €/Monat |
+| Implementierung | 216.000 € | | | 269.461 € einmalig |
+
+### 5.2 Merkmale eines Preisbausteins
+
+Preisblätter sind immer individuell; ein Ausgabemuster je Kunde gibt es nicht. Die Schnittstelle ist die CBD-Tabelle. Damit sie jedes
+Kundenblatt befüllen kann, trägt ein Preisbaustein diese Merkmale. Sie decken alle zehn ausgewerteten Preisblätter ab.
+
+| Merkmal | Ausprägungen in der Praxis | Im Modell |
+|---|---|---|
+| Abrechnungsart und Bezugsgröße | Stück oder Vorgang (Bauteil, Ladungsträger, Lkw, Blatt); je Tag, Schicht, Woche, Monat; m² und Monat; Tonne; Stunde; einmalig; nach Aufwand | `art`, `einheit`; die Abrechnungsmenge kommt aus Mengengerüst, Planung oder Kalender oder wird gesetzt (Tabelle unten) |
+| Mengenstatus | Planmenge; Abruf ohne Menge (Regiestunden, Sonderleistungen); unverbindliche Menge | `mengenstatus`: `plan`, `abruf`, `unverbindlich` |
+| Alternativgruppe | Mengenbänder, Schichtmodelle A–D, Stundenbänder, verlängerter Betrieb | `gruppe`; je Gruppe ist genau eine Position aktiv |
+| Bezug auf eine andere Position | Aufschlag je Einheit auf eine Grundposition; Zuschläge in % für Nacht, Sonntag, Feiertag | `bezug`: Position und Aufschlag absolut oder in % |
+| Preisregel über die Jahre | Festpreis; Preis je Jahr; nur der Personalanteil gleitet, mit Produktivitätsabschlag; Formel des Kunden | `preisregel` je Angebot; Standard ist der Festpreis über die Laufzeit (ENTSCHEIDUNGEN Nr. 5) |
+| Zeitachse | Start mitten im Jahr, Teiljahre in Monaten, Optionsjahr nach Kundenentscheid | monatsgenau; Optionsjahr als eigene Zeile |
+| Kostenausweis | fix/variabel, Personalanteil (Basis einer Gleitformel), Ressourcen je Preis, Kostenaufriss in %, Open Book | aus der CBD je Kostenträger × Kostenart (5.6) |
+| Struktur | Lose und Bereiche, mehrere Preisblätter je Ausschreibung mit Summe, Bonus/Malus | `los`; Preisblatt als Sicht; Bonus/Malus als eigene Zeile |
+
+Die Abrechnungsart legt fest, was die Abrechnungsmenge ist. Preis = Kosten mit Zuschlägen ÷ Abrechnungsmenge; Laufzeitumsatz =
+Preis × Abrechnungsmenge. Beispiele aus Fall A:
+
+| Abrechnungsart | Abrechnungsmenge | Woher die Menge kommt | Beispiel Fall A |
+|---|---|---|---|
+| Stück | Einheiten je Jahr | Mengengerüst | 16,22 €/Palette × 103.000 |
+| Stunde | abrechenbare Stunden | Planung (FTE × Stunden) | Lager 988.252 € ÷ 22.667 h = 43,60 €/h |
+| Pauschale je Monat, Woche, Quartal | Anzahl Perioden | Laufzeit, Teilperioden anteilig | 15.993,87 €/Monat × 30 |
+| Jahreswert | Jahre | Laufzeit, Teiljahr anteilig | 191.926,44 €/Jahr × 2,5 |
+| Laufzeitwert oder Einmalpreis | 1 | – | 479.816 € einmal; Implementierung 269.461 € |
+| nach Aufwand | geplanter Betrag | Kalkulation | Durchlaufposten |
+
+Die Fixpauschale ergibt als Monatspreis, Jahreswert oder Laufzeitwert dieselben 479.816 €.
+
+**Abruf- und Stundenpositionen** bekommen ihren Preis aus dem Stundensatz je Funktion mit vollen Zuschlägen, nicht aus der
+CBD-Verteilung (ENTSCHEIDUNGEN Nr. 8). Abgerechnet wird bei Regie- und Abrufstunden die geleistete, vom Kunden abgezeichnete
+Stunde, bei Stundenpositionen im Planbetrieb die besetzte Stunde laut Schichtplan (wie die 43,60 €/h oben).
+
+### 5.3 Laufzeitumsatz
+
+Der **Laufzeitumsatz** ist der Umsatz, der nach dem Preisblatt fakturiert wird:
+
+- Summe über die aktiven Preisbausteine mit Mengenstatus `plan`: Preis nach Preisregel × Abrechnungsmenge, **monatsgenau von SOP bis EOP**;
+- **nominal**, mit Steigerungen auf derselben Basis wie die Kosten (keine Steigerung doppelt: nicht Gleitklausel und eingerechnete Steigerung zugleich).
+  Standard ist der Festpreis über die Laufzeit mit eingerechneter Steigerung;
+- **netto** ohne Umsatzsteuer, aus den **auf Cent gerundeten** Preisen;
+- Positionen nach Aufwand zählen mit dem geplanten Betrag und stehen in einer eigenen Zeile.
+
+**Nicht** im Laufzeitumsatz, aber in eigenen Zeilen daneben: Abrufpositionen, nicht aktive Alternativen, das Optionsjahr, Bonus/Malus.
+
+Er wird in drei Ständen geführt:
+
+| Stand | Bedeutung |
+|---|---|
+| Angebot | Preise mit Verhandlungsaufschlag, wie abgegeben |
+| Walkaway | Preise ohne Verhandlungsaufschlag; die Untergrenze für die Verhandlung |
+| Vertrag | Preise nach Abschluss; Basis der Nachkalkulation |
+
+### 5.4 Überleitung mit Ampel
+
+Kalkulation und Preisblatt dürfen voneinander abweichen, aber jede Abweichung muss erklärt sein. Die Überleitung führt vom
+kalkulierten Umsatz (alle Kosten mit Zuschlägen) zum Laufzeitumsatz. Jede Zeile hat Betrag, Wirkung auf das EBITA und eine Ampel:
+
+- **grün:** automatisch und ohne Entscheidung, etwa die Cent-Rundung;
+- **gelb:** bewusst und begründet: Preis von Hand (strategischer oder glatter Preis, gleiche Preise für verschiedene
+  Positionen), bewusst nicht verrechnet (etwa die Implementierung als Investition in den Kunden), anderswo abgerechnet (separater Vertrag);
+- **rot:** ohne Begründung. Rot sperrt die Freigabe.
+
+Preise unter der Kalkulation gibt die Vertriebsleitung frei, solange das ganze Angebot die Zielmarge der Gesellschaft hält;
+sonst die Geschäftsführung (Nr. 11).
+
+So sähe Fall A mit dem Preisblatt der V6.1 aus:
+
+| | Betrag | Ampel |
+|---|---|---|
+| Kalkuliert (alle Kosten + Zuschläge) | 3.667.229 € | |
+| Implementierung keinem Preisbaustein zugeordnet | −269.461 € | rot |
+| Zinsen nicht verteilt | −9.019 € | rot |
+| Cent-Rundung | +1.428 € | grün |
+| **Laufzeitumsatz Preisblatt** | **3.390.176 €** | |
+
+Die Überleitung prüft auch die **Preisregel über die Jahre**: Sie zeigt die Marge je Jahr unter der gewählten Regel. Ein Beispiel mit
+angenommenen Werten: Gleitet nur der Personalanteil (70 %, Lohn +2,5 %) bei übrigen Kosten +2 % und 1 % Produktivitätsabschlag,
+fällt die Marge von 10,6 % im ersten auf 4,7 % im fünften Jahr.
+
+### 5.5 Staffel- und Bandpreise
+
+Kunden verlangen oft Preise für Mengenbänder (in P1 von 10 bis 200 % der Planmenge). Die Formel „variabel + fix ÷ Menge“ taugt dafür
+nicht, weil der Fixanteil heute gesetzt ist und nicht dem Kostenverhalten folgt (P1 und P2: 62–67 % des produktiven Personals, P3: 0 %):
+
+- Unten wird die Kurve sehr steil: Im untersten Band kostet in P1 das Entladen rund das 16-Fache des Preises bei Planmenge.
+- Oben fallen die Preise unter die eigenen Kosten: Die Stunde mit Flurförderzeug liegt im obersten Band 43 % unter dem Kostensatz.
+- Bei halber Stundenzahl braucht man etwa halb so viel Personal; die Kurve rechnet aber mit unveränderten Fixkosten.
+
+**Entschieden** (ENTSCHEIDUNGEN Nr. 3 und 4): Je Band rechnet der Kern die Treiber neu (Menge × Zeit je Einheit → FTE in ganzen Stufen →
+Kosten → Preis). Der Fixanteil wird daraus abgeleitet; fix ist, was innerhalb der Vertragslaufzeit nicht von der Menge abhängt. Kein
+Bandpreis liegt unter den Selbstkosten seines Bandes. Ein Lauf dauert unter einer Millisekunde, der Aufwand für die Neuberechnung ist also gering.
+Alternative Schichtmodelle brauchen ohnehin einen eigenen Lauf, weil sich Personal und Equipment ändern.
+
+### 5.6 CBD-Tabelle, Kundenformat und Open Book
+
+Die CBD-Tabelle ist die Schnittstelle zu jedem Preisblatt: je Kostenträger × Kostenart × Jahr die Selbstkosten, die Zuschläge, der
+Preis und die Abrechnungsmenge, dazu Los/Bereich, Personalanteil und Ressourcen.
+
+- **Zuordnung zum Kundenformat:** Jede CBD-Zeile trägt die Kategorie des Kunden. Eine Abgleichzeile prüft, ob jeder Block auf null aufgeht.
+- **Open Book:** Das Werkzeug führt Selbstkosten und **ausgewiesene Kosten** nebeneinander und zeigt die Differenz intern. Heute rechnet
+  P2 die ausgewiesenen Kosten mit den Sätzen des Kunden aus dem Umsatz zurück; sie sind dann nicht die Selbstkosten. Die Regel legen
+  Controlling und Recht fest (ENTSCHEIDUNGEN Nr. 10).
+
+### 5.7 Lose, Varianten, Angebotsrunden, Richtwerte
+
+Diese Objekte bauen die Praxisfälle heute von Hand um die Vorlage herum. Im Modell sind sie eigene Objekte:
+
+- **Los/Bereich** als Dimension jeder Position und jedes Preisbausteins (P2: zwei Lose mit eigenem Kunden-CBD; P3: drei Bereiche).
+- **Varianten** als Szenarien gegenüber der Basis (Abschnitt 8), statt paralleler Eingabespalten.
+- **Stände:** Eine Angebotsrunde wird eingefroren, mit Datum, Bearbeiter und Stammdatenstand. Ein Preisblatt soll aus einem
+  eingefrorenen Stand kommen; aus dem Arbeitsstand trägt es den Vermerk „Entwurf“ (Nr. 13). Stände lassen sich ohne Kopieren vergleichen (P1 führt vier Bid-Runden im Log, P3 friert Ergebnisse als Werte ein).
+- **Richtwerte:** Min/Median/Max aus früheren Angeboten für Marge, Umlagen, Personalanteil und Umsatz je FTE; Abweichungen erscheinen als Hinweis.
+
+### 5.8 Was die Praxisfälle sonst zeigen
+
+- **Platzhalter statt Modell:** Abrufpositionen bekommen Menge 1; Preise ohne Umsatz werden von Hand eingetippt; eine Alternativposition
+  trägt Kosten, aber keinen Umsatz. Mengenstatus und Alternativgruppe (5.2) machen das überflüssig.
+- **Durchschnittspreis gegen Jahrespreis:** Mit Durchschnittspreis stimmt die Summe, aber die Jahre weichen um +8,8 % bzw. −7,3 % ab (P3).
+  Mit Jahrespreisen aus Jahreskosten und hohem Fixanteil steigt der Stückpreis für den Kunden um 47 %, während die Menge um 31 % sinkt (P2).
+- **Preisblatt und Kalkulation laufen auseinander:** Keines der beiden befüllten Preisblätter passt zur vorliegenden Kalkulationsdatei
+  (P2: 27 % darunter, P1: rund 9 %). Das spricht für eingefrorene Stände (5.7) und die Überleitung (5.4).
+- **Eigen- und Fremdpersonal:** In P1 ist ein großer Teil des Personals Fremdpersonal. Es braucht eine eigene Kostenart mit dem Stundensatz des Dienstleisters statt der Lohnkette.
+
+## 6 Befunde aus der V6.1
 
 Die Werte stammen aus Referenzfall A. „Excel-Modus“ heißt: Der Kern bildet das Verhalten mit `rechne(P, { excel: true })`
 nach, damit der Abgleich gelingt. Ohne Schalter rechnet er den Vorschlag.
 
 | # | Befund | Wirkung | Vorschlag | Entscheidung |
 |---|---|---|---|---|
-| B1 | MGMT zählt kalkulatorische Zinsen als Kosten und zieht den Restwert **nicht** ab; CBD/Preise nehmen Zinsen nicht auf und ziehen den Restwert ab | Umsatz der Summary 12.143 € über der Summe der Preise | eine Definition für beide; der Kern meldet die Lücke | Controlling |
-| B2 | Implementierungskosten werden nicht automatisch auf Preisbausteine verteilt | 269.461 € Umsatz fehlen im Preisblatt, wenn niemand sie im CBD zuordnet | Pflichtzuordnung mit Vorschlag (z. B. anteilig auf Fixpauschale); Ampel rot | Kalkulation |
+| B1 | MGMT zählt kalkulatorische Zinsen als Kosten und zieht den Restwert **nicht** ab; CBD/Preise nehmen Zinsen nicht auf und ziehen den Restwert ab | Umsatz der Summary 12.143 € über der Summe der Preise | eine Definition für beide; der Kern meldet die Lücke | entschieden: Zinsen in die Selbstkosten, Restwert abziehen ([ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md) Nr. 2) |
+| B2 | Implementierungskosten werden nicht automatisch auf Preisbausteine verteilt | 269.461 € Umsatz fehlen im Preisblatt, wenn niemand sie im CBD zuordnet | Pflichtzuordnung; Ampel rot | entschieden: eigener Kostenträger mit Einmalpreis, Umlage wählbar ([ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md) Nr. 2) |
 | B3 | SZ: Die Arbeitswochen der Schichtmodelle 2–5 nutzen die Betriebstage von Modell 1 (Kopierfehler `X37/COUNTIF(L31:R31…)`) | Modelle mit 6–7 Betriebstagen rechnen zu viele Wochen; die Warnung „Korrektur!“ greift nicht | Wochen je Modell aus den eigenen Betriebstagen | – (Fehler) |
-| B4 | Bruttofaktor gegen die produktiven Stunden des **stärksten** Jahres statt des jeweiligen Jahres | in Jahren mit mehr Feiertagen zu wenig Brutto-FTE (Fall A: 0,2019 statt 0,1962 in 2028) | Bruttofaktor je Jahr | Kalkulation |
+| B4 | Bruttofaktor gegen die produktiven Stunden des **stärksten** Jahres statt des jeweiligen Jahres | in Jahren mit mehr Feiertagen zu wenig Brutto-FTE (Fall A: 0,2019 statt 0,1962 in 2028) | Bruttofaktor je Jahr | entschieden: Brutto-FTE aus dem Prozesszeitentool, kein eigener Bruttofaktor ([ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md) Nr. 16) |
 | B5 | Fehlt Land/Bundesland, sind die Feiertage stillschweigend 0 (so auch in der leeren Vorlage) | Anwesenheit zu hoch, Personalkosten zu niedrig (Bayern: 12 Tage) | Pflichtfeld; Kern meldet es | – |
 | B6 | FTE_PROD bildet den Personalpreis mit den **Standardsätzen** (COCKPIT Spalte M), MGMT mit den Sätzen des Blocks **Personal** (Spalte N) | Weicht ein Personal-Satz ab, passen Preisblatt und Summary nicht zusammen | Sätze je Block überall | – (Fehler) |
 | B7 | OPEX: Anteil Jahr 4 mit Verhandlung teilt durch die Summe von Jahr 2 (`DX7 … /$CC$27`) | nur die Anteilsspalte (Anzeige) | entfällt im Kern | – (Fehler) |
 | B8 | FTE_PROD/FTE_OH: Freistellung und Krankheit der Folgejahre hängen an der falschen Zeile (`IF(L8=0…)`, `IF(L9=0…)`) | heute wirkungslos, bricht bei Umbau | entfällt im Kern | – |
-| B9 | Indirektes Personal ohne Prämien, Lohnnebengemeinkosten und Bruttofaktor; direktes Personal mit | fachlich gewollt? | klären | Kalkulation |
-| B10 | ROCE und kalkulatorische Zinsen hängen am selben Schalter „Berechnung Zinsen“ | ROCE ohne Zinsen nicht möglich | zwei Schalter | Controlling |
+| B9 | Indirektes Personal ohne Prämien, Lohnnebengemeinkosten und Bruttofaktor; direktes Personal mit | fachlich gewollt | bleibt wie in der V6.1 | entschieden: Lohnkette validiert (12/2026) |
+| B10 | ROCE und kalkulatorische Zinsen hängen am selben Schalter „Berechnung Zinsen“ | ROCE ohne Zinsen nicht möglich | entfällt | entschieden: ROCE entfällt (12/2026) |
 | B11 | 20 alte Namen mit `#REF!` (DM-/FRF-Wechselkurse, Szenario-Manager `scen_*`, SAP-BEx) | Ballast, keine Rechenwirkung | nicht übernehmen | – |
 | B12 | Feste Kapazitäten (Abschnitt 2), CBD-Zeitraum als Textschlüssel `Σ (2028-2030)` | Grenzen, Bruchstellen bei Umbenennung | Listen ohne Grenze; Zeitraum als Daten | – |
 
 Im Referenzfall fehlen damit im Preisblatt der V6.1 zusammen **281.604 €** (B1 + B2), die die Summary als Umsatz ausweist.
 
-## 6 Schnittstellen zu den Planungswerkzeugen
+## 7 Schnittstellen zu den Planungswerkzeugen
 
-- **Prozesszeitentool → Kalkulation** (führend für Personal und Schicht): Funktionen mit FTE netto je Tag und Jahr, Schichtmodelle
+- **Prozesszeitentool → Kalkulation** (führend für Personal und Schicht): Funktionen mit Brutto-FTE je Bereich und Jahr aus der Abdeckungsrechnung (bisher FTE netto je Tag), künftig auch die Kunden-Arbeitstage, Schichtmodelle
   (Regime mit Belegung, Bezeichnung `MO-FR 2`, `24/7` …), Stunden-Anteile je Preisbaustein als **Vorschlag für die Verteilung**,
   Gerätebedarf als Leasing-/Investitionsposition. Grundlage ist [`src/uebergabe.js`](https://github.com/lohmse-oss/Prozessplaner/blob/main/src/uebergabe.js) (Prozessplaner); statt Excel-Tabellen liefert sie künftig
   Teile der Projektakte.
@@ -150,7 +313,7 @@ Im Referenzfall fehlen damit im Preisblatt der V6.1 zusammen **281.604 €** (B1
 Die Kopplung ist der eigentliche Mehrwert gegenüber drei Einzeltools: Eine geänderte Menge rechnet über Prozesszeiten, FTE,
 Schicht und Fläche bis in den Preis durch, statt als Excel-Export von Hand übertragen zu werden.
 
-## 7 Szenarien und Monte-Carlo
+## 8 Szenarien und Monte-Carlo
 
 - **Szenarien** sind Änderungen ([`src/delta.js`](https://github.com/lohmse-oss/Prozessplaner/blob/main/src/delta.js) (Prozessplaner)) gegenüber der Basis, wie im Prozesszeitentool. Vergleich nebeneinander.
 - **Monte-Carlo** nutzt [`src/sensitivitaet.js`](https://github.com/lohmse-oss/Prozessplaner/blob/main/src/sensitivitaet.js) (Prozessplaner) (Latin-Hypercube-Stichprobe, Perzentile, Einfluss je Parameter nach Spearman,
@@ -164,20 +327,28 @@ Schicht und Fläche bis in den Preis durch, statt als Excel-Export von Hand übe
 - Eine Frage für die Mengenstreuung: Preise bleiben fest, Mengen schwanken. Das Ergebnis ist die Verteilung des EBITA bei
   festem Angebot, nicht eine Verteilung von Preisen. Beide Sichten sind sinnvoll und werden getrennt angeboten.
 
-## 8 Absicherung
+## 9 Absicherung
 
 - **Referenzfälle** aus der echten V6.1: Eingaben füllen, mit LibreOffice neu rechnen (von 114.909 Zahlenzellen der Vorlage
   weichen nur 190 von Excel ab: Kalenderwochen-Köpfe in IMP_FTE und leere Array-Zellen), Sollwerte nach Zellbezug in
   `test/daten/*.json` (Ablauf: `tools/referenzfall/LIESMICH.md`). Fall A ist angelegt.
 - Nächste Fälle: B (Sonderprozesse, Implementierungsteam, Umlage über die Laufzeit, 5 Schichtmodelle, Wechselkurs),
-  C (ein reales, anonymisiertes Angebot), D (Teiljahre am Anfang und Ende, Projekt unter 12 Monaten).
+  C (Praxisfall P2, anonymisiert; die Freigabe liegt vor), D (Teiljahre am Anfang und Ende, Projekt unter 12 Monaten).
+- Später: ein Referenztest Kalkulation ↔ befülltes Preisblatt, sobald zusammengehörige Paare vorliegen.
 - Bewusste Abweichungen (Befunde) sind im Test benannt: Excel-Modus für den Abgleich, Vorschlag als Standard.
 
-## 9 Offene Entscheidungen und nächste Schritte
+## 10 Entscheidungen und nächste Schritte
 
-1. Befunde B1, B2, B4, B9, B10 fachlich entscheiden.
-2. Gibt es das in [`docs/OBERFLAECHE.md`](https://github.com/lohmse-oss/Prozessplaner/blob/main/docs/OBERFLAECHE.md) des Prozessplaners erwähnte HTML-Kalkulationstool schon als Repository? Dann wird es Ausgangspunkt der
-   Oberfläche, der Kern ersetzt seine Rechnung.
-3. Referenzfälle B–D anlegen; Kern um die Bausteine aus Abschnitt 4 (Ende) ergänzen.
-4. Projektakte als Schema (Muster: [`src/schema.js`](https://github.com/lohmse-oss/Prozessplaner/blob/main/src/schema.js) im Prozessplaner) festschreiben; Übergaben aus Prozesszeitentool und Lagerplaner darauf umstellen.
+Alle Grundsatzfragen sind am 09.12.2026 entschieden, Einzelheiten in [ENTSCHEIDUNGEN.md](ENTSCHEIDUNGEN.md). Offen sind nur noch
+Werte: Zielmarge und Risikosatz je Gesellschaft, die Schwelle für die Risikoprüfung und die Regel für den Kostenausweis im
+Kundenformat.
+
+1. Kern auf das Preisbaustein-Modell (Abschnitt 5) umbauen: Kosten statt Umsatz verteilen, Verteilschlüssel aus Treibern,
+   Fixanteil aus Treibern, Bandpreise je Band, Abrechnungsart, Preisregel (Standard Festpreis), Laufzeitumsatz und Überleitung,
+   Eingabeprüfung. Fall A bleibt als Golden-Test im Excel-Modus bestehen.
+2. Übergabe aus dem Prozesszeitentool auf Brutto-FTE je Funktion, Bereich und Jahr umstellen; später die Kunden-Arbeitstage aus
+   Prozesszeitentool und Abdeckungsplaner übernehmen.
+3. Referenzfälle B–D anlegen (C = P2, anonymisiert); Kern um die Bausteine aus Abschnitt 4 (Ende) ergänzen. Der Referenztest
+   Kalkulation ↔ Preisblatt folgt später.
+4. Projektakte als Schema (Muster: [`src/schema.js`](https://github.com/lohmse-oss/Prozessplaner/blob/main/src/schema.js) im Prozessplaner) festschreiben, mit Los/Bereich, Varianten, Ständen und Eigen-/Fremdpersonal; Import aus der V6.1.
 5. Betrieb klären: weiter eine Datei offline oder zentral (Stammdaten, Freigabe, Versionen).

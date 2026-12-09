@@ -58,6 +58,10 @@ Ohne Planungsdatei lassen sich dieselben Werte direkt erfassen (Grobkalkulation)
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
+Nach der Entscheidung vom 09.12.2026 ([ENTSCHEIDUNGEN.md](ENTSCHEIDUNGEN.md) Nr. 16) kommen die Brutto-FTE aus der Abdeckungsrechnung
+des Prozesszeitentools. Die Ansicht zeigt dann Netto- und Brutto-FTE je Bereich als übernommene Werte; der Bruttofaktor wird nur
+noch bei einer Grobkalkulation ohne Planung gerechnet.
+
 Gleiches Muster für Investitionen (mit Zeitstrahl Anschaffung → Abschreibung → Restwert), Flächen und Betriebskosten.
 Kategorien, GWG-Grenze und Inflation sind Felder der Position, keine Dropdown-Spalten.
 

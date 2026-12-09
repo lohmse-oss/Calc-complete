@@ -17,8 +17,9 @@ Monte-Carlo-Simulation.
 | Rechenkern (Prototyp, reine Funktionen, Browser und Node) | `src/kalk-kern.js` |
 | Abgleich mit der V6.1: Referenzfall A, 86 Prüfungen, alle bestanden | `test/kalk-kern-test.js`, `test/daten/kalk-v61-fallA.json` |
 | Erzeugung der Sollwerte aus der Excel-Mappe (LibreOffice) | `tools/referenzfall/` |
-| Konzept Rechenkern: Datenmodell, Rechenregeln, Befunde der V6.1, Schnittstellen, Szenarien | `docs/KONZEPT-RECHENKERN.md` |
+| Konzept Rechenkern: Datenmodell, Rechenregeln, Preisbaustein-Modell, Befunde der V6.1, Schnittstellen, Szenarien | `docs/KONZEPT-RECHENKERN.md` |
 | Bedienkonzept | `docs/KONZEPT-UX.md` |
+| Entscheidungen für den Umbau des Kerns (Stand 09.12.2026) | `docs/ENTSCHEIDUNGEN.md` |
 
 ```bash
 npm test
@@ -35,4 +36,4 @@ Ein Lauf dauert rund 0,13 ms; 10.000 Monte-Carlo-Läufe brauchen damit gut eine 
 
 ## Nächste Schritte
 
-Siehe `docs/KONZEPT-RECHENKERN.md`, Abschnitt 9, und `docs/KONZEPT-UX.md`, Abschnitt 5.
+Siehe `docs/ENTSCHEIDUNGEN.md`, `docs/KONZEPT-RECHENKERN.md`, Abschnitt 10, und `docs/KONZEPT-UX.md`, Abschnitt 5.
