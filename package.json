@@ -1,0 +1,13 @@
+{
+  "name": "calc-complete",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Kalkulations- und Angebotstool Kontraktlogistik: Rechenkern, Szenarien und Preisbildung über Prozesszeitentool, Lagerplaner und PCF",
+  "license": "UNLICENSED",
+  "scripts": {
+    "test": "node test/kalk-kern-test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

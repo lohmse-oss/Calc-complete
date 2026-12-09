@@ -1,0 +1,4 @@
+node_modules/
+*.xlsx
+!test/daten/*.xlsx
+.DS_Store
