@@ -1,0 +1,298 @@
+{
+ "jahre": [
+  2027,
+  2028,
+  2029
+ ],
+ "pbs": [
+  {
+   "id": "pb-we",
+   "name": "Wareneingang Palette"
+  },
+  {
+   "id": "pb-ko",
+   "name": "Kommission Position"
+  },
+  {
+   "id": "pb-va",
+   "name": "Versand Palette"
+  }
+ ],
+ "zeilen": [
+  {
+   "id": "f2|MO-FR 2",
+   "funktionId": "f2",
+   "funktion": "Kommissionierer",
+   "kalkulation": "Kommissionierer",
+   "schichtmodell": "MO-FR 2",
+   "regime": "Projekt (aus Stammdaten)",
+   "land": "",
+   "bereiche": [
+    "Gesamt"
+   ],
+   "koepfe": {
+    "2027": 4,
+    "2028": 4,
+    "2029": 4
+   },
+   "start": 4,
+   "startJahr": 2027,
+   "feinjustierung": {},
+   "nichtGanz": false,
+   "bloecke": {
+    "2027": {
+     "Schicht 1": 2,
+     "Schicht 2": 2
+    },
+    "2028": {
+     "Schicht 1": 2,
+     "Schicht 2": 2
+    },
+    "2029": {
+     "Schicht 1": 2,
+     "Schicht 2": 2
+    }
+   },
+   "stunden": {
+    "2027": 4200,
+    "2028": 4800,
+    "2029": 5400
+   },
+   "abdeckungsStunden": {
+    "2027": 8096,
+    "2028": 7936,
+    "2029": 7968
+   },
+   "fteNetto": {
+    "2027": 3.8773946360153255,
+    "2028": 3.8153846153846156,
+    "2029": 3.8160919540229883
+   },
+   "fteBrutto": {
+    "2027": 4.912144451994951,
+    "2028": 4.930417495029821,
+    "2029": 4.93020493020493
+   },
+   "zuschlagAnteil": {
+    "2027": 0,
+    "2028": 0,
+    "2029": 0
+   },
+   "anteile": {
+    "2027": {
+     "pb-ko": 0.8,
+     "pb-we": 0.2
+    },
+    "2028": {
+     "pb-ko": 0.8,
+     "pb-we": 0.2
+    },
+    "2029": {
+     "pb-ko": 0.8,
+     "pb-we": 0.2
+    }
+   }
+  },
+  {
+   "id": "f1|MO-FR 2",
+   "funktionId": "f1",
+   "funktion": "Staplerfahrer",
+   "kalkulation": "Staplerfahrer",
+   "schichtmodell": "MO-FR 2",
+   "regime": "Projekt (aus Stammdaten)",
+   "land": "",
+   "bereiche": [
+    "Wareneingang Halle A",
+    "Wareneingang Halle B"
+   ],
+   "koepfe": {
+    "2027": 4,
+    "2028": 4,
+    "2029": 4
+   },
+   "start": 4,
+   "startJahr": 2027,
+   "feinjustierung": {},
+   "nichtGanz": false,
+   "bloecke": {
+    "2027": {
+     "Schicht 1": 2,
+     "Schicht 2": 2
+    },
+    "2028": {
+     "Schicht 1": 2,
+     "Schicht 2": 2
+    },
+    "2029": {
+     "Schicht 1": 2,
+     "Schicht 2": 2
+    }
+   },
+   "stunden": {
+    "2027": 2000,
+    "2028": 2250,
+    "2029": 2500
+   },
+   "abdeckungsStunden": {
+    "2027": 8096,
+    "2028": 7936,
+    "2029": 7968
+   },
+   "fteNetto": {
+    "2027": 3.8773946360153255,
+    "2028": 3.8153846153846156,
+    "2029": 3.8160919540229883
+   },
+   "fteBrutto": {
+    "2027": 4.912144451994951,
+    "2028": 4.930417495029821,
+    "2029": 4.93020493020493
+   },
+   "zuschlagAnteil": {
+    "2027": 0,
+    "2028": 0,
+    "2029": 0
+   },
+   "anteile": {
+    "2027": {
+     "pb-we": 1
+    },
+    "2028": {
+     "pb-we": 1
+    },
+    "2029": {
+     "pb-we": 1
+    }
+   }
+  },
+  {
+   "id": "f3|24/7",
+   "funktionId": "f3",
+   "funktion": "Versandmitarbeiter",
+   "kalkulation": "Versandmitarbeiter",
+   "schichtmodell": "24/7",
+   "regime": "24/7",
+   "land": "",
+   "bereiche": [
+    "Versand"
+   ],
+   "koepfe": {
+    "2027": 3,
+    "2028": 3,
+    "2029": 3
+   },
+   "start": 3,
+   "startJahr": 2027,
+   "feinjustierung": {},
+   "nichtGanz": false,
+   "bloecke": {
+    "2027": {
+     "Nacht": 1,
+     "Früh": 1,
+     "Spät": 1
+    },
+    "2028": {
+     "Nacht": 1,
+     "Früh": 1,
+     "Spät": 1
+    },
+    "2029": {
+     "Nacht": 1,
+     "Früh": 1,
+     "Spät": 1
+    }
+   },
+   "stunden": {
+    "2027": 700,
+    "2028": 800,
+    "2029": 900
+   },
+   "abdeckungsStunden": {
+    "2027": 8760,
+    "2028": 8784,
+    "2029": 8760
+   },
+   "fteNetto": {
+    "2027": 4.195402298850575,
+    "2028": 4.223076923076923,
+    "2029": 4.195402298850575
+   },
+   "fteBrutto": {
+    "2027": 5.315017959421415,
+    "2028": 5.457256461232605,
+    "2029": 5.42025542025542
+   },
+   "zuschlagAnteil": {
+    "2027": 0.2548858447488584,
+    "2028": 0.26302367941712207,
+    "2029": 0.2610958904109589
+   },
+   "anteile": {
+    "2027": {
+     "pb-va": 1
+    },
+    "2028": {
+     "pb-va": 1
+    },
+    "2029": {
+     "pb-va": 1
+    }
+   }
+  }
+ ],
+ "schichtmodelle": [
+  {
+   "schichtmodell": "24/7",
+   "regime": "24/7",
+   "land": "DE",
+   "funktionen": [
+    "Versandmitarbeiter"
+   ],
+   "betriebstage": 7,
+   "schichtenTag": 3,
+   "stundenWoche": 56,
+   "betriebsstundenWoche": 168,
+   "stundenJahrPlatz": 2912,
+   "bruttoFaktor": 0.7991699823232712,
+   "rotation": null,
+   "zuschlagAnteil": {
+    "2027": 0.2548858447488584,
+    "2028": 0.26302367941712207,
+    "2029": 0.2610958904109589
+   }
+  },
+  {
+   "schichtmodell": "MO-FR 2",
+   "regime": "Projekt (aus Stammdaten)",
+   "land": "DE",
+   "funktionen": [
+    "Kommissionierer",
+    "Staplerfahrer"
+   ],
+   "betriebstage": 5,
+   "schichtenTag": 2,
+   "stundenWoche": 40,
+   "betriebsstundenWoche": 80,
+   "stundenJahrPlatz": 2080,
+   "bruttoFaktor": 0.23106390643580865,
+   "rotation": null,
+   "zuschlagAnteil": {
+    "2027": 0,
+    "2028": 0,
+    "2029": 0
+   }
+  }
+ ],
+ "summe": {
+  "2027": 11,
+  "2028": 11,
+  "2029": 11
+ },
+ "kontrolle": {
+  "2027": 11,
+  "2028": 11,
+  "2029": 11
+ },
+ "hinweise": [],
+ "mitPb": true
+}

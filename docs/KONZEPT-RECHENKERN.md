@@ -5,7 +5,7 @@ Stand: Dezember 2026 · Grundlage: Excel-Vorlage `LOG_KALKULATIONSTOOL V6.1`, Pr
 Ziel von Phase 0 ist ein **Rechenkern**, der die Kalkulation der V6.1 fachlich nachbildet und gegen sie geprüft ist, ohne ihre
 Blatt- und Zellstruktur zu übernehmen. Auf ihm bauen die Oberfläche (siehe [KONZEPT-UX.md](KONZEPT-UX.md)), die Szenarien und
 die Monte-Carlo-Simulation auf. Der Kern liegt in `src/kalk-kern.js`, Varianten, Stände und Richtwerte in `src/varianten.js`, die Monte-Carlo-Simulation in
-`src/monte-carlo.js`. Der Abgleich mit der V6.1 steht in `test/kalk-kern-test.js`, die Prüfungen der Kostenträgerrechnung in
+`src/monte-carlo.js`, die Übernahme aus dem Prozesszeitentool in `src/uebernahme.js` (Prüfungen in `test/uebernahme-test.js`). Der Abgleich mit der V6.1 steht in `test/kalk-kern-test.js`, die Prüfungen der Kostenträgerrechnung in
 `test/kostentraeger-test.js`, die der Erweiterungen in `test/erweiterungen-test.js`, Referenzfall A in `test/fall-a.js` und die
 Erzeugung der Sollwerte in `tools/referenzfall/`.
 
@@ -54,7 +54,7 @@ und in der Kalkulation nur übernommen (ggf. mit sichtbarer Übersteuerung, sieh
 | `saetze` | `standard` und je Kostenblock (`personal`, `fremdpersonal`, `capex`, `opex`, `fremd`, `miete`, `sopro`, `implementierung`): Gewinn, Risiko, HV, BU, NL, Verhandlung | Gesellschaft (Stammdaten), manuell |
 | `lohn` | Tarif je Lohngruppe und Jahr, Steigerung je Lohngruppe und Jahr, Prämien, SV-AG, Lohnnebengemeinkosten | Stammdaten |
 | `schichtzonen`, `schichtmodelle` | Zuschlagszonen (MO–FR/SA/SO × Früh/Spät/Nacht), Belegung 7 × 24 je Modell, Wochen-Korrektur | **Prozesszeitentool** (Abdeckung/Betriebsregime) |
-| `personal` | Funktion, `herkunft` (`eigen` Standard, `fremd`). Eigenpersonal: Lohngruppe, Zulage, Schichtmodell, `fteBrutto` je Jahr aus der Abdeckungsrechnung (sonst `fteNetto` und Bruttofaktor, siehe R4). Fremdpersonal: `stundensatz` des Dienstleisters (Zahl oder je Jahr), `steigerung`, `zuschlag`, Einsatzstunden `stunden` je Jahr (Abdeckungsstunden; sonst aus FTE geschätzt), `dienstleister` | **Prozesszeitentool** (`uebergabe.js`), Einkauf |
+| `personal` | Funktion, `herkunft` (`eigen` Standard, `fremd`). Eigenpersonal: Lohngruppe, Zulage, Schichtmodell, `fteBrutto` je Jahr aus der Abdeckungsrechnung (sonst `fteNetto` und Bruttofaktor, siehe R4), `schichtzuschlag` je Jahr (gewichteter Satz; sonst aus dem Schichtmodell). Aus dem Prozesszeitentool dazu `pzt` (Zeilen-Kennung), `bereiche`, `schichtmodellName`. Fremdpersonal: `stundensatz` des Dienstleisters (Zahl oder je Jahr), `steigerung`, `zuschlag`, Einsatzstunden `stunden` je Jahr (Abdeckungsstunden; sonst aus FTE geschätzt), `dienstleister` | **Prozesszeitentool** (`uebergabe.js`), Einkauf |
 | `overhead` | Funktion, Jahresgehalt, Zuschlag, FTE | manuell / Standortteam-Vorlagen |
 | `capex`, `kapital` | Investitionen (Preis, Menge, Abschreibung `vonJahr`–`bisJahr`, Einsatz bis `einsatzBisJahr`, Restwert, Zinsen ja/nein, Kategorie); Zins, Wartungssatz vom Anschaffungswert je Jahr (ROCE entfällt) | **Lagerplaner** (Regale, FFZ, Ausstattung: BOM), manuell |
 | `positionen` | Monatspositionen mit Block `opex`, `fremd`, `miete`, `sopro`: Preis je Monat, Menge je Jahr, Inflation ja/nein, Vorlauf vor SOP (`vorlaufMonate`) | **Lagerplaner** (Flächen), Prozesszeitentool (Geräte), manuell |
@@ -364,6 +364,18 @@ Im Referenzfall fehlen damit im Preisblatt der V6.1 zusammen **281.604 €** (B1
   (Regime mit Belegung, Bezeichnung `MO-FR 2`, `24/7` …), Stunden-Anteile je Preisbaustein als **Vorschlag für die Verteilung**,
   Gerätebedarf als Leasing-/Investitionsposition. Grundlage ist [`src/uebergabe.js`](https://github.com/lohmse-oss/Prozessplaner/blob/main/src/uebergabe.js) (Prozessplaner); statt Excel-Tabellen liefert sie künftig
   Teile der Projektakte.
+
+  **Umgesetzt** (`src/uebernahme.js`, Dezember 2026): `uebernimm(P, U, o)` liest das Ergebnis von `uebergabe(M, R)` als JSON.
+  - Je Zeile (Funktion × Schichtmodell, bei mehreren Ländern je Land) entsteht oder aktualisiert sich ein Personaleintrag.
+  - Aus dem Prozesszeitentool kommen Brutto- und Netto-FTE, Abdeckungsstunden, gewichteter Schichtzuschlag je Jahr und Bereiche;
+    die Abdeckungsstunden sind beim Fremdpersonal die Einsatzstunden.
+  - Lohngruppe, Zulage, Herkunft, Stundensatz und Name aus der Kalkulation bleiben bei jeder neuen Übernahme erhalten.
+  - Nicht mehr gelieferte Funktionen werden entfernt, Einträge ohne Verknüpfung nicht angetastet.
+  - Aus den Stunden je Preisbaustein entsteht ein Treiber (Stunden je Einheit über die Laufzeit). Er ersetzt nur einen früheren
+    Vorschlag, nie eine Verteilung von Hand. Ohne Mengen entstehen feste Anteile nach Stunden.
+  - Das Ergebnis nennt jede geänderte Eingabe mit altem und neuem Wert.
+  - Die Beispielübergabe in `test/daten/` erzeugt `tools/pzt-uebergabe/erzeuge.js` aus dem Beispielmodell des Abdeckungsplaners.
+  - Im Prozessplaner fehlt noch ein Knopf, der die Übergabe als JSON speichert; heute gibt es dort CSV und Excel.
 - **Lagerplaner → Kalkulation:** Flächen je Bereich (Miete), Regale, Fördertechnik und Ausstattung als Investitionen (BOM mit
   Preis, Menge, Jahr), Flurförderzeuge (Investition oder Leasing).
 - **PCF → Kalkulation:** Katalog der Preisbausteine und Bezugsmengen (Einheitenstamm nach VDA). Ein Preisbaustein trägt die
@@ -440,8 +452,10 @@ Kundenformat.
 1. Erledigt (Dezember 2026): Kern auf das Preisbaustein-Modell umgebaut. Dazu kamen Eigen- und Fremdpersonal, die CBD-Tabelle mit
    Kundenformat und Open Book, Varianten, eingefrorene Stände, Richtwerte und Monte-Carlo mit Risikoprüfung (Abschnitte 5.9 und 8).
    Offen sind die Werte: Regel des Kostenausweises, Schwelle der Risikoprüfung, Zielmarge und Spannen der Simulation.
-2. Übergabe aus dem Prozesszeitentool auf Brutto-FTE je Funktion, Bereich und Jahr umstellen; später die Kunden-Arbeitstage aus
-   Prozesszeitentool und Abdeckungsplaner übernehmen.
+2. Erledigt in Calc-complete (Dezember 2026): Übernahme der Brutto-FTE, Abdeckungsstunden und Schichtzuschläge je Funktion, Bereich
+   und Jahr aus dem Prozesszeitentool (Abschnitt 7). Offen: im Prozessplaner die Übergabe als JSON speichern; später die
+   Kunden-Arbeitstage übernehmen. Mit Brutto-FTE aus dem Prozesszeitentool braucht die Kostenrechnung die Kunden-Arbeitstage nur noch
+   in der Grobkalkulation.
 3. Referenzfälle B–D anlegen (C = P2, anonymisiert); Kern um die Bausteine aus Abschnitt 4 (Ende) ergänzen. Der Referenztest
    Kalkulation ↔ Preisblatt folgt später.
 4. Projektakte als Schema (Muster: [`src/schema.js`](https://github.com/lohmse-oss/Prozessplaner/blob/main/src/schema.js) im Prozessplaner) festschreiben, mit Los/Bereich, Varianten, Ständen und Eigen-/Fremdpersonal; Import aus der V6.1.

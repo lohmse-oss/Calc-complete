@@ -19,6 +19,7 @@ Monte-Carlo-Simulation.
 | Kostenträgerrechnung: Preise wie V6.1 über den Kostenweg, Laufzeitumsatz, Überleitung, Preisregeln, Treiber, Bänder, Abruf, Eingabeprüfung; 88 Prüfungen | `test/kostentraeger-test.js` |
 | Varianten, eingefrorene Stände mit Prüfsumme, Export mit Vermerk „Entwurf“, Richtwerte | `src/varianten.js` |
 | Monte-Carlo: festes Angebot und Preissicht, Risikoprüfung, Preisuntergrenze, Einfluss je Parameter | `src/monte-carlo.js` |
+| Übernahme aus dem Prozesszeitentool: Brutto-FTE, Abdeckungsstunden, Schichtzuschlag, Vorschlag für die Verteilung; 38 Prüfungen | `src/uebernahme.js`, `test/uebernahme-test.js`, `tools/pzt-uebergabe/` |
 | Fremdpersonal, CBD-Tabelle mit Kundenformat und Open Book, Kosten bei anderen Mengen, Varianten, Stände, Richtwerte, Monte-Carlo; 98 Prüfungen | `test/erweiterungen-test.js` |
 | Erzeugung der Sollwerte aus der Excel-Mappe (LibreOffice) | `tools/referenzfall/` |
 | Konzept Rechenkern: Datenmodell, Rechenregeln, Preisbaustein-Modell, Befunde der V6.1, Schnittstellen, Szenarien | `docs/KONZEPT-RECHENKERN.md` |
@@ -46,6 +47,9 @@ V.exportDaten(stand);                                     // Preisblatt-Daten mi
 const MC = require('./src/monte-carlo.js');
 const sim = MC.simuliere(projekt, MC.parameterVorschlag(projekt), { n: 1000, sicherheit: 0.9 });
 // sim.wahrscheinlichkeit.zielVerfehlt, sim.risikopruefung, sim.preise[i].preisuntergrenze, sim.einfluss
+
+const UE = require('./src/uebernahme.js');                // U = Übergabe des Prozesszeitentools (PZUEB.uebergabe) als JSON
+const { projekt: neu, aenderungen, hinweise } = UE.uebernimm(projekt, U, { lohngruppen: { f1: 7 } });
 ```
 
 Ein Lauf dauert rund 0,2 ms, mit fünf Bandpreisen rund 1 ms; 10.000 Monte-Carlo-Läufe für Referenzfall A brauchen in Node rund 2,7 s.

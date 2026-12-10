@@ -141,7 +141,9 @@
       ach.jahre.forEach(function (j, i) {
         var tarif = num(jahresWert((L.tarif || {})[f.lg], j0, 0));
         grund = i === 0 ? tarif + num(f.zulage) : grund * (1 + num(jahresWert((L.steigerung || {})[f.lg], j, num(L.steigerungStandard))));
-        var soz = grund * kal[j].quoteBezahlteAbwesenheit, praem = grund * num(L.praemien), sz = grund * (sm ? sm.zuschlag : 0);
+        // Schichtzuschlag: gewichteter Satz je Jahr aus dem Prozesszeitentool (schichtzuschlag), sonst aus dem Schichtmodell (R3)
+        var szSatz = !ctx.excel && f.schichtzuschlag !== undefined && f.schichtzuschlag !== null ? num(wertJahr(ctx, f.schichtzuschlag, j, 0, f.name + ' Schichtzuschlag')) : (sm ? sm.zuschlag : 0);
+        var soz = grund * kal[j].quoteBezahlteAbwesenheit, praem = grund * num(L.praemien), sz = grund * szSatz;
         var prod = grund + soz + praem + sz, ag = prod * (1 + num(L.svAG)) + grund * num(L.lohnnebengemeinkosten);
         var netto, brutto, bf;
         if (ausPzt) {
@@ -312,7 +314,7 @@
     var persIds = eindeutig(P.personal, 'Personal');
     (P.personal || []).forEach(function (f) {
       var n = 'Personal ' + (f.name || f.id);
-      zahl(f.zulage, n + ' Zulage'); zahl(f.fteNetto, n + ' FTE', true); zahl(f.fteBrutto, n + ' Brutto-FTE', true);
+      zahl(f.zulage, n + ' Zulage'); zahl(f.fteNetto, n + ' FTE', true); zahl(f.fteBrutto, n + ' Brutto-FTE', true); zahl(f.schichtzuschlag, n + ' Schichtzuschlag', true);
       if (f.schichtmodell && !sms[f.schichtmodell]) fehler.push(n + ': Schichtmodell ' + f.schichtmodell + ' fehlt');
       if (f.herkunft !== undefined && HERKUNFT.indexOf(f.herkunft) < 0) { fehler.push(n + ': Herkunft „' + f.herkunft + '“ unbekannt (' + HERKUNFT.join(', ') + ')'); return; }
       if (f.herkunft === 'fremd') {
@@ -322,6 +324,7 @@
         if ((f.stunden === undefined || f.stunden === null) && (f.fteBrutto === undefined || f.fteBrutto === null) && (f.fteNetto === undefined || f.fteNetto === null)) fehler.push(n + ': Einsatzstunden oder FTE fehlen');
         return;
       }
+      if (f.lg === undefined || f.lg === null || f.lg === '') { fehler.push(n + ': Lohngruppe fehlt'); return; }
       var t = (L.tarif || {})[f.lg];
       if (j0 !== null && (t === undefined || t === null || jahresWert(t, j0, undefined) === undefined)) fehler.push(n + ': Tarif für Lohngruppe ' + f.lg + ' im Startjahr ' + j0 + ' fehlt');
     });
