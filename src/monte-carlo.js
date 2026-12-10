@@ -207,7 +207,7 @@
     });
 
     // Hinweise
-    var vt = P.verteilung || {}, reagiert = Object.keys(vt).some(function (id) { var v = vt[id] || {}; return v.treiber || (ok(v.fix) && v.fix < 1 && v.anteile); });
+    var vt = P.verteilung || {}, reagiert = Object.keys(vt).some(function (id) { var v = vt[id] || {}; return v.treiber || (ok(v.fix) && v.fix < 1 && (v.anteile || v.schluessel || v.wie)); });
     if (params.some(function (p) { return p.id.indexOf('menge.') === 0; }) && !reagiert) hinweise.push('Ohne Treiber und ohne gesetzten Fixanteil reagieren die Kosten nicht auf die Menge: Das Ergebnis schwankt nur über den Umsatz');
     if (ziel === null) hinweise.push('Zielmarge der Gesellschaft fehlt: Die Wahrscheinlichkeit, sie zu verfehlen, ist nicht bestimmt');
     if (!gl.kalibriert) hinweise.push('Ergebnis bei diesen Annahmen (' + gl.gruende.join(', ') + '): kein Urteil zum Risikosatz, bis die Spannen aus der Nachkalkulation stammen');

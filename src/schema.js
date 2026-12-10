@@ -169,6 +169,8 @@
         anteile: je('feste Anteile je Preisbaustein', { art: 'text', name: 'Preisbaustein', verweis: 'preise' }, SATZ('Anteil')),
         treiber: je('Gewicht je Preisbaustein (z. B. Stunden je Einheit)', { art: 'text', name: 'Preisbaustein', verweis: 'preise' }, SATZ('Gewicht')),
         korrektur: je('Korrektur von Hand je Preisbaustein', { art: 'text', name: 'Preisbaustein', verweis: 'preise' }, Z('Korrektur')),
+        schluessel: feld('wahl', 'Schlüssel für Gemeinkosten statt fester Anteile: `personal` im Verhältnis der Personalkosten, `kosten` der direkt verteilten Kosten je Preisbaustein (je Jahr, aus der Planverteilung)', { werte: ['personal', 'kosten'] }),
+        wie: T('Verteilt wie die genannte Kostenposition (Kennung), z. B. Stapler wie Staplerfahrer', { verweis: 'kostenposition' }),
         fix: ANTEIL('Fixanteil als gesetzte Übersteuerung'), mindest: SATZ('Mindestbesetzung der Ressource'), stufe: SATZ('Stufe der Ressource (Rundung)'),
         quelle: T('Herkunft: `prozesszeitentool` für den Vorschlag der Übernahme (eine neue Übernahme ersetzt ihn), ohne Angabe von Hand')
       })),

@@ -270,6 +270,11 @@ table.vt td.ant input:placeholder-shown { background: transparent; border-color:
 table.vt td.ant .tr { display: block; font-size: 10.5px; color: var(--muted); text-align: right; padding-right: 4px; }
 table.vt td.ant input:focus { border-color: var(--blue2); outline: none; box-shadow: 0 0 0 2px rgba(56,68,147,.18); }
 table.vt tr.offen td.name { box-shadow: inset 3px 0 0 var(--c-err); }
+.vt-sammel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 0 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line, #e6e8f0); }
+.vt-sammel select { height: 30px; border: 1px solid #d6d8e6; border-radius: 6px; padding: 0 8px; background: #fff; max-width: 100%; }
+.vt-sammel .dim { flex: 1 1 260px; font-size: 12px; }
+table.vt td.ant .sl { display: inline-block; min-width: 66px; padding: 0 6px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chip.sl { background: #ece7f8; color: #4b3a8c; }
 .luecke { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px; background: var(--bad-bg); border: 1px solid var(--bad-line); margin-bottom: 12px; }
 .luecke.ok { background: var(--ok-bg); border-color: #cfe6c6; }
 .luecke .lb { flex: 1; height: 8px; border-radius: 4px; background: #e6e8f0; overflow: hidden; display: flex; gap: 2px; }

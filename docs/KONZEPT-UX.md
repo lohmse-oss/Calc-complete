@@ -93,6 +93,11 @@ Eine **Matrix** Kostenpositionen × Preisbausteine mit Anteilen und fix/variabel
 - Zeilensumme ≠ 100 % und **nicht verteilte Positionen** sind rot; ein Balken zeigt, wie viel Umsatz noch nicht in Preisen liegt
   (Befund B2: Implementierung).
 - Gruppiert nach Kostenblock, einklappbar; Filter „nur offen“.
+- **Sammelaktion** „Offene verteilen“ über der Tabelle, solange etwas offen ist: alle offenen Positionen oder die einer Gruppe
+  auf einmal nach Personalkosten oder Einzelkosten (Schlüssel), gleichmäßig oder „wie“ eine verteilte Position. Geschlüsselte
+  Zeilen zeigen ihre Anteile nur an, mit Chip; „lösen“ macht daraus feste Anteile zum Bearbeiten. Eine Änderung, Strg+Z nimmt
+  sie zurück. Typischer Fall: nach der Übernahme aus dem Lagerplaner die Flurförderzeuge wie die Staplerfahrer, den Rest nach
+  Personalkosten.
 
 ### 3.5 Preisblatt
 
@@ -247,4 +252,4 @@ Preis. Zur Kenntnis: Stand jeder Übernahme mit Datei und Preisstand. Neue Koste
 **Test.** `npm run test:ui` lädt die Beispielübergaben: Vorschlag der Zuordnung, Ergebnis gleich `uebernimmLager` im Kern,
 Rückgängig, Übersteuern mit Chip und gelber Prüfung, Begründung, Konflikt bei neuer Lieferung, „Wert des Werkzeugs“, gleiche
 Übergabe ohne Änderung, Übergabe des Prozesszeitentools über *Öffnen* mit Lohngruppen, neue Kalkulation aus dem
-Prozesszeitentool ohne Tarif mit angelegten Preisbausteinen, leere Übergabe, keine Ansicht mit „NaN“ (120 Prüfungen insgesamt).
+Prozesszeitentool ohne Tarif mit angelegten Preisbausteinen, leere Übergabe, keine Ansicht mit „NaN“, Sammelverteilung mit „lösen“ und Strg+Z, Tarif je Jahr aus der Projektakte (129 Prüfungen insgesamt).

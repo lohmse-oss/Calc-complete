@@ -40,7 +40,7 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   await pg.click('#main [data-act="beispiel"]'); await pg.waitForTimeout(150);
   let s = await st();
   ok(Math.abs(s.angebot - R.laufzeitumsatz.angebot) < 0.005, 'Laufzeitumsatz der Oberfläche = Rechenkern');
-  ok(Math.abs(R.laufzeitumsatz.angebot - 3679728) < 1, 'Referenzfall A: Laufzeitumsatz 3.679.728 €');
+  ok(Math.abs(R.laufzeitumsatz.angebot - 3680758) < 1, 'Referenzfall A: Laufzeitumsatz 3.680.758 € (Zinsen mit Restwert)');
   ok((await pg.textContent('#status')).includes('3,68 Mio. €'), 'Kennzahl Angebot angezeigt');
   ok(!s.dirty, 'Beispiel unverändert');
 
@@ -56,7 +56,7 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   }
   await geh('preisblatt');
   const pb = await pg.textContent('#main');
-  ok(pb.includes('16,33 €') && pb.includes('1,62 €') && pb.includes('16.029,23 €') && pb.includes('269.461,08 €'), 'Preisblatt zeigt die Preise des Referenzfalls');
+  ok(pb.includes('16,34 €') && pb.includes('1,62 €') && pb.includes('16.029,23 €') && pb.includes('269.461,08 €'), 'Preisblatt zeigt die Preise des Referenzfalls');
   ok((await pg.$$('#main svg.kurve path, #main svg path')).length >= 2, 'Preis-Mengen-Kurve mit zwei Linien');
 
   // Prüfungen: zwei Satzabweichungen ohne Begründung sind gelb; Begründung nimmt sie heraus
@@ -214,6 +214,39 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   ok(c.charCodeAt(0) === 0xfeff && c.includes('Preisbaustein;Art;Einheit') && c.includes('Wareneingang Palette'), 'Preisblatt als CSV mit BOM und Semikolon');
   const [cbd] = await Promise.all([pg.waitForEvent('download'), pg.evaluate(() => document.querySelector('[data-act="csv-cbd"]').click())]);
   ok(fs.readFileSync(await cbd.path(), 'utf8').split('\r\n').length > 10, 'Kostenausweis als CSV');
+
+  // Sammelaktion in der Verteilung: Referenzfall A öffnen, Lagerplaner dazu, die neuen Positionen auf einmal verteilen
+  await pg.setInputFiles('#file-open', { name: 'referenzfall-a.calc.json', mimeType: 'application/json', buffer: Buffer.from(datei) }); await pg.waitForTimeout(150);
+  if (await pg.evaluate(() => document.querySelector('#dlg').open)) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(150); }
+  await pg.setInputFiles('#file-ue', json('lager-sammel.json', LPU)); await pg.waitForTimeout(150);
+  await pg.click('#dlg button[value="ok"]'); await pg.waitForTimeout(150);
+  await geh('verteilung');
+  const nOffen = +(await pg.$eval('#vt-s-bereich option[value="alle"]', (e) => e.textContent)).replace(/\D/g, '');
+  ok(nOffen > 5 && (await pg.textContent('#main')).includes('stecken in keinem Preis'), 'Nach der Übernahme: Leiste „Offene verteilen“ mit ' + nOffen + ' Positionen');
+  await pg.selectOption('#vt-s-art', 'schluessel:kosten'); await pg.click('#main [data-act="vt-sammel"]'); await pg.waitForTimeout(150);
+  s = await st();
+  const Rs = await pg.evaluate(() => window.KALK_TEST.S.R);
+  ok(!Rs.ueberleitung.zeilen.some((z) => z.art === 'nicht-verteilt') && (await pg.textContent('#main')).includes('Alle Kosten stecken in Preisen') && !(await pg.$('#main .vt-sammel')), 'Sammelaktion: alles verteilt, Leiste weg');
+  ok(Object.values(Rs.verteilungSchluessel).length === nOffen && Object.values(Rs.verteilungSchluessel).every((v) => v.schluessel === 'kosten' && Math.abs(v.summe - 1) < 1e-9), 'Jede Position mit Schlüssel Einzelkosten, Anteile 100 %');
+  ok((await pg.$$('#main .chip.sl')).length === nOffen && (await pg.$$('#main [data-act="vt-loesen"]')).length === nOffen, 'Geschlüsselte Zeilen mit Chip und „lösen“');
+  const lid = Object.keys(Rs.verteilungSchluessel)[0];
+  await pg.click('#main [data-act="vt-loesen"][data-id="' + lid + '"]'); await pg.waitForTimeout(120);
+  ok(await pg.evaluate((id) => { const v = window.KALK_TEST.S.P.verteilung[id]; return !v.schluessel && Math.abs(Object.values(v.anteile).reduce((a, b) => a + b, 0) - 1) < 1e-5; }, lid), '„lösen“ macht feste Anteile');
+  await pg.keyboard.press('Control+z'); await pg.waitForTimeout(120);
+  ok(await pg.evaluate((id) => window.KALK_TEST.S.P.verteilung[id].schluessel === 'kosten', lid), 'Strg+Z nimmt „lösen“ zurück');
+
+  // Tarif je Jahr aus der Projektakte: angezeigt, und die Zelle des Startjahres lässt die späteren Tarife stehen
+  const DTJ = JSON.parse(datei), PTJ = JSON.parse(JSON.stringify(L.projekt)), t0 = PTJ.lohn.tarif['6'][2028];
+  PTJ.lohn.tarif['6'] = { 2028: t0, 2029: 22.5 };
+  (DTJ.projekt ? DTJ.projekt : DTJ).lohn.tarif['6'] = PTJ.lohn.tarif['6'];
+  await pg.setInputFiles('#file-open', { name: 'tarif-je-jahr.calc.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(DTJ)) }); await pg.waitForTimeout(150);
+  if (await pg.evaluate(() => document.querySelector('#dlg').open)) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(150); }
+  await geh('kalender');
+  ok((await pg.textContent('#main')).includes('2029: 22,50 €'), 'Tarif eines späteren Jahres steht unter dem Startwert');
+  await tippe('#main input[aria-label="Tarif LG 6"]', '20');
+  const tj = await pg.evaluate(() => window.KALK_TEST.S.P.lohn.tarif['6']), lagerG = await pg.evaluate(() => window.KALK_TEST.S.R.personal[0].jahre[2029].grundlohn);
+  ok(tj[2028] === 20 && tj[2029] === 22.5, 'Startjahr geändert, Tarif 2029 bleibt');
+  ok(Math.abs(lagerG - (22.5 + PTJ.personal[0].zulage * (1 + PTJ.lohn.steigerungStandard))) < 1e-9, 'Grundlohn 2029 aus dem Tarif des Jahres');
 
   // Neue Kalkulation aus dem Prozesszeitentool: ohne Tarif, Preisbausteine werden angelegt
   await pg.click('#dd-datei summary'); await pg.click('#dd-datei [data-act="neu"]'); await pg.waitForTimeout(120);

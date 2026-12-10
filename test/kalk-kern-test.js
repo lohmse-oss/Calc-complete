@@ -74,5 +74,26 @@ n++; if (!R.hinweise.some((h) => /über der Summe der Preise/.test(h))) { fails+
 const R2 = K.rechne(P, {});
 n++; if (!(R2.personal[1].jahre[2028].bruttofaktor > R.personal[1].jahre[2028].bruttofaktor)) { fails++; console.log('FEHLER Bruttofaktor je Jahr'); }
 
+// Tarif je Jahr (abgeschlossener Tarifvertrag): gilt ohne Excel-Modus in seinem Jahr; Jahre ohne Eintrag steigen mit der Steigerung,
+// die Zulage steigt mit. Der Excel-Modus liest wie die V6.1 nur den Tarif des Startjahres.
+const PT = projekt(), t28 = PT.lohn.tarif[6][2028];
+PT.lohn.tarif[6] = { 2028: t28, 2029: t28 + 2 };
+const RT = K.rechne(PT, {}), RTx = K.rechne(PT, { excel: true }), zl = PT.personal[0].zulage, stg = PT.lohn.steigerungStandard;
+near(RT.personal[0].jahre[2029].grundlohn, t28 + 2 + zl * (1 + stg), 'Tarif 2029 aus der Tabelle, Zulage gesteigert');
+near(RT.personal[0].jahre[2030].grundlohn, (t28 + 2) * (1 + stg) + zl * (1 + stg) * (1 + stg), 'Tarif 2030 ohne Eintrag: mit der Steigerung');
+near(RT.personal[0].jahre[2028].grundlohn, R2.personal[0].jahre[2028].grundlohn, 'Startjahr unverändert');
+near(RTx.personal[0].jahre[2029].grundlohn, R.personal[0].jahre[2029].grundlohn, 'Excel-Modus: Tarif nur aus dem Startjahr');
+
+// Kalkulatorische Zinsen mit Restwert: Annuität auf (Anschaffungswert − Barwert des Restwerts); der Restwert bleibt bis zum Ende
+// gebunden. Summe der Zinsen = n × Annuität − (Anschaffungswert − Restwert). Ohne Restwert wie bisher.
+const cxA = PT.capex[0], wA = cxA.preis * cxA.menge, rA = PT.kapital.zins / 12, nA = 30, vA = Math.pow(1 + rA, -nA);
+const annA = (wA - cxA.restwert * vA) * rA / (1 - vA), zA = R2.capex[0], sZ = (o) => [2028, 2029, 2030].reduce((s, j) => s + o.zinsen[j], 0);
+near(sZ(zA), nA * annA - (wA - cxA.restwert), 'Zinsen mit Restwert (Annuität)');
+near(zA.zinsen[2028] / 12, zA.zinsen[2030] / 6, 'Zinsen gleichmäßig je Monat');
+const PT0 = projekt(); PT0.capex[0].restwert = 0;
+const z0 = K.rechne(PT0, {}).capex[0], ann0 = wA * rA / (1 - vA);
+near(sZ(z0), nA * ann0 - wA, 'Zinsen ohne Restwert: Annuität auf den Anschaffungswert');
+n++; if (!(sZ(zA) > sZ(z0))) { fails++; console.log('FEHLER Restwert bindet Kapital: Zinsen mit Restwert müssen höher sein'); }
+
 console.log(fails ? fails + ' von ' + n + ' Prüfungen fehlgeschlagen' : 'Kalkulationskern: alle ' + n + ' Prüfungen gegen V6.1 bestanden');
 process.exit(fails ? 1 : 0);

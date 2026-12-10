@@ -60,7 +60,7 @@ und in der Kalkulation nur übernommen (ggf. mit sichtbarer Übersteuerung, sieh
 | `positionen` | Monatspositionen mit Block `opex`, `fremd`, `miete`, `sopro`: Preis je Monat, Menge je Jahr, Inflation ja/nein, Vorlauf vor SOP (`vorlaufMonate`; in der Mappe die Laufzeit je Zeile in IMP_OPEX bzw. IMP_MIETE), bei OPEX `art` (`leasing`, `verbrauch`) | **Lagerplaner** (Flächen), Prozesszeitentool (Geräte), manuell |
 | `implementierung` | Projektierungsmonate, Monate je Block `monateBlock` (`opex`, `miete`; in der Mappe IMP_OPEX!J4 und IMP_MIETE!I4, ohne Angabe die Projektierungsmonate), Umlage der Kosten (`jahr1`/`laufzeit`), Implementierungsteams (`team`: Mann-Wochen, Wochenstunden, `funktion` für die Selbstkosten je Stunde oder `stundensatz`), Verrechnung (`einmalpreis` Standard, `umlage`, `keine` mit Begründung) | manuell |
 | `preise` | Preisbausteine: Abrechnungsart `art`, `einheit`, Menge je Jahr (`mengen`, `mindestmengen`), `status` (`plan`, `abruf`, `unverbindlich`), Alternativ`gruppe` mit `aktiv`, `option`, `los`, `preisregel`, `preisVonHand` mit `begruendung`, `bezug` (Prozent oder Aufschlag auf einen anderen Baustein), `funktion` (Stundensatz für Abruf), `baender` (Anteile der Planmenge) | **PCF** (Katalog), Prozesszeitentool (Mengengerüst) |
-| `verteilung` | je Kostenposition: feste `anteile` oder `treiber` (Gewicht je Preisbaustein, z. B. Stunden je Einheit) mit `mindest` und `stufe`; `korrektur` von Hand; `fix` nur als gesetzte Übersteuerung | Vorschlag aus den **Stunden-Anteilen** des Prozesszeitentools, manuell |
+| `verteilung` | je Kostenposition: feste `anteile`, `treiber` (Gewicht je Preisbaustein, z. B. Stunden je Einheit) mit `mindest` und `stufe`, ein `schluessel` für Gemeinkosten (`personal`, `kosten`) oder `wie` (Anteile einer anderen Kostenposition); `korrektur` von Hand; `fix` nur als gesetzte Übersteuerung | Vorschlag aus den **Stunden-Anteilen** des Prozesszeitentools, manuell |
 | `preisregel`, `preisformel`, `zielmarge` | Standard-Preisregel des Angebots (`festpreis`); Personalanteil, Lohnsteigerung, Inflation, Abschlag für Gleitklausel und Kundenformel; Zielmarge (EBITA) der Gesellschaft | Vertrieb, Stammdaten |
 | `kundenformat` | `kategorien` des Kunden je Kostenposition, Typ (z. B. `overhead`) oder Kostenart; Regel des Kostenausweises `ausweis` (`selbstkosten`, `kundensaetze`) mit `saetze` je Kategorie; `begruendungen` der Differenz je Kategorie | Vertrieb; Regel von Controlling und Recht (Nr. 10) |
 | `angebot` | Angebotswährung `waehrung` und Wechselkurs `kurs` (x je €) für die OtO-Werte | Stammdaten (Wechselkurse), Vertrieb |
@@ -73,7 +73,7 @@ Der vollständige Referenzfall steht als Beispiel in `test/fall-a.js`, Abwandlun
 Sonderprozesse, Implementierungsteam, fünf Schichtmodelle und Angebotswährung in `test/fall-b.js`, Teiljahre in `test/fall-d.js`.
 Ein Kundenprojekt (P2, anonymisiert, einmalig aus der Mappe übernommen) steht in `test/daten/fall-c-projekt.json`.
 
-**Schema:** `src/schema.js` schreibt die Projektakte fest: alle 233 Felder mit Typ, Pflicht, Wertebereich, Auswahlwerten,
+**Schema:** `src/schema.js` schreibt die Projektakte fest: alle 235 Felder mit Typ, Pflicht, Wertebereich, Auswahlwerten,
 Verweisen und Erklärung. Die Feldreferenz [PROJEKTAKTE.md](PROJEKTAKTE.md) entsteht daraus (`node tools/schema-doku.js`); ein
 Test prüft, dass sie aktuell ist.
 - `pruefe(P)` meldet Fehler: falscher Typ, fehlende Pflichtfelder, unbekannte Auswahlwerte, doppelte Kennungen und Verweise ins
@@ -107,7 +107,9 @@ Kunden-AZ je Woche = Stunden je Schicht × Schichten je Woche / Schichten je Bet
 **Gewichteter Schichtzuschlag** = Σ Zonen (Zuschlag × Anteil der belegten Stunden in der Zone).
 
 **R4 Direktes Personal** je Funktion und Jahr:
-Grundlohn₁ = Tarif(Lohngruppe, Startjahr) + Zulage; Grundlohnₙ = Grundlohnₙ₋₁ × (1 + Steigerung(Lohngruppe, Jahr)).
+Grundlohn₁ = Tarif(Lohngruppe, Startjahr) + Zulage; Grundlohnₙ = Grundlohnₙ₋₁ × (1 + Steigerung(Lohngruppe, Jahr)). Steht für ein
+späteres Jahr ein Tarif in der Tabelle (abgeschlossener Tarifvertrag), gilt er in diesem Jahr; die Zulage steigt weiter mit der
+Steigerung. Der Excel-Modus liest wie die V6.1 nur den Tarif des Startjahres.
 Produktivlohn = Grundlohn × (1 + Quote bezahlte Abwesenheit + Prämien + Schichtzuschlag).
 AG-Lohn je Stunde = Produktivlohn × (1 + SV-AG) + Grundlohn × Lohnnebengemeinkosten.
 FTE brutto = FTE netto × (1 + Bruttofaktor). **Kosten** = AG-Lohn × produktive Stunden × FTE brutto × Monate / 12.
@@ -118,8 +120,10 @@ Kopf; Bruttofaktor und R3 bleiben für den Excel-Modus und die Grobkalkulation o
 **R5 Indirektes Personal:** Kosten = Jahresgehalt × (1 + Steigerung)ⁿ × (1 + Zuschlag) × (1 + SV-AG) × FTE × Monate / 12.
 
 **R6 Investitionen:** Umlage je Monat = Wert / Monate im Abschreibungszeitraum. AfA = Umlage × Monate im Jahr.
-Wartung = AfA × Wartungssatz (Standard: Anschaffungswert × Satz × Monate im Einsatz / 12, Nr. 17); ROCE = AfA × ROCE-Satz (nur im Excel-Modus); kalkulatorische Zinsen = Annuität(Zins/12, Monate, Wert)
-× Monate − AfA (nur mit Schalter). Restwertanteil = Restwert / Monate × Monate im Jahr.
+Wartung = AfA × Wartungssatz (Standard: Anschaffungswert × Satz × Monate im Einsatz / 12, Nr. 17); ROCE = AfA × ROCE-Satz (nur im Excel-Modus); kalkulatorische Zinsen (nur mit Schalter)
+= Annuität × Monate − Tilgung. Standard: Annuität(Zins/12, Monate, Wert − Barwert des Restwerts), Tilgung = AfA − Restwertanteil; der
+Restwert bleibt bis zum Ende gebunden und wird mitverzinst (wie in der Leasingkalkulation). Excel-Modus wie V6.1: Annuität auf den
+vollen Wert, Tilgung = AfA. Restwertanteil = Restwert / Monate × Monate im Jahr.
 **Preisrelevante Kosten** = AfA + Wartung + ROCE − Restwertanteil (Excel-Modus); Standard: AfA + Wartung + Zinsen − Restwertanteil, in Übersicht und Preisen gleich.
 
 **R7 Monatspositionen** (Leasing, Verbräuche, Fremdleistung, Miete, Sonderprozesse): Preis je Monat × Menge × Monate;
@@ -341,6 +345,17 @@ Rechenregeln der Umsetzung:
   Ressource bei Planmenge. Der Fixanteil ist der Kostenfaktor bei Menge 0, also die Mindestbesetzung.
 - **Gesetzter Fixanteil ohne Treiber:** Bei anderer Menge (Band, Mindestmenge, Szenario, Monte-Carlo) folgt der variable Teil linear
   der Menge der zugeordneten Preisbausteine, gewichtet nach Anteil. Eine Position ohne Treiber und ohne gesetzten Fixanteil gilt als fix.
+- **Schlüssel für Gemeinkosten** (Sammelverteilung, Dezember 2026): Kosten ohne eigenen Treiber, etwa Halle, Regale oder
+  Projektnebenkosten aus dem Lagerplaner, verteilen sich über eine Bezugsgröße statt über feste Anteile.
+  `schluessel: 'personal'` verteilt im Verhältnis der direkten Personalkosten je Preisbaustein (Personal direkt und
+  Fremdpersonal, ohne Overhead; wie ein Lohnzuschlag), `'kosten'` im Verhältnis aller direkt verteilten Kosten (Einzelkosten).
+  `wie: Kennung` übernimmt die Anteile einer anderen Kostenposition, z. B. Stapler wie Staplerfahrer (auch über eine Kette).
+  Die Anteile rechnet der Kern je Jahr aus der Planverteilung der nicht geschlüsselten Positionen; Basis sind nur Preisbausteine
+  im Laufzeitumsatz ohne automatischen Einmalpreis. Ändern sich Personal oder Mengen in der Planung, folgen die Anteile. Bei
+  anderen Mengen (Band, Szenario) bleibt die Basis die Planung: Geschlüsselte Fixkosten wandern nicht mit der Menge
+  (keine Proportionalisierung fixer Kosten); einen variablen Teil steuert wie sonst der gesetzte Fixanteil. Ohne Basis, also
+  ohne verteiltes Personal, bleibt die Position unverteilt und rot. `R.verteilungSchluessel` nennt je geschlüsselter Position
+  die Anteile über die Laufzeit. Kreise in `wie`, unbekannte Schlüssel und Schlüssel zusammen mit festen Anteilen sperren die Rechnung.
 - **Bandpreise:** Je Band rechnet der Kern an fünf Stützstellen zwischen Unter- und Obergrenze neu; maßgeblich ist der höchste
   Stückpreis im Band. Damit deckt der Bandpreis die Selbstkosten an jeder Stelle des Bandes, auch nach einer Personalstufe.
 - **Preisregeln:** Festpreis = kalkulierter Umsatz ÷ Abrechnungsmenge über die Laufzeit. Gleitklausel und Kundenformel setzen einen

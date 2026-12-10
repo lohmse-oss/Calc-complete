@@ -81,7 +81,7 @@
   var VT_GRUPPEN = [['personal', 'Personal direkt'], ['fremdpersonal', 'Fremdpersonal'], ['overhead', 'Overhead'], ['capex', 'Investitionen'], ['opex', 'Betrieb & Leasing'], ['miete', 'Flächen & Miete'], ['fremd', 'Fremdleistungen'], ['sopro', 'Sonderprozesse'], ['implementierung', 'Implementierung']];
   ANSICHTEN.verteilung = function () {
     var P = S.P, R = ok() ? S.R : null, vt = P.verteilung || {}, pbs = (P.preise || []), I = P.implementierung || {}, nurOffen = !!S.filter.vtOffen;
-    var auto = R ? R.kostentraeger.filter(function (p) { return p.auto; })[0] : null, kp = kostenpositionen(), k = R ? kennzahlen() : null;
+    var kp = kostenpositionen(), k = R ? kennzahlen() : null;
     var h = ansichtKopf(REG_BY.verteilung, 'Je Kostenposition die Anteile auf die Preisbausteine (Summe 100 %) und der Fixanteil. Gewichte statt Anteile (Treiber) verteilen nach Gewicht × Menge.');
     if (k) {
       var anteil = k.kalkuliert ? k.luecke / k.kalkuliert : 0;
@@ -90,7 +90,7 @@
         '<label class="filter"><input type="checkbox" data-act="vt-filter"' + (nurOffen ? ' checked' : '') + '> nur offene</label></div>';
     }
     if (!pbs.length) return h + '<div class="card"><p class="leer-text">Zuerst Preisbausteine anlegen (' + schritt('preise') + ').</p></div>';
-    h += '<div class="card"><div class="tw"><table class="tb vt"><thead><tr><th>Kostenposition</th><th class="z">Kosten Laufzeit</th><th class="z" title="Fixanteil der Kosten: bleibt bei anderer Menge">Fix</th>' +
+    h += '<div class="card">' + vtSammelLeiste(kp) + '<div class="tw"><table class="tb vt"><thead><tr><th>Kostenposition</th><th class="z">Kosten Laufzeit</th><th class="z" title="Fixanteil der Kosten: bleibt bei anderer Menge">Fix</th>' +
       pbs.map(function (p) { return '<th class="z" title="' + esc(p.name || p.id) + '">' + esc(kuerze(p.name || p.id, 16)) + '</th>'; }).join('') + '<th class="z">Summe</th><th></th></tr></thead><tbody>';
     var zeilen = 0;
     VT_GRUPPEN.forEach(function (g) {
@@ -98,17 +98,21 @@
       if (!xs.length) return;
       var auf = S.offen['vt-' + g[0]] !== false, offenG = 0, rows = '';
       xs.forEach(function (x) {
-        var v = vt[x.id], istImpl = x.id === 'implementierung', treiber = v && v.treiber, s = 0;
+        var v = vt[x.id], treiber = v && v.treiber, sk = vtSchluessel(x.id), s = 0;
         if (v && v.anteile) Object.keys(v.anteile).forEach(function (id) { s += v.anteile[id] || 0; });
-        if (v && v.korrektur) Object.keys(v.korrektur).forEach(function (id) { s += v.korrektur[id] || 0; });
-        var sonder = istImpl && auto ? 'Einmalpreis (automatisch, eigener Preisbaustein)' : (istImpl && I.verrechnung === 'keine' ? 'nicht verrechnet' + (I.begruendung ? ': ' + I.begruendung : ' (Begründung fehlt)') : '');
-        var offen = !sonder && (!v || (!treiber && Math.abs(s - 1) > 1e-6));
+        if (v && v.korrektur && !sk) Object.keys(v.korrektur).forEach(function (id) { s += v.korrektur[id] || 0; });
+        var sonder = vtSonder(x.id), offen = vtIstOffen(x.id);
         if (offen) offenG++;
         if (nurOffen && !offen) return;
         zeilen++;
         var cells;
         if (sonder) cells = '<td class="z"></td><td colspan="' + (pbs.length + 1) + '" class="dim">' + esc(sonder) + '</td>';
-        else {
+        else if (sk) {   // geschlüsselt: Anteile rechnet der Kern, hier nur angezeigt
+          var ra = R && R.verteilungSchluessel && R.verteilungSchluessel[x.id];
+          cells = '<td class="z ant">' + eingabe(['verteilung', x.id, 'fix'], 'pct', { label: 'Fixanteil ' + x.name, platzhalter: '100' }) + '</td>' +
+            pbs.map(function (p) { var q = ra && ra.anteile[p.id]; return '<td class="z ant"><span class="sl">' + (q ? pct(q, q < 0.1 ? 1 : 0) : '–') + '</span></td>'; }).join('') +
+            '<td class="z' + (offen ? ' rot' : '') + '">' + (ra ? (offen ? 'offen' : pct(ra.summe, 0)) : '–') + '</td>';
+        } else {
           var b = ['verteilung', x.id];
           cells = '<td class="z ant">' + eingabe(b.concat('fix'), 'pct', { label: 'Fixanteil ' + x.name, platzhalter: treiber ? 'Treiber' : (v ? '100' : '') }) + '</td>' +
             pbs.map(function (p) {
@@ -121,25 +125,103 @@
             }).join('') +
             '<td class="z' + (offen ? ' rot' : '') + '">' + (treiber ? 'Treiber' : (v ? pct(s, 0) : 'offen')) + '</td>';
         }
-        rows += '<tr class="' + (offen ? 'offen' : '') + '"><td class="name">' + esc(x.name) + (v && v.quelle === 'prozesszeitentool' ? ' <span class="chip pzt">PZT</span>' : '') + (v && v.korrektur ? ' <span class="chip abw" title="Korrektur von Hand">Korr.</span>' : '') + '</td><td class="z">' + (x.kosten === null ? '–' : euro(x.kosten)) + '</td>' + cells +
-          '<td class="c">' + (sonder || treiber ? '' : '<button type="button" class="btn klein" data-act="vt-gleich" data-id="' + esc(x.id) + '" title="gleichmäßig auf alle Plan-Preisbausteine mit Menge">gleich</button>') + '</td></tr>';
+        rows += '<tr class="' + (offen ? 'offen' : '') + '"><td class="name">' + esc(x.name) + (v && v.quelle === 'prozesszeitentool' ? ' <span class="chip pzt">PZT</span>' : '') + (v && v.korrektur ? ' <span class="chip abw" title="Korrektur von Hand">Korr.</span>' : '') +
+          (sk ? ' <span class="chip sl" title="' + esc(sk.erkl) + '">' + esc(sk.text) + '</span>' : '') + '</td><td class="z">' + (x.kosten === null ? '–' : euro(x.kosten)) + '</td>' + cells +
+          '<td class="c">' + (sonder || treiber ? '' : sk ? '<button type="button" class="btn klein" data-act="vt-loesen" data-id="' + esc(x.id) + '" title="Schlüssel lösen: die heutigen Anteile werden feste Anteile zum Bearbeiten">lösen</button>'
+            : '<button type="button" class="btn klein" data-act="vt-gleich" data-id="' + esc(x.id) + '" title="gleichmäßig auf alle Plan-Preisbausteine mit Menge">gleich</button>') + '</td></tr>';
       });
       h += '<tr class="grp" data-act="vt-grp" data-g="' + g[0] + '"><td colspan="' + (pbs.length + 5) + '">' + (auf ? '▾ ' : '▸ ') + esc(g[1]) + ' · ' + xs.length + (offenG ? ' · <span class="neg">' + offenG + ' offen</span>' : '') + '</td></tr>' + (auf ? rows : '');
     });
     if (nurOffen && !zeilen) h += '<tr><td colspan="' + (pbs.length + 5) + '" class="leer-text">Keine offene Kostenposition.</td></tr>';
-    h += '</tbody></table></div><p class="hinweis">Anteile in Prozent der Kosten einer Position; leere Felder sind 0. Fix: Anteil, der bei anderer Menge bleibt (100 % = alles fix). Gruppenkopf klappt ein.</p></div>';
+    h += '</tbody></table></div><p class="hinweis">Anteile in Prozent der Kosten einer Position; leere Felder sind 0. Fix: Anteil, der bei anderer Menge bleibt (100 % = alles fix). Gruppenkopf klappt ein. ' +
+      'Geschlüsselte Positionen rechnen ihre Anteile je Jahr aus der übrigen Verteilung; „lösen“ macht daraus feste Anteile.</p></div>';
     return h;
   };
+  // Zustand einer Zeile der Verteilung (für Tabelle und Sammelaktion)
+  var VT_SCHLUESSEL = { personal: ['nach Personalkosten', 'Gemeinkosten im Verhältnis der direkten Personalkosten je Preisbaustein (Lohnzuschlag); folgt dem Personal, wenn sich Funktionen oder Mengen ändern'],
+    kosten: ['nach Einzelkosten', 'im Verhältnis aller direkt verteilten Kosten je Preisbaustein'] };
+  function vtSchluessel(id) {
+    var v = (S.P.verteilung || {})[id];
+    if (!v || !(v.schluessel || v.wie)) return null;
+    if (v.schluessel) { var t = VT_SCHLUESSEL[v.schluessel] || [v.schluessel, '']; return { text: 'Schlüssel ' + t[0].replace(/^nach /, ''), erkl: t[1] }; }
+    var z = kostenpositionen().filter(function (x) { return x.id === v.wie; })[0];
+    return { text: 'wie ' + (z ? z.name : v.wie), erkl: 'dieselben Anteile wie ' + (z ? z.name : v.wie) };
+  }
+  function vtSonder(id) {
+    var I = S.P.implementierung || {}, auto = ok() ? S.R.kostentraeger.filter(function (p) { return p.auto; })[0] : null;
+    if (id !== 'implementierung') return '';
+    return auto ? 'Einmalpreis (automatisch, eigener Preisbaustein)' : (I.verrechnung === 'keine' ? 'nicht verrechnet' + (I.begruendung ? ': ' + I.begruendung : ' (Begründung fehlt)') : '');
+  }
+  function vtIstOffen(id) {
+    if (vtSonder(id)) return false;
+    var v = (S.P.verteilung || {})[id], s = 0;
+    if (!v) return true;
+    if (v.treiber) return false;
+    if (v.schluessel || v.wie) { var r = ok() && S.R.verteilungSchluessel && S.R.verteilungSchluessel[id]; return r ? r.summe < 1 - 1e-6 : false; }
+    Object.keys(v.anteile || {}).forEach(function (pb) { s += v.anteile[pb] || 0; });
+    Object.keys(v.korrektur || {}).forEach(function (pb) { s += v.korrektur[pb] || 0; });
+    return Math.abs(s - 1) > 1e-6;
+  }
+  // Sammelaktion: alle offenen Kostenpositionen (oder die einer Gruppe) auf einmal verteilen
+  function vtSammelLeiste(kp) {
+    var offen = kp.filter(function (x) { return vtIstOffen(x.id); });
+    if (!offen.length) return '';
+    var gruppen = VT_GRUPPEN.map(function (g) { return [g[0], g[1], offen.filter(function (x) { return x.block === g[0]; }).length]; }).filter(function (g) { return g[2]; });
+    var vorbilder = kp.filter(function (x) { return !vtIstOffen(x.id) && !vtSonder(x.id) && (S.P.verteilung || {})[x.id] && x.id !== 'implementierung'; });
+    var hatPersonal = kp.some(function (x) { return (x.block === 'personal' || x.block === 'fremdpersonal') && !vtIstOffen(x.id); });
+    return '<div class="vt-sammel"><b>Offene verteilen</b>' +
+      '<select id="vt-s-bereich" aria-label="Welche offenen Kostenpositionen"><option value="alle">alle offenen (' + offen.length + ')</option>' +
+      (gruppen.length > 1 ? gruppen.map(function (g) { return '<option value="' + g[0] + '">' + esc(g[1]) + ' (' + g[2] + ')</option>'; }).join('') : '') + '</select>' +
+      '<select id="vt-s-art" aria-label="Wie verteilen">' +
+      '<option value="schluessel:personal"' + (hatPersonal ? ' selected' : '') + '>nach Personalkosten (Schlüssel)</option>' +
+      '<option value="schluessel:kosten"' + (hatPersonal ? '' : ' selected') + '>nach Einzelkosten (Schlüssel)</option>' +
+      '<option value="gleich">gleichmäßig auf die Plan-Preisbausteine</option>' +
+      (vorbilder.length ? '<optgroup label="wie Kostenposition">' + vorbilder.map(function (x) { return '<option value="wie:' + esc(x.id) + '">wie ' + esc(x.name) + '</option>'; }).join('') + '</optgroup>' : '') + '</select>' +
+      '<button type="button" class="btn prim klein" data-act="vt-sammel">Verteilen</button>' +
+      '<span class="dim">Schlüssel rechnen je Jahr aus der übrigen Verteilung und folgen ihr; die Kosten wandern bei anderen Mengen nicht mit.</span></div>';
+  }
+  AKTIONEN['vt-sammel'] = function () {
+    var bereich = $('#vt-s-bereich').value, art = $('#vt-s-art').value;
+    var ids = kostenpositionen().filter(function (x) { return vtIstOffen(x.id) && (bereich === 'alle' || x.block === bereich); }).map(function (x) { return x.id; });
+    if (!ids.length) { melde('Keine offene Kostenposition'); return; }
+    var ziele = art === 'gleich' ? vtGleichZiele() : null;
+    if (ziele && !ziele.length) { melde('Kein Preisbaustein mit Planmenge'); return; }
+    var text = art === 'gleich' ? 'gleichmäßig' : art.indexOf('wie:') === 0 ? 'wie ' + ((kostenpositionen().filter(function (x) { return x.id === art.slice(4); })[0] || {}).name || art.slice(4)) : VT_SCHLUESSEL[art.slice(11)][0];
+    aendere(function (P) {
+      P.verteilung = P.verteilung || {};
+      ids.forEach(function (id) {
+        var v = P.verteilung[id] = P.verteilung[id] || {};
+        ['anteile', 'treiber', 'korrektur', 'schluessel', 'wie', 'quelle'].forEach(function (f) { delete v[f]; });
+        if (ziele) v.anteile = vtGleichAnteile(ziele);
+        else if (art.indexOf('wie:') === 0) v.wie = art.slice(4);
+        else v.schluessel = art.slice(11);
+      });
+    }, ids.length + (ids.length === 1 ? ' Kostenposition' : ' Kostenpositionen') + ' verteilt: ' + text);
+  };
+  AKTIONEN['vt-loesen'] = function (t) {
+    var id = t.getAttribute('data-id'), r = ok() && S.R.verteilungSchluessel && S.R.verteilungSchluessel[id];
+    if (!r) { melde('Die Anteile stehen erst nach einer gültigen Rechnung fest'); return; }
+    aendere(function (P) {
+      var v = P.verteilung[id]; delete v.schluessel; delete v.wie; delete v.korrektur;
+      v.anteile = {}; Object.keys(r.anteile).forEach(function (pb) { if (r.anteile[pb] > 1e-9) v.anteile[pb] = Math.round(r.anteile[pb] * 1e6) / 1e6; });
+    }, 'Schlüssel gelöst: feste Anteile');
+  };
+  function vtGleichZiele() { return (S.P.preise || []).filter(function (p) { var kt = ktVon(p.id); return kt ? kt.imLaufzeitumsatz && kt.menge > 0 : true; }); }
+  function vtGleichAnteile(ziele) {
+    var a = {}, n = ziele.length, q = Math.round(1 / n * 1e6) / 1e6;
+    ziele.forEach(function (p, i) { a[p.id] = i === n - 1 ? Math.round((1 - q * (n - 1)) * 1e6) / 1e6 : q; });
+    return a;
+  }
   function kuerze(s, n) { s = String(s); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
   AKTIONEN['vt-filter'] = function (t) { S.filter.vtOffen = !S.filter.vtOffen; zeichne(); };
   AKTIONEN['vt-grp'] = function (t) { var g = 'vt-' + t.getAttribute('data-g'); S.offen[g] = S.offen[g] === false; zeichne(); };
   AKTIONEN['vt-gleich'] = function (t) {
-    var id = t.getAttribute('data-id'), ziele = (S.P.preise || []).filter(function (p) { var kt = ktVon(p.id); return kt ? kt.imLaufzeitumsatz && kt.menge > 0 : true; });
+    var id = t.getAttribute('data-id'), ziele = vtGleichZiele();
     if (!ziele.length) { melde('Kein Preisbaustein mit Planmenge'); return; }
     aendere(function (P) {
       var v = (P.verteilung = P.verteilung || {})[id] = P.verteilung[id] || {};
-      v.anteile = {}; ziele.forEach(function (p, i) { v.anteile[p.id] = i === ziele.length - 1 ? Math.round((1 - Math.round(1 / ziele.length * 1e6) / 1e6 * (ziele.length - 1)) * 1e6) / 1e6 : Math.round(1 / ziele.length * 1e6) / 1e6; });
-      delete v.treiber;
+      v.anteile = vtGleichAnteile(ziele);
+      delete v.treiber; delete v.schluessel; delete v.wie;
     }, 'Verteilung gleichmäßig');
   };
 

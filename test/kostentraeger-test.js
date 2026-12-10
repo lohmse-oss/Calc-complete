@@ -212,5 +212,46 @@ const PU = projekt(); PU.implementierung.verrechnung = 'umlage';
 const RU = K.rechne(PU);
 ok(RU.ueberleitung.freigabe.stufe === 'gesperrt' && RU.hinweise.some((h) => /vorzeitiger Kündigung/.test(h)), 'Umlage ohne Zuordnung: rot und Hinweis');
 
+// ── Schlüssel für Gemeinkosten (Sammelverteilung) ──
+const S_R0s = K.rechne(projekt());
+const zeilenVon = (R, pos, pb, j) => R.cbd.zeilen.filter((z) => z.position === pos && z.kostentraeger === pb && z.jahr === j).reduce((s, z) => s + z.selbstkosten, 0);
+const persJahr = (R, pb, j) => R.cbd.zeilen.filter((z) => ['p-lager', 'p-stapler'].indexOf(z.position) >= 0 && z.kostentraeger === pb && z.jahr === j).reduce((s, z) => s + z.selbstkosten, 0);   // direktes Personal, ohne Overhead
+const kostenPos = (R, id) => { const x = [].concat(R.personal, R.overhead, R.capex, R.positionen).find((y) => y.id === id); return x.kosten; };
+const S_PS = projekt(); S_PS.verteilung['fr-reinigung'] = { fix: 1, schluessel: 'personal' };
+const S_RS = K.rechne(S_PS);
+ok(!S_RS.gesperrt && !S_RS.ueberleitung.zeilen.some((z) => z.art === 'nicht-verteilt'), 'Schlüssel Personalkosten: Reinigung ist verteilt');
+J.forEach((j) => {
+  const pt = ['pb1', 'pb2', 'pb3'].reduce((s, pb) => s + persJahr(S_R0s, pb, j), 0);
+  ['pb1', 'pb2', 'pb3'].forEach((pb) => near(zeilenVon(S_RS, 'fr-reinigung', pb, j), kostenPos(S_RS, 'fr-reinigung')[j] * persJahr(S_R0s, pb, j) / pt, 'Schlüssel Personalkosten ' + j + ' ' + pb + ': Reinigung im Verhältnis der Personalkosten', 1e-6));
+});
+near(summe(S_RS.kostentraeger.map((p) => p.selbstkosten.gesamt)), summe(S_R0s.kostentraeger.map((p) => p.selbstkosten.gesamt)), 'Schlüssel: Selbstkosten gesamt unverändert', 1e-6);
+ok(S_RS.verteilungSchluessel['fr-reinigung'].schluessel === 'personal' && Math.abs(S_RS.verteilungSchluessel['fr-reinigung'].summe - 1) < 1e-9 && !S_RS.verteilungSchluessel['fr-reinigung'].anteile.pb3, 'Ergebnis nennt Schlüssel und Anteile; ohne Personal kein Anteil');
+const S_PK = projekt(); S_PK.verteilung['fr-reinigung'] = { schluessel: 'kosten' };
+const S_RK = K.rechne(S_PK), S_ak = S_RK.verteilungSchluessel['fr-reinigung'].anteile;
+ok(S_ak.pb3 > 0 && Math.abs(S_ak.pb1 + S_ak.pb2 + S_ak.pb3 - 1) < 1e-9, 'Schlüssel Einzelkosten: alle direkt verteilten Kosten bilden die Basis');
+// wie Kostenposition, auch über eine Kette
+const S_PW = projekt(); S_PW.verteilung['op-leasing'] = { fix: 1, wie: 'p-lager' }; S_PW.verteilung['op-strom'] = { wie: 'op-leasing' };
+const S_RW = K.rechne(S_PW);
+J.forEach((j) => {
+  near(zeilenVon(S_RW, 'op-leasing', 'pb2', j), 0.6 * kostenPos(S_RW, 'op-leasing')[j], 'wie p-lager ' + j + ': 60 % auf pb2', 1e-6);
+  near(zeilenVon(S_RW, 'op-strom', 'pb1', j), 0.4 * kostenPos(S_RW, 'op-strom')[j], 'Kette wie op-leasing wie p-lager ' + j + ': 40 % auf pb1', 1e-6);
+});
+// Fehler: Kreis, unbekannter Schlüssel, Schlüssel und Anteile zugleich
+const S_PF = projekt(); S_PF.verteilung['op-leasing'] = { wie: 'op-strom' }; S_PF.verteilung['op-strom'] = { wie: 'op-leasing' };
+ok(K.rechne(S_PF).gesperrt && K.rechne(S_PF).fehler.some((f) => /Kreis/.test(f)), '„wie“ im Kreis sperrt');
+const S_PF2 = projekt(); S_PF2.verteilung['op-leasing'] = { schluessel: 'flaeche' }; S_PF2.verteilung['op-strom'] = { schluessel: 'personal', anteile: { pb1: 1 } };
+const S_RF2 = K.rechne(S_PF2);
+ok(S_RF2.gesperrt && S_RF2.fehler.some((f) => /Schlüssel flaeche unbekannt/.test(f)) && S_RF2.fehler.some((f) => /zugleich/.test(f)), 'unbekannter Schlüssel und Schlüssel mit Anteilen gesperrt');
+// Basis fehlt: Personal nicht verteilt → Reinigung bleibt rot mit Hinweis
+const S_PB0 = projekt(); delete S_PB0.verteilung['p-lager']; delete S_PB0.verteilung['p-stapler']; S_PB0.verteilung['fr-reinigung'] = { schluessel: 'personal' };
+const S_RB0 = K.rechne(S_PB0);
+ok(S_RB0.ueberleitung.zeilen.some((z) => z.art === 'nicht-verteilt' && /Reinigung/.test(z.text)) && S_RB0.hinweise.some((h) => /Schlüssel Personalkosten ohne Basis/.test(h)), 'ohne Personal in den Preisen: Schlüssel ohne Basis, rot');
+// Andere Mengen: geschlüsselte Fixkosten wandern nicht, mit Fixanteil folgt der variable Teil
+const S_RSm = K.rechne(S_PS, { mengen: { pb1: 2 } }), S_R0m = K.rechne(projekt(), { mengen: { pb1: 2 } });
+near(S_RSm.szenario.selbstkosten, S_R0m.szenario.selbstkosten, 'Szenario: geschlüsselte Reinigung (fix) kostet so viel wie fest verteilt', 1e-6);
+const S_PSv = projekt(); S_PSv.verteilung['fr-reinigung'] = { fix: 0.5, schluessel: 'personal' };
+const S_RSv = K.rechne(S_PSv, { mengen: { pb1: 2 } }), S_RSv0 = K.rechne(S_PSv, { mengen: {} });
+ok(S_RSv.szenario.selbstkosten > S_RSv0.szenario.selbstkosten + 1, 'Szenario: mit Fixanteil 50 % wächst die geschlüsselte Reinigung mit der Menge');
+
 console.log(fails ? fails + ' von ' + n + ' Prüfungen fehlgeschlagen' : 'Kostenträgerrechnung: alle ' + n + ' Prüfungen bestanden');
 process.exit(fails ? 1 : 0);

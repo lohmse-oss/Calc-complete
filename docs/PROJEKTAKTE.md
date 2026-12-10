@@ -331,6 +331,8 @@ Verteilung je Kostenposition (Kennung) auf die Preisbausteine; `implementierung`
 | `verteilung.*.anteile` | je Preisbaustein |  | `preise` | feste Anteile je Preisbaustein |
 | `verteilung.*.treiber` | je Preisbaustein |  | `preise` | Gewicht je Preisbaustein (z. B. Stunden je Einheit) |
 | `verteilung.*.korrektur` | je Preisbaustein |  | `preise` | Korrektur von Hand je Preisbaustein |
+| `verteilung.*.schluessel` | Auswahl: personal, kosten |  |  | Schlüssel für Gemeinkosten statt fester Anteile: `personal` im Verhältnis der Personalkosten, `kosten` der direkt verteilten Kosten je Preisbaustein (je Jahr, aus der Planverteilung) |
+| `verteilung.*.wie` | Text |  | `kostenposition` | Verteilt wie die genannte Kostenposition (Kennung), z. B. Stapler wie Staplerfahrer |
 | `verteilung.*.fix` | Zahl 0–1 |  |  | Fixanteil als gesetzte Übersteuerung |
 | `verteilung.*.mindest` | Zahl ≥ 0 |  |  | Mindestbesetzung der Ressource |
 | `verteilung.*.stufe` | Zahl ≥ 0 |  |  | Stufe der Ressource (Rundung) |

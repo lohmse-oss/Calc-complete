@@ -45,11 +45,14 @@
       (lgs.length ? '<div class="tw"><table class="tb"><thead><tr><th>LG</th><th class="z">Tarif ' + (j0 || '') + ' €/h</th><th class="z">Steigerung</th><th>genutzt von</th><th></th></tr></thead><tbody>' +
         lgs.map(function (lg) {
           var st = (L.steigerung || {})[lg], stv = typeof st === 'object' && st ? jw(st, js[1], null) : st;
-          return '<tr><td class="name">' + esc(lg) + '</td><td class="z">' + eingabe(['lohn', 'tarif', lg], 'euro', { wert: jw(tarif[lg], j0, null), dez: 2, klasse: 'zelle', label: 'Tarif LG ' + lg }) + '</td>' +
+          // Tarif je Jahr (z. B. aus der Projektakte): die Zelle ändert nur das Startjahr, spätere Tarife bleiben und gelten in ihrem Jahr
+          var tj = tarif[lg] !== null && typeof tarif[lg] === 'object' ? tarif[lg] : null, spaeter = tj ? js.slice(1).filter(function (j) { return typeof tj[j] === 'number'; }) : [];
+          return '<tr><td class="name">' + esc(lg) + '</td><td class="z">' + eingabe(tj && j0 ? ['lohn', 'tarif', lg, String(j0)] : ['lohn', 'tarif', lg], 'euro', { wert: jw(tarif[lg], j0, null), dez: 2, klasse: 'zelle', label: 'Tarif LG ' + lg }) +
+            (spaeter.length ? '<div class="dim" style="font-size:11px">' + spaeter.map(function (j) { return j + ': ' + zahl(tj[j], 2) + ' €'; }).join(' · ') + '</div>' : '') + '</td>' +
             '<td class="z">' + eingabe(['lohn', 'steigerung', lg], 'pct', { wert: stv, klasse: 'zelle', label: 'Steigerung LG ' + lg, platzhalter: L.steigerungStandard !== undefined ? zeigWert(L.steigerungStandard, 'pct') + ' (Standard)' : 'Standard' }) + '</td>' +
             '<td>' + (esc(nutzer(lg).join(', ')) || '<span class="dim">–</span>') + '</td><td class="c"><button type="button" class="ib weg" data-act="lg-weg" data-id="' + esc(lg) + '" aria-label="Lohngruppe ' + esc(lg) + ' löschen" title="Lohngruppe löschen">✕</button></td></tr>';
         }).join('') + '</tbody></table></div>' : '<p class="leer-text">Noch keine Lohngruppe. Tarif aus dem Tarifvertrag des Standorts eintragen.</p>') +
-      '<p class="hinweis">Leere Steigerung: Lohnsteigerung (Standard). Der Tarif gilt im Startjahr; die Folgejahre rechnet der Kern mit der Steigerung.</p></div>';
+      '<p class="hinweis">Leere Steigerung: Lohnsteigerung (Standard). Der Tarif gilt im Startjahr; die Folgejahre rechnet der Kern mit der Steigerung. Nennt die Projektakte für ein Jahr einen eigenen Tarif (abgeschlossener Tarifvertrag), steht er unter dem Startwert und gilt in seinem Jahr.</p></div>';
     h += '<div class="card"><h3>Lohnnebenkosten und Steigerungen</h3><div class="felder eng">' +
       feld('lohn.steigerungStandard', 'Lohnsteigerung (Standard)', 'pct') + feld('lohn.steigerungOverhead', 'Gehaltssteigerung Overhead', 'pct') +
       feld('lohn.praemien', 'Prämien vom Lohn', 'pct') + feld('lohn.svAG', 'Sozialversicherung AG', 'pct') + feld('lohn.lohnnebengemeinkosten', 'Lohnnebengemeinkosten', 'pct') + '</div>' +
