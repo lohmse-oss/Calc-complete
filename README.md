@@ -18,15 +18,14 @@ Monte-Carlo-Simulation.
 | Abgleich mit der V6.1: Referenzfall A, 86 Prüfungen, alle bestanden | `test/kalk-kern-test.js`, `test/fall-a.js`, `test/daten/kalk-v61-fallA.json` |
 | Referenzfall B: Sonderprozesse, Implementierungsteam, Umlage über die Laufzeit, fünf Schichtmodelle, OtO-Werte mit Angebotswährung, GWG; 74 Prüfungen | `test/fall-b-test.js`, `test/fall-b.js`, `test/daten/kalk-v61-fallB.json` |
 | Referenzfall D: Teiljahre unter 12 Monaten und Projekt innerhalb eines Jahres; 80 Prüfungen | `test/teiljahre-test.js`, `test/fall-d.js`, `test/daten/kalk-v61-fallD1.json`, `…D2.json` |
-| Referenzfall C: Kundenprojekt P2 (Mappe V6.0, anonymisiert) als Import der Mappe, gegen deren gespeicherte Ergebnisse; 305 Prüfungen | `test/fall-c-test.js`, `test/daten/fall-c-projekt.json`, `test/daten/kalk-v60-fallC.json` |
-| Import aus der Mappe V6.1 (Nr. 15): Projektakte mit Herkunft je Wert und Hinweisen; Fälle A, B, D1, D2 wie Mappe und Projekt von Hand; 277 Prüfungen | `src/import-v61.js`, `tools/v61-import/zellen.py`, `test/import-test.js`, `test/daten/zellen-v61-fall*.json` |
+| Referenzfall C: Kundenprojekt P2 (Mappe V6.0, anonymisiert), gegen deren gespeicherte Ergebnisse; 305 Prüfungen | `test/fall-c-test.js`, `test/daten/fall-c-projekt.json`, `test/daten/kalk-v60-fallC.json` |
 | Kostenträgerrechnung: Preise wie V6.1 über den Kostenweg, Laufzeitumsatz, Überleitung, Preisregeln, Treiber, Bänder, Abruf, Eingabeprüfung; 88 Prüfungen | `test/kostentraeger-test.js` |
 | Varianten, eingefrorene Stände mit Prüfsumme, Export mit Vermerk „Entwurf“, Richtwerte | `src/varianten.js` |
 | Risiko bei festem Angebot mit Gleitklausel, Mengenbändern und Mindestmengen; Kipppunkte, Tornado, Ereignisrisiken, symmetrische Spannen; 70 Prüfungen | `src/risiko.js`, `test/risiko-test.js` |
 | Monte-Carlo auf derselben Bewertung: Ereignisse, Korrelation, Preissicht, Preisuntergrenze, Einfluss je Parameter; Urteil zum Risikosatz nur mit Spannen aus der Nachkalkulation | `src/monte-carlo.js` |
 | Übernahme aus dem Prozesszeitentool: Brutto-FTE, Abdeckungsstunden, Schichtzuschlag, Vorschlag für die Verteilung; 38 Prüfungen | `src/uebernahme.js`, `test/uebernahme-test.js`, `tools/pzt-uebergabe/` |
 | Fremdpersonal, CBD-Tabelle mit Kundenformat und Open Book, Kosten bei anderen Mengen, Varianten, Stände, Richtwerte, Monte-Carlo; 99 Prüfungen | `test/erweiterungen-test.js` |
-| Schema der Projektakte: 204 Felder mit Typ, Verweisen und Erklärung, Prüfung beim Laden, Dateihülle mit Formatversion; 79 Prüfungen | `src/schema.js`, `test/schema-test.js`, Feldreferenz `docs/PROJEKTAKTE.md` (`node tools/schema-doku.js`) |
+| Schema der Projektakte: 204 Felder mit Typ, Verweisen und Erklärung, Prüfung beim Laden, Dateihülle mit Formatversion; 75 Prüfungen | `src/schema.js`, `test/schema-test.js`, Feldreferenz `docs/PROJEKTAKTE.md` (`node tools/schema-doku.js`) |
 | Erzeugung der Sollwerte aus der Excel-Mappe (LibreOffice) | `tools/referenzfall/` |
 | Konzept Rechenkern: Datenmodell, Rechenregeln, Preisbaustein-Modell, Befunde der V6.1, Schnittstellen, Szenarien | `docs/KONZEPT-RECHENKERN.md` |
 | Bedienkonzept | `docs/KONZEPT-UX.md` |
@@ -60,11 +59,6 @@ const sim = MC.simuliere(projekt, null, { n: 1000, sicherheit: 0.9 });   // null
 
 const UE = require('./src/uebernahme.js');                // U = Datei „JSON für die Kalkulation“ aus dem Prozesszeitentool
 const { projekt: neu, aenderungen, hinweise } = UE.uebernimm(projekt, U, { lohngruppen: { f1: 7 } });
-
-// Import aus der Mappe: python3 -I tools/v61-import/zellen.py mappe.xlsx zellen.json
-const IM = require('./src/import-v61.js');
-const imp = IM.importiere(zellen);                        // { projekt, hinweise, herkunft, version }
-K.rechne(imp.projekt, { excel: true, excelVersion: imp.version }); // rechnet wie die Mappe
 
 const SCH = require('./src/schema.js');
 const text = JSON.stringify(SCH.datei(projekt, { titel: 'Angebot' }));   // speichern mit Hülle und Formatversion

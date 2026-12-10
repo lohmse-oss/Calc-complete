@@ -350,7 +350,7 @@
 
   // ───────────── Datei ─────────────
   // Hebt ältere Fassungen schrittweise an: MIGRATIONEN[v] macht aus Version v die Version v + 1.
-  // Version 0 ist die Projektakte ohne Hülle (Testdaten, Import, frühe Dateien); ihr Inhalt entspricht Version 1.
+  // Version 0 ist die Projektakte ohne Hülle (Testdaten, frühe Dateien); ihr Inhalt entspricht Version 1.
   var MIGRATIONEN = { 0: function (P) { return P; } };
   function datei(P, meta) {
     meta = meta || {};

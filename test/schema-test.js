@@ -1,4 +1,4 @@
-/* Schema der Projektakte (src/schema.js): Referenzprojekte, Import und Übernahme bestehen ohne Befund; Fehler und Hinweise
+/* Schema der Projektakte (src/schema.js): Referenzprojekte und Übernahme bestehen ohne Befund; Fehler und Hinweise
    für Typen, Pflichtfelder, Auswahlwerte, Kennungen, Verweise, unbekannte Felder; Dateihülle mit Version; Feldreferenz aktuell.
    Aufruf: node test/schema-test.js */
 const fs = require('fs');
@@ -6,7 +6,6 @@ const path = require('path');
 const S = require('../src/schema.js');
 const K = require('../src/kalk-kern.js');
 const V = require('../src/varianten.js');
-const IM = require('../src/import-v61.js');
 const UE = require('../src/uebernahme.js');
 const { projekt } = require('./fall-a.js');
 let fails = 0, n = 0;
@@ -18,10 +17,9 @@ const mit = (aend) => { const P = projekt(); aend(P); return P; };
 // ── 1 Referenzprojekte ohne Befund ──
 const REF = {
   'Fall A': projekt(), 'Fall B': require('./fall-b.js').projekt(), 'Fall D1': require('./fall-d.js').fall('D1').P, 'Fall D2': require('./fall-d.js').fall('D2').P,
-  'Fall C (Import P2)': require('./daten/fall-c-projekt.json'),
+  'Fall C (P2)': require('./daten/fall-c-projekt.json'),
   'Übernahme aus dem Prozesszeitentool': UE.uebernimm(projekt(), require('./daten/pzt-uebergabe-beispiel.json'), { lohngruppen: {} }).projekt
 };
-['A', 'B', 'D1', 'D2'].forEach((f) => { REF['Import ' + f] = IM.importiere(require('./daten/zellen-v61-fall' + f + '.json')).projekt; });
 Object.keys(REF).forEach((k) => {
   const r = S.pruefe(REF[k]);
   ok(r.ok && !r.hinweise.length, k + ': ohne Fehler und Hinweise (' + r.fehler.concat(r.hinweise).join('; ') + ')');

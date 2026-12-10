@@ -1,5 +1,5 @@
 /* Referenzfall C: ein Kundenprojekt (P2, Mappe V6.0, anonymisiert) als zweiter Golden-Test (Entscheidung E8).
-   Projektakte: Import der Mappe mit neutralen Bezeichnungen (test/daten/fall-c-projekt.json).
+   Projektakte: einmalig aus der Mappe übernommen, mit neutralen Bezeichnungen (test/daten/fall-c-projekt.json).
    Sollwerte: die von Excel gespeicherten Ergebnisse der Mappe (test/daten/kalk-v60-fallC.json), nur Zahlen.
    Die Übersicht MGMT liegt in V6.0 vier Zeilen höher als in V6.1 (Umsatz mit Verhandlung Zeile 97 statt 101).
    Besonderheiten: vier Projektjahre, fünf Schichtmodelle mit eigenen Betriebstagen (V6.0 kennt Befund B3 nicht),
@@ -73,7 +73,7 @@ near(O.walkaway.grossProfit, g('MGMT!P107'), 'OtO Walkaway Gross Profit p. a.');
 
 // Preise je Preisbaustein (PREISE Zeilen 6–65: M Laufzeitmenge, O Umsatz, S Ø-Preis, T fix, U variabel). Zwei Preise ohne
 // Kosten hat die Mappe von Hand gesetzt (PREISE!S12, S13 verweisen auf andere Zellen): die Übersicht der Preise rechnet 0,
-// der Kostenträger führt sie als Preis von Hand (Import).
+// der Kostenträger führt sie als Preis von Hand.
 let geprueft = 0, vonHand = 0;
 for (let r = 6; r <= 65; r++) {
   const pb = R.preise.find((x) => x.id === 'pb' + (r - 5));

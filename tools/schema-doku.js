@@ -14,7 +14,7 @@ function doku() {
     '{ "format": "' + S.FORMAT + '", "formatVersion": ' + S.VERSION + ', "werkzeug": "calc-complete", "gespeichert": "2026-12-10T09:00:00.000Z", "titel": "…", "projekt": { … } }',
     '```', '');
   aus.push('- `datei(P, meta)` baut die Hülle, `lies(text oder objekt)` liest sie: Es erkennt das Format, hebt ältere Versionen schrittweise',
-    '  an und prüft die Projektakte. Eine Projektakte ohne Hülle gilt als Version 0 (Testdaten, Import).',
+    '  an und prüft die Projektakte. Eine Projektakte ohne Hülle gilt als Version 0 (Testdaten, frühe Dateien).',
     '- Eine Datei mit neuerer Formatversion als das Werkzeug wird abgelehnt, ebenso fremde Formate (z. B. `pzt-uebergabe`, die',
     '  Übergabe aus dem Prozesszeitentool, die `uebernimm` liest).',
     '- `pruefe(P)` meldet **Fehler** (falscher Typ, fehlende Pflichtfelder, unbekannte Auswahlwerte, doppelte Kennungen, Verweise ins',

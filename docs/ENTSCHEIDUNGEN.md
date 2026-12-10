@@ -1,11 +1,11 @@
 # Entscheidungen Kalkulationstool
 
-Stand: 10.12.2026 (Nr. 6 ergänzt) · gehört zu [KONZEPT-RECHENKERN.md](KONZEPT-RECHENKERN.md), Abschnitt 5 „Preisbaustein-Modell“
+Stand: 10.12.2026 (Nr. 6 ergänzt, Nr. 15 geändert) · gehört zu [KONZEPT-RECHENKERN.md](KONZEPT-RECHENKERN.md), Abschnitt 5 „Preisbaustein-Modell“
 
 Diese Datei hält fest, was vor dem Umbau des Rechenkerns entschieden wurde. Jeder Punkt nennt die Entscheidung, die verworfenen
 Optionen, den Beleg und die Folge für den Kern. Teil A legt den Aufbau des Kerns fest, Teil B das Preisblatt, Teil C Umfang und
-Betrieb, Teil D einzelne Rechenregeln. Alle Punkte sind am 09.12.2026 entschieden; Nr. 6 wurde am 10.12.2026 nach der Prüfung
-der Simulation ergänzt.
+Betrieb, Teil D einzelne Rechenregeln. Alle Punkte sind am 09.12.2026 entschieden; am 10.12.2026 wurde Nr. 6 nach der Prüfung
+der Simulation ergänzt und Nr. 15 geändert.
 
 ## Übersicht
 
@@ -33,7 +33,7 @@ der Simulation ergänzt.
 | 12 | Umfang erste Version | Datenmodell komplett, Oberfläche gestuft |
 | 13 | Rückverfolgbarkeit | eingefrorener Stand empfohlen, nicht Pflicht; Export aus dem Arbeitsstand als „Entwurf“ |
 | 14 | Eingabeprüfung | Fehler sperren das Ergebnis; Lücken gelten „wie Vorjahr“ |
-| 15 | Alte Versionen | Import nur aus der V6.1 |
+| 15 | Alte Versionen | kein Import aus Excel; Kalkulationen werden im Werkzeug neu angelegt |
 | 16 | Bruttofaktor (B4) | Brutto-FTE kommt aus dem Prozesszeitentool; der Kern rechnet keinen eigenen Bruttofaktor mehr |
 | 17 | Wartung | Prozentsatz vom Anschaffungswert je Jahr |
 | 18 | Kunden-Arbeitstage | künftig aus Prozesszeitentool und Abdeckungsplaner; bis dahin ein Wert je Projekt |
@@ -41,8 +41,8 @@ der Simulation ergänzt.
 
 ## Stand der Umsetzung im Kern
 
-Stand Dezember 2026; Dateien `src/kalk-kern.js`, `src/varianten.js`, `src/risiko.js`, `src/monte-carlo.js`, `src/uebernahme.js`,
-`src/import-v61.js` und `src/schema.js`.
+Stand Dezember 2026; Dateien `src/kalk-kern.js`, `src/varianten.js`, `src/risiko.js`, `src/monte-carlo.js`, `src/uebernahme.js`
+und `src/schema.js`.
 
 - **Umgesetzt:** E1, E2, E3, E8 sowie Nr. 1–9, 11, 13–17 und 19.
 - **Nr. 6:** Kipppunkte und Tornado stehen vor der Simulation. Die Simulation prüft den Risikosatz, urteilt aber erst mit Spannen
@@ -55,11 +55,10 @@ Stand Dezember 2026; Dateien `src/kalk-kern.js`, `src/varianten.js`, `src/risiko
 - **Nr. 16:** Die Übernahme der Brutto-FTE aus dem Prozesszeitentool steht in `src/uebernahme.js`. Der Prozessplaner speichert
   die Übergabe als JSON-Datei (Knopf „JSON für die Kalkulation“, Pull Request #96, noch nicht gemergt).
 - **Referenzfälle:** A, B und D rechnet der Kern wie die V6.1 (`test/kalk-kern-test.js`, `test/fall-b-test.js`,
-  `test/teiljahre-test.js`). Fall C ist P2 anonymisiert (E8), als Import der Mappe; der Kern rechnet ihn wie die V6.0
+  `test/teiljahre-test.js`). Fall C ist P2 anonymisiert (E8), einmalig aus der Mappe übernommen; der Kern rechnet ihn wie die V6.0
   (`test/fall-c-test.js`).
-- **Nr. 15:** Der Import steht in `src/import-v61.js` mit `tools/v61-import/zellen.py`. Eine V6.0 hat dieselben Eingabebereiche;
-  der Import erkennt sie und meldet es. Für Fall C wird sie gebraucht. Ob V6.0-Mappen auch im Betrieb importiert werden dürfen
-  oder wie entschieden neu angelegt werden, ist offen.
+- **Nr. 15:** Kein Import aus Excel. Der zuvor gebaute Import der V6.1 ist entfernt (im Repository bis Commit 2bf1c79); Fall C
+  bleibt als fertige Projektakte.
 - **Offen:** Nr. 18 (Kunden-Arbeitstage aus dem Prozesszeitentool). Für die Kosten zählen die
   Kunden-Arbeitstage nur noch in der Grobkalkulation.
 - **Ergänzende Regel zu Nr. 3:** Ein von Hand gesetzter Fixanteil wirkt bei anderer Menge. Der variable Teil folgt dann linear der
@@ -228,10 +227,10 @@ Fall A ist der Referenzfall aus der V6.1, gegen den der Kern geprüft ist (`test
 
 ### 15 Alte Versionen der Vorlage
 
-- **Entscheidung:** Eingaben einer V6.1-Mappe können importiert werden; die Zellbezüge sind aus dem Referenzfall bekannt.
-  Kalkulationen aus V5.01, V5.02 und V6.0 werden im Werkzeug neu angelegt. Der Excel-Modus des Kerns dient nur der Abnahme gegen
-  die V6.1; einen Export in die V6.1 gibt es nicht.
-- **Verworfen:** kein Import; Import aller Versionen.
+- **Entscheidung (geändert am 10.12.2026):** Es gibt keinen Import aus Excel-Mappen. Kalkulationen aus V5.01, V5.02, V6.0 und
+  V6.1 werden im Werkzeug neu angelegt. Der Excel-Modus des Kerns dient nur der Abnahme gegen die Mappen; einen Export in die
+  V6.1 gibt es nicht.
+- **Verworfen:** Import aus der V6.1 (am 09.12.2026 entschieden, gebaut und wieder entfernt); Import aller Versionen.
 
 ## D. Einzelne Rechenregeln
 

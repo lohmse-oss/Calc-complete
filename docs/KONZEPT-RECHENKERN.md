@@ -71,7 +71,7 @@ und in der Kalkulation nur übernommen (ggf. mit sichtbarer Übersteuerung, sieh
 
 Der vollständige Referenzfall steht als Beispiel in `test/fall-a.js`, Abwandlungen mit den neuen Feldern in `test/kostentraeger-test.js`,
 Sonderprozesse, Implementierungsteam, fünf Schichtmodelle und Angebotswährung in `test/fall-b.js`, Teiljahre in `test/fall-d.js`.
-Ein Kundenprojekt (P2, anonymisiert) steht als Ergebnis des Imports in `test/daten/fall-c-projekt.json`.
+Ein Kundenprojekt (P2, anonymisiert, einmalig aus der Mappe übernommen) steht in `test/daten/fall-c-projekt.json`.
 
 **Schema:** `src/schema.js` schreibt die Projektakte fest: alle 204 Felder mit Typ, Pflicht, Wertebereich, Auswahlwerten,
 Verweisen und Erklärung. Die Feldreferenz [PROJEKTAKTE.md](PROJEKTAKTE.md) entsteht daraus (`node tools/schema-doku.js`); ein
@@ -85,7 +85,7 @@ Test prüft, dass sie aktuell ist.
 - Die fachlichen Prüfungen bleiben im Kern (`pruefe` vor jeder Rechnung).
 - Gespeichert wird mit Hülle `{ format: 'calc-projekt', formatVersion: 1, … projekt }`. `lies` erkennt fremde Formate und
   lehnt neuere Versionen ab. Ältere Versionen hebt es schrittweise an; eine Akte ohne Hülle gilt als Version 0.
-- Alle Referenzprojekte, Importe und Übernahmen bestehen ohne Befund. In allen Tests meldet das Schema nur Projekte, die auch
+- Alle Referenzprojekte und Übernahmen bestehen ohne Befund. In allen Tests meldet das Schema nur Projekte, die auch
   der Kern sperrt.
 
 ## 4 Rechenregeln
@@ -368,7 +368,7 @@ Module neben dem Kern:
 | `src/monte-carlo.js` | Simulation nach Abschnitt 8 auf derselben Bewertung |
 
 Noch nicht im Kern: die Regel für den Kostenausweis (technisch umschaltbar, fachlich offen), ein Optionszeitraum über EOP hinaus,
-die Kunden-Arbeitstage aus dem Prozesszeitentool, der Import aus der V6.1 und die übrigen Bausteine vom Ende des Abschnitts 4.
+die Kunden-Arbeitstage aus dem Prozesszeitentool und die übrigen Bausteine vom Ende des Abschnitts 4.
 Ein längerer Anlauf wird als Ereignis abgebildet (Abschnitt 8).
 
 ## 6 Befunde aus der V6.1
@@ -393,8 +393,8 @@ nach, damit der Abgleich gelingt. Ohne Schalter rechnet er den Vorschlag.
 | B13 | MGMT!E42 zählt die Monate des ersten Jahres immer bis zum 31.12., auch wenn das Projekt im selben Jahr endet | Projekt 01.03.–31.10.2028 rechnet 10 statt 8 Monate: alle Monatskosten 25 % zu hoch (Fall D2) | Monate bis zum Ende des Projekts | – (Fehler; Kern rechnet richtig, Excel-Modus wie V6.1) |
 | B14 | OtO rechnet nur den Angebots-TO in die Angebotswährung um; Gross Profit, EBITA, Walkaway, Investitionen und Leasing bleiben in €, stehen aber unter der Angebotswährung | Margen im OtO-Blatt passen bei Fremdwährung nicht zum TO (Fall B: USD, Kurs 1,08275) | alle Beträge umrechnen | – (Fehler; Kern rechnet alle um, Excel-Modus wie V6.1) |
 | B15 | FTE_OH hat eigene Abwesenheiten (Vorlage: 11 Krankheitstage gegen 10 beim direkten Personal), sichtbar nur im Stundensatz des Implementierungsteams | Selbstkosten je Stunde des Overheads 0,5 % höher als mit dem Kalender des direkten Personals (Fall B) | ein Kalender mit bewusster Abweichung je Personalart | offen: gewollt oder Altlast? |
-| B16 | IMP_OPEX und IMP_MIETE spiegeln OPEX und MIETE Zeile für Zeile über Verweise. Gelöschte Zeilen dort nehmen Positionen still aus der Projektierungsphase; in der V6.0 sind die Monate für OPEX ein fester Wert (IMP_OPEX!J4), unabhängig von den Projektierungsmonaten | P2: 8 Verbrauchspositionen ohne Vorlauf, OPEX mit 1 statt 8 Monaten; ohne beides läge die Implementierung bei 237.574 € statt 177.227 € | Vorlauf je Position sichtbar in der Projektakte; der Import liest die Verweise und meldet Positionen ohne IMP-Zeile | – (Kern bildet es mit `vorlaufMonate` und `monateBlock` ab) |
-| B17 | Preise im Preisblatt von Hand überschrieben (PREISE!S12, S13 in P2 verweisen auf andere Zellen); die Bausteine haben keine Kosten | Preise ohne Kostenbasis, für die Überleitung unsichtbar | als Preis von Hand mit Begründung führen (gelbe Ampel) | – (Import übernimmt sie so) |
+| B16 | IMP_OPEX und IMP_MIETE spiegeln OPEX und MIETE Zeile für Zeile über Verweise. Gelöschte Zeilen dort nehmen Positionen still aus der Projektierungsphase; in der V6.0 sind die Monate für OPEX ein fester Wert (IMP_OPEX!J4), unabhängig von den Projektierungsmonaten | P2: 8 Verbrauchspositionen ohne Vorlauf, OPEX mit 1 statt 8 Monaten; ohne beides läge die Implementierung bei 237.574 € statt 177.227 € | Vorlauf je Position sichtbar in der Projektakte | – (Kern bildet es mit `vorlaufMonate` und `monateBlock` ab) |
+| B17 | Preise im Preisblatt von Hand überschrieben (PREISE!S12, S13 in P2 verweisen auf andere Zellen); die Bausteine haben keine Kosten | Preise ohne Kostenbasis, für die Überleitung unsichtbar | als Preis von Hand mit Begründung führen (gelbe Ampel) | – (Fall C führt sie so) |
 
 Im Referenzfall fehlen damit im Preisblatt der V6.1 zusammen **281.604 €** (B1 + B2), die die Summary als Umsatz ausweist.
 B13 stammt aus Fall D, B14 und B15 aus Fall B, B16 und B17 aus Fall C. B3 gibt es erst in der V6.1: Die V6.0 rechnet die
@@ -426,23 +426,9 @@ Wochen jedes Schichtmodells mit seinen eigenen Betriebstagen. `rechne(P, { excel
   Preis, Menge, Jahr), Flurförderzeuge (Investition oder Leasing).
 - **PCF → Kalkulation:** Katalog der Preisbausteine und Bezugsmengen (Einheitenstamm nach VDA). Ein Preisbaustein trägt die
   PCF-Kennung, damit Preise je Prozess über Projekte vergleichbar werden.
-- **Mappe V6.1 → Kalkulation (Import, Nr. 15):** `tools/v61-import/zellen.py` liest die Eingabezellen einer gespeicherten Mappe
-  (berechnete Werte) als JSON `{ Blatt: { Zelle: Wert } }`. `importiere(zellen, o)` in `src/import-v61.js` baut daraus die
-  Projektakte und liefert `{ projekt, hinweise, herkunft, version }`.
-  - Übernommen werden Zeitraum, Sätze je Block, Kalender (auch der des Overheads), Lohnkette mit Tarif und Steigerungen,
-    Schichtzonen und fünf Schichtmodelle, direktes Personal und Overhead, Investitionen, Monatspositionen, Projektierung mit
-    Teams, Preisbausteine mit Mengen, die Verteilung aus dem CBD und die Angebotswährung.
-  - Die Mappe rechnet mit ihrem eigenen Stammdatenstand. Der Import übernimmt ihn (Tarif je Lohngruppe, Steigerungen,
-    Feiertage, Inflation je Jahr), damit das Projekt genau so rechnet.
-  - `herkunft` nennt je übernommenem Wert die Zelle der Mappe.
-  - Die IMP-Blätter liest der Import über ihre Verweise (Pseudoblatt `_VERWEISE`), nicht über feste Zeilen (Befund B16).
-  - Die fünf Zeilen der Implementierung im CBD fasst er nach ihren Kosten gewichtet zu einem Kostenträger zusammen.
-  - Von Hand überschriebene Preise werden Preise von Hand mit Begründung (Befund B17).
-  - `namen: false` ersetzt Bezeichnungen und Einheiten durch neutrale, für Testdaten aus Kundenprojekten.
-  - Eine V6.0 hat dieselben Eingabebereiche; nur MGMT liegt vier Zeilen höher. Der Import erkennt sie (`version: '6.0'`) und
-    meldet es.
-  - Geprüft mit den Zellauszügen der Fälle A, B, D1 und D2: gleiche Ergebnisse wie die Mappe und wie das Projekt von Hand
-    (`test/import-test.js`).
+- **Excel-Mappen → Kalkulation:** kein Import (Nr. 15, geändert am 10.12.2026). Kalkulationen aus V5.01, V5.02, V6.0 und V6.1
+  werden im Werkzeug neu angelegt. Der Excel-Modus des Kerns dient nur der Abnahme gegen die Mappen (V6.1, für Fall C die V6.0).
+  Der zuvor gebaute Import der V6.1 ist entfernt (im Repository bis Commit 2bf1c79).
 - **Stammdaten:** Tarife, Steigerungen, SV-Sätze, Feiertage, Zuschlagssätze je Gesellschaft, Wechselkurse. Sie liegen versioniert
   außerhalb des Projekts; das Projekt speichert den verwendeten Stand (wie heute die Kopie in der Mappe).
 
@@ -535,13 +521,11 @@ in einer Angebotsrunde verständlicher und belastbarer als eine Wahrscheinlichke
     Angebotswährung USD, Investitionen ohne GWG (`test/fall-b-test.js`).
   - D: Teiljahre am Anfang und Ende unter 12 Monaten (D1) und ein Projekt innerhalb eines Jahres (D2, `test/teiljahre-test.js`).
   - C: ein Kundenprojekt (P2, Mappe V6.0, Freigabe E8) als zweiter Golden-Test (`test/fall-c-test.js`).
-    - Die Projektakte ist der Import der Mappe mit neutralen Bezeichnungen (`test/daten/fall-c-projekt.json`).
+    - Die Projektakte ist einmalig aus der Mappe übernommen, mit neutralen Bezeichnungen (`test/daten/fall-c-projekt.json`).
     - Die Sollwerte sind die von Excel gespeicherten Ergebnisse, nur Zahlen (`test/daten/kalk-v60-fallC.json`,
       `tools/referenzfall/fall-c.py`): Übersicht je Jahr und Block, Implementierung, OtO-Werte und alle Preise.
     - Der Kern rechnet alle vier Jahre auf den Cent wie die Mappe (Jahr 1: 1.967.064,91 €). Dazu gehören die V6.0 ohne B3,
       die gelöschten IMP_OPEX-Zeilen (B16) und zwei von Hand gesetzte Preise (B17).
-  - Import: die Zellauszüge der Fälle A, B, D1 und D2 (`test/daten/zellen-v61-fall*.json`) ergeben dieselben Werte wie die Mappe
-    und wie das Projekt von Hand, dazu Sonderfälle der Mappe (277 Prüfungen, `test/import-test.js`).
 - Später: ein Referenztest Kalkulation ↔ befülltes Preisblatt, sobald zusammengehörige Paare vorliegen.
 - Bewusste Abweichungen (Befunde) sind im Test benannt: Excel-Modus für den Abgleich, Vorschlag als Standard.
 
@@ -563,8 +547,8 @@ die Regel für den Kostenausweis im Kundenformat.
 3. Erledigt (Dezember 2026): Referenzfälle B und D; Kern um Sonderprozesse, Implementierungsteam mit Selbstkosten, OtO-Werte,
    Angebotswährung und GWG ergänzt (R13–R15), Befunde B13–B15. Offen: Mietnebenkosten-Sätze, FFZ-Regiestundensatz,
    Vollkosten-Stundensatz. Der Referenztest Kalkulation ↔ Preisblatt folgt später.
-4. Erledigt (Dezember 2026): Import aus der V6.1 (Abschnitt 7) und Fall C aus P2 (Abschnitt 9), Befunde B16 und B17, Excel-Modus
-   für die V6.0 (`excelVersion`). Die Projektakte ist als Schema festgeschrieben (Abschnitt 3, `src/schema.js`, Muster:
+4. Erledigt (Dezember 2026): Fall C aus P2 (Abschnitt 9), Befunde B16 und B17, Excel-Modus für die V6.0 (`excelVersion`). Einen
+   Import aus Excel gibt es nach Nr. 15 nicht; der zuvor gebaute Import der V6.1 ist entfernt. Die Projektakte ist als Schema festgeschrieben (Abschnitt 3, `src/schema.js`, Muster:
    [`src/schema.js`](https://github.com/lohmse-oss/Prozessplaner/blob/main/src/schema.js) im Prozessplaner), mit Los/Bereich,
    Varianten, Ständen, Eigen-/Fremdpersonal und Dateihülle mit Formatversion.
 5. Betrieb klären: weiter eine Datei offline oder zentral (Stammdaten, Freigabe, Versionen).

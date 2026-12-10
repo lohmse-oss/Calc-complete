@@ -2,7 +2,7 @@
 # Aufruf: python3 -I fall-c.py <mappe_v60.xlsx> <ziel.json>
 # Gelesen werden nur Zahlen (berechnete Werte, wie Excel sie gespeichert hat): MGMT-Übersicht je Jahr (V6.0: Zeilen 39–107,
 # vier Zeilen höher als in V6.1), Laufzeitsummen, Preise (PREISE M, S, T, U) und die Kosten der Implementierungsteams.
-# Die Projektakte entsteht mit tools/v61-import/zellen.py und importiere(zellen, { namen: false }) (siehe LIESMICH.md).
+# Die Projektakte liegt fertig in test/daten/fall-c-projekt.json (einmalig mit dem früheren Import erzeugt, siehe LIESMICH.md).
 import json, sys, openpyxl
 
 wb = openpyxl.load_workbook(sys.argv[1], data_only=True, read_only=True)
