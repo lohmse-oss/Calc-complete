@@ -48,8 +48,8 @@ Stand Dezember 2026; Dateien `src/kalk-kern.js`, `src/varianten.js` und `src/mon
   Fremdpersonal, Monte-Carlo. Die Oberfläche folgt.
 - **Nr. 10:** Technisch umgesetzt; der Kern rechnet beide Regeln (Selbstkosten oder Sätze des Kunden) und zeigt die Differenz.
   Welche Regel gilt, legen Controlling und Recht fest.
-- **Nr. 16:** Die Übernahme der Brutto-FTE aus dem Prozesszeitentool steht in `src/uebernahme.js`. Im Prozessplaner fehlt noch
-  das Speichern der Übergabe als JSON.
+- **Nr. 16:** Die Übernahme der Brutto-FTE aus dem Prozesszeitentool steht in `src/uebernahme.js`. Der Prozessplaner speichert
+  die Übergabe als JSON-Datei (Knopf „JSON für die Kalkulation“, Pull Request #96, noch nicht gemergt).
 - **Offen:** Nr. 15 (Import aus der V6.1) und Nr. 18 (Kunden-Arbeitstage aus dem Prozesszeitentool). Für die Kosten zählen die
   Kunden-Arbeitstage nur noch in der Grobkalkulation.
 - **Ergänzende Regel zu Nr. 3:** Ein von Hand gesetzter Fixanteil wirkt bei anderer Menge. Der variable Teil folgt dann linear der

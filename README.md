@@ -48,7 +48,7 @@ const MC = require('./src/monte-carlo.js');
 const sim = MC.simuliere(projekt, MC.parameterVorschlag(projekt), { n: 1000, sicherheit: 0.9 });
 // sim.wahrscheinlichkeit.zielVerfehlt, sim.risikopruefung, sim.preise[i].preisuntergrenze, sim.einfluss
 
-const UE = require('./src/uebernahme.js');                // U = Übergabe des Prozesszeitentools (PZUEB.uebergabe) als JSON
+const UE = require('./src/uebernahme.js');                // U = Datei „JSON für die Kalkulation“ aus dem Prozesszeitentool
 const { projekt: neu, aenderungen, hinweise } = UE.uebernimm(projekt, U, { lohngruppen: { f1: 7 } });
 ```
 

@@ -375,7 +375,10 @@ Im Referenzfall fehlen damit im Preisblatt der V6.1 zusammen **281.604 €** (B1
     Vorschlag, nie eine Verteilung von Hand. Ohne Mengen entstehen feste Anteile nach Stunden.
   - Das Ergebnis nennt jede geänderte Eingabe mit altem und neuem Wert.
   - Die Beispielübergabe in `test/daten/` erzeugt `tools/pzt-uebergabe/erzeuge.js` aus dem Beispielmodell des Abdeckungsplaners.
-  - Im Prozessplaner fehlt noch ein Knopf, der die Übergabe als JSON speichert; heute gibt es dort CSV und Excel.
+  - Im Prozessplaner speichert der Knopf „JSON für die Kalkulation“ (Register *9 Abdeckung › Übergabe*) die Übergabe als Datei
+    `…-uebergabe.json` (`PZUEB.json`, Pull Request #96 im Prozessplaner, noch nicht gemergt). Vorn stehen `"format": "pzt-uebergabe"`
+    und `"formatVersion": 1`, danach die Übergabe unverändert; `uebernimm` liest die Datei so, wie sie ist. Die Kennung prüft es
+    noch nicht.
 - **Lagerplaner → Kalkulation:** Flächen je Bereich (Miete), Regale, Fördertechnik und Ausstattung als Investitionen (BOM mit
   Preis, Menge, Jahr), Flurförderzeuge (Investition oder Leasing).
 - **PCF → Kalkulation:** Katalog der Preisbausteine und Bezugsmengen (Einheitenstamm nach VDA). Ein Preisbaustein trägt die
@@ -453,8 +456,8 @@ Kundenformat.
    Kundenformat und Open Book, Varianten, eingefrorene Stände, Richtwerte und Monte-Carlo mit Risikoprüfung (Abschnitte 5.9 und 8).
    Offen sind die Werte: Regel des Kostenausweises, Schwelle der Risikoprüfung, Zielmarge und Spannen der Simulation.
 2. Erledigt in Calc-complete (Dezember 2026): Übernahme der Brutto-FTE, Abdeckungsstunden und Schichtzuschläge je Funktion, Bereich
-   und Jahr aus dem Prozesszeitentool (Abschnitt 7). Offen: im Prozessplaner die Übergabe als JSON speichern; später die
-   Kunden-Arbeitstage übernehmen. Mit Brutto-FTE aus dem Prozesszeitentool braucht die Kostenrechnung die Kunden-Arbeitstage nur noch
+   und Jahr aus dem Prozesszeitentool (Abschnitt 7). Den Knopf zum Speichern der Übergabe als JSON
+   bringt Pull Request #96 im Prozessplaner. Offen: später die Kunden-Arbeitstage übernehmen. Mit Brutto-FTE aus dem Prozesszeitentool braucht die Kostenrechnung die Kunden-Arbeitstage nur noch
    in der Grobkalkulation.
 3. Referenzfälle B–D anlegen (C = P2, anonymisiert); Kern um die Bausteine aus Abschnitt 4 (Ende) ergänzen. Der Referenztest
    Kalkulation ↔ Preisblatt folgt später.
