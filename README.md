@@ -16,7 +16,10 @@ Monte-Carlo-Simulation.
 |---|---|
 | Rechenkern (reine Funktionen, Browser und Node): Kostenträger-Stückkostenrechnung, Excel-Modus für die Abnahme | `src/kalk-kern.js` |
 | Abgleich mit der V6.1: Referenzfall A, 86 Prüfungen, alle bestanden | `test/kalk-kern-test.js`, `test/fall-a.js`, `test/daten/kalk-v61-fallA.json` |
-| Kostenträgerrechnung: Preise wie V6.1 über den Kostenweg, Laufzeitumsatz, Überleitung, Preisregeln, Treiber, Bänder, Abruf, Eingabeprüfung; 86 Prüfungen | `test/kostentraeger-test.js` |
+| Kostenträgerrechnung: Preise wie V6.1 über den Kostenweg, Laufzeitumsatz, Überleitung, Preisregeln, Treiber, Bänder, Abruf, Eingabeprüfung; 88 Prüfungen | `test/kostentraeger-test.js` |
+| Varianten, eingefrorene Stände mit Prüfsumme, Export mit Vermerk „Entwurf“, Richtwerte | `src/varianten.js` |
+| Monte-Carlo: festes Angebot und Preissicht, Risikoprüfung, Preisuntergrenze, Einfluss je Parameter | `src/monte-carlo.js` |
+| Fremdpersonal, CBD-Tabelle mit Kundenformat und Open Book, Kosten bei anderen Mengen, Varianten, Stände, Richtwerte, Monte-Carlo; 98 Prüfungen | `test/erweiterungen-test.js` |
 | Erzeugung der Sollwerte aus der Excel-Mappe (LibreOffice) | `tools/referenzfall/` |
 | Konzept Rechenkern: Datenmodell, Rechenregeln, Preisbaustein-Modell, Befunde der V6.1, Schnittstellen, Szenarien | `docs/KONZEPT-RECHENKERN.md` |
 | Bedienkonzept | `docs/KONZEPT-UX.md` |
@@ -30,11 +33,22 @@ npm test
 const K = require('./src/kalk-kern.js');
 const R = K.rechne(projekt);                  // Kostenträgerrechnung nach docs/ENTSCHEIDUNGEN.md
 const E = K.rechne(projekt, { excel: true }); // rechnet wie die V6.1, für die Abnahme
-// R.kostentraeger, R.laufzeitumsatz, R.ueberleitung (Ampel, EBITA, Freigabe), R.gv[jahr], R.hinweise
+// R.kostentraeger, R.laufzeitumsatz, R.ueberleitung (Ampel, EBITA, Freigabe), R.cbd (CBD-Tabelle, Open Book), R.gv[jahr], R.hinweise
 // Bei Eingabefehlern: R.gesperrt === true, R.fehler; K.pruefe(projekt) prüft allein
+const RS = K.rechne(projekt, { mengen: { pb1: 0.8 } }); // RS.szenario: Kosten bei 80 % der Menge, Preise bleiben
+
+const V = require('./src/varianten.js');
+const v = V.variante(projekt, 'Zweischicht', (P) => { /* Projekt ändern */ });
+V.vergleiche(projekt, [v]);                               // Kennzahlen nebeneinander, geänderte Eingaben
+const stand = V.friere(projekt, { titel: 'Runde 1', bearbeiter: 'Vertrieb', stammdaten: '2026-11' });
+V.exportDaten(stand);                                     // Preisblatt-Daten mit Vermerk; V.exportDaten(projekt) → „Entwurf“
+
+const MC = require('./src/monte-carlo.js');
+const sim = MC.simuliere(projekt, MC.parameterVorschlag(projekt), { n: 1000, sicherheit: 0.9 });
+// sim.wahrscheinlichkeit.zielVerfehlt, sim.risikopruefung, sim.preise[i].preisuntergrenze, sim.einfluss
 ```
 
-Ein Lauf dauert rund 0,2 ms, mit fünf Bandpreisen rund 1 ms.
+Ein Lauf dauert rund 0,2 ms, mit fünf Bandpreisen rund 1 ms; 10.000 Monte-Carlo-Läufe für Referenzfall A brauchen in Node rund 2,7 s.
 
 ## Nächste Schritte
 

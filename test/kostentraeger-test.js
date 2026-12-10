@@ -186,8 +186,22 @@ near(S.implementierung[0].kosten[2028] - RO.implementierung[0].kosten[2028], 275
 
 // ── 14 Mindestmenge, Lose, Verrechnung der Implementierung ──
 const PM = projekt(); PM.preise[0].mindestmengen = { 2028: 30000, 2029: 30000, 2030: 15000 };
-const sm = kt(K.rechne(PM), 'pb1').selbstkosten;
-near(sm.jeEinheitMindestmenge, sm.gesamt / 75000, 'Selbstkosten je Einheit bei Mindestmenge (Kosten ohne Treiber bleiben)', 1e-9);
+const RM = K.rechne(PM), sm = kt(RM, 'pb1').selbstkosten;
+// ohne Treiber folgt der variable Teil (1 − gesetzter Fixanteil) der Menge der zugeordneten Preisbausteine, gewichtet nach Anteil
+const m0 = { 2028: 40000, 2029: 42000, 2030: 21000 }, m1 = PM.preise[0].mindestmengen;
+const kMin = summe([].concat(RM.personal, RM.overhead, RM.capex, RM.positionen).map((x) => {
+  const v = PM.verteilung[x.id], a = v.anteile.pb1 || 0, sa = summe(Object.values(v.anteile));
+  return summe(J.map((j) => {
+    const rel = summe(Object.keys(v.anteile).map((id) => v.anteile[id] * (id === 'pb1' ? m1[j] / m0[j] : 1))) / sa;
+    return x.kosten[j] * (v.fix + (1 - v.fix) * rel) * a;
+  }));
+}));
+near(sm.jeEinheitMindestmenge, kMin / 75000, 'Mindestmenge: variabler Teil folgt dem gesetzten Fixanteil', 1e-9);
+ok(sm.jeEinheitMindestmenge > sm.gesamt / 82000 && sm.jeEinheitMindestmenge < sm.gesamt / 75000, 'Mindestmenge: Stückkosten zwischen Plan und reinen Fixkosten');
+const PM1 = projekt(); PM1.preise[0].mindestmengen = m1;
+Object.keys(PM1.verteilung).forEach((id) => { PM1.verteilung[id].fix = 1; });
+const sm1 = kt(K.rechne(PM1), 'pb1').selbstkosten;
+near(sm1.jeEinheitMindestmenge, sm1.gesamt / 75000, 'Mindestmenge: reine Fixkosten bleiben', 1e-9);
 const PS = projekt(); PS.preise[0].los = 'L1'; PS.preise[1].los = 'L2'; PS.preise[2].los = 'L1';
 const RS = K.rechne(PS);
 near(RS.laufzeitumsatz.jeLos.L1, kt(RS, 'pb1').umsatz + kt(RS, 'pb3').umsatz, 'Laufzeitumsatz je Los');

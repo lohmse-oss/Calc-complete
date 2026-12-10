@@ -40,10 +40,19 @@ Betrieb, Teil D einzelne Rechenregeln. Alle Punkte sind am 09.12.2026 entschiede
 
 ## Stand der Umsetzung im Kern
 
-Umgesetzt (Dezember 2026, `src/kalk-kern.js`): E1, E2, E3, Nr. 1–9, 11, 14, 16, 17 und 19. Teilweise: Nr. 12 (Los/Bereich und
-Treiber-Schlüssel sind da; Varianten, Stände, Richtwerte, Eigen-/Fremdpersonal und Monte-Carlo fehlen noch). Offen: Nr. 10
-(Kostenausweis im Kundenformat, Regel von Controlling und Recht), Nr. 13 (Stände), Nr. 15 (Import aus der V6.1) und Nr. 18
-(Kunden-Arbeitstage aus dem Prozesszeitentool). Einzelheiten in KONZEPT-RECHENKERN.md, Abschnitt 5.9.
+Stand Dezember 2026; Dateien `src/kalk-kern.js`, `src/varianten.js` und `src/monte-carlo.js`.
+
+- **Umgesetzt:** E1, E2, E3 sowie Nr. 1–9, 11, 13, 14, 16, 17 und 19.
+- **Nr. 6:** Die Simulation prüft den Risikosatz. Die Schwelle ist ein offener Wert.
+- **Nr. 12:** Das Datenmodell ist vollständig: Los/Bereich, Varianten, Stände mit Vergleich, Richtwerte, Treiber, Eigen- und
+  Fremdpersonal, Monte-Carlo. Die Oberfläche folgt.
+- **Nr. 10:** Technisch umgesetzt; der Kern rechnet beide Regeln (Selbstkosten oder Sätze des Kunden) und zeigt die Differenz.
+  Welche Regel gilt, legen Controlling und Recht fest.
+- **Offen:** Nr. 15 (Import aus der V6.1) und Nr. 18 (Kunden-Arbeitstage aus dem Prozesszeitentool).
+- **Ergänzende Regel zu Nr. 3:** Ein von Hand gesetzter Fixanteil wirkt bei anderer Menge. Der variable Teil folgt dann linear der
+  Menge, sonst könnten Bänder, Mindestmenge und Simulation ohne Treiber nicht auf die Menge reagieren.
+
+Einzelheiten in KONZEPT-RECHENKERN.md, Abschnitte 5.9 und 8.
 
 ## Belege: drei Praxisfälle (anonymisiert)
 
@@ -235,6 +244,8 @@ Fall A ist der Referenzfall aus der V6.1, gegen den der Kern geprüft ist (`test
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 - Zielmarge (Mindest-EBITA) und Risikosatz je Gesellschaft: Stammdaten von Controlling.
-- Ab welcher Wahrscheinlichkeit, die Zielmarge zu verfehlen, der Risikosatz angepasst werden muss (Nr. 6).
+- Ab welcher Wahrscheinlichkeit, die Zielmarge zu verfehlen, der Risikosatz angepasst werden muss (Nr. 6), und mit welcher
+  Sicherheit die Preisuntergrenze gilt (Vorschlag im Kern: 90 %).
 - Regel für den Kostenausweis im Kundenformat: Controlling und Recht (Nr. 10).
-- Monte-Carlo, technisch: fester Startwert für reproduzierbare Läufe, Laufzeitumsatz als Umsatzbasis, Menge als Treiber.
+- Spannen der Monte-Carlo-Parameter je Gesellschaft oder Projekt; der Kern schlägt Spannen vor (KONZEPT-RECHENKERN.md, Abschnitt 8).
+  Umgesetzt sind der feste Startwert, der Laufzeitumsatz als Umsatzbasis und die Menge als Treiber.

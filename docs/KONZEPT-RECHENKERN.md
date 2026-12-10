@@ -4,8 +4,10 @@ Stand: Dezember 2026 · Grundlage: Excel-Vorlage `LOG_KALKULATIONSTOOL V6.1`, Pr
 
 Ziel von Phase 0 ist ein **Rechenkern**, der die Kalkulation der V6.1 fachlich nachbildet und gegen sie geprüft ist, ohne ihre
 Blatt- und Zellstruktur zu übernehmen. Auf ihm bauen die Oberfläche (siehe [KONZEPT-UX.md](KONZEPT-UX.md)), die Szenarien und
-die Monte-Carlo-Simulation auf. Der Kern liegt in `src/kalk-kern.js`, der Abgleich mit der V6.1 in `test/kalk-kern-test.js`, die Prüfungen der
-Kostenträgerrechnung in `test/kostentraeger-test.js`, Referenzfall A in `test/fall-a.js` und die Erzeugung der Sollwerte in `tools/referenzfall/`.
+die Monte-Carlo-Simulation auf. Der Kern liegt in `src/kalk-kern.js`, Varianten, Stände und Richtwerte in `src/varianten.js`, die Monte-Carlo-Simulation in
+`src/monte-carlo.js`. Der Abgleich mit der V6.1 steht in `test/kalk-kern-test.js`, die Prüfungen der Kostenträgerrechnung in
+`test/kostentraeger-test.js`, die der Erweiterungen in `test/erweiterungen-test.js`, Referenzfall A in `test/fall-a.js` und die
+Erzeugung der Sollwerte in `tools/referenzfall/`.
 
 ## 1 Ergebnis von Phase 0 in Kürze
 
@@ -18,7 +20,7 @@ Kostenträgerrechnung in `test/kostentraeger-test.js`, Referenzfall A in `test/f
 - Seit Dezember 2026 rechnet der Kern standardmäßig als **Kostenträger-Stückkostenrechnung** nach den Entscheidungen vom 09.12.2026
   (Abschnitt 5). Der Excel-Modus bildet die V6.1 weiter nach und dient der Abnahme. Auch über den neuen Weg (Kosten statt Umsatz
   verteilen) ergeben sich im Excel-Modus die Preise der V6.1 centgenau.
-- Ein Lauf dauert rund **0,2 ms**, mit fünf Bandpreisen rund 1 ms. 10.000 Monte-Carlo-Läufe brauchen also wenige Sekunden, im Browser in einem Web Worker.
+- Ein Lauf dauert rund **0,2 ms**, mit fünf Bandpreisen rund 1 ms. 10.000 Monte-Carlo-Läufe brauchen in Node rund 2,7 s, im Browser in einem Web Worker.
 - Beim Nachbauen sind **zwölf Befunde** in der V6.1 aufgefallen (Abschnitt 6). Zwei davon verändern den Angebotspreis:
   Im Referenzfall fehlen im Preisblatt **281.604 €** (7,7 % des Angebotswerts), die die Management-Summary als Umsatz ausweist.
 
@@ -49,10 +51,10 @@ und in der Kalkulation nur übernommen (ggf. mit sichtbarer Übersteuerung, sieh
 |---|---|---|
 | `zeitraum` | SOP, EOP; Vergabe, Projektierungsphase | manuell |
 | `kalender` | Feiertage je Jahr (aus Land/Bundesland), Urlaub, Freistellung, Krankheit, Stunden je Tag, Kunden-AT (ein Wert je Projekt; künftig aus Prozesszeitentool und Abdeckungsplaner), AZ je Schicht, Inflation je Jahr | Stammdaten ([`src/feiertage.js`](https://github.com/lohmse-oss/Prozessplaner/blob/main/src/feiertage.js) (Prozessplaner)), manuell |
-| `saetze` | `standard` und je Kostenblock (`personal`, `capex`, `opex`, `fremd`, `miete`, `sopro`, `implementierung`): Gewinn, Risiko, HV, BU, NL, Verhandlung | Gesellschaft (Stammdaten), manuell |
+| `saetze` | `standard` und je Kostenblock (`personal`, `fremdpersonal`, `capex`, `opex`, `fremd`, `miete`, `sopro`, `implementierung`): Gewinn, Risiko, HV, BU, NL, Verhandlung | Gesellschaft (Stammdaten), manuell |
 | `lohn` | Tarif je Lohngruppe und Jahr, Steigerung je Lohngruppe und Jahr, Prämien, SV-AG, Lohnnebengemeinkosten | Stammdaten |
 | `schichtzonen`, `schichtmodelle` | Zuschlagszonen (MO–FR/SA/SO × Früh/Spät/Nacht), Belegung 7 × 24 je Modell, Wochen-Korrektur | **Prozesszeitentool** (Abdeckung/Betriebsregime) |
-| `personal` | Funktion, Lohngruppe, Zulage, Schichtmodell, `fteBrutto` je Jahr aus der Abdeckungsrechnung (sonst `fteNetto` und Bruttofaktor, siehe R4) | **Prozesszeitentool** (`uebergabe.js`) |
+| `personal` | Funktion, `herkunft` (`eigen` Standard, `fremd`). Eigenpersonal: Lohngruppe, Zulage, Schichtmodell, `fteBrutto` je Jahr aus der Abdeckungsrechnung (sonst `fteNetto` und Bruttofaktor, siehe R4). Fremdpersonal: `stundensatz` des Dienstleisters (Zahl oder je Jahr), `steigerung`, `zuschlag`, Einsatzstunden `stunden` je Jahr (Abdeckungsstunden; sonst aus FTE geschätzt), `dienstleister` | **Prozesszeitentool** (`uebergabe.js`), Einkauf |
 | `overhead` | Funktion, Jahresgehalt, Zuschlag, FTE | manuell / Standortteam-Vorlagen |
 | `capex`, `kapital` | Investitionen (Preis, Menge, Abschreibung `vonJahr`–`bisJahr`, Einsatz bis `einsatzBisJahr`, Restwert, Zinsen ja/nein, Kategorie); Zins, Wartungssatz vom Anschaffungswert je Jahr (ROCE entfällt) | **Lagerplaner** (Regale, FFZ, Ausstattung: BOM), manuell |
 | `positionen` | Monatspositionen mit Block `opex`, `fremd`, `miete`, `sopro`: Preis je Monat, Menge je Jahr, Inflation ja/nein, Vorlauf vor SOP (`vorlaufMonate`) | **Lagerplaner** (Flächen), Prozesszeitentool (Geräte), manuell |
@@ -60,6 +62,9 @@ und in der Kalkulation nur übernommen (ggf. mit sichtbarer Übersteuerung, sieh
 | `preise` | Preisbausteine: Abrechnungsart `art`, `einheit`, Menge je Jahr (`mengen`, `mindestmengen`), `status` (`plan`, `abruf`, `unverbindlich`), Alternativ`gruppe` mit `aktiv`, `option`, `los`, `preisregel`, `preisVonHand` mit `begruendung`, `bezug` (Prozent oder Aufschlag auf einen anderen Baustein), `funktion` (Stundensatz für Abruf), `baender` (Anteile der Planmenge) | **PCF** (Katalog), Prozesszeitentool (Mengengerüst) |
 | `verteilung` | je Kostenposition: feste `anteile` oder `treiber` (Gewicht je Preisbaustein, z. B. Stunden je Einheit) mit `mindest` und `stufe`; `korrektur` von Hand; `fix` nur als gesetzte Übersteuerung | Vorschlag aus den **Stunden-Anteilen** des Prozesszeitentools, manuell |
 | `preisregel`, `preisformel`, `zielmarge` | Standard-Preisregel des Angebots (`festpreis`); Personalanteil, Lohnsteigerung, Inflation, Abschlag für Gleitklausel und Kundenformel; Zielmarge (EBITA) der Gesellschaft | Vertrieb, Stammdaten |
+| `kundenformat` | `kategorien` des Kunden je Kostenposition, Typ (z. B. `overhead`) oder Kostenart; Regel des Kostenausweises `ausweis` (`selbstkosten`, `kundensaetze`) mit `saetze` je Kategorie; `begruendungen` der Differenz je Kategorie | Vertrieb; Regel von Controlling und Recht (Nr. 10) |
+| `risikoschwelle` | höchste Wahrscheinlichkeit, die Zielmarge zu verfehlen, ohne den Risikosatz anzupassen (Monte-Carlo, Nr. 6) | Gesellschaft (Wert offen) |
+| `varianten`, `staende` | Varianten als Änderung gegenüber der Basis (`{ name, patch }`); eingefrorene Stände mit Eingaben, Kennzahlen, Prüfsumme, Datum, Bearbeiter und Stammdatenstand | `src/varianten.js` |
 
 Der vollständige Referenzfall steht als Beispiel in `test/fall-a.js`, Abwandlungen mit den neuen Feldern in `test/kostentraeger-test.js`.
 
@@ -259,7 +264,7 @@ Preis und die Abrechnungsmenge, dazu Los/Bereich, Personalanteil und Ressourcen.
 - **Zuordnung zum Kundenformat:** Jede CBD-Zeile trägt die Kategorie des Kunden. Eine Abgleichzeile prüft, ob jeder Block auf null aufgeht.
 - **Open Book:** Das Werkzeug führt Selbstkosten und **ausgewiesene Kosten** nebeneinander und zeigt die Differenz intern. Heute rechnet
   P2 die ausgewiesenen Kosten mit den Sätzen des Kunden aus dem Umsatz zurück; sie sind dann nicht die Selbstkosten. Die Regel legen
-  Controlling und Recht fest (ENTSCHEIDUNGEN Nr. 10).
+  Controlling und Recht fest (ENTSCHEIDUNGEN Nr. 10). Der Kern kann beide Regeln rechnen (5.9); welche gilt, ist noch offen.
 
 ### 5.7 Lose, Varianten, Angebotsrunden, Richtwerte
 
@@ -290,6 +295,8 @@ Diese Objekte bauen die Praxisfälle heute von Hand um die Vorlage herum. Im Mod
 | `kostentraeger` | je Preisbaustein: Abrechnungsart und -mengen, Selbstkosten gesamt/fix/variabel und je Einheit (auch bei Mindestmenge), Personalanteil, Kosten je Kostenart, kalkulierter Umsatz, Preis je Jahr nach Preisregel (Angebot und Walkaway, auf Cent), Quelle des Preises (`kalkulation`, `stundensatz`, `bezug`, `hand`), Bandpreise |
 | `laufzeitumsatz` | Angebot und Walkaway, je Jahr und je Los; getrennte Zeilen für Abruf, unverbindliche Mengen, nicht aktive Alternativen und Optionen |
 | `ueberleitung` | kalkulierter Umsatz, Zeilen mit Betrag, Ampel und Begründung, EBITA und Marge gesamt und je Jahr, Freigabestufe (`regulaer`, `vertriebsleitung`, `geschaeftsfuehrung`, `gesperrt`) |
+| `cbd` | CBD-Tabelle je Kostenträger × Kostenposition × Jahr: Kategorie des Kunden, Kostenart, Menge, Selbstkosten, fix, Gewinn, Risiko, HV, BU, NL, Verhandlung, kalkulierter Anteil, Anteil am Umsatz aus Preis × Menge, Preisanteil je Einheit, Ressource mit Einheit, ausgewiesene Kosten und Differenz; Open Book je Kategorie mit Status (`gleich`, `begruendet`, `offen`); Abgleich je Kategorie |
+| `szenario` | nur mit `rechne(P, { mengen })`: Mengen je Preisbaustein und Jahr, Selbstkosten, Risiko und Umlagen je Jahr sowie je Kostenträger bei diesen Mengen; Preise und Angebot bleiben |
 | `fehler`, `gesperrt` | Eingabefehler; mit Fehlern liefert `rechne` keine Zahlen. `pruefe(P)` prüft allein |
 
 Rechenregeln der Umsetzung:
@@ -298,15 +305,36 @@ Rechenregeln der Umsetzung:
   folgt dem Treibervolumen Σ Gewicht × Menge. Sie wird in ganzen Stufen gerundet (Standard: 1 bei Personal und Investitionen, stetig
   bei Monatspositionen) und fällt nie unter die Mindestbesetzung. Kostenfaktor = gestufte Ressource bei neuer Menge ÷ gestufte
   Ressource bei Planmenge. Der Fixanteil ist der Kostenfaktor bei Menge 0, also die Mindestbesetzung.
+- **Gesetzter Fixanteil ohne Treiber:** Bei anderer Menge (Band, Mindestmenge, Szenario, Monte-Carlo) folgt der variable Teil linear
+  der Menge der zugeordneten Preisbausteine, gewichtet nach Anteil. Eine Position ohne Treiber und ohne gesetzten Fixanteil gilt als fix.
 - **Bandpreise:** Je Band rechnet der Kern an fünf Stützstellen zwischen Unter- und Obergrenze neu; maßgeblich ist der höchste
   Stückpreis im Band. Damit deckt der Bandpreis die Selbstkosten an jeder Stelle des Bandes, auch nach einer Personalstufe.
 - **Preisregeln:** Festpreis = kalkulierter Umsatz ÷ Abrechnungsmenge über die Laufzeit. Gleitklausel und Kundenformel setzen einen
   Basispreis so, dass die Summe über die Laufzeit dem kalkulierten Umsatz entspricht; die Jahre folgen dem Index.
-- **Abruf:** Preis = AG-Lohn je Stunde der Funktion mit den Zuschlägen des Personals, als Festpreis gewichtet nach Monaten.
+- **Abruf:** Preis = Stundensatz der Funktion mit den Zuschlägen ihres Kostenblocks, als Festpreis gewichtet nach Monaten. Beim
+  Eigenpersonal ist das der AG-Lohn je Stunde, beim Fremdpersonal der Satz des Dienstleisters.
+- **Fremdpersonal:** eigene Kostenart `fremdpersonal` mit eigenen Sätzen (sonst Standard). Kosten = Stundensatz × (1 + Zuschlag) ×
+  Einsatzstunden. Die Einsatzstunden sind die Abdeckungsstunden aus dem Prozesszeitentool. Fehlen sie, schätzt der Kern sie aus den
+  FTE × produktive Stunden und meldet das. Fremdpersonal zählt zum Personalanteil; mit Treibern folgt es der Menge stetig.
+- **CBD-Tabelle und Open Book:** Der Umsatz eines Kostenträgers im Jahr (Preis × Menge) wird nach dem kalkulierten Anteil auf seine
+  Kostenpositionen verteilt; die Summe der Zeilen ist damit genau der Umsatz. Regel `selbstkosten`: ausgewiesen werden die
+  Selbstkosten. Regel `kundensaetze`: ausgewiesene Kosten = Umsatzanteil ÷ (1 + Satz des Kunden für die Kategorie), wie heute in P2.
+  Eine Differenz ohne Begründung meldet der Kern als Hinweis. Fehlt die Regel im Kundenformat, weist er die Selbstkosten aus und
+  meldet das.
+- **Kosten bei anderen Mengen:** `rechne(P, { mengen: { pb1: 0.8 } })` (Faktor oder Menge je Jahr) rechnet die Kosten über Treiber und
+  gesetzte Fixanteile neu. Brutto-FTE und andere Eingaben bleiben; eine Mengenvariante mit neuer Planung kommt aus dem
+  Prozesszeitentool.
 
-Noch nicht im Kern: Kostenausweis im Kundenformat (Nr. 10, Regel offen), Varianten, eingefrorene Stände und deren Vergleich,
-Richtwerte, Eigen- und Fremdpersonal getrennt, Monte-Carlo, ein Optionszeitraum über EOP hinaus, die Kunden-Arbeitstage aus dem
-Prozesszeitentool und der Import aus der V6.1.
+Module neben dem Kern:
+
+| Modul | Inhalt |
+|---|---|
+| `src/varianten.js` | Variante als Änderung gegenüber der Basis (Format wie `src/delta.js` im Prozessplaner); Vergleich der Kennzahlen mit den geänderten Eingaben (Pfad, alt, neu). Eingefrorener Stand: Kopie der Eingaben, Kennzahlen, Datum, Bearbeiter, Stammdatenstand und Prüfsumme. `pruefeStand` erkennt spätere Änderungen und ob der heutige Kern noch dieselben Zahlen rechnet. Export aus einem Stand mit Vermerk, aus dem Arbeitsstand als „Entwurf“; aus einem veränderten Stand gibt es keinen Export. Richtwerte ab drei früheren Angeboten: Min, Median, Max für Marge, Umlagen, Personalanteil und Umsatz je FTE |
+| `src/monte-carlo.js` | Simulation nach Abschnitt 8 |
+
+Noch nicht im Kern: die Regel für den Kostenausweis (technisch umschaltbar, fachlich offen), ein Optionszeitraum über EOP hinaus,
+die Kunden-Arbeitstage aus dem Prozesszeitentool, der Import aus der V6.1, die Anlaufdauer als Parameter der Simulation und die
+übrigen Bausteine vom Ende des Abschnitts 4.
 
 ## 6 Befunde aus der V6.1
 
@@ -360,6 +388,39 @@ Schicht und Fläche bis in den Preis durch, statt als Excel-Export von Hand übe
 - Eine Frage für die Mengenstreuung: Preise bleiben fest, Mengen schwanken. Das Ergebnis ist die Verteilung des EBITA bei
   festem Angebot, nicht eine Verteilung von Preisen. Beide Sichten sind sinnvoll und werden getrennt angeboten.
 
+**Umsetzung** (`src/monte-carlo.js`, Dezember 2026):
+
+- **Stichprobe:** Latin Hypercube mit festem Startwert (Vorgabe 4711), Dreieck, PERT oder Gleichverteilung je Parameter. Stichprobe und
+  Einfluss nach Spearman wie im Prozessplaner, damit beide Werkzeuge gleich rechnen.
+- **Parameter-Vorschlag** (`parameterVorschlag`), im Projekt anzupassen:
+
+  | Parameter | Spanne |
+  |---|---|
+  | alle Leistungsmengen (Stück, Stunde) | ±10 % |
+  | Tarifsteigerung | −0,5 bis +1,5 Prozentpunkte je Jahr |
+  | Personalbedarf | −5 bis +10 % |
+  | Krankheitstage | −2 bis +5 Tage |
+  | Inflation | −1 bis +2 Prozentpunkte |
+  | Miete | −5 bis +10 % |
+  | Betriebskosten | −10 bis +20 % |
+  | Investitionspreise | −5 bis +15 % |
+  | Stundensatz Fremdpersonal | −3 bis +8 % |
+
+  Mengen je Preisbaustein gibt es auf Wunsch einzeln.
+- **Festes Angebot:** Umsatz = Angebotspreise × simulierte Mengen; Selbstkosten aus dem Lauf, die Mengen wirken über Treiber und gesetzte
+  Fixanteile. Umlagen gehen als Anteil am Umsatz wie im Plan ab. Das Risiko wird nicht als Kosten abgezogen, weil die Simulation es
+  selbst abbildet. Ohne Streuung ist das Ergebnis also EBITA + Risiko des Plans.
+- **Kennzahlen:**
+  - Verteilung von Umsatz, Selbstkosten, Ergebnis und Marge.
+  - Wahrscheinlichkeit, die Zielmarge zu verfehlen; Verlustwahrscheinlichkeit; Wahrscheinlichkeit, dass der Risikozuschlag nicht reicht.
+  - Ergebnis bei gewählter Sicherheit (Vorgabe 90 %) und der Puffer, den es dafür bräuchte, auch als Risikosatz.
+  - **Risikoprüfung** (Nr. 6): Liegt die Wahrscheinlichkeit, die Zielmarge zu verfehlen, über der Schwelle (`risikoschwelle`), lautet
+    das Urteil „anpassen“. Die Schwelle ist ein offener Wert; ohne sie gibt es kein Urteil, nur einen Hinweis.
+- **Preissicht:** Je Lauf rechnet der Kern die Stückpreise bei den simulierten Mengen und Kosten neu. Preisuntergrenze = Walkaway, der
+  in der gewählten Sicherheit die Kosten mit Zuschlägen deckt. Dazu der Spielraum vom Angebotspreis bis zur Preisuntergrenze und
+  bis zu den Selbstkosten.
+- **Laufzeit:** 500 Läufe für Fall A brauchen rund 0,25 s, 10.000 rund 2,7 s.
+
 ## 9 Absicherung
 
 - **Referenzfälle** aus der echten V6.1: Eingaben füllen, mit LibreOffice neu rechnen (von 114.909 Zahlenzellen der Vorlage
@@ -376,8 +437,9 @@ Alle Grundsatzfragen sind am 09.12.2026 entschieden, Einzelheiten in [ENTSCHEIDU
 Werte: Zielmarge und Risikosatz je Gesellschaft, die Schwelle für die Risikoprüfung und die Regel für den Kostenausweis im
 Kundenformat.
 
-1. Erledigt (Dezember 2026): Kern auf das Preisbaustein-Modell umgebaut (Abschnitt 5.9). Als Nächstes die Lücken aus 5.9
-   schließen: Stände und Varianten, Eigen- und Fremdpersonal, Monte-Carlo, Kostenausweis im Kundenformat.
+1. Erledigt (Dezember 2026): Kern auf das Preisbaustein-Modell umgebaut. Dazu kamen Eigen- und Fremdpersonal, die CBD-Tabelle mit
+   Kundenformat und Open Book, Varianten, eingefrorene Stände, Richtwerte und Monte-Carlo mit Risikoprüfung (Abschnitte 5.9 und 8).
+   Offen sind die Werte: Regel des Kostenausweises, Schwelle der Risikoprüfung, Zielmarge und Spannen der Simulation.
 2. Übergabe aus dem Prozesszeitentool auf Brutto-FTE je Funktion, Bereich und Jahr umstellen; später die Kunden-Arbeitstage aus
    Prozesszeitentool und Abdeckungsplaner übernehmen.
 3. Referenzfälle B–D anlegen (C = P2, anonymisiert); Kern um die Bausteine aus Abschnitt 4 (Ende) ergänzen. Der Referenztest
