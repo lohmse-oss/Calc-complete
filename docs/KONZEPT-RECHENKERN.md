@@ -57,8 +57,8 @@ und in der Kalkulation nur übernommen (ggf. mit sichtbarer Übersteuerung, sieh
 | `personal` | Funktion, `herkunft` (`eigen` Standard, `fremd`). Eigenpersonal: Lohngruppe, Zulage, Schichtmodell, `fteBrutto` je Jahr aus der Abdeckungsrechnung (sonst `fteNetto` und Bruttofaktor, siehe R4), `schichtzuschlag` je Jahr (gewichteter Satz; sonst aus dem Schichtmodell). Aus dem Prozesszeitentool dazu `pzt` (Zeilen-Kennung), `bereiche`, `schichtmodellName`. Fremdpersonal: `stundensatz` des Dienstleisters (Zahl oder je Jahr), `steigerung`, `zuschlag`, Einsatzstunden `stunden` je Jahr (Abdeckungsstunden; sonst aus FTE geschätzt), `dienstleister` | **Prozesszeitentool** (`uebergabe.js`), Einkauf |
 | `overhead` | Funktion, Jahresgehalt, Zuschlag, FTE; Kalender des Overheads `kalender.overhead` (Urlaub, Freistellung, Krankheit, Stunden je Tag; ohne Angabe wie beim direkten Personal) | manuell / Standortteam-Vorlagen |
 | `capex`, `kapital` | Investitionen (Preis, Menge, Abschreibung `vonJahr`–`bisJahr`, Einsatz bis `einsatzBisJahr`, Restwert, Zinsen ja/nein, Kategorie); Zins, Wartungssatz vom Anschaffungswert je Jahr (ROCE entfällt), `gwgGrenze` (Stückpreis bis dahin GWG, Standard 1.000 €) | **Lagerplaner** (Regale, FFZ, Ausstattung: BOM), manuell |
-| `positionen` | Monatspositionen mit Block `opex`, `fremd`, `miete`, `sopro`: Preis je Monat, Menge je Jahr, Inflation ja/nein, Vorlauf vor SOP (`vorlaufMonate`), bei OPEX `art` (`leasing`, `verbrauch`) | **Lagerplaner** (Flächen), Prozesszeitentool (Geräte), manuell |
-| `implementierung` | Projektierungsmonate, Umlage der Kosten (`jahr1`/`laufzeit`), Implementierungsteams (`team`: Mann-Wochen, Wochenstunden, `funktion` für die Selbstkosten je Stunde oder `stundensatz`), Verrechnung (`einmalpreis` Standard, `umlage`, `keine` mit Begründung) | manuell |
+| `positionen` | Monatspositionen mit Block `opex`, `fremd`, `miete`, `sopro`: Preis je Monat, Menge je Jahr, Inflation ja/nein, Vorlauf vor SOP (`vorlaufMonate`; in der Mappe die Laufzeit je Zeile in IMP_OPEX bzw. IMP_MIETE), bei OPEX `art` (`leasing`, `verbrauch`) | **Lagerplaner** (Flächen), Prozesszeitentool (Geräte), manuell |
+| `implementierung` | Projektierungsmonate, Monate je Block `monateBlock` (`opex`, `miete`; in der Mappe IMP_OPEX!J4 und IMP_MIETE!I4, ohne Angabe die Projektierungsmonate), Umlage der Kosten (`jahr1`/`laufzeit`), Implementierungsteams (`team`: Mann-Wochen, Wochenstunden, `funktion` für die Selbstkosten je Stunde oder `stundensatz`), Verrechnung (`einmalpreis` Standard, `umlage`, `keine` mit Begründung) | manuell |
 | `preise` | Preisbausteine: Abrechnungsart `art`, `einheit`, Menge je Jahr (`mengen`, `mindestmengen`), `status` (`plan`, `abruf`, `unverbindlich`), Alternativ`gruppe` mit `aktiv`, `option`, `los`, `preisregel`, `preisVonHand` mit `begruendung`, `bezug` (Prozent oder Aufschlag auf einen anderen Baustein), `funktion` (Stundensatz für Abruf), `baender` (Anteile der Planmenge) | **PCF** (Katalog), Prozesszeitentool (Mengengerüst) |
 | `verteilung` | je Kostenposition: feste `anteile` oder `treiber` (Gewicht je Preisbaustein, z. B. Stunden je Einheit) mit `mindest` und `stufe`; `korrektur` von Hand; `fix` nur als gesetzte Übersteuerung | Vorschlag aus den **Stunden-Anteilen** des Prozesszeitentools, manuell |
 | `preisregel`, `preisformel`, `zielmarge` | Standard-Preisregel des Angebots (`festpreis`); Personalanteil, Lohnsteigerung, Inflation, Abschlag für Gleitklausel und Kundenformel; Zielmarge (EBITA) der Gesellschaft | Vertrieb, Stammdaten |
@@ -69,6 +69,7 @@ und in der Kalkulation nur übernommen (ggf. mit sichtbarer Übersteuerung, sieh
 
 Der vollständige Referenzfall steht als Beispiel in `test/fall-a.js`, Abwandlungen mit den neuen Feldern in `test/kostentraeger-test.js`,
 Sonderprozesse, Implementierungsteam, fünf Schichtmodelle und Angebotswährung in `test/fall-b.js`, Teiljahre in `test/fall-d.js`.
+Ein Kundenprojekt (P2, anonymisiert) steht als Ergebnis des Imports in `test/daten/fall-c-projekt.json`.
 
 ## 4 Rechenregeln
 
@@ -108,8 +109,10 @@ Wartung = AfA × Wartungssatz (Standard: Anschaffungswert × Satz × Monate im E
 mit Inflation steigt der Preis ab dem zweiten Jahr um den Index des Jahres.
 
 **R8 Implementierung:** Miete und OPEX der Projektierungsphase (Monatskosten × Projektierungsmonate) plus Teams
-(Mann-Wochen × Wochenstunden × Stundensatz); Umlage ins erste Jahr oder anteilig über die Laufzeit. Standard: je
-Position ein Vorlauf in Monaten vor SOP (`vorlaufMonate`, Nr. 19), ohne Angabe die ganze Projektierungsphase.
+(Mann-Wochen × Wochenstunden × Stundensatz); Umlage ins erste Jahr oder anteilig über die Laufzeit. Je Position ein Vorlauf
+in Monaten vor SOP (`vorlaufMonate`, Nr. 19), höchstens die Monate ihres Blocks; ohne Angabe die Monate des Blocks
+(`monateBlock`), sonst die ganze Projektierungsphase. Beides gilt auch im Excel-Modus: In der Mappe sind die Monate je Block
+(IMP_OPEX!J4, IMP_MIETE!I4) und die Laufzeit je Zeile (IMP_OPEX Spalte G, IMP_MIETE Spalte F) überschreibbar.
 
 **R9 Preisbildung im Hundert** je Position mit den Sätzen ihres Kostenblocks:
 Umsatz ohne Verhandlung = Kosten / (1 − Gewinn − Risiko − HV − BU − NL); Gewinn, Risiko und Umlagen sind die Anteile daran.
@@ -372,9 +375,13 @@ nach, damit der Abgleich gelingt. Ohne Schalter rechnet er den Vorschlag.
 | B13 | MGMT!E42 zählt die Monate des ersten Jahres immer bis zum 31.12., auch wenn das Projekt im selben Jahr endet | Projekt 01.03.–31.10.2028 rechnet 10 statt 8 Monate: alle Monatskosten 25 % zu hoch (Fall D2) | Monate bis zum Ende des Projekts | – (Fehler; Kern rechnet richtig, Excel-Modus wie V6.1) |
 | B14 | OtO rechnet nur den Angebots-TO in die Angebotswährung um; Gross Profit, EBITA, Walkaway, Investitionen und Leasing bleiben in €, stehen aber unter der Angebotswährung | Margen im OtO-Blatt passen bei Fremdwährung nicht zum TO (Fall B: USD, Kurs 1,08275) | alle Beträge umrechnen | – (Fehler; Kern rechnet alle um, Excel-Modus wie V6.1) |
 | B15 | FTE_OH hat eigene Abwesenheiten (Vorlage: 11 Krankheitstage gegen 10 beim direkten Personal), sichtbar nur im Stundensatz des Implementierungsteams | Selbstkosten je Stunde des Overheads 0,5 % höher als mit dem Kalender des direkten Personals (Fall B) | ein Kalender mit bewusster Abweichung je Personalart | offen: gewollt oder Altlast? |
+| B16 | IMP_OPEX und IMP_MIETE spiegeln OPEX und MIETE Zeile für Zeile über Verweise. Gelöschte Zeilen dort nehmen Positionen still aus der Projektierungsphase; in der V6.0 sind die Monate für OPEX ein fester Wert (IMP_OPEX!J4), unabhängig von den Projektierungsmonaten | P2: 8 Verbrauchspositionen ohne Vorlauf, OPEX mit 1 statt 8 Monaten; ohne beides läge die Implementierung bei 237.574 € statt 177.227 € | Vorlauf je Position sichtbar in der Projektakte; der Import liest die Verweise und meldet Positionen ohne IMP-Zeile | – (Kern bildet es mit `vorlaufMonate` und `monateBlock` ab) |
+| B17 | Preise im Preisblatt von Hand überschrieben (PREISE!S12, S13 in P2 verweisen auf andere Zellen); die Bausteine haben keine Kosten | Preise ohne Kostenbasis, für die Überleitung unsichtbar | als Preis von Hand mit Begründung führen (gelbe Ampel) | – (Import übernimmt sie so) |
 
 Im Referenzfall fehlen damit im Preisblatt der V6.1 zusammen **281.604 €** (B1 + B2), die die Summary als Umsatz ausweist.
-B13 stammt aus Fall D, B14 und B15 aus Fall B.
+B13 stammt aus Fall D, B14 und B15 aus Fall B, B16 und B17 aus Fall C. B3 gibt es erst in der V6.1: Die V6.0 rechnet die
+Wochen jedes Schichtmodells mit seinen eigenen Betriebstagen. `rechne(P, { excel: true, excelVersion: '6.0' })` bildet das nach
+(Fall C); ohne Angabe gilt `'6.1'`.
 
 ## 7 Schnittstellen zu den Planungswerkzeugen
 
@@ -401,6 +408,23 @@ B13 stammt aus Fall D, B14 und B15 aus Fall B.
   Preis, Menge, Jahr), Flurförderzeuge (Investition oder Leasing).
 - **PCF → Kalkulation:** Katalog der Preisbausteine und Bezugsmengen (Einheitenstamm nach VDA). Ein Preisbaustein trägt die
   PCF-Kennung, damit Preise je Prozess über Projekte vergleichbar werden.
+- **Mappe V6.1 → Kalkulation (Import, Nr. 15):** `tools/v61-import/zellen.py` liest die Eingabezellen einer gespeicherten Mappe
+  (berechnete Werte) als JSON `{ Blatt: { Zelle: Wert } }`. `importiere(zellen, o)` in `src/import-v61.js` baut daraus die
+  Projektakte und liefert `{ projekt, hinweise, herkunft, version }`.
+  - Übernommen werden Zeitraum, Sätze je Block, Kalender (auch der des Overheads), Lohnkette mit Tarif und Steigerungen,
+    Schichtzonen und fünf Schichtmodelle, direktes Personal und Overhead, Investitionen, Monatspositionen, Projektierung mit
+    Teams, Preisbausteine mit Mengen, die Verteilung aus dem CBD und die Angebotswährung.
+  - Die Mappe rechnet mit ihrem eigenen Stammdatenstand. Der Import übernimmt ihn (Tarif je Lohngruppe, Steigerungen,
+    Feiertage, Inflation je Jahr), damit das Projekt genau so rechnet.
+  - `herkunft` nennt je übernommenem Wert die Zelle der Mappe.
+  - Die IMP-Blätter liest der Import über ihre Verweise (Pseudoblatt `_VERWEISE`), nicht über feste Zeilen (Befund B16).
+  - Die fünf Zeilen der Implementierung im CBD fasst er nach ihren Kosten gewichtet zu einem Kostenträger zusammen.
+  - Von Hand überschriebene Preise werden Preise von Hand mit Begründung (Befund B17).
+  - `namen: false` ersetzt Bezeichnungen und Einheiten durch neutrale, für Testdaten aus Kundenprojekten.
+  - Eine V6.0 hat dieselben Eingabebereiche; nur MGMT liegt vier Zeilen höher. Der Import erkennt sie (`version: '6.0'`) und
+    meldet es.
+  - Geprüft mit den Zellauszügen der Fälle A, B, D1 und D2: gleiche Ergebnisse wie die Mappe und wie das Projekt von Hand
+    (`test/import-test.js`).
 - **Stammdaten:** Tarife, Steigerungen, SV-Sätze, Feiertage, Zuschlagssätze je Gesellschaft, Wechselkurse. Sie liegen versioniert
   außerhalb des Projekts; das Projekt speichert den verwendeten Stand (wie heute die Kopie in der Mappe).
 
@@ -458,14 +482,18 @@ Schicht und Fläche bis in den Preis durch, statt als Excel-Export von Hand übe
 
 - **Referenzfälle** aus der echten V6.1: Eingaben füllen, mit LibreOffice neu rechnen (von 114.909 Zahlenzellen der Vorlage
   weichen nur 190 von Excel ab: Kalenderwochen-Köpfe in IMP_FTE und leere Array-Zellen), Sollwerte nach Zellbezug in
-  `test/daten/*.json` (Ablauf: `tools/referenzfall/LIESMICH.md`). Angelegt: A (86 Prüfungen), B (74) und D (80).
+  `test/daten/*.json` (Ablauf: `tools/referenzfall/LIESMICH.md`). Angelegt: A (86 Prüfungen), B (74), D (80) und C (305).
   - B: Sonderprozesse, Implementierungsteam mit Selbstkosten, Umlage über die Laufzeit, fünf Schichtmodelle, OtO-Werte mit
     Angebotswährung USD, Investitionen ohne GWG (`test/fall-b-test.js`).
   - D: Teiljahre am Anfang und Ende unter 12 Monaten (D1) und ein Projekt innerhalb eines Jahres (D2, `test/teiljahre-test.js`).
-- Offen: C (Praxisfall P2, anonymisiert; die Freigabe liegt vor). P2 ist eine V6.0-Mappe; ihre Eingabebereiche liegen wie in
-  der V6.1 (über 99 % gleiche Formeln in FTE_PROD, CAPEX, OPEX, MIETE, SOPRO, PREISE, SZ). Fall C entsteht deshalb mit dem
-  Import aus der V6.1 (Abschnitt 10, Schritt 4): Eingaben von P2 in die V6.1 übertragen, neu rechnen, als Projektakte
-  einlesen und anonymisieren.
+  - C: ein Kundenprojekt (P2, Mappe V6.0, Freigabe E8) als zweiter Golden-Test (`test/fall-c-test.js`).
+    - Die Projektakte ist der Import der Mappe mit neutralen Bezeichnungen (`test/daten/fall-c-projekt.json`).
+    - Die Sollwerte sind die von Excel gespeicherten Ergebnisse, nur Zahlen (`test/daten/kalk-v60-fallC.json`,
+      `tools/referenzfall/fall-c.py`): Übersicht je Jahr und Block, Implementierung, OtO-Werte und alle Preise.
+    - Der Kern rechnet alle vier Jahre auf den Cent wie die Mappe (Jahr 1: 1.967.064,91 €). Dazu gehören die V6.0 ohne B3,
+      die gelöschten IMP_OPEX-Zeilen (B16) und zwei von Hand gesetzte Preise (B17).
+  - Import: die Zellauszüge der Fälle A, B, D1 und D2 (`test/daten/zellen-v61-fall*.json`) ergeben dieselben Werte wie die Mappe
+    und wie das Projekt von Hand, dazu Sonderfälle der Mappe (277 Prüfungen, `test/import-test.js`).
 - Später: ein Referenztest Kalkulation ↔ befülltes Preisblatt, sobald zusammengehörige Paare vorliegen.
 - Bewusste Abweichungen (Befunde) sind im Test benannt: Excel-Modus für den Abgleich, Vorschlag als Standard.
 
@@ -483,7 +511,10 @@ Kundenformat.
    bringt Pull Request #96 im Prozessplaner. Offen: später die Kunden-Arbeitstage übernehmen. Mit Brutto-FTE aus dem Prozesszeitentool braucht die Kostenrechnung die Kunden-Arbeitstage nur noch
    in der Grobkalkulation.
 3. Erledigt (Dezember 2026): Referenzfälle B und D; Kern um Sonderprozesse, Implementierungsteam mit Selbstkosten, OtO-Werte,
-   Angebotswährung und GWG ergänzt (R13–R15), Befunde B13–B15. Offen: Fall C (mit dem Import, Schritt 4), Mietnebenkosten-Sätze,
-   FFZ-Regiestundensatz, Vollkosten-Stundensatz. Der Referenztest Kalkulation ↔ Preisblatt folgt später.
-4. Projektakte als Schema (Muster: [`src/schema.js`](https://github.com/lohmse-oss/Prozessplaner/blob/main/src/schema.js) im Prozessplaner) festschreiben, mit Los/Bereich, Varianten, Ständen und Eigen-/Fremdpersonal; Import aus der V6.1.
+   Angebotswährung und GWG ergänzt (R13–R15), Befunde B13–B15. Offen: Mietnebenkosten-Sätze, FFZ-Regiestundensatz,
+   Vollkosten-Stundensatz. Der Referenztest Kalkulation ↔ Preisblatt folgt später.
+4. Erledigt (Dezember 2026): Import aus der V6.1 (Abschnitt 7) und Fall C aus P2 (Abschnitt 9), Befunde B16 und B17, Excel-Modus
+   für die V6.0 (`excelVersion`). Offen: die Projektakte als Schema festschreiben (Muster:
+   [`src/schema.js`](https://github.com/lohmse-oss/Prozessplaner/blob/main/src/schema.js) im Prozessplaner), mit Los/Bereich,
+   Varianten, Ständen und Eigen-/Fremdpersonal.
 5. Betrieb klären: weiter eine Datei offline oder zentral (Stammdaten, Freigabe, Versionen).

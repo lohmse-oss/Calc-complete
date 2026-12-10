@@ -5,6 +5,7 @@
  *
  *   pruefe(P)           Eingabeprüfung → { fehler: [], hinweise: [] }. Fehler sperren das Ergebnis.
  *   rechne(P, o)        P = Projekt der Kalkulation, o = { excel: true } rechnet wie die V6.1;
+ *                       o.excelVersion = '6.0' rechnet wie eine V6.0 (Schichtmodelle ohne Befund B3), Standard '6.1';
  *                       o.mengen = { Preisbaustein: Faktor | { Jahr: Menge } } rechnet zusätzlich die Kosten bei diesen Mengen (R.szenario)
  *                       → { jahre, monate, laufzeitMonate, kalender, schicht, personal (eigen und fremd), overhead, capex, positionen,
  *                           implementierung, bloecke, gv, kostentraeger, laufzeitumsatz, ueberleitung, cbd, szenario, preise, hinweise,
@@ -254,7 +255,8 @@
 
   // Implementierung (IMP_*): Miete, Leasing und Verbräuche laufen in der Projektierungsphase schon vor SOP an,
   // dazu Implementierungsteams (Mann-Wochen × Wochenstunden × Stundensatz). Umlage auf Jahr 1 oder anteilig über die Laufzeit.
-  // Standard: je Position ein Vorlauf in Monaten vor SOP (vorlaufMonate, Nr. 19); ohne Angabe die ganze Projektierungsphase.
+  // Je Position ein Vorlauf in Monaten vor SOP (vorlaufMonate, Nr. 19), höchstens die Monate ihres Blocks (monateBlock);
+  // ohne Angabe die Monate des Blocks, ohne diese die ganze Projektierungsphase.
   // Teammitglied mit funktion (wie IMP_FTE): Selbstkosten je Stunde der Funktion im ersten Projektjahr. Direktes Personal:
   // AG-Lohn je Stunde (FTE_PROD!DE), Wochenstunden aus dem Kalender (Stunden je Tag × 5). Overhead: Jahreskosten je FTE
   // ÷ produktive Stunden (FTE_OH!J51 / G16). Ohne funktion gilt der eingegebene Stundensatz (Anlaufteam).
@@ -279,9 +281,12 @@
   function implementierung(P, ach, ctx, kal, pers, hinweise) {
     var I = P.implementierung || {}, mon = num(I.monate), summe = {}, posten = [];
     (P.positionen || []).forEach(function (p) {
-      if (!mon || (p.block !== 'miete' && p.block !== 'opex')) return;
-      var m = !ctx.excel && p.vorlaufMonate !== undefined && p.vorlaufMonate !== null ? Math.min(mon, Math.max(0, num(p.vorlaufMonate))) : mon;
-      if (m) posten.push({ name: p.name, monate: m, kosten: num(p.preisMonat) * num(jahresWert(p.menge, ach.jahre[0], 1)) * m });
+      if (p.block !== 'miete' && p.block !== 'opex') return;
+      // Monate je Block (IMP_OPEX!J4, IMP_MIETE!I4; in der Mappe überschreibbar), ohne Angabe die Projektierungsmonate.
+      // Vorlauf je Position in beiden Modi: in der Mappe die Laufzeit je Zeile (IMP_OPEX G, IMP_MIETE F, überschreibbar).
+      var mb = I.monateBlock && I.monateBlock[p.block] !== undefined && I.monateBlock[p.block] !== null ? Math.max(0, num(I.monateBlock[p.block])) : mon;
+      var m = p.vorlaufMonate !== undefined && p.vorlaufMonate !== null ? Math.min(mb, Math.max(0, num(p.vorlaufMonate))) : mb;
+      if (m) posten.push({ id: p.id, name: p.name, block: p.block, art: p.art, monate: m, kosten: num(p.preisMonat) * num(jahresWert(p.menge, ach.jahre[0], 1)) * m });
     });
     (I.team || []).forEach(function (t) {
       var f = t.funktion ? teamSatz(t, P, ach, kal, pers, hinweise) : { satz: num(t.stundensatz), wochenstunden: 40 };
@@ -409,6 +414,10 @@
       if (KF.ausweis === 'kundensaetze' && !Object.keys(KF.saetze || {}).length) fehler.push('Kundenformat: Ausweis mit Kundensätzen braucht mindestens einen Satz (saetze.standard)');
     }
     var I = P.implementierung || {}, fnIds = {};
+    Object.keys(I.monateBlock || {}).forEach(function (b) {
+      if (b !== 'opex' && b !== 'miete') fehler.push('Implementierung: Monate je Block nur für opex und miete, nicht „' + b + '“');
+      zahl(I.monateBlock[b], 'Implementierung Monate ' + b);
+    });
     (P.personal || []).concat(P.overhead || []).forEach(function (f) { if (f) fnIds[f.id] = 1; });
     (I.team || []).forEach(function (t, i) {
       var n = 'Implementierungsteam ' + (t.name || i + 1);
@@ -871,13 +880,14 @@
     o = o || {};
     var pr = pruefe(P);
     if (pr.fehler.length) return { gesperrt: true, fehler: pr.fehler, hinweise: pr.hinweise };
-    var ach = zeitachse(P.zeitraum.sop, P.zeitraum.eop, !!o.excel), ctx = { excel: !!o.excel, jahre: ach.jahre, vorjahr: {}, grob: [], fremdGeschaetzt: [], mengen: o.mengen || null }, hinweise = pr.hinweise.slice();
+    var ach = zeitachse(P.zeitraum.sop, P.zeitraum.eop, !!o.excel), ctx = { excel: !!o.excel, excelVersion: o.excelVersion || '6.1', jahre: ach.jahre, vorjahr: {}, grob: [], fremdGeschaetzt: [], mengen: o.mengen || null }, hinweise = pr.hinweise.slice();
+    if (ctx.excel && ['6.0', '6.1'].indexOf(ctx.excelVersion) < 0) hinweise.push('Excel-Modus: Version ' + ctx.excelVersion + ' unbekannt, gerechnet wie V6.1');
     var kal = kalender(P, ach.jahre, ctx);
     var k = P.kalender || {}, zon = P.schichtzonen || {}, schicht = {}, sms = P.schichtmodelle || [];
     var tage1 = null;
     sms.forEach(function (m, i) {
       var opt = { azSchicht: k.azSchicht, kundenAT: k.kundenAT };
-      if (ctx.excel && i > 0 && tage1 !== null) opt.excelTageModell1 = tage1;
+      if (ctx.excel && ctx.excelVersion !== '6.0' && i > 0 && tage1 !== null) opt.excelTageModell1 = tage1;   // B3 erst ab V6.1
       var r = schichtmodell(m, zon, opt); if (i === 0) tage1 = r.aktiveTage;
       schicht[m.id] = r; if (r.warnung) hinweise.push('Schichtmodell ' + m.name + ': ' + r.warnung);
     });

@@ -18,6 +18,8 @@ Monte-Carlo-Simulation.
 | Abgleich mit der V6.1: Referenzfall A, 86 Prüfungen, alle bestanden | `test/kalk-kern-test.js`, `test/fall-a.js`, `test/daten/kalk-v61-fallA.json` |
 | Referenzfall B: Sonderprozesse, Implementierungsteam, Umlage über die Laufzeit, fünf Schichtmodelle, OtO-Werte mit Angebotswährung, GWG; 74 Prüfungen | `test/fall-b-test.js`, `test/fall-b.js`, `test/daten/kalk-v61-fallB.json` |
 | Referenzfall D: Teiljahre unter 12 Monaten und Projekt innerhalb eines Jahres; 80 Prüfungen | `test/teiljahre-test.js`, `test/fall-d.js`, `test/daten/kalk-v61-fallD1.json`, `…D2.json` |
+| Referenzfall C: Kundenprojekt P2 (Mappe V6.0, anonymisiert) als Import der Mappe, gegen deren gespeicherte Ergebnisse; 305 Prüfungen | `test/fall-c-test.js`, `test/daten/fall-c-projekt.json`, `test/daten/kalk-v60-fallC.json` |
+| Import aus der Mappe V6.1 (Nr. 15): Projektakte mit Herkunft je Wert und Hinweisen; Fälle A, B, D1, D2 wie Mappe und Projekt von Hand; 277 Prüfungen | `src/import-v61.js`, `tools/v61-import/zellen.py`, `test/import-test.js`, `test/daten/zellen-v61-fall*.json` |
 | Kostenträgerrechnung: Preise wie V6.1 über den Kostenweg, Laufzeitumsatz, Überleitung, Preisregeln, Treiber, Bänder, Abruf, Eingabeprüfung; 88 Prüfungen | `test/kostentraeger-test.js` |
 | Varianten, eingefrorene Stände mit Prüfsumme, Export mit Vermerk „Entwurf“, Richtwerte | `src/varianten.js` |
 | Monte-Carlo: festes Angebot und Preissicht, Risikoprüfung, Preisuntergrenze, Einfluss je Parameter | `src/monte-carlo.js` |
@@ -52,6 +54,11 @@ const sim = MC.simuliere(projekt, MC.parameterVorschlag(projekt), { n: 1000, sic
 
 const UE = require('./src/uebernahme.js');                // U = Datei „JSON für die Kalkulation“ aus dem Prozesszeitentool
 const { projekt: neu, aenderungen, hinweise } = UE.uebernimm(projekt, U, { lohngruppen: { f1: 7 } });
+
+// Import aus der Mappe: python3 -I tools/v61-import/zellen.py mappe.xlsx zellen.json
+const IM = require('./src/import-v61.js');
+const imp = IM.importiere(zellen);                        // { projekt, hinweise, herkunft, version }
+K.rechne(imp.projekt, { excel: true, excelVersion: imp.version }); // rechnet wie die Mappe
 ```
 
 Ein Lauf dauert rund 0,2 ms, mit fünf Bandpreisen rund 1 ms; 10.000 Monte-Carlo-Läufe für Referenzfall A brauchen in Node rund 2,7 s.

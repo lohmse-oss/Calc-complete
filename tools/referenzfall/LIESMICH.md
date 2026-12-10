@@ -18,3 +18,26 @@ Für B, D1 und D2 entsprechend mit dem Fallnamen; Ziel ist jeweils `test/daten/k
 identisch in `test/fall-a.js`, `test/fall-b.js` und `test/fall-d.js`. Neuer Referenzfall: in `fill.py` einen Fall ergänzen, die
 Eingaben identisch in einen Test übernehmen, Sollwerte wie oben erzeugen. Bestehende Sollwerte ändern sich beim erneuten
 Erzeugen nicht; `extract.py` liest nur zusätzliche Zellen.
+
+## Zellauszüge für den Import
+
+Für `test/import-test.js` liest `tools/v61-import/zellen.py` die Eingabezellen derselben neu berechneten Mappen:
+
+```bash
+python3 -I ../v61-import/zellen.py /tmp/neu/fallA_c.xlsx ../../test/daten/zellen-v61-fallA.json
+```
+
+## Fall C (Kundenmappe P2, V6.0)
+
+Die Mappe liegt nicht im Repository. Projektakte und Sollwerte entstehen direkt aus ihr, ohne Neuberechnung: Die Sollwerte sind
+die Ergebnisse, die Excel in der Mappe gespeichert hat. In die Projektakte kommen nur neutrale Bezeichnungen, keine Einheiten
+und keine Texte aus der Mappe.
+
+```bash
+python3 -I ../v61-import/zellen.py P2.xlsx /tmp/zellenP2.json
+node -e "const r = require('../../src/import-v61.js').importiere(require('/tmp/zellenP2.json'), { namen: false });
+  require('fs').writeFileSync('../../test/daten/fall-c-projekt.json', JSON.stringify(r.projekt, null, 1) + '\n'); console.log(r.hinweise)"
+python3 -I fall-c.py P2.xlsx ../../test/daten/kalk-v60-fallC.json
+```
+
+Der Zellauszug `zellenP2.json` enthält Texte der Mappe und bleibt außerhalb des Repositorys.

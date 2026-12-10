@@ -1,0 +1,2356 @@
+{
+ "zeitraum": {
+  "sop": "2028-01-01",
+  "eop": "2031-12-31"
+ },
+ "saetze": {
+  "standard": {
+   "gewinn": 0.06,
+   "risiko": 0.01,
+   "verhandlung": 0.08,
+   "hv": 0.05,
+   "bu": 0.025,
+   "nl": 0.005
+  }
+ },
+ "kalender": {
+  "feiertage": {
+   "2028": 9,
+   "2029": 10,
+   "2030": 10,
+   "2031": 10
+  },
+  "urlaub": 30,
+  "freistellung": 0,
+  "krankheit": 15,
+  "stundenTag": 7.8,
+  "kundenAT": 250,
+  "azSchicht": 8,
+  "inflation": {
+   "2028": 0.02,
+   "2029": 0.02,
+   "2030": 0.02,
+   "2031": 0.02
+  },
+  "overhead": {
+   "krankheit": 11,
+   "stundenTag": 8
+  }
+ },
+ "lohn": {
+  "tarif": {
+   "4": {
+    "2028": 17.5860857054792
+   },
+   "6": {
+    "2028": 19.425262829699996
+   }
+  },
+  "steigerung": {
+   "4": {
+    "2029": 0.025,
+    "2030": 0.025,
+    "2031": 0.025
+   },
+   "6": {
+    "2029": 0.025,
+    "2030": 0.025,
+    "2031": 0.025
+   }
+  },
+  "steigerungStandard": 0.025,
+  "steigerungOverhead": 0.025,
+  "praemien": 0.027,
+  "svAG": 0.23859999999999998,
+  "lohnnebengemeinkosten": 0.005
+ },
+ "schichtzonen": {
+  "zonen": [
+   [
+    "A3",
+    "A3",
+    "A3",
+    "A3",
+    "A3",
+    "A3",
+    "A1",
+    "A1",
+    "A1",
+    "A1",
+    "A1",
+    "A1",
+    "A1",
+    "A1",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A3"
+   ],
+   [
+    "A3",
+    "A3",
+    "A3",
+    "A3",
+    "A3",
+    "A3",
+    "A1",
+    "A1",
+    "A1",
+    "A1",
+    "A1",
+    "A1",
+    "A1",
+    "A1",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A3"
+   ],
+   [
+    "A3",
+    "A3",
+    "A3",
+    "A3",
+    "A3",
+    "A3",
+    "A1",
+    "A1",
+    "A1",
+    "A1",
+    "A1",
+    "A1",
+    "A1",
+    "A1",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A3"
+   ],
+   [
+    "A3",
+    "A3",
+    "A3",
+    "A3",
+    "A3",
+    "A3",
+    "A1",
+    "A1",
+    "A1",
+    "A1",
+    "A1",
+    "A1",
+    "A1",
+    "A1",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A3"
+   ],
+   [
+    "A3",
+    "A3",
+    "A3",
+    "A3",
+    "A3",
+    "A3",
+    "A1",
+    "A1",
+    "A1",
+    "A1",
+    "A1",
+    "A1",
+    "A1",
+    "A1",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A2",
+    "A3"
+   ],
+   [
+    "B3",
+    "B3",
+    "B3",
+    "B3",
+    "B3",
+    "B3",
+    "B1",
+    "B1",
+    "B1",
+    "B1",
+    "B1",
+    "B1",
+    "B1",
+    "B1",
+    "B2",
+    "B2",
+    "B2",
+    "B2",
+    "B2",
+    "B2",
+    "B2",
+    "B2",
+    "B2",
+    "B3"
+   ],
+   [
+    "C3",
+    "C3",
+    "C3",
+    "C3",
+    "C3",
+    "C3",
+    "C1",
+    "C1",
+    "C1",
+    "C1",
+    "C1",
+    "C1",
+    "C1",
+    "C1",
+    "C2",
+    "C2",
+    "C2",
+    "C2",
+    "C2",
+    "C2",
+    "C2",
+    "C2",
+    "C2",
+    "C3"
+   ]
+  ],
+  "zuschlaege": {
+   "A1": 0,
+   "A2": 0,
+   "A3": 0.3,
+   "B1": 0.25,
+   "B2": 0.25,
+   "B3": 0.3,
+   "C1": 0.8,
+   "C2": 0.8,
+   "C3": 0.8
+  }
+ },
+ "schichtmodelle": [
+  {
+   "id": "sm1",
+   "name": "Nacht",
+   "belegung": [
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     1
+    ]
+   ],
+   "wochenKorrektur": 36
+  },
+  {
+   "id": "sm2",
+   "name": "SO-SA 3",
+   "belegung": [
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     1
+    ]
+   ],
+   "wochenKorrektur": 50
+  },
+  {
+   "id": "sm3",
+   "name": "MO-FR 2",
+   "belegung": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "wochenKorrektur": null
+  },
+  {
+   "id": "sm4",
+   "name": "SO-FR 3",
+   "belegung": [
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     1
+    ]
+   ],
+   "wochenKorrektur": null
+  },
+  {
+   "id": "sm5",
+   "name": "24/7",
+   "belegung": [
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ]
+   ],
+   "wochenKorrektur": null
+  }
+ ],
+ "personal": [
+  {
+   "id": "p28",
+   "name": "Funktion 1",
+   "lg": 6,
+   "zulage": 1,
+   "schichtmodell": "sm3",
+   "fteNetto": {
+    "2028": 2,
+    "2029": 2,
+    "2030": 2,
+    "2031": 2
+   }
+  },
+  {
+   "id": "p29",
+   "name": "Funktion 2",
+   "lg": 4,
+   "zulage": 1,
+   "schichtmodell": "sm3",
+   "fteNetto": {
+    "2028": 4,
+    "2029": 4,
+    "2030": 4,
+    "2031": 4
+   }
+  },
+  {
+   "id": "p31",
+   "name": "Funktion 3",
+   "lg": 6,
+   "zulage": 1,
+   "schichtmodell": "sm3",
+   "fteNetto": {
+    "2028": 2,
+    "2029": 2,
+    "2030": 2,
+    "2031": 2
+   }
+  },
+  {
+   "id": "p32",
+   "name": "Funktion 4",
+   "lg": 4,
+   "zulage": 1,
+   "schichtmodell": "sm3",
+   "fteNetto": {
+    "2028": 10,
+    "2029": 10,
+    "2030": 10,
+    "2031": 10
+   }
+  }
+ ],
+ "overhead": [
+  {
+   "id": "oh21",
+   "name": "Overhead 1",
+   "jahresgehalt": 65000,
+   "zuschlag": 0,
+   "fte": {
+    "2028": 1,
+    "2029": 1,
+    "2030": 1,
+    "2031": 1
+   }
+  }
+ ],
+ "kapital": {
+  "zins": 0.06,
+  "roce": 0,
+  "wartung": 0.12,
+  "gwgGrenze": 1000
+ },
+ "capex": [
+  {
+   "id": "cx9",
+   "name": "Investition 1",
+   "kategorie": "IT (Hard-/Software/Infrastruktur)",
+   "preis": 1850,
+   "menge": 2,
+   "vonJahr": 2028,
+   "bisJahr": 2028,
+   "zinsen": false
+  },
+  {
+   "id": "cx10",
+   "name": "Investition 2",
+   "kategorie": "IT (Hard-/Software/Infrastruktur)",
+   "preis": 230,
+   "menge": 3,
+   "vonJahr": 2028,
+   "bisJahr": 2028,
+   "zinsen": false
+  },
+  {
+   "id": "cx11",
+   "name": "Investition 3",
+   "kategorie": "IT (Hard-/Software/Infrastruktur)",
+   "preis": 300,
+   "menge": 1,
+   "vonJahr": 2028,
+   "bisJahr": 2028,
+   "zinsen": false
+  },
+  {
+   "id": "cx12",
+   "name": "Investition 4",
+   "kategorie": "IT (Hard-/Software/Infrastruktur)",
+   "preis": 1850,
+   "menge": 2,
+   "vonJahr": 2028,
+   "bisJahr": 2028,
+   "zinsen": false
+  },
+  {
+   "id": "cx13",
+   "name": "Investition 5",
+   "kategorie": "IT (Hard-/Software/Infrastruktur)",
+   "preis": 230,
+   "menge": 2,
+   "vonJahr": 2028,
+   "bisJahr": 2028,
+   "zinsen": false
+  },
+  {
+   "id": "cx14",
+   "name": "Investition 6",
+   "kategorie": "IT (Hard-/Software/Infrastruktur)",
+   "preis": 300,
+   "menge": 1,
+   "vonJahr": 2028,
+   "bisJahr": 2028,
+   "zinsen": false
+  },
+  {
+   "id": "cx17",
+   "name": "Investition 7",
+   "kategorie": "Shopfloor & Betriebseinrichtung",
+   "preis": 5000,
+   "menge": 1,
+   "vonJahr": 2028,
+   "bisJahr": 2028,
+   "zinsen": false
+  },
+  {
+   "id": "cx18",
+   "name": "Investition 8",
+   "kategorie": "Shopfloor & Betriebseinrichtung",
+   "preis": 2000,
+   "menge": 1,
+   "vonJahr": 2028,
+   "bisJahr": 2028,
+   "zinsen": false
+  },
+  {
+   "id": "cx19",
+   "name": "Investition 9",
+   "kategorie": "Shopfloor & Betriebseinrichtung",
+   "preis": 500,
+   "menge": 1,
+   "vonJahr": 2028,
+   "bisJahr": 2028,
+   "zinsen": false
+  },
+  {
+   "id": "cx20",
+   "name": "Investition 10",
+   "kategorie": "Shopfloor & Betriebseinrichtung",
+   "preis": 1500,
+   "menge": 1,
+   "vonJahr": 2028,
+   "bisJahr": 2028,
+   "zinsen": false
+  },
+  {
+   "id": "cx21",
+   "name": "Investition 11",
+   "kategorie": "Shopfloor & Betriebseinrichtung",
+   "preis": 2000,
+   "menge": 1,
+   "vonJahr": 2028,
+   "bisJahr": 2028,
+   "zinsen": false
+  },
+  {
+   "id": "cx22",
+   "name": "Investition 12",
+   "kategorie": "Shopfloor & Betriebseinrichtung",
+   "preis": 500,
+   "menge": 1,
+   "vonJahr": 2028,
+   "bisJahr": 2028,
+   "zinsen": false
+  },
+  {
+   "id": "cx25",
+   "name": "Investition 13",
+   "kategorie": "Sicherheit & Umwelt",
+   "preis": 350,
+   "menge": 1,
+   "vonJahr": 2028,
+   "bisJahr": 2028,
+   "zinsen": false
+  },
+  {
+   "id": "cx26",
+   "name": "Investition 14",
+   "kategorie": "Sicherheit & Umwelt",
+   "preis": 350,
+   "menge": 1,
+   "vonJahr": 2028,
+   "bisJahr": 2028,
+   "zinsen": false
+  },
+  {
+   "id": "cx27",
+   "name": "Investition 15",
+   "kategorie": "Sicherheit & Umwelt",
+   "preis": 200,
+   "menge": 1,
+   "vonJahr": 2028,
+   "bisJahr": 2028,
+   "zinsen": false
+  },
+  {
+   "id": "cx29",
+   "name": "Investition 16",
+   "kategorie": "Sicherheit & Umwelt",
+   "preis": 350,
+   "menge": 1,
+   "vonJahr": 2028,
+   "bisJahr": 2028,
+   "zinsen": false
+  },
+  {
+   "id": "cx30",
+   "name": "Investition 17",
+   "kategorie": "Sicherheit & Umwelt",
+   "preis": 350,
+   "menge": 1,
+   "vonJahr": 2028,
+   "bisJahr": 2028,
+   "zinsen": false
+  },
+  {
+   "id": "cx31",
+   "name": "Investition 18",
+   "kategorie": "Sicherheit & Umwelt",
+   "preis": 200,
+   "menge": 1,
+   "vonJahr": 2028,
+   "bisJahr": 2028,
+   "zinsen": false
+  },
+  {
+   "id": "cx33",
+   "name": "Investition 19",
+   "kategorie": "Werkzeuge & Betriebsmittel",
+   "preis": 5000,
+   "menge": 1,
+   "vonJahr": 2028,
+   "bisJahr": 2031,
+   "zinsen": false
+  },
+  {
+   "id": "cx35",
+   "name": "Investition 20",
+   "kategorie": "Anlagen & Maschinen",
+   "preis": 100000,
+   "menge": 2,
+   "vonJahr": 2028,
+   "bisJahr": 2031,
+   "zinsen": false
+  }
+ ],
+ "positionen": [
+  {
+   "id": "op7",
+   "block": "opex",
+   "art": "leasing",
+   "name": "Leasing 1",
+   "preisMonat": 1500,
+   "menge": 1
+  },
+  {
+   "id": "op8",
+   "block": "opex",
+   "art": "leasing",
+   "name": "Leasing 2",
+   "preisMonat": 700,
+   "menge": 1
+  },
+  {
+   "id": "op35",
+   "block": "opex",
+   "art": "verbrauch",
+   "name": "Verbrauch 1",
+   "preisMonat": 30,
+   "menge": 7.468259895444361,
+   "inflation": true
+  },
+  {
+   "id": "op36",
+   "block": "opex",
+   "art": "verbrauch",
+   "name": "Verbrauch 2",
+   "preisMonat": 15,
+   "menge": 3,
+   "inflation": false
+  },
+  {
+   "id": "op37",
+   "block": "opex",
+   "art": "verbrauch",
+   "name": "Verbrauch 3",
+   "preisMonat": 500,
+   "menge": 1,
+   "inflation": true
+  },
+  {
+   "id": "op38",
+   "block": "opex",
+   "art": "verbrauch",
+   "name": "Verbrauch 4",
+   "preisMonat": 100,
+   "menge": 1,
+   "inflation": true
+  },
+  {
+   "id": "op39",
+   "block": "opex",
+   "art": "verbrauch",
+   "name": "Verbrauch 5",
+   "preisMonat": 25,
+   "menge": 7.468259895444361,
+   "inflation": true
+  },
+  {
+   "id": "op40",
+   "block": "opex",
+   "art": "verbrauch",
+   "name": "Verbrauch 6",
+   "preisMonat": 83.33333333333333,
+   "menge": 1,
+   "inflation": false
+  },
+  {
+   "id": "op41",
+   "block": "opex",
+   "art": "verbrauch",
+   "name": "Verbrauch 7",
+   "preisMonat": 609.375,
+   "menge": 1,
+   "inflation": true
+  },
+  {
+   "id": "op42",
+   "block": "opex",
+   "art": "verbrauch",
+   "name": "Verbrauch 8",
+   "preisMonat": 30,
+   "menge": 14.93651979088872,
+   "inflation": true
+  },
+  {
+   "id": "op43",
+   "block": "opex",
+   "art": "verbrauch",
+   "name": "Verbrauch 9",
+   "preisMonat": 15,
+   "menge": 2,
+   "inflation": false
+  },
+  {
+   "id": "op44",
+   "block": "opex",
+   "art": "verbrauch",
+   "name": "Verbrauch 10",
+   "preisMonat": 800,
+   "menge": 1,
+   "inflation": true
+  },
+  {
+   "id": "op45",
+   "block": "opex",
+   "art": "verbrauch",
+   "name": "Verbrauch 11",
+   "preisMonat": 100,
+   "menge": 1,
+   "inflation": true,
+   "vorlaufMonate": 0
+  },
+  {
+   "id": "op46",
+   "block": "opex",
+   "art": "verbrauch",
+   "name": "Verbrauch 12",
+   "preisMonat": 25,
+   "menge": 14.93651979088872,
+   "inflation": true,
+   "vorlaufMonate": 0
+  },
+  {
+   "id": "op47",
+   "block": "opex",
+   "art": "verbrauch",
+   "name": "Verbrauch 13",
+   "preisMonat": 666.6666666666666,
+   "menge": 1,
+   "inflation": false,
+   "vorlaufMonate": 0
+  },
+  {
+   "id": "op49",
+   "block": "opex",
+   "art": "verbrauch",
+   "name": "Verbrauch 14",
+   "preisMonat": 80,
+   "menge": 1,
+   "inflation": false,
+   "vorlaufMonate": 0
+  },
+  {
+   "id": "op50",
+   "block": "opex",
+   "art": "verbrauch",
+   "name": "Verbrauch 15",
+   "preisMonat": 583.3333333333334,
+   "menge": 1,
+   "inflation": true,
+   "vorlaufMonate": 0
+  },
+  {
+   "id": "op53",
+   "block": "opex",
+   "art": "verbrauch",
+   "name": "Verbrauch 16",
+   "preisMonat": 416.6666666666667,
+   "menge": 1,
+   "inflation": false,
+   "vorlaufMonate": 0
+  },
+  {
+   "id": "op54",
+   "block": "opex",
+   "art": "verbrauch",
+   "name": "Verbrauch 17",
+   "preisMonat": 666.6666666666666,
+   "menge": 1,
+   "inflation": false,
+   "vorlaufMonate": 0
+  },
+  {
+   "id": "op56",
+   "block": "opex",
+   "art": "verbrauch",
+   "name": "Verbrauch 18",
+   "preisMonat": 83.33333333333333,
+   "menge": 1,
+   "inflation": false,
+   "vorlaufMonate": 0
+  },
+  {
+   "id": "sp7",
+   "block": "sopro",
+   "name": "Sonderprozess 1",
+   "preisMonat": 4.375,
+   "menge": 41.666666666666664
+  },
+  {
+   "id": "sp8",
+   "block": "sopro",
+   "name": "Sonderprozess 2",
+   "preisMonat": 5.333333333333333,
+   "menge": 0.08333333333333333
+  },
+  {
+   "id": "sp9",
+   "block": "sopro",
+   "name": "Sonderprozess 3",
+   "preisMonat": 2.1333333333333333,
+   "menge": 83.33333333333333
+  }
+ ],
+ "implementierung": {
+  "monate": 8,
+  "umlage": "jahr1",
+  "team": [
+   {
+    "name": "Teammitglied 1",
+    "team": "standort",
+    "mannwochen": 4,
+    "wochenstunden": 40,
+    "stundensatz": 47.92202380952381
+   },
+   {
+    "name": "Teammitglied 2",
+    "team": "standort",
+    "mannwochen": 9,
+    "wochenstunden": 40,
+    "funktion": "oh21"
+   },
+   {
+    "name": "Teammitglied 3",
+    "team": "standort",
+    "mannwochen": 4,
+    "funktion": "p28"
+   },
+   {
+    "name": "Teammitglied 4",
+    "team": "standort",
+    "mannwochen": 4,
+    "funktion": "p29"
+   },
+   {
+    "name": "Teammitglied 5",
+    "team": "standort",
+    "mannwochen": 4,
+    "funktion": "p31"
+   },
+   {
+    "name": "Teammitglied 6",
+    "team": "standort",
+    "mannwochen": 16,
+    "funktion": "p32"
+   },
+   {
+    "name": "Teammitglied 7",
+    "team": "anlauf",
+    "mannwochen": 11,
+    "wochenstunden": 40,
+    "stundensatz": 111.425
+   },
+   {
+    "name": "Teammitglied 8",
+    "team": "anlauf",
+    "mannwochen": 2,
+    "wochenstunden": 40,
+    "stundensatz": 111.425
+   },
+   {
+    "name": "Teammitglied 9",
+    "team": "anlauf",
+    "mannwochen": 0.5,
+    "wochenstunden": 40,
+    "stundensatz": 111.425
+   },
+   {
+    "name": "Teammitglied 10",
+    "team": "anlauf",
+    "mannwochen": 4,
+    "wochenstunden": 40,
+    "stundensatz": 111.425
+   },
+   {
+    "name": "Teammitglied 11",
+    "team": "anlauf",
+    "mannwochen": 8,
+    "wochenstunden": 40,
+    "stundensatz": 111.425
+   }
+  ],
+  "monateBlock": {
+   "opex": 1
+  }
+ },
+ "preise": [
+  {
+   "id": "pb1",
+   "name": "Preisbaustein 1",
+   "mengen": {
+    "2028": 4018,
+    "2029": 3598,
+    "2030": 3013,
+    "2031": 2768
+   }
+  },
+  {
+   "id": "pb2",
+   "name": "Preisbaustein 2",
+   "mengen": {
+    "2028": 1643,
+    "2029": 1477,
+    "2030": 1528,
+    "2031": 1107
+   }
+  },
+  {
+   "id": "pb3",
+   "name": "Preisbaustein 3",
+   "mengen": {
+    "2028": 4018,
+    "2029": 3598,
+    "2030": 3014,
+    "2031": 2768
+   }
+  },
+  {
+   "id": "pb4",
+   "name": "Preisbaustein 4",
+   "mengen": {
+    "2028": 225000,
+    "2029": 201500,
+    "2030": 168750,
+    "2031": 155000
+   }
+  },
+  {
+   "id": "pb5",
+   "name": "Preisbaustein 5",
+   "mengen": {
+    "2028": 225000,
+    "2029": 201500,
+    "2030": 168750,
+    "2031": 155000
+   }
+  },
+  {
+   "id": "pb6",
+   "name": "Preisbaustein 6",
+   "mengen": {
+    "2028": 450000,
+    "2029": 403000,
+    "2030": 337500,
+    "2031": 310000
+   }
+  },
+  {
+   "id": "pb7",
+   "name": "Preisbaustein 7",
+   "mengen": {
+    "2028": 140000,
+    "2029": 140000,
+    "2030": 140000,
+    "2031": 140000
+   },
+   "preisVonHand": 0.43333517465979465,
+   "begruendung": "In der Mappe von Hand gesetzt (=CBD!BK3)"
+  },
+  {
+   "id": "pb8",
+   "name": "Preisbaustein 8",
+   "mengen": {
+    "2028": 900000,
+    "2029": 806000,
+    "2030": 674800,
+    "2031": 620000
+   },
+   "preisVonHand": 0.25380285349623166,
+   "begruendung": "In der Mappe von Hand gesetzt (=CBD!BL3)"
+  },
+  {
+   "id": "pb9",
+   "name": "Preisbaustein 9",
+   "mengen": {
+    "2028": 22500,
+    "2029": 20150,
+    "2030": 16875,
+    "2031": 15500
+   }
+  },
+  {
+   "id": "pb10",
+   "name": "Preisbaustein 10",
+   "mengen": {
+    "2028": 1,
+    "2029": 1,
+    "2030": 1,
+    "2031": 1
+   }
+  },
+  {
+   "id": "pb11",
+   "name": "Preisbaustein 11",
+   "mengen": {
+    "2028": 500,
+    "2029": 500,
+    "2030": 500,
+    "2031": 500
+   }
+  },
+  {
+   "id": "pb12",
+   "name": "Preisbaustein 12",
+   "mengen": {
+    "2028": 450000,
+    "2029": 403000,
+    "2030": 337500,
+    "2031": 310000
+   }
+  },
+  {
+   "id": "pb13",
+   "name": "Preisbaustein 13",
+   "mengen": {
+    "2028": 450000,
+    "2029": 403000,
+    "2030": 337500,
+    "2031": 310000
+   }
+  },
+  {
+   "id": "pb14",
+   "name": "Preisbaustein 14",
+   "mengen": {
+    "2028": 1000,
+    "2029": 1000,
+    "2030": 1000,
+    "2031": 1000
+   }
+  },
+  {
+   "id": "pb16",
+   "name": "Preisbaustein 15",
+   "mengen": {
+    "2028": 1
+   }
+  },
+  {
+   "id": "pb17",
+   "name": "Preisbaustein 16",
+   "mengen": {
+    "2028": 1
+   }
+  }
+ ],
+ "verteilung": {
+  "oh21": {
+   "fix": 1,
+   "anteile": {
+    "pb5": 0.5648653115187571,
+    "pb6": 0.07767311188233349,
+    "pb9": 0.02768137497934225,
+    "pb12": 0.17046769129069575,
+    "pb13": 0.15931251032887123
+   }
+  },
+  "p28": {
+   "fix": 0.8,
+   "anteile": {
+    "pb1": 0.3333333333333333,
+    "pb3": 0.3333333333333333,
+    "pb4": 0.3333333333333333
+   }
+  },
+  "p29": {
+   "fix": 0.6,
+   "anteile": {
+    "pb1": 0.31372736237419185,
+    "pb2": 0.018841136752448914,
+    "pb3": 0.34558552165890116,
+    "pb4": 0.3218459792144579
+   }
+  },
+  "p31": {
+   "fix": 0.6,
+   "anteile": {
+    "pb5": 0.5648653115187571,
+    "pb6": 0.07767311188233349,
+    "pb9": 0.02768137497934225,
+    "pb12": 0.17046769129069575,
+    "pb13": 0.15931251032887123
+   }
+  },
+  "p32": {
+   "fix": 0.6,
+   "anteile": {
+    "pb5": 0.5648653115187571,
+    "pb6": 0.07767311188233349,
+    "pb9": 0.02768137497934225,
+    "pb12": 0.17046769129069575,
+    "pb13": 0.15931251032887123
+   }
+  },
+  "cx9": {
+   "fix": 1,
+   "anteile": {
+    "pb1": 0.3333333333333333,
+    "pb3": 0.3333333333333333,
+    "pb4": 0.3333333333333333
+   }
+  },
+  "cx10": {
+   "fix": 1,
+   "anteile": {
+    "pb1": 0.3333333333333333,
+    "pb3": 0.3333333333333333,
+    "pb4": 0.3333333333333333
+   }
+  },
+  "cx11": {
+   "fix": 1,
+   "anteile": {
+    "pb1": 0.3333333333333333,
+    "pb3": 0.3333333333333333,
+    "pb4": 0.3333333333333333
+   }
+  },
+  "cx12": {
+   "fix": 1,
+   "anteile": {
+    "pb5": 0.5648653115187571,
+    "pb6": 0.07767311188233349,
+    "pb9": 0.02768137497934225,
+    "pb12": 0.17046769129069575,
+    "pb13": 0.15931251032887123
+   }
+  },
+  "cx13": {
+   "fix": 1,
+   "anteile": {
+    "pb5": 0.5648653115187571,
+    "pb6": 0.07767311188233349,
+    "pb9": 0.02768137497934225,
+    "pb12": 0.17046769129069575,
+    "pb13": 0.15931251032887123
+   }
+  },
+  "cx14": {
+   "fix": 1,
+   "anteile": {
+    "pb5": 0.5648653115187571,
+    "pb6": 0.07767311188233349,
+    "pb9": 0.02768137497934225,
+    "pb12": 0.17046769129069575,
+    "pb13": 0.15931251032887123
+   }
+  },
+  "cx17": {
+   "fix": 1,
+   "anteile": {
+    "pb1": 0.3333333333333333,
+    "pb3": 0.3333333333333333,
+    "pb4": 0.3333333333333333
+   }
+  },
+  "cx18": {
+   "fix": 1,
+   "anteile": {
+    "pb1": 0.3333333333333333,
+    "pb3": 0.3333333333333333,
+    "pb4": 0.3333333333333333
+   }
+  },
+  "cx19": {
+   "fix": 1,
+   "anteile": {
+    "pb1": 0.3333333333333333,
+    "pb3": 0.3333333333333333,
+    "pb4": 0.3333333333333333
+   }
+  },
+  "cx20": {
+   "fix": 1,
+   "anteile": {
+    "pb5": 0.5648653115187571,
+    "pb6": 0.07767311188233349,
+    "pb9": 0.02768137497934225,
+    "pb12": 0.17046769129069575,
+    "pb13": 0.15931251032887123
+   }
+  },
+  "cx21": {
+   "fix": 1,
+   "anteile": {
+    "pb5": 0.5648653115187571,
+    "pb6": 0.07767311188233349,
+    "pb9": 0.02768137497934225,
+    "pb12": 0.17046769129069575,
+    "pb13": 0.15931251032887123
+   }
+  },
+  "cx22": {
+   "fix": 1,
+   "anteile": {
+    "pb5": 0.5648653115187571,
+    "pb6": 0.07767311188233349,
+    "pb9": 0.02768137497934225,
+    "pb12": 0.17046769129069575,
+    "pb13": 0.15931251032887123
+   }
+  },
+  "cx25": {
+   "fix": 1,
+   "anteile": {
+    "pb1": 0.3333333333333333,
+    "pb3": 0.3333333333333333,
+    "pb4": 0.3333333333333333
+   }
+  },
+  "cx26": {
+   "fix": 1,
+   "anteile": {
+    "pb1": 0.3333333333333333,
+    "pb3": 0.3333333333333333,
+    "pb4": 0.3333333333333333
+   }
+  },
+  "cx27": {
+   "fix": 1,
+   "anteile": {
+    "pb1": 0.3333333333333333,
+    "pb3": 0.3333333333333333,
+    "pb4": 0.3333333333333333
+   }
+  },
+  "cx29": {
+   "fix": 1,
+   "anteile": {
+    "pb5": 0.5648653115187571,
+    "pb6": 0.07767311188233349,
+    "pb9": 0.02768137497934225,
+    "pb12": 0.17046769129069575,
+    "pb13": 0.15931251032887123
+   }
+  },
+  "cx30": {
+   "fix": 1,
+   "anteile": {
+    "pb5": 0.5648653115187571,
+    "pb6": 0.07767311188233349,
+    "pb9": 0.02768137497934225,
+    "pb12": 0.17046769129069575,
+    "pb13": 0.15931251032887123
+   }
+  },
+  "cx31": {
+   "fix": 1,
+   "anteile": {
+    "pb5": 0.5648653115187571,
+    "pb6": 0.07767311188233349,
+    "pb9": 0.02768137497934225,
+    "pb12": 0.17046769129069575,
+    "pb13": 0.15931251032887123
+   }
+  },
+  "cx33": {
+   "fix": 1,
+   "anteile": {
+    "pb12": 0.5,
+    "pb13": 0.5
+   }
+  },
+  "cx35": {
+   "fix": 1,
+   "anteile": {
+    "pb4": 1
+   }
+  },
+  "op7": {
+   "fix": 1,
+   "anteile": {
+    "pb1": 0.5,
+    "pb3": 0.5
+   }
+  },
+  "op8": {
+   "fix": 1,
+   "anteile": {
+    "pb4": 1
+   }
+  },
+  "op35": {
+   "fix": 0.05,
+   "anteile": {
+    "pb1": 0.3333333333333333,
+    "pb3": 0.3333333333333333,
+    "pb4": 0.3333333333333333
+   }
+  },
+  "op36": {
+   "fix": 1,
+   "anteile": {
+    "pb1": 0.3333333333333333,
+    "pb3": 0.3333333333333333,
+    "pb4": 0.3333333333333333
+   }
+  },
+  "op37": {
+   "fix": 0.05,
+   "anteile": {
+    "pb1": 0.3333333333333333,
+    "pb3": 0.3333333333333333,
+    "pb4": 0.3333333333333333
+   }
+  },
+  "op38": {
+   "fix": 0.05,
+   "anteile": {
+    "pb1": 0.3333333333333333,
+    "pb3": 0.3333333333333333,
+    "pb4": 0.3333333333333333
+   }
+  },
+  "op39": {
+   "fix": 0.05,
+   "anteile": {
+    "pb1": 0.3333333333333333,
+    "pb3": 0.3333333333333333,
+    "pb4": 0.3333333333333333
+   }
+  },
+  "op40": {
+   "fix": 0.05,
+   "anteile": {
+    "pb1": 0.3333333333333333,
+    "pb3": 0.3333333333333333,
+    "pb4": 0.3333333333333333
+   }
+  },
+  "op41": {
+   "fix": 0.05,
+   "anteile": {
+    "pb1": 0.3333333333333333,
+    "pb3": 0.3333333333333333,
+    "pb4": 0.3333333333333333
+   }
+  },
+  "op42": {
+   "fix": 0.05,
+   "anteile": {
+    "pb5": 0.5648653115187571,
+    "pb6": 0.07767311188233349,
+    "pb9": 0.02768137497934225,
+    "pb12": 0.17046769129069575,
+    "pb13": 0.15931251032887123
+   }
+  },
+  "op43": {
+   "fix": 1,
+   "anteile": {
+    "pb5": 0.5648653115187571,
+    "pb6": 0.07767311188233349,
+    "pb9": 0.02768137497934225,
+    "pb12": 0.17046769129069575,
+    "pb13": 0.15931251032887123
+   }
+  },
+  "op44": {
+   "fix": 0.05,
+   "anteile": {
+    "pb5": 0.5648653115187571,
+    "pb6": 0.07767311188233349,
+    "pb9": 0.02768137497934225,
+    "pb12": 0.17046769129069575,
+    "pb13": 0.15931251032887123
+   }
+  },
+  "op45": {
+   "fix": 0.05,
+   "anteile": {
+    "pb5": 0.5648653115187571,
+    "pb6": 0.07767311188233349,
+    "pb9": 0.02768137497934225,
+    "pb12": 0.17046769129069575,
+    "pb13": 0.15931251032887123
+   }
+  },
+  "op46": {
+   "fix": 0.05,
+   "anteile": {
+    "pb5": 0.5648653115187571,
+    "pb6": 0.07767311188233349,
+    "pb9": 0.02768137497934225,
+    "pb12": 0.17046769129069575,
+    "pb13": 0.15931251032887123
+   }
+  },
+  "op47": {
+   "fix": 1,
+   "anteile": {
+    "pb5": 0.5648653115187571,
+    "pb6": 0.07767311188233349,
+    "pb9": 0.02768137497934225,
+    "pb12": 0.17046769129069575,
+    "pb13": 0.15931251032887123
+   }
+  },
+  "op49": {
+   "fix": 0.05,
+   "anteile": {
+    "pb5": 0.5648653115187571,
+    "pb6": 0.07767311188233349,
+    "pb9": 0.02768137497934225,
+    "pb12": 0.17046769129069575,
+    "pb13": 0.15931251032887123
+   }
+  },
+  "op50": {
+   "fix": 1,
+   "anteile": {
+    "pb4": 1
+   }
+  },
+  "op53": {
+   "fix": 0,
+   "anteile": {
+    "pb1": 0.3333333333333333,
+    "pb3": 0.3333333333333333,
+    "pb4": 0.3333333333333333
+   }
+  },
+  "op54": {
+   "fix": 0,
+   "anteile": {
+    "pb5": 0.5648653115187571,
+    "pb6": 0.07767311188233349,
+    "pb9": 0.02768137497934225,
+    "pb12": 0.17046769129069575,
+    "pb13": 0.15931251032887123
+   }
+  },
+  "op56": {
+   "fix": 0.2,
+   "anteile": {
+    "pb4": 1
+   }
+  },
+  "sp7": {
+   "fix": 0.65,
+   "anteile": {
+    "pb11": 1
+   }
+  },
+  "sp8": {
+   "fix": 0.65,
+   "anteile": {
+    "pb10": 1
+   }
+  },
+  "sp9": {
+   "fix": 0.65,
+   "anteile": {
+    "pb14": 1
+   }
+  },
+  "implementierung": {
+   "fix": 1,
+   "anteile": {
+    "pb16": 0.33430650403950624,
+    "pb17": 0.6656934959604938
+   }
+  }
+ }
+}
