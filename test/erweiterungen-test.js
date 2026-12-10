@@ -175,7 +175,8 @@ near(MC.ausU({ lo: 0, hi: 1, basis: 0.2 }, 0.04 / 0.2 * 0.2, 'dreieck'), 0.2 * M
 const PM = projekt(); PM.preise[2].art = 'monat'; PM.zielmarge = 0.08;
 const par = MC.parameterVorschlag(PM);
 ok(par[0].id === 'menge.alle' && par.some((p) => p.id === 'tarif') && par.some((p) => p.id === 'block.miete') && !par.some((p) => p.id === 'fremdsatz'), 'Parameter-Vorschlag passt zum Projekt');
-const m1 = MC.simuliere(PM, par, { n: 200, schwelle: 0.2 }), m2 = MC.simuliere(PM, par, { n: 200, schwelle: 0.2 }), m3 = MC.simuliere(PM, par, { n: 200, seed: 7 });
+const parNK = par.map((p) => Object.assign({}, p, { quelle: 'nachkalkulation' }));   // Urteil nur mit Spannen aus der Nachkalkulation
+const m1 = MC.simuliere(PM, parNK, { n: 200, schwelle: 0.2 }), m2 = MC.simuliere(PM, parNK, { n: 200, schwelle: 0.2 }), m3 = MC.simuliere(PM, parNK, { n: 200, seed: 7 });
 ok(m1.gueltig === 200 && m1.stat.ergebnis.mittel === m2.stat.ergebnis.mittel && m1.stat.ergebnis.mittel !== m3.stat.ergebnis.mittel, 'fester Startwert: wiederholbar');
 const m0 = MC.simuliere(PM, [{ id: 'menge.alle', art: 'faktor', basis: 1, lo: 1, hi: 1 + 1e-12 }], { n: 3 });
 near(m0.stat.ergebnis.mittel, m0.basis.ebita + m0.basis.risiko, 'ohne Streuung: Ergebnis = EBITA + Risiko (Risiko nicht als Kosten)', 1e-3);
@@ -186,6 +187,9 @@ near(w.zielVerfehlt, m1.laeufe.Y.marge.filter((x) => x < 0.08).length / 200, 'Wa
 ok(rp.urteil === (w.zielVerfehlt <= 0.2 ? 'ausreichend' : 'anpassen') && rp.schwelle === 0.2, 'Risikoprüfung nach Schwelle');
 near(rp.puffer, Math.max(0, rp.ergebnisOhneRisiko - rp.ergebnisBeiSicherheit), 'Puffer bei 90 % Sicherheit');
 ok(m3.risikopruefung.urteil === null && m3.hinweise.some((h) => /Schwelle für die Risikoprüfung/.test(h)), 'ohne Schwelle kein Urteil, Hinweis');
+const mv = MC.simuliere(PM, par, { n: 200, schwelle: 0.2 });
+ok(mv.risikopruefung.urteil === null && mv.risikopruefung.grundlage === 'annahmen' && m1.risikopruefung.grundlage === 'nachkalkulation'
+  && mv.hinweise.some((h) => /bei diesen Annahmen \(\d+ Spannen sind Vorschläge\)/.test(h)), 'Vorschlags-Spannen: kein Urteil, Ergebnis bei diesen Annahmen');
 ok(m1.einfluss[0].id === 'menge.alle' && m1.einfluss[0].rho > 0.5 && Math.abs(summe(m1.einfluss.map((e) => e.anteil)) - 1) < 1e-9, 'Einfluss: Menge vorn, Anteile ergeben 100 %');
 const pr1 = m1.preise.find((p) => p.id === 'pb1');
 ok(pr1.preis === kt(S, 'pb1').preis && pr1.spielraum === pr1.preis - pr1.preisuntergrenze && pr1.preisuntergrenze >= cent(pr1.stat.walkaway.p50), 'Preisuntergrenze bei Sicherheit, Spielraum');

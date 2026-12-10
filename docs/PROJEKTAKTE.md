@@ -19,7 +19,7 @@ Eine gespeicherte Kalkulation ist eine JSON-Datei mit Hülle:
   Leere) und **Hinweise** (unbekannte Felder mit Vorschlag bei Tippfehlern, Felder, die bei dieser Herkunft nicht wirken).
   Fachliche Prüfungen (Tarif im Startjahr, Sätze unter 100 %, Ende nach Start …) macht der Kern vor jeder Rechnung.
 - Kennungen von Personal, Overhead, Investitionen und Monatspositionen teilen sich einen Namensraum, weil die Verteilung sie
-  über die Kennung anspricht. Preisbausteine, Schichtmodelle, Lose und Stände haben je einen eigenen.
+  über die Kennung anspricht. Preisbausteine, Schichtmodelle, Lose, Stände, Risikoparameter und Ereignisse haben je einen eigenen.
 - Zahlen je Jahr sind Objekte mit dem Jahr als Schlüssel, z. B. `{ "2028": 4, "2029": 5 }`. „Zahl oder Zahl je Jahr“ erlaubt
   auch einen Wert für alle Jahre. Anteile und Sätze sind Dezimalzahlen (0,06 = 6 %).
 
@@ -81,11 +81,11 @@ Zielmarge (EBITA vom Umsatz) der Gesellschaft für die Freigabe.
 
 ### `risikoschwelle`
 
-höchste Wahrscheinlichkeit, die Zielmarge zu verfehlen (Monte-Carlo).
+höchste Wahrscheinlichkeit, die Zielmarge zu verfehlen (Monte-Carlo); ein Urteil gibt es nur mit Spannen aus der Nachkalkulation.
 
 | Feld | Typ | Pflicht | Verweis | Erklärung |
 |---|---|---|---|---|
-| `risikoschwelle` | Zahl 0–1 |  |  | höchste Wahrscheinlichkeit, die Zielmarge zu verfehlen (Monte-Carlo) |
+| `risikoschwelle` | Zahl 0–1 |  |  | höchste Wahrscheinlichkeit, die Zielmarge zu verfehlen (Monte-Carlo); ein Urteil gibt es nur mit Spannen aus der Nachkalkulation |
 
 ### `lohn`
 
@@ -335,6 +335,39 @@ Angebotswährung für die OtO-Werte.
 | `angebot` | Objekt |  |  | Angebotswährung für die OtO-Werte |
 | `angebot.waehrung` | Text |  |  | Währung (ISO-Code, z. B. USD) |
 | `angebot.kurs` | Zahl > 0 |  |  | Wechselkurs, Einheiten der Währung je € |
+
+### `risiko`
+
+Risiko: Spannen, Ereignisse und Korrelationen für Kipppunkte, Tornado und Monte-Carlo (src/risiko.js).
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `risiko` | Objekt |  |  | Risiko: Spannen, Ereignisse und Korrelationen für Kipppunkte, Tornado und Monte-Carlo (src/risiko.js) |
+| `risiko.parameter` | Liste |  |  | Spannen, die den Vorschlag ersetzen (gleiche Kennung) oder ergänzen |
+| `risiko.parameter[].id` | Text | ja |  | Parameter: `menge.alle`, `menge.pb.<Preisbaustein>`, `tarif`, `personal`, `krankheit`, `inflation`, `block.<Kostenblock>`, `capex`, `fremdsatz` |
+| `risiko.parameter[].lo` | Zahl | ja |  | untere Grenze: Faktor (1 = Plan), Prozentpunkte als Anteil (Tarif, Inflation) oder Tage (Krankheit) |
+| `risiko.parameter[].hi` | Zahl | ja |  | obere Grenze, gleiche Einheit |
+| `risiko.parameter[].modus` | Zahl |  |  | häufigster Wert, ohne Angabe der Planwert |
+| `risiko.parameter[].verteilung` | Auswahl: dreieck, pert, gleich |  |  | Verteilung, ohne Angabe Dreieck |
+| `risiko.parameter[].an` | ja/nein |  |  | in der Rechnung, ohne Angabe ja |
+| `risiko.parameter[].quelle` | Auswahl: nachkalkulation, projekt |  |  | Herkunft: Nachkalkulation laufender Projekte (Voraussetzung für ein Urteil zum Risikosatz) oder im Projekt gesetzt; ohne Angabe Projekt |
+| `risiko.parameter[].stand` | Text |  |  | Stand der Nachkalkulation |
+| `risiko.parameter[].begruendung` | Text |  |  | Begründung; Pflicht bei schiefer Spanne aus dem Projekt |
+| `risiko.ereignisse` | Liste |  |  | Ereignisrisiken mit Eintrittswahrscheinlichkeit (z. B. längerer Anlauf, Mengeneinbruch, vorzeitige Kündigung) |
+| `risiko.ereignisse[].id` | Text | ja |  | Kennung |
+| `risiko.ereignisse[].name` | Text |  |  | Bezeichnung |
+| `risiko.ereignisse[].wahrscheinlichkeit` | Zahl 0–1 | ja |  | Wahrscheinlichkeit, dass das Ereignis in der Laufzeit eintritt |
+| `risiko.ereignisse[].wirkung` | Auswahl: menge, personal, kosten | ja |  | Wirkung auf Mengen, Personalbedarf oder Kosten |
+| `risiko.ereignisse[].faktor` | Zahl ≥ 0 |  |  | Faktor auf Mengen oder Personalbedarf in den betroffenen Jahren, z. B. 0,8 (nur bei wirkung menge/personal) |
+| `risiko.ereignisse[].betrag` | Zahl |  |  | Kosten je betroffenem Jahr in €, z. B. Anlaufverlust oder nicht erstatteter Restbuchwert (nur bei wirkung kosten) |
+| `risiko.ereignisse[].abJahr` | ganze Zahl |  |  | erstes betroffenes Jahr, ohne Angabe das erste der Laufzeit |
+| `risiko.ereignisse[].bisJahr` | ganze Zahl |  |  | letztes betroffenes Jahr; ohne Angabe das Ende der Laufzeit, bei Kosten das erste betroffene Jahr |
+| `risiko.ereignisse[].preise` | Liste |  |  | betroffene Preisbausteine, ohne Angabe alle mit Planmenge (nur bei wirkung menge) |
+| `risiko.ereignisse[].begruendung` | Text |  |  | Begründung und Quelle der Schätzung |
+| `risiko.korrelationen` | Liste |  |  | Rangkorrelationen zwischen Parametern; ohne Angabe Tarif und Inflation mit 0,5 |
+| `risiko.korrelationen[].a` | Text | ja |  | Parameter (Kennung wie in `parameter`) |
+| `risiko.korrelationen[].b` | Text | ja |  | Parameter |
+| `risiko.korrelationen[].rho` | Zahl −1 bis 1 | ja |  | Rangkorrelation |
 
 ### `stammdatenStand`
 

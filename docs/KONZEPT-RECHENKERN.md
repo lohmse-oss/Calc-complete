@@ -4,8 +4,8 @@ Stand: Dezember 2026 · Grundlage: Excel-Vorlage `LOG_KALKULATIONSTOOL V6.1`, Pr
 
 Ziel von Phase 0 ist ein **Rechenkern**, der die Kalkulation der V6.1 fachlich nachbildet und gegen sie geprüft ist, ohne ihre
 Blatt- und Zellstruktur zu übernehmen. Auf ihm bauen die Oberfläche (siehe [KONZEPT-UX.md](KONZEPT-UX.md)), die Szenarien und
-die Monte-Carlo-Simulation auf. Der Kern liegt in `src/kalk-kern.js`, Varianten, Stände und Richtwerte in `src/varianten.js`, die Monte-Carlo-Simulation in
-`src/monte-carlo.js`, die Übernahme aus dem Prozesszeitentool in `src/uebernahme.js` (Prüfungen in `test/uebernahme-test.js`). Der Abgleich mit der V6.1 steht in `test/kalk-kern-test.js`, die Prüfungen der Kostenträgerrechnung in
+die Risikorechnung auf. Der Kern liegt in `src/kalk-kern.js`, Varianten, Stände und Richtwerte in `src/varianten.js`, Kipppunkte,
+Tornado und die Bewertung bei festem Angebot in `src/risiko.js`, die Monte-Carlo-Simulation in `src/monte-carlo.js`, die Übernahme aus dem Prozesszeitentool in `src/uebernahme.js` (Prüfungen in `test/uebernahme-test.js`). Der Abgleich mit der V6.1 steht in `test/kalk-kern-test.js`, die Prüfungen der Kostenträgerrechnung in
 `test/kostentraeger-test.js`, die der Erweiterungen in `test/erweiterungen-test.js`, Referenzfall A in `test/fall-a.js` und die
 Erzeugung der Sollwerte in `tools/referenzfall/`.
 
@@ -20,7 +20,7 @@ Erzeugung der Sollwerte in `tools/referenzfall/`.
 - Seit Dezember 2026 rechnet der Kern standardmäßig als **Kostenträger-Stückkostenrechnung** nach den Entscheidungen vom 09.12.2026
   (Abschnitt 5). Der Excel-Modus bildet die V6.1 weiter nach und dient der Abnahme. Auch über den neuen Weg (Kosten statt Umsatz
   verteilen) ergeben sich im Excel-Modus die Preise der V6.1 centgenau.
-- Ein Lauf dauert rund **0,2 ms**, mit fünf Bandpreisen rund 1 ms. 10.000 Monte-Carlo-Läufe brauchen in Node rund 2,7 s, im Browser in einem Web Worker.
+- Ein Lauf dauert rund **0,2 ms**, mit fünf Bandpreisen rund 1 ms. 10.000 Monte-Carlo-Läufe brauchen in Node je nach Rechner 3 bis 6 s, im Browser in einem Web Worker.
 - Beim Nachbauen sind **zwölf Befunde** in der V6.1 aufgefallen (Abschnitt 6). Zwei davon verändern den Angebotspreis:
   Im Referenzfall fehlen im Preisblatt **281.604 €** (7,7 % des Angebotswerts), die die Management-Summary als Umsatz ausweist.
 
@@ -65,6 +65,7 @@ und in der Kalkulation nur übernommen (ggf. mit sichtbarer Übersteuerung, sieh
 | `kundenformat` | `kategorien` des Kunden je Kostenposition, Typ (z. B. `overhead`) oder Kostenart; Regel des Kostenausweises `ausweis` (`selbstkosten`, `kundensaetze`) mit `saetze` je Kategorie; `begruendungen` der Differenz je Kategorie | Vertrieb; Regel von Controlling und Recht (Nr. 10) |
 | `angebot` | Angebotswährung `waehrung` und Wechselkurs `kurs` (x je €) für die OtO-Werte | Stammdaten (Wechselkurse), Vertrieb |
 | `risikoschwelle` | höchste Wahrscheinlichkeit, die Zielmarge zu verfehlen, ohne den Risikosatz anzupassen (Monte-Carlo, Nr. 6) | Gesellschaft (Wert offen) |
+| `risiko` | Spannen (`parameter` mit Quelle `nachkalkulation` oder `projekt`), Ereignisse mit Wahrscheinlichkeit und Wirkung, Korrelationen (Abschnitt 8) | Nachkalkulation (Controlling), Projektteam |
 | `lose` | Lose oder Bereiche (`id`, `name`) als Dimension: `los` an Preisbausteinen und Kostenpositionen. Ohne Liste bleibt `los` eine freie Bezeichnung. Der Kern wertet heute den Laufzeitumsatz je Los aus | manuell, Bereiche aus dem Prozesszeitentool |
 | `varianten`, `staende` | Varianten als Änderung gegenüber der Basis (`{ name, patch }`); eingefrorene Stände mit Eingaben, Kennzahlen, Prüfsumme, Datum, Bearbeiter und Stammdatenstand | `src/varianten.js` |
 
@@ -72,7 +73,7 @@ Der vollständige Referenzfall steht als Beispiel in `test/fall-a.js`, Abwandlun
 Sonderprozesse, Implementierungsteam, fünf Schichtmodelle und Angebotswährung in `test/fall-b.js`, Teiljahre in `test/fall-d.js`.
 Ein Kundenprojekt (P2, anonymisiert) steht als Ergebnis des Imports in `test/daten/fall-c-projekt.json`.
 
-**Schema:** `src/schema.js` schreibt die Projektakte fest: alle 178 Felder mit Typ, Pflicht, Wertebereich, Auswahlwerten,
+**Schema:** `src/schema.js` schreibt die Projektakte fest: alle 204 Felder mit Typ, Pflicht, Wertebereich, Auswahlwerten,
 Verweisen und Erklärung. Die Feldreferenz [PROJEKTAKTE.md](PROJEKTAKTE.md) entsteht daraus (`node tools/schema-doku.js`); ein
 Test prüft, dass sie aktuell ist.
 - `pruefe(P)` meldet Fehler: falscher Typ, fehlende Pflichtfelder, unbekannte Auswahlwerte, doppelte Kennungen und Verweise ins
@@ -363,11 +364,12 @@ Module neben dem Kern:
 | Modul | Inhalt |
 |---|---|
 | `src/varianten.js` | Variante als Änderung gegenüber der Basis (Format wie `src/delta.js` im Prozessplaner); Vergleich der Kennzahlen mit den geänderten Eingaben (Pfad, alt, neu). Eingefrorener Stand: Kopie der Eingaben, Kennzahlen, Datum, Bearbeiter, Stammdatenstand und Prüfsumme. `pruefeStand` erkennt spätere Änderungen und ob der heutige Kern noch dieselben Zahlen rechnet. Export aus einem Stand mit Vermerk, aus dem Arbeitsstand als „Entwurf“; aus einem veränderten Stand gibt es keinen Export. Richtwerte ab drei früheren Angeboten: Min, Median, Max für Marge, Umlagen, Personalanteil und Umsatz je FTE |
-| `src/monte-carlo.js` | Simulation nach Abschnitt 8 |
+| `src/risiko.js` | Bewertung bei festem Angebot mit Vertragsmechanik, Spannen und Ereignisse, Kipppunkte und Tornado (Abschnitt 8) |
+| `src/monte-carlo.js` | Simulation nach Abschnitt 8 auf derselben Bewertung |
 
 Noch nicht im Kern: die Regel für den Kostenausweis (technisch umschaltbar, fachlich offen), ein Optionszeitraum über EOP hinaus,
-die Kunden-Arbeitstage aus dem Prozesszeitentool, der Import aus der V6.1, die Anlaufdauer als Parameter der Simulation und die
-übrigen Bausteine vom Ende des Abschnitts 4.
+die Kunden-Arbeitstage aus dem Prozesszeitentool, der Import aus der V6.1 und die übrigen Bausteine vom Ende des Abschnitts 4.
+Ein längerer Anlauf wird als Ereignis abgebildet (Abschnitt 8).
 
 ## 6 Befunde aus der V6.1
 
@@ -447,52 +449,82 @@ Wochen jedes Schichtmodells mit seinen eigenen Betriebstagen. `rechne(P, { excel
 Die Kopplung ist der eigentliche Mehrwert gegenüber drei Einzeltools: Eine geänderte Menge rechnet über Prozesszeiten, FTE,
 Schicht und Fläche bis in den Preis durch, statt als Excel-Export von Hand übertragen zu werden.
 
-## 8 Szenarien und Monte-Carlo
+## 8 Szenarien und Risiko
 
-- **Szenarien** sind Änderungen ([`src/delta.js`](https://github.com/lohmse-oss/Prozessplaner/blob/main/src/delta.js) (Prozessplaner)) gegenüber der Basis, wie im Prozesszeitentool. Vergleich nebeneinander.
-- **Monte-Carlo** nutzt [`src/sensitivitaet.js`](https://github.com/lohmse-oss/Prozessplaner/blob/main/src/sensitivitaet.js) (Prozessplaner) (Latin-Hypercube-Stichprobe, Perzentile, Einfluss je Parameter nach Spearman,
-  Tornado, Szenariomatrix). Neu ist nur die Auswertungsfunktion `lauf(werte) → Kennzahlen` für die Kalkulation.
-- **Parameter** mit Verteilung (Dreieck oder PERT aus min/wahrscheinlich/max): Mengen je Preisbaustein, Leistungsgrad,
-  Krankenquote, Tarifsteigerung, Inflation, Mietpreis, Energiepreis, Investitionspreise, Anlaufdauer. Abhängigkeiten zwischen
-  Parametern (Menge treibt FTE und Fläche) entstehen über die Kopplung mit den Planungswerkzeugen, nicht über Korrelationsannahmen.
-- **Kennzahlen:** EBITA (€, %), Angebotswert, Preis je Preisbaustein, Wahrscheinlichkeit, das Margenziel zu verfehlen,
-  **Preisuntergrenze** (Walkaway bei gewählter Sicherheit) und der Verhandlungsspielraum bis zum technischen Minimum
-  (Lessons Learned LGM).
-- Eine Frage für die Mengenstreuung: Preise bleiben fest, Mengen schwanken. Das Ergebnis ist die Verteilung des EBITA bei
-  festem Angebot, nicht eine Verteilung von Preisen. Beide Sichten sind sinnvoll und werden getrennt angeboten.
+Die Risikoansicht beantwortet vier Fragen, in dieser Reihenfolge (Dezember 2026 nach der Prüfung der Simulation umgestellt):
 
-**Umsetzung** (`src/monte-carlo.js`, Dezember 2026):
+1. **Kipppunkte:** Ab welcher Menge, welchem Personalbedarf, welcher Tarifsteigerung … wird die Zielmarge verfehlt, ab wann
+   entsteht Verlust? Exakt aus dem Kern, ohne Annahmen über Verteilungen.
+2. **Tornado:** Wie stark wirkt jede Einflussgröße an den Enden ihrer Spanne, und was kostet jedes Ereignis bei Eintritt?
+3. **Szenarien:** benannte Änderungen gegenüber der Basis ([`src/delta.js`](https://github.com/lohmse-oss/Prozessplaner/blob/main/src/delta.js)
+   (Prozessplaner), `src/varianten.js`), z. B. „Anlauf 3 Monate länger“, „Menge −20 % ab Jahr 2“; Vergleich nebeneinander.
+4. **Monte-Carlo:** Reicht der pauschale Risikosatz (Nr. 6)? Alle Unsicherheiten und Ereignisse zusammen.
 
-- **Stichprobe:** Latin Hypercube mit festem Startwert (Vorgabe 4711), Dreieck, PERT oder Gleichverteilung je Parameter. Stichprobe und
-  Einfluss nach Spearman wie im Prozessplaner, damit beide Werkzeuge gleich rechnen.
-- **Parameter-Vorschlag** (`parameterVorschlag`), im Projekt anzupassen:
+**Warum diese Reihenfolge:** Die Prüfung mit Referenzfall A (10.000 Läufe, Zielmarge 8 %) hat gezeigt, dass die Wahrscheinlichkeit
+der Simulation vor allem die Annahmen misst. Mit den früheren, nach oben schiefen Spannen („Kosten eher höher“) verfehlte die
+Simulation die Zielmarge in 37 % der Läufe, mit gleich breiten, symmetrischen Spannen in 17 %. Diese Annahme war nicht belegt.
+Die Menge dominiert (±10 % ergeben 5,1 bis 15,1 % Marge). Schon bei 95 % der Planmenge fällt die Marge unter 8 %. Diese Zahl ist
+in einer Angebotsrunde verständlicher und belastbarer als eine Wahrscheinlichkeit.
+
+**Umsetzung** (`src/risiko.js`, `src/monte-carlo.js`, Dezember 2026):
+
+- **Eine Bewertung für alle vier** (`risiko.lauf`), bei festem Angebot:
+  - Umsatz = Preise des Angebots × abgerechnete Menge, mit der Vertragsmechanik:
+    - **Gleitklausel und Kundenformel:** Preis × Index bei der simulierten Lohnsteigerung und Inflation ÷ Index des Plans. Die Werte
+      der Preisformel folgen Tarif und Inflation mit.
+    - **Mengenbänder:** Liegt die Jahresmenge in einem anderen Band als die Planmenge, ändert sich der Preis im Verhältnis der
+      Bandpreise. Außerhalb aller Bänder bleibt der Angebotspreis; die Simulation zählt diese Jahre, weil dann neu verhandelt würde.
+    - **Mindestmengen:** abgerechnet wird mindestens die garantierte Menge.
+  - Selbstkosten aus dem Kern bei den simulierten Mengen (Treiber, gesetzte Fixanteile), dazu Kosten aus Ereignissen.
+  - Umlagen gehen als Anteil am Umsatz wie im Plan ab. Das Risiko wird nicht als Kosten abgezogen, weil die Rechnung es selbst
+    abbildet. Ohne Schwankung ist das Ergebnis also EBITA + Risiko des Plans.
+- **Spannen:** Der Vorschlag (`parameterVorschlag`, Quelle `vorschlag`) ist symmetrisch um den Planwert:
 
   | Parameter | Spanne |
   |---|---|
-  | alle Leistungsmengen (Stück, Stunde) | ±10 % |
-  | Tarifsteigerung | −0,5 bis +1,5 Prozentpunkte je Jahr |
-  | Personalbedarf | −5 bis +10 % |
-  | Krankheitstage | −2 bis +5 Tage |
-  | Inflation | −1 bis +2 Prozentpunkte |
-  | Miete | −5 bis +10 % |
-  | Betriebskosten | −10 bis +20 % |
-  | Investitionspreise | −5 bis +15 % |
-  | Stundensatz Fremdpersonal | −3 bis +8 % |
+  | alle Leistungsmengen (Stück, Stunde), auf Wunsch je Preisbaustein | ±10 % |
+  | Tarifsteigerung | ±1 Prozentpunkt je Jahr |
+  | Personalbedarf (Leistungsgrad) | ±7,5 % |
+  | Krankheitstage | ±3 Tage |
+  | Inflation | ±1,5 Prozentpunkte |
+  | Miete | ±7,5 % |
+  | Betriebskosten (Leasing, Energie) | ±15 % |
+  | Investitionspreise | ±10 % |
+  | Stundensatz Fremdpersonal | ±5 % |
+  | weitere Kostenblöcke (`block.fremd`, `block.sopro`), nur im Projekt | frei |
 
-  Mengen je Preisbaustein gibt es auf Wunsch einzeln.
-- **Festes Angebot:** Umsatz = Angebotspreise × simulierte Mengen; Selbstkosten aus dem Lauf, die Mengen wirken über Treiber und gesetzte
-  Fixanteile. Umlagen gehen als Anteil am Umsatz wie im Plan ab. Das Risiko wird nicht als Kosten abgezogen, weil die Simulation es
-  selbst abbildet. Ohne Streuung ist das Ergebnis also EBITA + Risiko des Plans.
-- **Kennzahlen:**
-  - Verteilung von Umsatz, Selbstkosten, Ergebnis und Marge.
-  - Wahrscheinlichkeit, die Zielmarge zu verfehlen; Verlustwahrscheinlichkeit; Wahrscheinlichkeit, dass der Risikozuschlag nicht reicht.
-  - Ergebnis bei gewählter Sicherheit (Vorgabe 90 %) und der Puffer, den es dafür bräuchte, auch als Risikosatz.
-  - **Risikoprüfung** (Nr. 6): Liegt die Wahrscheinlichkeit, die Zielmarge zu verfehlen, über der Schwelle (`risikoschwelle`), lautet
-    das Urteil „anpassen“. Die Schwelle ist ein offener Wert; ohne sie gibt es kein Urteil, nur einen Hinweis.
-- **Preissicht:** Je Lauf rechnet der Kern die Stückpreise bei den simulierten Mengen und Kosten neu. Preisuntergrenze = Walkaway, der
-  in der gewählten Sicherheit die Kosten mit Zuschlägen deckt. Dazu der Spielraum vom Angebotspreis bis zur Preisuntergrenze und
-  bis zu den Selbstkosten.
-- **Laufzeit:** 500 Läufe für Fall A brauchen rund 0,25 s, 10.000 rund 2,7 s.
+  Die Projektakte ersetzt oder ergänzt sie unter `risiko.parameter` mit Quelle `nachkalkulation` (laufende Projekte, Plan gegen Ist)
+  oder `projekt`. Eine schiefe Spanne aus dem Projekt braucht eine Begründung, sonst ist die Rechnung gesperrt.
+- **Ereignisse** (`risiko.ereignisse`): Eintrittswahrscheinlichkeit über die Laufzeit, betroffene Jahre und eine Wirkung:
+  - `menge`: Faktor auf die Mengen (alle oder einzelne Preisbausteine), z. B. Mengeneinbruch nach einem Modellwechsel.
+  - `personal`: Faktor auf den Personalbedarf, z. B. längerer Anlauf mit geringerem Leistungsgrad.
+  - `kosten`: Betrag je Jahr, z. B. Anlaufverlust oder bei vorzeitiger Kündigung der nicht erstattete Restbuchwert.
+
+  Ohne Begründung gibt es einen Hinweis.
+- **Kipppunkte** (`kipppunkte`): je Parameter, alle anderen auf dem Planwert, der Wert, an dem die Marge die Zielmarge bzw. null
+  erreicht. Gesucht wird in der schädlichen Richtung bis zu einer weiten Grenze (Faktor 0,01 bis 3, ±10 Prozentpunkte,
+  Krankheit bis +60 Tage). Zu jedem Punkt steht, ob er in der Spanne liegt. Sortiert nach Nähe zum Plan, gemessen an der halben
+  Spanne.
+- **Tornado** (`tornado`): Ergebnis und Marge je Parameter an unterer und oberer Grenze, je Ereignis bei Eintritt (mit
+  Erwartungswert), sortiert nach Wirkung.
+- **Monte-Carlo** (`simuliere`):
+  - Stichprobe: Latin Hypercube mit festem Startwert (Vorgabe 4711), Dreieck, PERT oder Gleichverteilung je Parameter. Stichprobe
+    und Einfluss nach Spearman wie im Prozessplaner, damit beide Werkzeuge gleich rechnen.
+  - Ereignisse treten je Lauf mit ihrer Wahrscheinlichkeit ein (eigene Spalte der Stichprobe). Die Auswertung zeigt die
+    Eintrittsquote und die mittlere Wirkung; der Einfluss zählt Ereignisse mit.
+  - Korrelationen als Rangkorrelation über eine Gauß-Copula. Vorschlag: Tarif und Inflation mit 0,5; die Projektakte setzt eigene
+    unter `risiko.korrelationen`, eine leere Liste schaltet sie ab. Widersprüchliche Korrelationen werden mit Hinweis nicht verwendet.
+  - Kennzahlen: Verteilung von Umsatz, Selbstkosten, Ergebnis und Marge; Wahrscheinlichkeit, die Zielmarge zu verfehlen;
+    Verlustwahrscheinlichkeit; Wahrscheinlichkeit, dass der Risikozuschlag nicht reicht; Ergebnis bei gewählter Sicherheit (Vorgabe
+    90 %) und der Puffer, den es dafür bräuchte, auch als Risikosatz.
+  - **Risikoprüfung** (Nr. 6): Ein Urteil („ausreichend“ oder „anpassen“) gibt es nur, wenn Zielmarge und Schwelle
+    (`risikoschwelle`) gesetzt sind **und** jede verwendete Spanne aus der Nachkalkulation stammt. Sonst lautet die Grundlage
+    „annahmen“: Das Ergebnis gilt „bei diesen Annahmen“, mit der Zahl der Vorschläge und Projektwerte als Begründung.
+  - Preissicht: Je Lauf rechnet der Kern die Stückpreise bei den simulierten Mengen und Kosten neu. Preisuntergrenze = Walkaway,
+    der in der gewählten Sicherheit die Kosten mit Zuschlägen deckt. Dazu der Spielraum vom Angebotspreis bis zur
+    Preisuntergrenze und bis zu den Selbstkosten.
+- **Laufzeit** für Fall A: Tornado rund 30 ms, Kipppunkte rund 0,3 s, 500 Läufe der Simulation rund 0,35 s, 10.000 je nach Rechner
+  3 bis 6 s. Die Umstellung auf die gemeinsame Bewertung ist nicht langsamer als die frühere Simulation (gleicher Rechner).
 
 ## 9 Absicherung
 
@@ -516,12 +548,14 @@ Schicht und Fläche bis in den Preis durch, statt als Excel-Export von Hand übe
 ## 10 Entscheidungen und nächste Schritte
 
 Alle Grundsatzfragen sind am 09.12.2026 entschieden, Einzelheiten in [ENTSCHEIDUNGEN.md](ENTSCHEIDUNGEN.md). Offen sind nur noch
-Werte: Zielmarge und Risikosatz je Gesellschaft, die Schwelle für die Risikoprüfung und die Regel für den Kostenausweis im
-Kundenformat.
+Werte: Zielmarge und Risikosatz je Gesellschaft, die Schwelle für die Risikoprüfung, die Spannen aus der Nachkalkulation und
+die Regel für den Kostenausweis im Kundenformat.
 
 1. Erledigt (Dezember 2026): Kern auf das Preisbaustein-Modell umgebaut. Dazu kamen Eigen- und Fremdpersonal, die CBD-Tabelle mit
    Kundenformat und Open Book, Varianten, eingefrorene Stände, Richtwerte und Monte-Carlo mit Risikoprüfung (Abschnitte 5.9 und 8).
-   Offen sind die Werte: Regel des Kostenausweises, Schwelle der Risikoprüfung, Zielmarge und Spannen der Simulation.
+   Offen sind die Werte: Regel des Kostenausweises, Schwelle der Risikoprüfung, Zielmarge und Spannen der Simulation. Nach der
+   Prüfung der Simulation (Abschnitt 8) kamen Kipppunkte, Tornado, Vertragsmechanik, Ereignisse und Korrelation dazu; ein Urteil
+   zum Risikosatz gibt es erst mit Spannen aus der Nachkalkulation.
 2. Erledigt in Calc-complete (Dezember 2026): Übernahme der Brutto-FTE, Abdeckungsstunden und Schichtzuschläge je Funktion, Bereich
    und Jahr aus dem Prozesszeitentool (Abschnitt 7). Den Knopf zum Speichern der Übergabe als JSON
    bringt Pull Request #96 im Prozessplaner. Offen: später die Kunden-Arbeitstage übernehmen. Mit Brutto-FTE aus dem Prozesszeitentool braucht die Kostenrechnung die Kunden-Arbeitstage nur noch

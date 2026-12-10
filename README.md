@@ -22,14 +22,15 @@ Monte-Carlo-Simulation.
 | Import aus der Mappe V6.1 (Nr. 15): Projektakte mit Herkunft je Wert und Hinweisen; Fälle A, B, D1, D2 wie Mappe und Projekt von Hand; 277 Prüfungen | `src/import-v61.js`, `tools/v61-import/zellen.py`, `test/import-test.js`, `test/daten/zellen-v61-fall*.json` |
 | Kostenträgerrechnung: Preise wie V6.1 über den Kostenweg, Laufzeitumsatz, Überleitung, Preisregeln, Treiber, Bänder, Abruf, Eingabeprüfung; 88 Prüfungen | `test/kostentraeger-test.js` |
 | Varianten, eingefrorene Stände mit Prüfsumme, Export mit Vermerk „Entwurf“, Richtwerte | `src/varianten.js` |
-| Monte-Carlo: festes Angebot und Preissicht, Risikoprüfung, Preisuntergrenze, Einfluss je Parameter | `src/monte-carlo.js` |
+| Risiko bei festem Angebot mit Gleitklausel, Mengenbändern und Mindestmengen; Kipppunkte, Tornado, Ereignisrisiken, symmetrische Spannen; 70 Prüfungen | `src/risiko.js`, `test/risiko-test.js` |
+| Monte-Carlo auf derselben Bewertung: Ereignisse, Korrelation, Preissicht, Preisuntergrenze, Einfluss je Parameter; Urteil zum Risikosatz nur mit Spannen aus der Nachkalkulation | `src/monte-carlo.js` |
 | Übernahme aus dem Prozesszeitentool: Brutto-FTE, Abdeckungsstunden, Schichtzuschlag, Vorschlag für die Verteilung; 38 Prüfungen | `src/uebernahme.js`, `test/uebernahme-test.js`, `tools/pzt-uebergabe/` |
-| Fremdpersonal, CBD-Tabelle mit Kundenformat und Open Book, Kosten bei anderen Mengen, Varianten, Stände, Richtwerte, Monte-Carlo; 98 Prüfungen | `test/erweiterungen-test.js` |
-| Schema der Projektakte: 178 Felder mit Typ, Verweisen und Erklärung, Prüfung beim Laden, Dateihülle mit Formatversion; 79 Prüfungen | `src/schema.js`, `test/schema-test.js`, Feldreferenz `docs/PROJEKTAKTE.md` (`node tools/schema-doku.js`) |
+| Fremdpersonal, CBD-Tabelle mit Kundenformat und Open Book, Kosten bei anderen Mengen, Varianten, Stände, Richtwerte, Monte-Carlo; 99 Prüfungen | `test/erweiterungen-test.js` |
+| Schema der Projektakte: 204 Felder mit Typ, Verweisen und Erklärung, Prüfung beim Laden, Dateihülle mit Formatversion; 79 Prüfungen | `src/schema.js`, `test/schema-test.js`, Feldreferenz `docs/PROJEKTAKTE.md` (`node tools/schema-doku.js`) |
 | Erzeugung der Sollwerte aus der Excel-Mappe (LibreOffice) | `tools/referenzfall/` |
 | Konzept Rechenkern: Datenmodell, Rechenregeln, Preisbaustein-Modell, Befunde der V6.1, Schnittstellen, Szenarien | `docs/KONZEPT-RECHENKERN.md` |
 | Bedienkonzept | `docs/KONZEPT-UX.md` |
-| Entscheidungen für den Umbau des Kerns (Stand 09.12.2026) | `docs/ENTSCHEIDUNGEN.md` |
+| Entscheidungen für den Umbau des Kerns (Stand 10.12.2026) | `docs/ENTSCHEIDUNGEN.md` |
 
 ```bash
 npm test
@@ -49,9 +50,13 @@ V.vergleiche(projekt, [v]);                               // Kennzahlen nebenein
 const stand = V.friere(projekt, { titel: 'Runde 1', bearbeiter: 'Vertrieb', stammdaten: '2026-11' });
 V.exportDaten(stand);                                     // Preisblatt-Daten mit Vermerk; V.exportDaten(projekt) → „Entwurf“
 
+const RI = require('./src/risiko.js');                    // Spannen, Ereignisse, Korrelationen: projekt.risiko
+RI.kipppunkte(projekt);                                   // je Parameter: ab welchem Wert Zielmarge verfehlt, ab wann Verlust
+RI.tornado(projekt);                                      // Ergebnis an den Enden jeder Spanne und je Ereignis, nach Wirkung sortiert
+
 const MC = require('./src/monte-carlo.js');
-const sim = MC.simuliere(projekt, MC.parameterVorschlag(projekt), { n: 1000, sicherheit: 0.9 });
-// sim.wahrscheinlichkeit.zielVerfehlt, sim.risikopruefung, sim.preise[i].preisuntergrenze, sim.einfluss
+const sim = MC.simuliere(projekt, null, { n: 1000, sicherheit: 0.9 });   // null: Vorschlag + Spannen der Projektakte
+// sim.wahrscheinlichkeit.zielVerfehlt, sim.risikopruefung (urteil nur mit grundlage 'nachkalkulation'), sim.ereignisse, sim.einfluss
 
 const UE = require('./src/uebernahme.js');                // U = Datei „JSON für die Kalkulation“ aus dem Prozesszeitentool
 const { projekt: neu, aenderungen, hinweise } = UE.uebernimm(projekt, U, { lohngruppen: { f1: 7 } });
@@ -66,7 +71,8 @@ const text = JSON.stringify(SCH.datei(projekt, { titel: 'Angebot' }));   // spei
 const { projekt: geladen, fehler, hinweise } = SCH.lies(text);          // lesen, ältere Versionen heben, prüfen
 ```
 
-Ein Lauf dauert rund 0,2 ms, mit fünf Bandpreisen rund 1 ms; 10.000 Monte-Carlo-Läufe für Referenzfall A brauchen in Node rund 2,7 s.
+Ein Lauf dauert rund 0,2 ms, mit fünf Bandpreisen rund 1 ms; 10.000 Monte-Carlo-Läufe für Referenzfall A brauchen in Node je nach Rechner
+3 bis 6 s.
 
 ## Nächste Schritte
 

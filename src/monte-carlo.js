@@ -1,23 +1,30 @@
 /* Monte-Carlo-Simulation der Kalkulation (KONZEPT-RECHENKERN.md Abschnitt 8, ENTSCHEIDUNGEN Nr. 6).
- * Reine Funktionen ohne Oberfläche; Browser: window.PZKALKMC (lädt nach window.PZKALK), Node: require.
+ * Reine Funktionen ohne Oberfläche; Browser: window.PZKALKMC (lädt nach window.PZKALK und window.PZKALKRISIKO), Node: require.
  *
- *   parameterVorschlag(P, o)  unsichere Eingaben mit Spanne (Vorschlag, im Projekt anzupassen): Mengen, Tarifsteigerung, Inflation,
- *                             Krankheitstage, Personalbedarf, Miete, Betriebskosten, Investitionen, Stundensatz Fremdpersonal
- *   simuliere(P, params, o)   o = { n: 500, seed: 4711, sicherheit: 0.9, schwelle, verteilung }
- *     → { n, gueltig, fehler, seed, basis, stat, wahrscheinlichkeit, risikopruefung, preise, einfluss, params, laeufe, hinweise }
+ * Die Simulation prüft den pauschalen Risikosatz. Sie steht in der Risikoansicht nach Kipppunkten, Tornado und Szenarien
+ * (src/risiko.js) und bewertet jeden Lauf mit derselben Funktion wie diese (risiko.lauf: festes Angebot mit Vertragsmechanik).
+ *
+ *   simuliere(P, params, o)   o = { n: 500, seed: 4711, sicherheit: 0.9, schwelle, verteilung, ereignisse, korrelationen }
+ *     → { n, gueltig, fehler, seed, basis, stat, wahrscheinlichkeit, risikopruefung, preise, einfluss, ereignisse, korrelationen,
+ *         params, laeufe, hinweise }
+ *   Ohne params: Vorschlag und Spannen der Projektakte (risiko.parameter). Ohne o.ereignisse: P.risiko.ereignisse.
+ *   Ohne o.korrelationen: P.risiko.korrelationen, sonst der Vorschlag Tarif ↔ Inflation 0,5.
  *
  * Zwei Sichten, getrennt ausgewiesen:
- *   Festes Angebot: Die Preise des Angebots bleiben, Mengen und Kosten schwanken. Ergebnis = Umsatz zu festen Preisen − Selbstkosten
- *   − Umlagen (als Anteil am Umsatz wie im Plan). Das Risiko wird nicht als Kosten abgezogen, weil die Simulation es selbst abbildet.
+ *   Festes Angebot: Die Preise des Angebots bleiben (mit Gleitklausel, Mengenbändern und Mindestmengen), Mengen und Kosten
+ *   schwanken, Ereignisse treten mit ihrer Wahrscheinlichkeit ein. Ergebnis = Umsatz − Selbstkosten − Umlagen (als Anteil am
+ *   Umsatz wie im Plan). Das Risiko wird nicht als Kosten abgezogen, weil die Simulation es selbst abbildet.
  *   Preissicht: Je Lauf rechnet der Kern die Preise neu; daraus die Preisuntergrenze (Walkaway bei gewählter Sicherheit).
- * Mengen wirken über Treiber und gesetzte Fixanteile auf die Kosten (rechne(P, { mengen })). Abhängigkeiten zwischen Parametern
- * entstehen über die Planung, nicht über Korrelationsannahmen. Ein fester Startwert macht jeden Lauf wiederholbar.
- * Stichprobe, Verteilungen und Einfluss wie src/sensitivitaet.js im Prozessplaner (Latin Hypercube, Spearman); dazu PERT.
+ * Urteil zum Risikosatz (ausreichend/anpassen) nur, wenn Zielmarge und Schwelle gesetzt sind und alle Spannen aus der
+ * Nachkalkulation stammen; sonst gilt das Ergebnis „bei diesen Annahmen“ (risikopruefung.grundlage = 'annahmen').
+ * Korrelationen als Rangkorrelation über eine Gauß-Copula auf der Latin-Hypercube-Stichprobe. Ein fester Startwert macht jeden
+ * Lauf wiederholbar. Stichprobe, Verteilungen und Einfluss wie src/sensitivitaet.js im Prozessplaner (Latin Hypercube, Spearman); dazu PERT.
  */
 (function (root) {
   'use strict';
   var K = root.PZKALK || (typeof require !== 'undefined' ? require('./kalk-kern.js') : null);
-  var MENGEN_ARTEN = ['stueck', 'stunde'];
+  var RS = root.PZKALKRISIKO || (typeof require !== 'undefined' ? require('./risiko.js') : null);
+  var KORRELATION_VORSCHLAG = [{ a: 'tarif', b: 'inflation', rho: 0.5 }];
 
   function ok(v) { return typeof v === 'number' && isFinite(v); }
   function num(v) { return ok(v) ? v : 0; }
@@ -89,83 +96,82 @@
   }
   function spearman(a, b) { return pearson(raenge(a), raenge(b)); }
 
-  // ───────────── Parameter ─────────────
-  // art 'faktor': Basis 1, 1,1 = +10 %; 'delta': Basis 0, wird addiert (Prozentpunkte als Anteil); 'wert': ersetzt den Wert
-  function mengenBausteine(P) {
-    return (P.preise || []).filter(function (p) { return MENGEN_ARTEN.indexOf(p.art || 'stueck') >= 0 && (p.status || 'plan') === 'plan' && !p.option; });
+  // ───────────── Korrelation (Gauß-Copula) ─────────────
+  function normVerteilung(x) {   // Φ(x), Abramowitz-Stegun 7.1.26 (Fehler unter 1,5e-7)
+    var z = Math.abs(x) / Math.SQRT2, t = 1 / (1 + 0.3275911 * z);
+    var e = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-z * z);
+    return x >= 0 ? 0.5 * (1 + e) : 0.5 * (1 - e);
   }
-  function parameterVorschlag(P, o) {
-    o = o || {}; var sp = ok(o.spanneMenge) ? o.spanneMenge : 0.1, out = [];
-    function add(p) { p.modus = ok(p.modus) ? p.modus : p.basis; out.push(p); }
-    add({ id: 'menge.alle', label: 'Alle Leistungsmengen', gruppe: 'Mengen', art: 'faktor', basis: 1, lo: 1 - sp, hi: 1 + sp });
-    if (o.einzeln) mengenBausteine(P).forEach(function (p) { add({ id: 'menge.pb.' + p.id, label: 'Menge ' + (p.name || p.id), gruppe: 'Mengen', art: 'faktor', basis: 1, lo: 1 - sp, hi: 1 + sp }); });
-    add({ id: 'tarif', label: 'Tarifsteigerung je Jahr', gruppe: 'Personal', art: 'delta', basis: 0, lo: -0.005, hi: 0.015 });
-    add({ id: 'personal', label: 'Personalbedarf (Leistungsgrad)', gruppe: 'Personal', art: 'faktor', basis: 1, lo: 0.95, hi: 1.1 });
-    var kr = ok((P.kalender || {}).krankheit) ? P.kalender.krankheit : 10;
-    add({ id: 'krankheit', label: 'Krankheitstage je MA', gruppe: 'Personal', art: 'wert', basis: kr, lo: Math.max(0, kr - 2), hi: kr + 5 });
-    add({ id: 'inflation', label: 'Inflation je Jahr', gruppe: 'Sachkosten', art: 'delta', basis: 0, lo: -0.01, hi: 0.02 });
-    var bl = {}; (P.positionen || []).forEach(function (p) { bl[p.block] = 1; });
-    if (bl.miete) add({ id: 'block.miete', label: 'Mietpreise', gruppe: 'Sachkosten', art: 'faktor', basis: 1, lo: 0.95, hi: 1.1 });
-    if (bl.opex) add({ id: 'block.opex', label: 'Betriebskosten (Leasing, Energie)', gruppe: 'Sachkosten', art: 'faktor', basis: 1, lo: 0.9, hi: 1.2 });
-    if ((P.capex || []).length) add({ id: 'capex', label: 'Investitionspreise', gruppe: 'Sachkosten', art: 'faktor', basis: 1, lo: 0.95, hi: 1.15 });
-    if ((P.personal || []).some(function (f) { return f.herkunft === 'fremd'; })) add({ id: 'fremdsatz', label: 'Stundensatz Fremdpersonal', gruppe: 'Personal', art: 'faktor', basis: 1, lo: 0.97, hi: 1.08 });
-    return out;
+  function normQuantil(p) {   // Φ⁻¹(p) nach Acklam
+    var a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.3577518672690, -30.66479806614716, 2.506628277459239];
+    var b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
+    var c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+    var d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416], q, r;
+    p = Math.min(1 - 1e-12, Math.max(1e-12, p));
+    if (p < 0.02425) { q = Math.sqrt(-2 * Math.log(p)); return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+    if (p > 1 - 0.02425) { q = Math.sqrt(-2 * Math.log(1 - p)); return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+    q = p - 0.5; r = q * q;
+    return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
   }
-  function skaliere(x, f) {
-    if (ok(x)) return x * f;
-    if (x && typeof x === 'object') { var o = {}; Object.keys(x).forEach(function (k) { o[k] = ok(x[k]) ? x[k] * f : x[k]; }); return o; }
-    return x;
+  function cholesky(A) {
+    var n = A.length, L = A.map(function () { return new Array(n).fill(0); });
+    for (var i = 0; i < n; i++) for (var j = 0; j <= i; j++) {
+      var s = A[i][j]; for (var k = 0; k < j; k++) s -= L[i][k] * L[j][k];
+      if (i === j) { if (s <= 1e-10) return null; L[i][i] = Math.sqrt(s); } else L[i][j] = s / L[j][j];
+    }
+    return L;
   }
-  function addiere(x, d) {
-    if (x === undefined || x === null) return d;
-    if (ok(x)) return x + d;
-    if (typeof x === 'object') { var o = {}; Object.keys(x).forEach(function (k) { o[k] = ok(x[k]) ? x[k] + d : x[k]; }); return o; }
-    return x;
-  }
-  // wendet einen Wert auf die Projektkopie c an; Mengen gehen als Faktor je Preisbaustein in m (rechne(P, { mengen }))
-  function wende(c, m, p, v) {
-    var t = p.id.split('.');
-    if (t[0] === 'menge') {
-      (t[1] === 'alle' ? mengenBausteine(c) : (c.preise || []).filter(function (q) { return q.id === t.slice(2).join('.'); }))
-        .forEach(function (q) { m[q.id] = (m[q.id] || 1) * v; });
-    } else if (p.id === 'tarif') {
-      var L = c.lohn = c.lohn || {};
-      L.steigerungStandard = addiere(L.steigerungStandard, v); L.steigerungOverhead = addiere(L.steigerungOverhead, v);
-      Object.keys(L.steigerung || {}).forEach(function (lg) { L.steigerung[lg] = addiere(L.steigerung[lg], v); });
-    } else if (p.id === 'inflation') { c.kalender = c.kalender || {}; c.kalender.inflation = addiere(c.kalender.inflation, v); }
-    else if (p.id === 'krankheit') { c.kalender = c.kalender || {}; c.kalender.krankheit = v; }
-    else if (p.id === 'personal') {
-      (c.personal || []).forEach(function (f) { ['fteBrutto', 'fteNetto', 'stunden'].forEach(function (k) { if (f[k] !== undefined && f[k] !== null) f[k] = skaliere(f[k], v); }); });
-    } else if (t[0] === 'block') (c.positionen || []).forEach(function (q) { if (q.block === t[1]) q.preisMonat = skaliere(q.preisMonat, v); });
-    else if (p.id === 'capex') (c.capex || []).forEach(function (q) { q.preis = skaliere(q.preis, v); if (q.restwert !== undefined) q.restwert = skaliere(q.restwert, v); });
-    else if (p.id === 'fremdsatz') (c.personal || []).forEach(function (f) { if (f.herkunft === 'fremd') f.stundensatz = skaliere(f.stundensatz, v); });
+  // Korrelationen auf die Spalten der Stichprobe U legen (Gauß-Copula); gibt die verwendeten Paare und Hinweise zurück.
+  // Die Rangkorrelation ρ_s wird in die Korrelation der Normalverteilung umgerechnet: r = 2·sin(π·ρ_s/6).
+  function korreliere(U, params, paare) {
+    var ids = params.map(function (p) { return p.id; }), genutzt = [], hinweise = [];
+    (paare || []).forEach(function (k) {
+      var a = ids.indexOf(k.a), b = ids.indexOf(k.b);
+      if (a < 0 || b < 0 || a === b || !ok(k.rho) || Math.abs(k.rho) > 1) { if (!(a < 0 || b < 0)) hinweise.push('Korrelation ' + k.a + ' ↔ ' + k.b + ' ungültig, nicht verwendet'); return; }
+      if (k.rho !== 0) genutzt.push({ a: k.a, b: k.b, rho: k.rho, i: a, j: b });
+    });
+    if (!genutzt.length) return { paare: [], hinweise: hinweise };
+    var spalten = []; genutzt.forEach(function (g) { [g.i, g.j].forEach(function (s) { if (spalten.indexOf(s) < 0) spalten.push(s); }); });
+    var A = spalten.map(function (s, x) { return spalten.map(function (t, y) { return x === y ? 1 : 0; }); });
+    genutzt.forEach(function (g) { var x = spalten.indexOf(g.i), y = spalten.indexOf(g.j), r = 2 * Math.sin(Math.PI * g.rho / 6); A[x][y] = A[y][x] = r; });
+    var L = cholesky(A);
+    if (!L) { hinweise.push('Korrelationen widersprechen sich (Matrix nicht positiv definit), nicht verwendet'); return { paare: [], hinweise: hinweise }; }
+    U.forEach(function (zeile) {
+      var z = spalten.map(function (s) { return normQuantil(zeile[s]); });
+      spalten.forEach(function (s, x) { var v = 0; for (var y = 0; y <= x; y++) v += L[x][y] * z[y]; zeile[s] = Math.min(1 - 1e-12, Math.max(1e-12, normVerteilung(v))); });
+    });
+    return { paare: genutzt.map(function (g) { return { a: g.a, b: g.b, rho: g.rho }; }), hinweise: hinweise };
   }
 
   // ───────────── Simulation ─────────────
   function simuliere(P, params, o) {
-    o = o || {}; params = (params || parameterVorschlag(P)).filter(function (p) { return p.an !== false && p.hi > p.lo; });
-    var n = Math.max(2, Math.min(20000, Math.round(o.n || 500))), seed = o.seed === undefined ? 4711 : o.seed, sich = ok(o.sicherheit) ? o.sicherheit : 0.9;
-    var schwelle = ok(o.schwelle) ? o.schwelle : (ok(P.risikoschwelle) ? P.risikoschwelle : null), hinweise = [];
-    var R0 = K.rechne(P);
-    if (R0.gesperrt) return { gesperrt: true, fehler: R0.fehler };
-    var jahre = R0.jahre, lzu0 = R0.laufzeitumsatz.angebot, uml0 = 0, ris0 = 0, kost0 = 0;
-    jahre.forEach(function (j) { K.BLOECKE.forEach(function (b) { uml0 += R0.bloecke[b][j].umlagen; ris0 += R0.bloecke[b][j].risiko; kost0 += R0.bloecke[b][j].kosten; }); });
-    var uq = lzu0 ? uml0 / lzu0 : 0, ebitaPlan = R0.ueberleitung.ebita, ziel = ok(P.zielmarge) ? P.zielmarge : null;
-    var lzuPB = R0.kostentraeger.filter(function (p) { return p.imLaufzeitumsatz; }), kalkPB = lzuPB.filter(function (p) { return p.quelle === 'kalkulation' && p.menge > 0; });
+    o = o || {};
+    var pr = params ? { params: params, fehler: [], hinweise: [] } : RS.parameter(P, o);
+    var ev = o.ereignisse ? { liste: o.ereignisse, fehler: [], hinweise: [] } : RS.ereignisse(P);
+    if (pr.fehler.length || ev.fehler.length) return { gesperrt: true, fehler: pr.fehler.concat(ev.fehler) };
+    params = pr.params.filter(function (p) { return p.an !== false && p.hi > p.lo; });
+    var E = ev.liste, n = Math.max(2, Math.min(20000, Math.round(o.n || 500))), seed = o.seed === undefined ? 4711 : o.seed, sich = ok(o.sicherheit) ? o.sicherheit : 0.9;
+    var schwelle = ok(o.schwelle) ? o.schwelle : (ok(P.risikoschwelle) ? P.risikoschwelle : null), hinweise = pr.hinweise.concat(ev.hinweise);
+    var B = RS.basis(P);
+    if (B.gesperrt) return B;
+    var jahre = B.jahre, lzu0 = B.laufzeitumsatz, ris0 = B.risiko, ebitaPlan = B.ebita, ziel = ok(P.zielmarge) ? P.zielmarge : null;
+    var kalkPB = B.R0.kostentraeger.filter(function (p) { return p.imLaufzeitumsatz && p.quelle === 'kalkulation' && p.menge > 0; });
 
-    var js = JSON.stringify(P), U = lhs(n, params.length, rng(seed)), X = params.map(function () { return []; });
-    var Y = { umsatz: [], selbstkosten: [], umlagen: [], ergebnis: [], marge: [] }, PR = {}, fehler = 0;
+    var U = lhs(n, params.length + E.length, rng(seed)), X = params.map(function () { return []; }), EX = E.map(function () { return []; });
+    var korr = korreliere(U, params, o.korrelationen || (P.risiko && P.risiko.korrelationen) || KORRELATION_VORSCHLAG);
+    hinweise = hinweise.concat(korr.hinweise);
+    var Y = { umsatz: [], selbstkosten: [], umlagen: [], ergebnis: [], marge: [] }, PR = {}, fehler = 0, bJ = 0, bAus = 0;
     kalkPB.forEach(function (p) { PR[p.id] = { walkaway: [], preis: [], selbstkosten: [] }; });
     for (var i = 0; i < n; i++) {
-      var c = JSON.parse(js), m = {}, xs = params.map(function (p, k) { var v = ausU(p, U[i][k], o.verteilung); wende(c, m, p, v); return v; });
-      var R = K.rechne(c, { mengen: m });
-      if (R.gesperrt) { fehler++; continue; }
-      var sz = R.szenario, ums = 0;
-      lzuPB.forEach(function (p) { jahre.forEach(function (j) { ums += num(p.preise[j]) * num(sz.mengen[p.id][j]); }); });
-      var ul = ums * uq, erg = ums - sz.selbstkosten - ul;
+      var xs = params.map(function (p, k) { return ausU(p, U[i][k], o.verteilung); });
+      var an = E.filter(function (e, k) { return U[i][params.length + k] < e.wahrscheinlichkeit; });
+      var L = RS.lauf(B, params, xs, an);
+      if (!L) { fehler++; continue; }
       xs.forEach(function (v, k) { X[k].push(v); });
-      Y.umsatz.push(ums); Y.selbstkosten.push(sz.selbstkosten); Y.umlagen.push(ul); Y.ergebnis.push(erg); Y.marge.push(ums ? erg / ums : null);
-      kalkPB.forEach(function (p) { var q = sz.kostentraeger[p.id]; PR[p.id].walkaway.push(q.walkawayJeEinheit); PR[p.id].preis.push(q.preisKalkuliert); PR[p.id].selbstkosten.push(q.selbstkostenJeEinheit); });
+      E.forEach(function (e, k) { EX[k].push(an.indexOf(e) >= 0 ? 1 : 0); });
+      Y.umsatz.push(L.umsatz); Y.selbstkosten.push(L.selbstkosten); Y.umlagen.push(L.umlagen); Y.ergebnis.push(L.ergebnis); Y.marge.push(L.marge);
+      bJ += L.baender.jahre; bAus += L.baender.ausserhalb;
+      kalkPB.forEach(function (p) { var q = L.szenario.kostentraeger[p.id]; PR[p.id].walkaway.push(q.walkawayJeEinheit); PR[p.id].preis.push(q.preisKalkuliert); PR[p.id].selbstkosten.push(q.selbstkostenJeEinheit); });
     }
 
     var stat = {}; Object.keys(Y).forEach(function (k) { stat[k] = statistik(Y[k]); });
@@ -176,11 +182,12 @@
       verlust: anteil(function (e) { return e < 0; }),
       risikoAufgebraucht: anteil(function (e) { return e < ebitaPlan; })
     };
-    var sortE = Y.ergebnis.slice().sort(function (a, b) { return a - b; }), eQ = quantil(sortE, 1 - sich), bedarf = eQ === null ? null : Math.max(0, ebitaPlan + ris0 - eQ);
+    var gl = RS.grundlage(params), sortE = Y.ergebnis.slice().sort(function (a, b) { return a - b; }), eQ = quantil(sortE, 1 - sich), bedarf = eQ === null ? null : Math.max(0, ebitaPlan + ris0 - eQ);
     var rp = { risikoBetrag: ris0, risikosatz: lzu0 ? ris0 / lzu0 : null, ebitaPlan: ebitaPlan, ergebnisOhneRisiko: ebitaPlan + ris0, zielmarge: ziel, sicherheit: sich,
       ergebnisBeiSicherheit: eQ, puffer: bedarf, pufferReicht: bedarf === null ? null : bedarf <= ris0 + 0.005,
       noetigerRisikosatz: bedarf === null || !lzu0 ? null : bedarf / lzu0, wahrscheinlichkeitZielVerfehlt: w.zielVerfehlt, schwelle: schwelle,
-      urteil: schwelle === null || w.zielVerfehlt === null ? null : (w.zielVerfehlt <= schwelle ? 'ausreichend' : 'anpassen') };
+      grundlage: gl.kalibriert ? 'nachkalkulation' : 'annahmen', gruende: gl.gruende,
+      urteil: !gl.kalibriert || schwelle === null || w.zielVerfehlt === null ? null : (w.zielVerfehlt <= schwelle ? 'ausreichend' : 'anpassen') };
     var preise = kalkPB.map(function (p) {
       var wa = PR[p.id].walkaway.filter(ok).sort(function (a, b) { return a - b; }), sk = PR[p.id].selbstkosten.filter(ok).sort(function (a, b) { return a - b; });
       var ug = wa.length ? cent(quantil(wa, sich)) : null, skq = sk.length ? quantil(sk, sich) : null;
@@ -188,27 +195,37 @@
         spielraum: ug === null || !ok(p.preis) ? null : p.preis - ug, spielraumBisSelbstkosten: skq === null || !ok(p.preis) ? null : p.preis - skq,
         stat: { walkaway: statistik(PR[p.id].walkaway), preis: statistik(PR[p.id].preis), selbstkosten: statistik(PR[p.id].selbstkosten) } };
     });
-    var einfluss = params.map(function (p, k) { return { id: p.id, label: p.label, gruppe: p.gruppe, rho: spearman(X[k], Y.ergebnis), anteil: 0 }; });
+    var einfluss = params.map(function (p, k) { return { id: p.id, label: p.label, gruppe: p.gruppe, typ: 'parameter', rho: spearman(X[k], Y.ergebnis), anteil: 0 }; })
+      .concat(E.map(function (e, k) { return { id: e.id, label: e.label, gruppe: 'Ereignisse', typ: 'ereignis', rho: spearman(EX[k], Y.ergebnis), anteil: 0 }; }));
     var s2 = sum(einfluss.map(function (r) { return r.rho * r.rho; }));
     einfluss.forEach(function (r) { r.anteil = s2 > 0 ? r.rho * r.rho / s2 : 0; });
     einfluss.sort(function (a, b) { return Math.abs(b.rho) - Math.abs(a.rho); });
+    var ereignisseAus = E.map(function (e, k) {
+      var mit = [], ohne = []; EX[k].forEach(function (x, i) { (x ? mit : ohne).push(Y.ergebnis[i]); });
+      return { id: e.id, label: e.label, wahrscheinlichkeit: e.wahrscheinlichkeit, eingetreten: g ? mit.length / g : null,
+        wirkung: mit.length && ohne.length ? sum(mit) / mit.length - sum(ohne) / ohne.length : null };
+    });
 
     // Hinweise
     var vt = P.verteilung || {}, reagiert = Object.keys(vt).some(function (id) { var v = vt[id] || {}; return v.treiber || (ok(v.fix) && v.fix < 1 && v.anteile); });
     if (params.some(function (p) { return p.id.indexOf('menge.') === 0; }) && !reagiert) hinweise.push('Ohne Treiber und ohne gesetzten Fixanteil reagieren die Kosten nicht auf die Menge: Das Ergebnis schwankt nur über den Umsatz');
     if (ziel === null) hinweise.push('Zielmarge der Gesellschaft fehlt: Die Wahrscheinlichkeit, sie zu verfehlen, ist nicht bestimmt');
-    if (schwelle === null) hinweise.push('Schwelle für die Risikoprüfung ist noch nicht festgelegt (offener Wert zu Nr. 6)');
+    if (!gl.kalibriert) hinweise.push('Ergebnis bei diesen Annahmen (' + gl.gruende.join(', ') + '): kein Urteil zum Risikosatz, bis die Spannen aus der Nachkalkulation stammen');
+    else if (schwelle === null) hinweise.push('Schwelle für die Risikoprüfung ist noch nicht festgelegt (offener Wert zu Nr. 6)');
     else if (rp.urteil === 'anpassen') hinweise.push('Zielmarge wird in ' + pct(w.zielVerfehlt) + ' der Läufe verfehlt (Schwelle ' + pct(schwelle) + '): Risikosatz begründet anpassen');
+    if (bAus) hinweise.push('In ' + pct(bAus / bJ) + ' der Jahre mit Mengenbändern liegt die Menge außerhalb aller Bänder: Dort gilt der Angebotspreis, im Vertrag würde neu verhandelt');
     if (fehler) hinweise.push(fehler + ' Läufe mit Eingabefehlern verworfen');
 
     return { n: n, gueltig: g, fehler: fehler, seed: seed, sicherheit: sich,
-      basis: { laufzeitumsatz: lzu0, selbstkosten: kost0, umlagen: uml0, umlagenQuote: uq, risiko: ris0, ebita: ebitaPlan, marge: R0.ueberleitung.marge },
-      stat: stat, wahrscheinlichkeit: w, risikopruefung: rp, preise: preise, einfluss: einfluss,
-      params: params.map(function (p) { return { id: p.id, label: p.label, gruppe: p.gruppe, art: p.art, basis: p.basis, lo: p.lo, modus: p.modus, hi: p.hi, verteilung: p.verteilung || o.verteilung || 'dreieck' }; }),
-      laeufe: { X: X, Y: Y }, hinweise: hinweise };
+      basis: { laufzeitumsatz: lzu0, selbstkosten: B.selbstkosten, umlagen: B.umlagen, umlagenQuote: B.umlagenQuote, risiko: ris0, ebita: ebitaPlan, marge: B.marge },
+      stat: stat, wahrscheinlichkeit: w, risikopruefung: rp, preise: preise, einfluss: einfluss, ereignisse: ereignisseAus, korrelationen: korr.paare,
+      params: params.map(function (p) { return { id: p.id, label: p.label, gruppe: p.gruppe, art: p.art, basis: p.basis, lo: p.lo, modus: p.modus, hi: p.hi,
+        verteilung: p.verteilung || o.verteilung || 'dreieck', quelle: p.quelle || 'projekt' }; }),
+      laeufe: { X: X, E: EX, Y: Y }, hinweise: hinweise };
   }
 
-  var API = { parameterVorschlag: parameterVorschlag, simuliere: simuliere, wende: wende, rng: rng, lhs: lhs, ausU: ausU, betaVerteilung: betaVerteilung, betaQuantil: betaQuantil,
-    quantil: quantil, statistik: statistik, spearman: spearman };
+  var API = { parameterVorschlag: RS.parameterVorschlag, simuliere: simuliere, wende: RS.wende, rng: rng, lhs: lhs, ausU: ausU, betaVerteilung: betaVerteilung, betaQuantil: betaQuantil,
+    quantil: quantil, statistik: statistik, spearman: spearman, korreliere: korreliere, normVerteilung: normVerteilung, normQuantil: normQuantil,
+    KORRELATION_VORSCHLAG: KORRELATION_VORSCHLAG };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKMC = API;
 })(typeof window !== 'undefined' ? window : this);

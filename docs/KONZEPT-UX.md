@@ -35,7 +35,7 @@ Start ─ Projekt (Hero: Name, Stand, Ampel) · Assistent starten · Planungsdat
 3 Ressourcen    Personal direkt · Schichtmodelle · Overhead · Flächen → Lagerplaner · Investitionen · Betrieb & Leasing
                 · Fremdleistungen · Sonderprozesse · Implementierung
 4 Preisbildung  Zuschläge · Verteilung auf Preisbausteine · Preisblatt
-5 Bewertung     Szenarien · Risiko (Monte-Carlo, Tornado) · Verhandlung
+5 Bewertung     Risiko (Kipppunkte, Tornado, Szenarien, Monte-Carlo) · Verhandlung
 6 Abgabe        Management-Summary (DE/EN) · OtO · Prüfungen & Freigabe · Export
 ```
 
@@ -106,13 +106,24 @@ Basis plus benannte Szenarien als Änderungen („Menge −15 %“, „3-Schicht
 nebeneinander (Angebot, EBITA, FTE, Preise je Baustein) und Differenz zur Basis. Ein Szenario kann zur Basis gemacht werden;
 die Bid-Historie (Bid 01 … 05) ist eine Folge gespeicherter Szenarien mit Datum.
 
-### 3.7 Risiko (Monte-Carlo)
+### 3.7 Risiko
 
-1. Parameter wählen; Vorschläge mit typischen Bandbreiten (min / wahrscheinlich / max).
-2. Simulation im Hintergrund (Web Worker, 10.000 Läufe ≈ 1–2 s), Fortschritt sichtbar, abbrechbar.
-3. Ergebnis: Verteilung des EBITA bei festem Angebot (Histogramm mit Ziel-Linie), **Wahrscheinlichkeit, das Margenziel zu
-   verfehlen**, Perzentile P10/P50/P90, Tornado der größten Treiber, Preisuntergrenze bei gewählter Sicherheit.
-4. Übernahme als Begründung für den Risikozuschlag: „Risiko 1 % deckt P70; für P90 wären 2,4 % nötig.“
+Vier Blöcke von oben nach unten (KONZEPT-RECHENKERN.md, Abschnitt 8):
+
+1. **Kipppunkte** als Satz je Einflussgröße: „Zielmarge verfehlt ab 95 % der Planmenge (Spanne ±10 %), Verlust ab 82 %“. Punkte in
+   der Spanne sind markiert. Das ist die Zahl für die Angebotsrunde.
+2. **Tornado:** je Einflussgröße ein Balken von unterer zu oberer Grenze, je Ereignis ein Balken bei Eintritt mit
+   Wahrscheinlichkeit, nach Wirkung sortiert; Ziel-Linie bei der Zielmarge.
+3. **Szenarien** mit Ereignissen („Anlauf 3 Monate länger“, „Menge −20 % ab Jahr 2“) als Sprung zur Szenarienansicht (3.6).
+4. **Monte-Carlo:**
+   - Spannen je Parameter mit Quelle (Vorschlag, Nachkalkulation, Projekt). Eine schiefe Spanne aus dem Projekt verlangt eine Begründung.
+   - Ereignisse mit Wahrscheinlichkeit, Wirkung, Jahren und Begründung.
+   - Simulation im Hintergrund (Web Worker, 10.000 Läufe ≈ 3–6 s), Fortschritt sichtbar, abbrechbar.
+   - Ergebnis: Verteilung des EBITA bei festem Angebot (Histogramm mit Ziel-Linie), Perzentile P10/P50/P90, Preisuntergrenze
+     bei gewählter Sicherheit. Die Wahrscheinlichkeit, die Zielmarge zu verfehlen, steht dabei, solange Vorschläge im Spiel sind,
+     mit dem Zusatz „bei diesen Annahmen“ und ohne Ampel.
+   - Mit Spannen aus der Nachkalkulation: Urteil zum Risikosatz und Übernahme als Begründung („Risiko 1 % deckt P70; für P90
+     wären 2,4 % nötig.“).
 
 ### 3.8 Verhandlung
 
@@ -137,7 +148,7 @@ zusätzlich ein Export in die V6.1, damit die bestehenden Abläufe (Freigabe, Ab
 | 1 | Kern vollständig (Bausteine aus dem Rechenkonzept), Projektakte als Schema, Referenzfälle B–D | Kern ersetzt die V6.1-Rechnung |
 | 2 | Oberfläche: Rahmen, Kostenpositionen, Satzmatrix, Wasserfall, Verteilung, Preisblatt, Prüfungen | Kalkulation ohne Excel, Export in V6.1 |
 | 3 | Übernahme aus Prozesszeitentool und Lagerplaner als Projektakte (statt Excel), Herkunft und Abgleich | durchgängige Kette Menge → Preis |
-| 4 | Szenarien, Monte-Carlo, Verhandlung, Bid-Historie | Bewertung und Angebotsstrategie |
+| 4 | Kipppunkte, Tornado, Szenarien, Monte-Carlo, Verhandlung, Bid-Historie | Bewertung und Angebotsstrategie |
 | 5 | gemeinsame App-Hülle der drei Werkzeuge, zentrale Stammdaten und Ablage (falls Betrieb geklärt) | ein Werkzeug |
 
 Stand Dezember 2026: Stufe 1 ist umgesetzt (Kern, Schema der Projektakte, Referenzfälle A–D, dazu Import aus der V6.1 und

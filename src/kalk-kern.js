@@ -784,7 +784,9 @@
         selbstkosten: p.selbstkosten, personalanteil: p.personalanteil, kostenarten: p.kostenarten,
         umsatzKalkuliert: p.umsatzKalkuliert, walkawayKalkuliert: p.walkawayKalkuliert, preisKalkuliert: p.preisKalkuliert, preisFix: p.preisFix, preisVariabel: p.preisVariabel,
         preis: p.preis, preisWalkaway: p.preisWalkaway, preise: p.preise, preiseWalkaway: p.preiseWalkaway, umsatz: p.umsatz, umsatzWalkaway: p.umsatzWalkaway,
-        begruendung: p.begruendung || '', baender: p.baenderPreise || null };
+        begruendung: p.begruendung || '', baender: p.baenderPreise || null,
+        mindestmengen: p.mindestmengen === undefined || p.mindestmengen === null ? null
+          : jahre.reduce(function (o, j) { o[j] = num(wertJahr(ctx, p.mindestmengen, j, 0)); return o; }, {}) };
     });
     return { liste: aus, laufzeitumsatz: lzu,
       ueberleitung: { kalkuliert: kalk, zeilen: zeilen, laufzeitumsatz: lzu.angebot, ebita: ebita, marge: marge, ebitaWalkaway: ebitaW, margeWalkaway: lzu.walkaway ? ebitaW / lzu.walkaway : null, margeJahr: margeJahr, freigabe: freigabe },
@@ -959,7 +961,12 @@
       preise: preise, hinweise: hinweise, fehler: [], gesperrt: false };
   }
 
-  var API = { rechne: rechne, pruefe: pruefe, zeitachse: zeitachse, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
+  // Preisindex je Jahr für Gleitklausel ('gleitklausel') oder Kundenformel ('kunde'), z. B. für die Risikorechnung mit anderer Lohnsteigerung
+  function preisIndexFuer(P, regel, personalanteil, o) {
+    o = o || {}; return preisIndex(P, zeitachse(P.zeitraum.sop, P.zeitraum.eop, !!o.excel), regel, personalanteil);
+  }
+
+  var API = { rechne: rechne, pruefe: pruefe, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
     BLOECKE: BLOECKE, ARTEN: ARTEN, STATUS: STATUS, REGELN: REGELN, HERKUNFT: HERKUNFT, AUSWEIS: AUSWEIS, KOSTENARTEN: KOSTENARTEN,
     VERRECHNUNG: VERRECHNUNG, POS_BLOECKE: POS_BLOECKE, OPEX_ARTEN: OPEX_ARTEN, SATZ_FELDER: SATZ_FELDER };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALK = API;

@@ -21,7 +21,7 @@ function doku() {
     '  Leere) und **Hinweise** (unbekannte Felder mit Vorschlag bei Tippfehlern, Felder, die bei dieser Herkunft nicht wirken).',
     '  Fachliche Prüfungen (Tarif im Startjahr, Sätze unter 100 %, Ende nach Start …) macht der Kern vor jeder Rechnung.',
     '- Kennungen von Personal, Overhead, Investitionen und Monatspositionen teilen sich einen Namensraum, weil die Verteilung sie',
-    '  über die Kennung anspricht. Preisbausteine, Schichtmodelle, Lose und Stände haben je einen eigenen.',
+    '  über die Kennung anspricht. Preisbausteine, Schichtmodelle, Lose, Stände, Risikoparameter und Ereignisse haben je einen eigenen.',
     '- Zahlen je Jahr sind Objekte mit dem Jahr als Schlüssel, z. B. `{ "2028": 4, "2029": 5 }`. „Zahl oder Zahl je Jahr“ erlaubt',
     '  auch einen Wert für alle Jahre. Anteile und Sätze sind Dezimalzahlen (0,06 = 6 %).', '');
   aus.push('## Felder');

@@ -1,10 +1,11 @@
 # Entscheidungen Kalkulationstool
 
-Stand: 09.12.2026 · gehört zu [KONZEPT-RECHENKERN.md](KONZEPT-RECHENKERN.md), Abschnitt 5 „Preisbaustein-Modell“
+Stand: 10.12.2026 (Nr. 6 ergänzt) · gehört zu [KONZEPT-RECHENKERN.md](KONZEPT-RECHENKERN.md), Abschnitt 5 „Preisbaustein-Modell“
 
 Diese Datei hält fest, was vor dem Umbau des Rechenkerns entschieden wurde. Jeder Punkt nennt die Entscheidung, die verworfenen
 Optionen, den Beleg und die Folge für den Kern. Teil A legt den Aufbau des Kerns fest, Teil B das Preisblatt, Teil C Umfang und
-Betrieb, Teil D einzelne Rechenregeln. Alle Punkte sind am 09.12.2026 entschieden.
+Betrieb, Teil D einzelne Rechenregeln. Alle Punkte sind am 09.12.2026 entschieden; Nr. 6 wurde am 10.12.2026 nach der Prüfung
+der Simulation ergänzt.
 
 ## Übersicht
 
@@ -23,7 +24,7 @@ Betrieb, Teil D einzelne Rechenregeln. Alle Punkte sind am 09.12.2026 entschiede
 | 3 | Fixanteil | aus Treibern abgeleitet |
 | 4 | Staffelpreise | je Band neu gerechnet |
 | 5 | Preis über die Jahre | Standard ist der Festpreis über die Laufzeit |
-| 6 | Zuschläge, EBITA, Risiko | im Hundert je Kostenträger; EBITA = Gewinn + Verhandlung; Risikosatz pauschal, die Simulation prüft ihn |
+| 6 | Zuschläge, EBITA, Risiko | im Hundert je Kostenträger; EBITA = Gewinn + Verhandlung; Risikosatz pauschal, die Simulation prüft ihn, mit Urteil erst bei Spannen aus der Nachkalkulation |
 | 7 | Target Costing | entfällt, weil Zielpreise der Kunden nie vorliegen |
 | 8 | Abruf- und Stundenpositionen | Stundensatz mit vollen Zuschlägen; Abruf je geleisteter Stunde, Planbetrieb je Stunde laut Schichtplan |
 | 9 | Alternativen, Optionsjahr | eigene Zeilen, je Gruppe eine Position aktiv |
@@ -40,11 +41,12 @@ Betrieb, Teil D einzelne Rechenregeln. Alle Punkte sind am 09.12.2026 entschiede
 
 ## Stand der Umsetzung im Kern
 
-Stand Dezember 2026; Dateien `src/kalk-kern.js`, `src/varianten.js`, `src/monte-carlo.js`, `src/uebernahme.js`, `src/import-v61.js`
-und `src/schema.js`.
+Stand Dezember 2026; Dateien `src/kalk-kern.js`, `src/varianten.js`, `src/risiko.js`, `src/monte-carlo.js`, `src/uebernahme.js`,
+`src/import-v61.js` und `src/schema.js`.
 
 - **Umgesetzt:** E1, E2, E3, E8 sowie Nr. 1–9, 11, 13–17 und 19.
-- **Nr. 6:** Die Simulation prüft den Risikosatz. Die Schwelle ist ein offener Wert.
+- **Nr. 6:** Kipppunkte und Tornado stehen vor der Simulation. Die Simulation prüft den Risikosatz, urteilt aber erst mit Spannen
+  aus der Nachkalkulation. Die Schwelle und die Spannen sind offene Werte.
 - **Nr. 12:** Das Datenmodell ist vollständig: Los/Bereich, Varianten, Stände mit Vergleich, Richtwerte, Treiber, Eigen- und
   Fremdpersonal, Monte-Carlo. Es ist als Schema festgeschrieben (`src/schema.js`, Feldreferenz `docs/PROJEKTAKTE.md`). Die
   Oberfläche folgt.
@@ -133,7 +135,15 @@ Fall A ist der Referenzfall aus der V6.1, gegen den der Kern geprüft ist (`test
   - EBITA = Gewinn + Verhandlung; Risiko zählt als Kosten. Die Zielmarge (Mindest-EBITA) kommt von der Gesellschaft.
   - Der Risikosatz bleibt pauschal (Stammdaten der Gesellschaft). Die Monte-Carlo-Simulation zeigt dazu, wie wahrscheinlich die
     Zielmarge verfehlt wird. Ist das zu wahrscheinlich, muss der Satz begründet angepasst werden.
-- **Verworfen:** Risikozuschlag direkt aus der Simulation ableiten; Pauschalsatz ohne Prüfung.
+  - Ergänzt am 10.12.2026 nach der Prüfung der Simulation mit Referenzfall A:
+    - Die Risikoansicht zeigt zuerst Kipppunkte und Tornado, dann Szenarien, zuletzt die Simulation.
+    - Die vorgeschlagenen Spannen sind symmetrisch um den Planwert. Eine schiefe Spanne aus dem Projekt braucht eine Begründung.
+    - Die Simulation rechnet mit der Vertragsmechanik (Gleitklausel, Mengenbänder, Mindestmengen), mit Ereignisrisiken und mit
+      Korrelationen.
+    - Ein Urteil zum Risikosatz gibt es erst, wenn alle Spannen aus der Nachkalkulation stammen. Bis dahin gilt das Ergebnis „bei
+      diesen Annahmen“.
+- **Verworfen:** Risikozuschlag direkt aus der Simulation ableiten; Pauschalsatz ohne Prüfung; Urteil auf Grundlage
+  unbelegter Spannen.
 
 ### 7 Target Costing
 
@@ -258,5 +268,7 @@ Fall A ist der Referenzfall aus der V6.1, gegen den der Kern geprüft ist (`test
 - Ab welcher Wahrscheinlichkeit, die Zielmarge zu verfehlen, der Risikosatz angepasst werden muss (Nr. 6), und mit welcher
   Sicherheit die Preisuntergrenze gilt (Vorschlag im Kern: 90 %).
 - Regel für den Kostenausweis im Kundenformat: Controlling und Recht (Nr. 10).
-- Spannen der Monte-Carlo-Parameter je Gesellschaft oder Projekt; der Kern schlägt Spannen vor (KONZEPT-RECHENKERN.md, Abschnitt 8).
+- Spannen der Risikoparameter aus der Nachkalkulation laufender Projekte (Plan gegen Ist) je Gesellschaft: Controlling. Bis dahin
+  schlägt der Kern symmetrische Spannen vor, und die Simulation gibt kein Urteil (KONZEPT-RECHENKERN.md, Abschnitt 8). Ebenso die
+  Korrelation von Tarif und Inflation (Vorschlag 0,5).
   Umgesetzt sind der feste Startwert, der Laufzeitumsatz als Umsatzbasis und die Menge als Treiber.

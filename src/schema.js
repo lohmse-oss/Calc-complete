@@ -12,7 +12,8 @@
  *   felder()               flache Liste aller Felder für Doku und Oberfläche (docs/PROJEKTAKTE.md entsteht daraus)
  *
  * Kennungen: Personal, Overhead, Investitionen und Monatspositionen teilen sich einen Namensraum (Kostenpositionen), weil die
- * Verteilung sie über die Kennung anspricht. Preisbausteine, Schichtmodelle, Lose und Stände haben je einen eigenen.
+ * Verteilung sie über die Kennung anspricht. Preisbausteine, Schichtmodelle, Lose, Stände, Risikoparameter und Ereignisse haben
+ * je einen eigenen.
  */
 (function (root) {
   'use strict';
@@ -57,7 +58,7 @@
     saetze: je('Zuschlagssätze: `standard` und je Kostenblock; ein fehlender Satz gilt wie der Standard',
       { werte: ['standard'].concat(K.BLOECKE) }, objekt('Sätze eines Kostenblocks', SATZFELDER)),
     zielmarge: SATZ('Zielmarge (EBITA vom Umsatz) der Gesellschaft für die Freigabe'),
-    risikoschwelle: ANTEIL('höchste Wahrscheinlichkeit, die Zielmarge zu verfehlen (Monte-Carlo)'),
+    risikoschwelle: ANTEIL('höchste Wahrscheinlichkeit, die Zielmarge zu verfehlen (Monte-Carlo); ein Urteil gibt es nur mit Spannen aus der Nachkalkulation'),
     lohn: objekt('Lohnkette des direkten Personals', {
       tarif: je('Stundenlohn je Lohngruppe', { art: 'text', name: 'Lohngruppe' }, JW('Tarif, ein Wert oder je Jahr')),
       steigerung: je('Lohnsteigerung je Lohngruppe', { art: 'text', name: 'Lohngruppe' }, JW('Steigerung, ein Satz oder je Jahr')),
@@ -164,6 +165,36 @@
     angebot: objekt('Angebotswährung für die OtO-Werte', {
       waehrung: T('Währung (ISO-Code, z. B. USD)'), kurs: Z('Wechselkurs, Einheiten der Währung je €', { groesser: 0 })
     }),
+    risiko: objekt('Risiko: Spannen, Ereignisse und Korrelationen für Kipppunkte, Tornado und Monte-Carlo (src/risiko.js)', {
+      parameter: liste('Spannen, die den Vorschlag ersetzen (gleiche Kennung) oder ergänzen', objekt('Spanne', {
+        id: T('Parameter: `menge.alle`, `menge.pb.<Preisbaustein>`, `tarif`, `personal`, `krankheit`, `inflation`, `block.<Kostenblock>`, `capex`, `fremdsatz`', { pflicht: true }),
+        lo: Z('untere Grenze: Faktor (1 = Plan), Prozentpunkte als Anteil (Tarif, Inflation) oder Tage (Krankheit)', { pflicht: true }),
+        hi: Z('obere Grenze, gleiche Einheit', { pflicht: true }),
+        modus: Z('häufigster Wert, ohne Angabe der Planwert'),
+        verteilung: feld('wahl', 'Verteilung, ohne Angabe Dreieck', { werte: ['dreieck', 'pert', 'gleich'] }),
+        an: feld('bool', 'in der Rechnung, ohne Angabe ja'),
+        quelle: feld('wahl', 'Herkunft: Nachkalkulation laufender Projekte (Voraussetzung für ein Urteil zum Risikosatz) oder im Projekt gesetzt; ohne Angabe Projekt',
+          { werte: ['nachkalkulation', 'projekt'] }),
+        stand: T('Stand der Nachkalkulation'),
+        begruendung: T('Begründung; Pflicht bei schiefer Spanne aus dem Projekt')
+      }), { raum: 'risikoparameter' }),
+      ereignisse: liste('Ereignisrisiken mit Eintrittswahrscheinlichkeit (z. B. längerer Anlauf, Mengeneinbruch, vorzeitige Kündigung)', objekt('Ereignis', {
+        id: T('Kennung', { pflicht: true }), name: T('Bezeichnung'),
+        wahrscheinlichkeit: ANTEIL('Wahrscheinlichkeit, dass das Ereignis in der Laufzeit eintritt', { pflicht: true }),
+        wirkung: feld('wahl', 'Wirkung auf Mengen, Personalbedarf oder Kosten', { werte: ['menge', 'personal', 'kosten'], pflicht: true }),
+        faktor: SATZ('Faktor auf Mengen oder Personalbedarf in den betroffenen Jahren, z. B. 0,8', { nur: { feld: 'wirkung', werte: ['menge', 'personal'], stufe: 'fehler' } }),
+        betrag: Z('Kosten je betroffenem Jahr in €, z. B. Anlaufverlust oder nicht erstatteter Restbuchwert', { nur: { feld: 'wirkung', werte: ['kosten'], stufe: 'fehler' } }),
+        abJahr: feld('ganz', 'erstes betroffenes Jahr, ohne Angabe das erste der Laufzeit'),
+        bisJahr: feld('ganz', 'letztes betroffenes Jahr; ohne Angabe das Ende der Laufzeit, bei Kosten das erste betroffene Jahr'),
+        preise: liste('betroffene Preisbausteine, ohne Angabe alle mit Planmenge', T('Preisbaustein', { verweis: 'preise' }),
+          { nur: { feld: 'wirkung', werte: ['menge'], stufe: 'fehler' } }),
+        begruendung: T('Begründung und Quelle der Schätzung')
+      }), { raum: 'ereignisse' }),
+      korrelationen: liste('Rangkorrelationen zwischen Parametern; ohne Angabe Tarif und Inflation mit 0,5', objekt('Korrelation', {
+        a: T('Parameter (Kennung wie in `parameter`)', { pflicht: true }), b: T('Parameter', { pflicht: true }),
+        rho: Z('Rangkorrelation', { min: -1, max: 1, pflicht: true })
+      }))
+    }),
     stammdatenStand: T('Stand der Stammdaten, mit dem gerechnet wird'),
     varianten: liste('Varianten als Änderung gegenüber der Basis (src/varianten.js)', objekt('Variante', {
       name: T('Bezeichnung', { pflicht: true }), patch: feld('roh', 'Änderung gegenüber der Basis (Format wie src/delta.js im Prozessplaner)', { art: 'objekt' })
@@ -201,7 +232,7 @@
   }
 
   function pruefe(P) {
-    var fehler = [], hinweise = [], zaehler = {}, raeume = { kostenposition: {}, preise: {}, schichtmodelle: {}, lose: {}, staende: {} }, verweise = [];
+    var fehler = [], hinweise = [], zaehler = {}, raeume = { kostenposition: {}, preise: {}, schichtmodelle: {}, lose: {}, staende: {}, risikoparameter: {}, ereignisse: {} }, verweise = [];
     function melde(stufe, regel, text) {
       var a = stufe === 'fehler' ? fehler : hinweise, k = stufe + regel;
       zaehler[k] = (zaehler[k] || 0) + 1;
@@ -356,7 +387,7 @@
   function typText(d) {
     var t = { text: 'Text', textZahl: 'Text oder Zahl', bool: 'ja/nein', datum: 'Datum JJJJ-MM-TT', ganz: 'ganze Zahl', jahreswerte: 'Zahl je Jahr',
       zahlJahre: 'Zahl oder Zahl je Jahr', objekt: 'Objekt', liste: 'Liste', roh: d.art === 'objekt' ? 'Objekt (frei)' : 'Liste (frei)' }[d.typ];
-    if (d.typ === 'zahl') t = d.min === 0 && d.max === 1 ? 'Zahl 0–1' : d.min === 0 ? 'Zahl ≥ 0' : d.groesser === 0 ? 'Zahl > 0' : 'Zahl';
+    if (d.typ === 'zahl') t = d.min !== undefined && d.max !== undefined ? (d.min < 0 ? 'Zahl ' + String(d.min).replace('-', '−') + ' bis ' + d.max : 'Zahl ' + d.min + '–' + d.max) : d.min === 0 ? 'Zahl ≥ 0' : d.groesser === 0 ? 'Zahl > 0' : 'Zahl';
     if (d.typ === 'wahl') t = 'Auswahl: ' + d.werte.join(', ');
     if (d.typ === 'matrix') t = (d.wert === 'zahl' ? 'Zahlen' : 'Texte') + ' ' + d.zeilen + ' × ' + d.spalten;
     if (d.typ === 'je') t = 'je ' + (d.schluessel.werte ? d.schluessel.werte.join(', ') : d.schluessel.name);
