@@ -29,7 +29,7 @@
   function ok(v) { return typeof v === 'number' && isFinite(v); }
   function num(v) { return ok(v) ? v : 0; }
   function sum(a) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i]; return s; }
-  function cent(v) { return (v < 0 ? -1 : 1) * Math.round(Math.abs(v) * 100 + 1e-7) / 100; }
+  function cent(v, d) { var f = Math.pow(10, typeof d === 'number' ? d : 2); return (v < 0 ? -1 : 1) * Math.round(Math.abs(v) * f + 1e-7) / f; }   // Stellen wie der Preis
   function pct(v) { return (v * 100).toFixed(1).replace('.', ',') + ' %'; }
 
   // ───────────── Zufall und Verteilungen ─────────────
@@ -190,7 +190,7 @@
       urteil: !gl.kalibriert || schwelle === null || w.zielVerfehlt === null ? null : (w.zielVerfehlt <= schwelle ? 'ausreichend' : 'anpassen') };
     var preise = kalkPB.map(function (p) {
       var wa = PR[p.id].walkaway.filter(ok).sort(function (a, b) { return a - b; }), sk = PR[p.id].selbstkosten.filter(ok).sort(function (a, b) { return a - b; });
-      var ug = wa.length ? cent(quantil(wa, sich)) : null, skq = sk.length ? quantil(sk, sich) : null;
+      var ug = wa.length ? cent(quantil(wa, sich), p.stellen) : null, skq = sk.length ? quantil(sk, sich) : null;
       return { id: p.id, name: p.name, preis: p.preis, walkaway: p.preisWalkaway, preisuntergrenze: ug, selbstkostenBeiSicherheit: skq,
         spielraum: ug === null || !ok(p.preis) ? null : p.preis - ug, spielraumBisSelbstkosten: skq === null || !ok(p.preis) ? null : p.preis - skq,
         stat: { walkaway: statistik(PR[p.id].walkaway), preis: statistik(PR[p.id].preis), selbstkosten: statistik(PR[p.id].selbstkosten) } };

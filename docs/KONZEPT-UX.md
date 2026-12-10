@@ -252,4 +252,4 @@ Preis. Zur Kenntnis: Stand jeder Übernahme mit Datei und Preisstand. Neue Koste
 **Test.** `npm run test:ui` lädt die Beispielübergaben: Vorschlag der Zuordnung, Ergebnis gleich `uebernimmLager` im Kern,
 Rückgängig, Übersteuern mit Chip und gelber Prüfung, Begründung, Konflikt bei neuer Lieferung, „Wert des Werkzeugs“, gleiche
 Übergabe ohne Änderung, Übergabe des Prozesszeitentools über *Öffnen* mit Lohngruppen, neue Kalkulation aus dem
-Prozesszeitentool ohne Tarif mit angelegten Preisbausteinen, leere Übergabe, keine Ansicht mit „NaN“, Sammelverteilung mit „lösen“ und Strg+Z, Tarif je Jahr aus der Projektakte (129 Prüfungen insgesamt).
+Prozesszeitentool ohne Tarif mit angelegten Preisbausteinen, leere Übergabe, keine Ansicht mit „NaN“, Sammelverteilung mit „lösen“ und Strg+Z, Tarif je Jahr aus der Projektakte, Nachkommastellen im Projekt mit Strg+Z, Zinsen der Vorfinanzierung an und aus (137 Prüfungen insgesamt).

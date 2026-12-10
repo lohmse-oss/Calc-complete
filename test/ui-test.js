@@ -40,7 +40,7 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   await pg.click('#main [data-act="beispiel"]'); await pg.waitForTimeout(150);
   let s = await st();
   ok(Math.abs(s.angebot - R.laufzeitumsatz.angebot) < 0.005, 'Laufzeitumsatz der Oberfläche = Rechenkern');
-  ok(Math.abs(R.laufzeitumsatz.angebot - 3680758) < 1, 'Referenzfall A: Laufzeitumsatz 3.680.758 € (Zinsen mit Restwert)');
+  ok(Math.abs(R.laufzeitumsatz.angebot - 3683607) < 1, 'Referenzfall A: Laufzeitumsatz 3.683.607 € (Zinsen mit Restwert, Kommission auf vier Stellen)');
   ok((await pg.textContent('#status')).includes('3,68 Mio. €'), 'Kennzahl Angebot angezeigt');
   ok(!s.dirty, 'Beispiel unverändert');
 
@@ -56,7 +56,7 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   }
   await geh('preisblatt');
   const pb = await pg.textContent('#main');
-  ok(pb.includes('16,34 €') && pb.includes('1,62 €') && pb.includes('16.029,23 €') && pb.includes('269.461,08 €'), 'Preisblatt zeigt die Preise des Referenzfalls');
+  ok(pb.includes('16,34 €') && pb.includes('1,6237 €') && pb.includes('16.029,23 €') && pb.includes('269.461,08 €'), 'Preisblatt zeigt die Preise des Referenzfalls');
   ok((await pg.$$('#main svg.kurve path, #main svg path')).length >= 2, 'Preis-Mengen-Kurve mit zwei Linien');
 
   // Prüfungen: zwei Satzabweichungen ohne Begründung sind gelb; Begründung nimmt sie heraus
@@ -247,6 +247,25 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   const tj = await pg.evaluate(() => window.KALK_TEST.S.P.lohn.tarif['6']), lagerG = await pg.evaluate(() => window.KALK_TEST.S.R.personal[0].jahre[2029].grundlohn);
   ok(tj[2028] === 20 && tj[2029] === 22.5, 'Startjahr geändert, Tarif 2029 bleibt');
   ok(Math.abs(lagerG - (22.5 + PTJ.personal[0].zulage * (1 + PTJ.lohn.steigerungStandard))) < 1e-9, 'Grundlohn 2029 aus dem Tarif des Jahres');
+
+  // Nachkommastellen: automatisch vier Stellen unter 10 €, im Projekt auf zwei übersteuerbar
+  const pb2 = () => pg.evaluate(() => window.KALK_TEST.S.R.kostentraeger.find((p) => p.id === 'pb2'));
+  ok((await pb2()).stellen === 4, 'Kommission automatisch mit vier Stellen');
+  await geh('projekt'); await tippe('#f-nachkommastellen', '2');
+  const zwei = await pb2();
+  ok(zwei.stellen === 2 && zwei.preis === Math.round(zwei.preisKalkuliert * 100) / 100 && await pg.evaluate(() => window.KALK_TEST.S.P.nachkommastellen === 2), 'Projekt auf zwei Stellen gerundet');
+  await geh('preisblatt'); ok((await pg.textContent('#main')).includes(zwei.preis.toFixed(2).replace('.', ',') + ' €'), 'Preisblatt zeigt zwei Stellen');
+  await pg.keyboard.press('Control+z'); await pg.waitForTimeout(120);
+  ok((await pb2()).stellen === 4, 'Strg+Z: wieder automatisch');
+
+  // Implementierung über die laufenden Preise: Zinsen der Vorfinanzierung, abschaltbar
+  await geh('impl'); await pg.selectOption('#f-implementierung-verrechnung', 'umlage'); await pg.waitForTimeout(150);
+  ok(await pg.isChecked('#f-implementierung-zinsen') && (await pg.textContent('#main')).includes('Zinsen der Vorfinanzierung'), 'Umlage: Zinsen angezeigt und angehakt');
+  ok(await pg.evaluate(() => window.KALK_TEST.S.R.implementierung[0].zinsenSumme > 1000), 'Umlage: Zinsen in den Selbstkosten');
+  await pg.uncheck('#f-implementierung-zinsen'); await pg.waitForTimeout(150);
+  ok(await pg.evaluate(() => window.KALK_TEST.S.P.implementierung.zinsen === false && window.KALK_TEST.S.R.implementierung[0].zinsenSumme === 0), 'Zinsen abgeschaltet');
+  await pg.check('#f-implementierung-zinsen'); await pg.waitForTimeout(150);
+  ok(await pg.evaluate(() => !('zinsen' in window.KALK_TEST.S.P.implementierung) && window.KALK_TEST.S.R.implementierung[0].zinsenSumme > 1000), 'Wieder angehakt: Angabe entfernt, Standard mit Zinsen');
 
   // Neue Kalkulation aus dem Prozesszeitentool: ohne Tarif, Preisbausteine werden angelegt
   await pg.click('#dd-datei summary'); await pg.click('#dd-datei [data-act="neu"]'); await pg.waitForTimeout(120);

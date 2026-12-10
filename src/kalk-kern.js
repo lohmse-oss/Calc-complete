@@ -43,7 +43,7 @@
   function tageZwischen(a, b) { return Math.round((b - a) / 864e5); }
   function rundeAb(v, d) { var f = Math.pow(10, d); return Math.floor(v * f + 1e-9) / f; }
   function rundeAuf(v, d) { var f = Math.pow(10, d); return Math.ceil(v * f - 1e-9) / f; }
-  function cent(v) { return (v < 0 ? -1 : 1) * Math.round(Math.abs(v) * 100 + 1e-7) / 100; }
+  function rundeStellen(v, d) { var f = Math.pow(10, d); return (v < 0 ? -1 : 1) * Math.round(Math.abs(v) * f + 1e-7) / f; }
   function pct(v) { return (v * 100).toFixed(1).replace('.', ',') + ' %'; }
   function byId(l, id) { for (var i = 0; i < (l || []).length; i++) if (l[i].id === id) return l[i]; return null; }
   function erster(m) { var k = Object.keys(m); for (var i = 0; i < k.length; i++) if (m[k[i]] !== null) return m[k[i]]; return null; }
@@ -262,7 +262,7 @@
         var menge = num(wertJahr(ctx, p.menge, j, 1, p.name + ' Menge'));
         kosten[j] = preis * menge * ach.monate[j]; ressource[j] = menge;
       });
-      return { id: p.id, name: p.name, typ: 'position', block: p.block, kosten: kosten, ressource: ressource };
+      return { id: p.id, name: p.name, typ: 'position', block: p.block, inflation: !!p.inflation, kosten: kosten, ressource: ressource };
     });
   }
 
@@ -307,8 +307,18 @@
       posten.push({ name: t.name, team: t.team || (t.funktion ? 'standort' : 'anlauf'), mannwochen: num(t.mannwochen), wochenstunden: ws, stundensatz: f.satz, kosten: num(t.mannwochen) * ws * f.satz });
     });
     var gesamt = sum(posten.map(function (x) { return x.kosten; }));
-    ach.jahre.forEach(function (j, i) { summe[j] = I.umlage === 'laufzeit' ? gesamt * ach.monate[j] / ach.laufzeitMonate : (i === 0 ? gesamt : 0); });
-    return gesamt ? [{ id: 'implementierung', name: 'Implementierung', typ: 'implementierung', block: 'implementierung', posten: posten, kosten: summe }] : [];
+    // Vorfinanzierung: Wird die Implementierung über die laufenden Preise verdient (Verrechnung Umlage), binden ihre Kosten Kapital,
+    // bis die Preise sie zurückgebracht haben. Zinsen mit dem Kapitalzins als Annuität über die Laufzeit (gleich je Monat), wie bei
+    // Investitionen (Nr. 2). Abschaltbar mit zinsen = false, z. B. bei Zahlung nach Meilensteinen. Nicht im Excel-Modus (V6.1 ohne).
+    var zins = num((P.kapital || {}).zins) / 12, n = ach.laufzeitMonate, zinsen = {};
+    var mitZins = !ctx.excel && I.verrechnung === 'umlage' && I.zinsen !== false && zins > 0 && n > 0 && gesamt > 0;
+    var zinsMonat = mitZins ? pmt(zins, n, gesamt) - gesamt / n : 0;
+    ach.jahre.forEach(function (j, i) {
+      zinsen[j] = zinsMonat * ach.monate[j];
+      summe[j] = (I.umlage === 'laufzeit' ? gesamt * ach.monate[j] / ach.laufzeitMonate : (i === 0 ? gesamt : 0)) + zinsen[j];
+    });
+    return gesamt ? [{ id: 'implementierung', name: 'Implementierung', typ: 'implementierung', block: 'implementierung', posten: posten, kosten: summe,
+      gesamt: gesamt, zinsen: zinsen, zinsenSumme: sum(ach.jahre.map(function (j) { return zinsen[j]; })) }] : [];
   }
 
   // OtO-Werte (MGMT Zeilen 104–111, Blatt OtO): Jahreswerte als Mittel über die Laufzeit (gewichtet mit den Monaten),
@@ -373,6 +383,9 @@
       if (num(s.verhandlung) >= 1) fehler.push('Sätze ' + b + ': Verhandlungsaufschlag ab 100 % ist nicht möglich');
     });
     zahl(P.zielmarge, 'Zielmarge');
+    function stellenOk(v, was) { if (v !== undefined && v !== null && !(typeof v === 'number' && v >= 0 && v <= 4 && v % 1 === 0)) fehler.push(was + ': Nachkommastellen ganzzahlig von 0 bis 4'); }
+    stellenOk(P.nachkommastellen, 'Preise');
+    (P.preise || []).forEach(function (p) { stellenOk(p.nachkommastellen, 'Preisbaustein ' + (p.name || p.id)); });
     var K = P.kalender || {};
     ['urlaub', 'freistellung', 'krankheit', 'stundenTag', 'kundenAT', 'azSchicht'].forEach(function (f) { zahl(K[f], 'Kalender ' + f); });
     zahl(K.feiertage, 'Kalender Feiertage', true); zahl(K.inflation, 'Kalender Inflation', true);
@@ -563,7 +576,7 @@
     return a;
   }
 
-  var A_FELDER = ['kosten', 'fix', 'personal', 'umsatzMitV', 'umsatzOhneV', 'umsatzMitVFix', 'umsatzOhneVFix', 'gewinn', 'risiko', 'umlagen', 'verhandlung'];
+  var A_FELDER = ['kosten', 'fix', 'personal', 'fest', 'umsatzMitV', 'umsatzOhneV', 'umsatzMitVFix', 'umsatzOhneVFix', 'gewinn', 'risiko', 'umlagen', 'verhandlung'];
   function leer() { var a = { bloecke: {} }; A_FELDER.forEach(function (f) { a[f] = 0; }); return a; }
 
   // CBD: Kosten je Kostenposition und Jahr auf die Kostenträger; Zuschläge im Hundert mit den Sätzen des Kostenblocks (Mischsatz je Kostenträger)
@@ -624,12 +637,12 @@
         if (!kosten) return;
         var fix = !ve ? kosten : (typeof ve.fix === 'number' ? ve.fix * x.kosten[j] : (ve.treiber ? x.kosten[j] * kostenFaktor(x, ve, plan, null, j) : kosten));
         var z = zuschlag(kosten, s), zf = zuschlag(fix, s), a = ve ? anteileJahr(ve, scen, j) : {}, summe = 0;
-        var pers = x.block === 'personal' || x.block === 'fremdpersonal', res = x.ressource ? num(x.ressource[j]) * kf : 0;
+        var pers = x.block === 'personal' || x.block === 'fremdpersonal', res = x.ressource ? num(x.ressource[j]) * kf : 0, fest = nichtIndexiert(x);
         Object.keys(a).forEach(function (id) {
           var t = A[id] && A[id][j], q = a[id];
           if (!t) return;
           summe += q;
-          t.kosten += kosten * q; t.fix += fix * q; if (pers) t.personal += kosten * q;
+          t.kosten += kosten * q; t.fix += fix * q; if (pers) t.personal += kosten * q; if (fest) t.fest += kosten * q;
           t.umsatzMitV += z.umsatzMitV * q; t.umsatzOhneV += z.umsatzOhneV * q; t.umsatzMitVFix += zf.umsatzMitV * q; t.umsatzOhneVFix += zf.umsatzOhneV * q;
           t.gewinn += z.gewinn * q; t.risiko += z.risiko * q; t.umlagen += z.umlagen * q; t.verhandlung += z.verhandlung * q;
           t.bloecke[x.block] = (t.bloecke[x.block] || 0) + kosten * q;
@@ -646,19 +659,39 @@
     return { A: A, rest: rest, K: K };
   }
 
-  // Preisindex für Gleitklausel und Kundenformel (Nr. 5): Gleitklausel = Personalanteil × Lohnindex + Rest × Inflationsindex;
-  // Kundenformel = nur der Personalanteil gleitet, dazu ein kumulierter Produktivitätsabschlag je Jahr
-  function preisIndex(P, ach, regel, personalanteil) {
+  // Kosten, die über die Laufzeit nicht steigen: Investitionen (AfA, Zinsen, Wartung), Positionen ohne Inflation (z. B. feste
+  // Leasingraten), die Implementierung. Sie bilden den Festanteil der Gleitklausel.
+  function nichtIndexiert(x) { return x.typ === 'capex' || x.typ === 'implementierung' || (x.typ === 'position' && !x.inflation); }
+
+  // Preisindex für Gleitklausel und Kundenformel (Nr. 5). Gleitklausel als Kostenelementeklausel P = P0 × (a + b·L/L0 + c·V/V0):
+  // Festanteil a (nicht indexiert), Personalanteil b am Lohnindex, Rest c am Inflationsindex. Personal- und Festanteil kommen aus der
+  // Kostenstruktur des Preisbausteins, preisformel.personalanteil und .festanteil übersteuern. Kundenformel = nur der Personalanteil
+  // gleitet, dazu ein kumulierter Produktivitätsabschlag je Jahr
+  function preisIndex(P, ach, regel, personalanteil, festanteil) {
     var F = P.preisformel || {}, L = P.lohn || {}, infl = (P.kalender || {}).inflation, I = {}, lohn = 1, ver = 1;
-    var a = typeof F.personalanteil === 'number' ? F.personalanteil : personalanteil, ab = num(F.abschlag);
+    var a = typeof F.personalanteil === 'number' ? F.personalanteil : num(personalanteil), ab = num(F.abschlag);
+    var f = Math.max(0, Math.min(1 - a, typeof F.festanteil === 'number' ? F.festanteil : num(festanteil)));
     ach.jahre.forEach(function (j, i) {
       if (i > 0) {
         lohn *= 1 + num(jahresWert(F.lohnsteigerung !== undefined ? F.lohnsteigerung : L.steigerungStandard, j, 0));
         ver *= 1 + num(jahresWert(F.inflation !== undefined ? F.inflation : infl, j, 0));
       }
-      I[j] = regel === 'kunde' ? (1 + a * (lohn - 1)) * Math.pow(1 - ab, i) : a * lohn + (1 - a) * ver;
+      I[j] = regel === 'kunde' ? (1 + a * (lohn - 1)) * Math.pow(1 - ab, i) : f + a * lohn + (1 - a - f) * ver;
     });
     return I;
+  }
+
+  // Nachkommastellen eines Preises: je Preisbaustein, sonst je Projekt, sonst automatisch: Preise unter 10 € mit vier Stellen
+  // (die Rundung auf Cent wiegt bei kleinen Stückpreisen und großen Mengen schwer, z. B. 1,6237 € × 770.000), sonst zwei.
+  // Maßgeblich ist der höchste ungerundete Preis über die Jahre, damit ein Baustein in allen Jahren gleich viele Stellen hat.
+  // Excel-Modus: Cent wie die V6.1.
+  var STELLEN_GRENZE = 10;
+  function stellen(P, ctx, p) {
+    if (ctx.excel) return 2;
+    if (typeof p.nachkommastellen === 'number') return p.nachkommastellen;
+    if (typeof P.nachkommastellen === 'number') return P.nachkommastellen;
+    var max = 0; Object.keys(p.roh || {}).forEach(function (j) { var r = p.roh[j]; if (typeof r === 'number' && Math.abs(r) > max) max = Math.abs(r); });
+    return max < STELLEN_GRENZE ? 4 : 2;
   }
 
   // Preise je Jahr (ungerundet) aus dem verteilten Umsatz U und der Abrechnungsmenge m nach der Preisregel.
@@ -690,7 +723,7 @@
       var menge = sum(jahre.map(function (j) { return p.mengenPlan[j]; }));
       p.menge = menge;
       p.selbstkosten = { gesamt: S.kosten, fix: S.fix, variabel: S.kosten - S.fix, jeEinheit: menge ? S.kosten / menge : null, fixJeEinheit: menge ? S.fix / menge : null, variabelJeEinheit: menge ? (S.kosten - S.fix) / menge : null };
-      p.personalanteil = S.kosten ? S.personal / S.kosten : 0;
+      p.personalanteil = S.kosten ? S.personal / S.kosten : 0; p.festanteil = S.kosten ? S.fest / S.kosten : 0;
       p.kostenarten = S.bloecke;
       p.umsatzKalkuliert = S.umsatzMitV; p.walkawayKalkuliert = S.umsatzOhneV;
       p.preisKalkuliert = menge ? S.umsatzMitV / menge : null;
@@ -699,7 +732,10 @@
 
     // Preise je Jahr nach Preisregel, Angebot (mit Verhandlung) und Walkaway (ohne)
     liste.forEach(function (p) {
-      var I = p.preisregel === 'gleitklausel' || p.preisregel === 'kunde' ? preisIndex(P, ach, p.preisregel, p.personalanteil) : null, U = {}, W = {};
+      // Abruf über den Stundensatz: reine Personalkosten, der Index folgt dem Lohn
+      if (p.quelle === 'stundensatz') { p.personalanteil = 1; p.festanteil = 0; }
+      var I = p.preisregel === 'gleitklausel' || p.preisregel === 'kunde' ? preisIndex(P, ach, p.preisregel, p.personalanteil, p.festanteil) : null, U = {}, W = {};
+      p.index = I;
       if (p.quelle === 'kalkulation') {
         jahre.forEach(function (j) { U[j] = C.A[p.id][j].umsatzMitV; W[j] = C.A[p.id][j].umsatzOhneV; });
         p.roh = preisReihe(p.preisregel, U, p.mengenPlan, jahre, I); p.rohW = preisReihe(p.preisregel, W, p.mengenPlan, jahre, I);
@@ -729,11 +765,11 @@
     }
     liste.forEach(function (p) {
       if (!p.roh) { hinweise.push((p.name || p.id) + ': Bezug lässt sich nicht auflösen (Kreis)'); p.roh = {}; p.rohW = {}; jahre.forEach(function (j) { p.roh[j] = null; p.rohW[j] = null; }); }
-      p.preise = {}; p.preiseWalkaway = {}; p.umsatz = 0; p.umsatzWalkaway = 0; p.umsatzRoh = 0;
+      p.preise = {}; p.preiseWalkaway = {}; p.umsatz = 0; p.umsatzWalkaway = 0; p.umsatzRoh = 0; p.stellen = stellen(P, ctx, p);
       jahre.forEach(function (j) {
         var r = p.roh[j], w = p.rohW[j];
-        p.preise[j] = r === null || r === undefined ? null : (p.quelle === 'hand' ? r : cent(r));
-        p.preiseWalkaway[j] = w === null || w === undefined ? null : (p.quelle === 'hand' ? w : cent(w));
+        p.preise[j] = r === null || r === undefined ? null : (p.quelle === 'hand' ? r : rundeStellen(r, p.stellen));
+        p.preiseWalkaway[j] = w === null || w === undefined ? null : (p.quelle === 'hand' ? w : rundeStellen(w, p.stellen));
         p.umsatz += num(p.preise[j]) * p.mengenPlan[j]; p.umsatzWalkaway += num(p.preiseWalkaway[j]) * p.mengenPlan[j]; p.umsatzRoh += num(r) * p.mengenPlan[j];
       });
       p.preis = erster(p.preise); p.preisWalkaway = erster(p.preiseWalkaway);
@@ -758,7 +794,7 @@
           jahre.forEach(function (j) { var a = Cb.A[p.id][j]; U += a.umsatzMitV; W += a.umsatzOhneV; Kb += a.kosten; M += mm[j]; });
           if (M && (!best || U / M > best.preisRoh)) best = { faktor: f, preisRoh: U / M, walkawayRoh: W / M, selbstkostenJeEinheit: Kb / M };
         });
-        return { von: b.von, bis: b.bis, preis: best ? cent(best.preisRoh) : null, preisWalkaway: best ? cent(best.walkawayRoh) : null,
+        return { von: b.von, bis: b.bis, preis: best ? rundeStellen(best.preisRoh, p.stellen) : null, preisWalkaway: best ? rundeStellen(best.walkawayRoh, p.stellen) : null,
           selbstkostenJeEinheit: best ? best.selbstkostenJeEinheit : null, massgeblichBei: best ? best.faktor : null };
       });
     });
@@ -813,7 +849,7 @@
       else if (p.quelle === 'bezug') zeile(p.name + ': Preis aus Bezug auf ' + (PB.ids[p.bezug.id].name || p.bezug.id), p.umsatz - U, 'gelb', 'bezug', 'automatisch');
       else { zeile(p.name + ': kalkulierter Umsatz ohne Abrechnungsmenge', p.umsatzRoh - U, 'rot', 'menge'); rundung += p.umsatz - p.umsatzRoh; }
     });
-    zeile('Rundung der Preise auf Cent', rundung, 'gruen', 'rundung');
+    zeile('Rundung der Preise', rundung, 'gruen', 'rundung');
     zeile('Nicht erklärte Abweichung', lzu.angebot - kalk - sum(zeilen.map(function (z) { return z.betrag; })), 'rot', 'offen');
 
     // EBITA je Jahr und gesamt auf Basis des Laufzeitumsatzes (EBITA = Umsatz − Selbstkosten − Risiko − Umlagen, Nr. 6)
@@ -840,13 +876,17 @@
     if (!ctx.excel) {
       var gesetzt = alle.filter(function (x) { var v = vt[x.id]; return v && !v.treiber && typeof v.fix === 'number' && v.fix > 0 && v.fix < 1; });
       if (gesetzt.length) hinweise.push('Fixanteil von Hand gesetzt statt aus Treibern abgeleitet: ' + gesetzt.map(function (x) { return x.name + ' ' + pct(vt[x.id].fix); }).join(', '));
-      if (hatImpl && I.verrechnung === 'umlage') hinweise.push('Implementierung in die laufenden Preise umgelegt: bei vorzeitiger Kündigung fehlt der noch nicht verdiente Rest');
+      if (hatImpl && I.verrechnung === 'umlage') {
+        var imx = alle.filter(function (x) { return x.typ === 'implementierung'; })[0], zs = imx ? imx.zinsenSumme : 0;
+        hinweise.push('Implementierung in die laufenden Preise umgelegt: bei vorzeitiger Kündigung fehlt der noch nicht verdiente Rest' +
+          (zs > 0 ? '; Zinsen der Vorfinanzierung ' + euro(zs).replace('+', '') + ' in den Selbstkosten' : (I.zinsen === false ? '; ohne Zinsen der Vorfinanzierung (abgeschaltet)' : '')));
+      }
     }
 
     var aus = liste.map(function (p) {
       return { id: p.id, name: p.name, art: p.art, einheit: p.einheit || '', status: p.status, aktiv: p.aktiv, option: !!p.option, gruppe: p.gruppe || null, los: p.los || null, auto: !!p.auto,
-        quelle: p.quelle, preisregel: p.preisregel, imLaufzeitumsatz: p.imLaufzeitumsatz, getrennt: p.getrennt, mengen: p.mengenPlan, menge: p.menge,
-        selbstkosten: p.selbstkosten, personalanteil: p.personalanteil, kostenarten: p.kostenarten,
+        quelle: p.quelle, preisregel: p.preisregel, stellen: p.stellen, imLaufzeitumsatz: p.imLaufzeitumsatz, getrennt: p.getrennt, mengen: p.mengenPlan, menge: p.menge,
+        selbstkosten: p.selbstkosten, personalanteil: p.personalanteil, festanteil: p.festanteil, index: p.index || null, kostenarten: p.kostenarten,
         umsatzKalkuliert: p.umsatzKalkuliert, walkawayKalkuliert: p.walkawayKalkuliert, preisKalkuliert: p.preisKalkuliert, preisFix: p.preisFix, preisVariabel: p.preisVariabel,
         preis: p.preis, preisWalkaway: p.preisWalkaway, preise: p.preise, preiseWalkaway: p.preiseWalkaway, umsatz: p.umsatz, umsatzWalkaway: p.umsatzWalkaway,
         begruendung: p.begruendung || '', baender: p.baenderPreise || null,
@@ -1040,12 +1080,13 @@
   }
 
   // Preisindex je Jahr für Gleitklausel ('gleitklausel') oder Kundenformel ('kunde'), z. B. für die Risikorechnung mit anderer Lohnsteigerung
-  function preisIndexFuer(P, regel, personalanteil, o) {
-    o = o || {}; return preisIndex(P, zeitachse(P.zeitraum.sop, P.zeitraum.eop, !!o.excel), regel, personalanteil);
+  function preisIndexFuer(P, regel, personalanteil, festanteil, o) {
+    if (festanteil !== null && typeof festanteil === 'object') { o = festanteil; festanteil = 0; }
+    o = o || {}; return preisIndex(P, zeitachse(P.zeitraum.sop, P.zeitraum.eop, !!o.excel), regel, personalanteil, festanteil);
   }
 
   var API = { rechne: rechne, pruefe: pruefe, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
-    BLOECKE: BLOECKE, ARTEN: ARTEN, STATUS: STATUS, REGELN: REGELN, HERKUNFT: HERKUNFT, AUSWEIS: AUSWEIS, KOSTENARTEN: KOSTENARTEN,
+    STELLEN_GRENZE: STELLEN_GRENZE, BLOECKE: BLOECKE, ARTEN: ARTEN, STATUS: STATUS, REGELN: REGELN, HERKUNFT: HERKUNFT, AUSWEIS: AUSWEIS, KOSTENARTEN: KOSTENARTEN,
     VERRECHNUNG: VERRECHNUNG, POS_BLOECKE: POS_BLOECKE, OPEX_ARTEN: OPEX_ARTEN, SATZ_FELDER: SATZ_FELDER };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALK = API;
 })(typeof window !== 'undefined' ? window : this);

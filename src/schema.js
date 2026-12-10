@@ -76,6 +76,7 @@
     saetze: je('Zuschlagssätze: `standard` und je Kostenblock; ein fehlender Satz gilt wie der Standard',
       { werte: ['standard'].concat(K.BLOECKE) }, objekt('Sätze eines Kostenblocks', SATZBLOCK)),
     zielmarge: SATZ('Zielmarge (EBITA vom Umsatz) der Gesellschaft für die Freigabe'),
+    nachkommastellen: Z('Nachkommastellen der Preise (0–4); ohne Angabe automatisch: unter 10 € vier, sonst zwei', { min: 0, max: 4 }),
     risikoschwelle: ANTEIL('höchste Wahrscheinlichkeit, die Zielmarge zu verfehlen (Monte-Carlo); ein Urteil gibt es nur mit Spannen aus der Nachkalkulation'),
     lohn: objekt('Lohnkette des direkten Personals', {
       tarif: je('Stundenlohn je Lohngruppe', { art: 'text', name: 'Lohngruppe' }, JW('Tarif, ein Wert oder je Jahr')),
@@ -141,6 +142,7 @@
       umlage: feld('wahl', 'Umlage der Kosten: erstes Jahr oder anteilig über die Laufzeit', { werte: UMLAGEN }),
       verrechnung: feld('wahl', 'Verrechnung: Einmalpreis, Umlage auf die Preise oder keine (mit Begründung)', { werte: K.VERRECHNUNG }),
       begruendung: T('Begründung, wenn nicht verrechnet wird'),
+      zinsen: feld('bool', 'Zinsen der Vorfinanzierung bei Umlage auf die laufenden Preise (Kapitalzins, Annuität über die Laufzeit); ohne Angabe ja'),
       team: liste('Implementierungsteams', objekt('Teammitglied', {
         name: T('Bezeichnung'), team: feld('wahl', 'Standortteam oder Anlaufteam', { werte: TEAMS }),
         funktion: T('Funktion aus Personal oder Overhead für die Selbstkosten je Stunde', { verweis: 'funktion' }),
@@ -157,6 +159,7 @@
       status: feld('wahl', 'Mengenstatus: Plan, Abruf, unverbindlich', { werte: K.STATUS }),
       gruppe: T('Alternativgruppe'), aktiv: feld('bool', 'aktive Position der Alternativgruppe'), option: feld('bool', 'Option, nicht im Laufzeitumsatz'),
       los: LOS(), preisregel: feld('wahl', 'Preisregel (sonst die des Angebots)', { werte: K.REGELN }),
+      nachkommastellen: Z('Nachkommastellen des Preises (0–4), übersteuert die Angabe des Projekts', { min: 0, max: 4 }),
       preisVonHand: JW('Preis von Hand, ein Wert oder je Jahr'), begruendung: T('Begründung des Preises von Hand'),
       bezug: objekt('Preis als Bezug auf einen anderen Preisbaustein', {
         id: T('Preisbaustein (Kennung)', { pflicht: true, verweis: 'preise' }), prozent: Z('Anteil am Preis des Bezugs'), aufschlag: Z('Aufschlag je Einheit')
@@ -176,7 +179,8 @@
       })),
     preisregel: feld('wahl', 'Preisregel des Angebots', { werte: K.REGELN }),
     preisformel: objekt('Gleitklausel und Kundenformel', {
-      personalanteil: ANTEIL('Personalanteil der Formel'), abschlag: Z('Abschlag'), lohnsteigerung: JW('Lohnsteigerung der Formel'), inflation: JW('Inflation der Formel')
+      personalanteil: ANTEIL('Personalanteil der Formel, ohne Angabe je Preisbaustein aus der Kalkulation'),
+      festanteil: ANTEIL('Festanteil der Gleitklausel (gleitet nicht), ohne Angabe je Preisbaustein aus der Kalkulation: Investitionen, Positionen ohne Inflation, Implementierung'), abschlag: Z('Abschlag'), lohnsteigerung: JW('Lohnsteigerung der Formel'), inflation: JW('Inflation der Formel')
     }),
     kundenformat: objekt('Kostenausweis im Format des Kunden (CBD, Open Book)', {
       kategorien: je('Kategorie des Kunden je Kostenposition, Typ oder Kostenart', { art: 'text', name: 'Kostenposition, Typ oder Kostenart' }, T('Kategorie')),

@@ -24,7 +24,7 @@
     { id: 'impl', g: 'ressourcen', titel: 'Implementierung', kurz: 'Projektierungsphase, Teams, Verrechnung', hilfe: 'Miete und Betrieb laufen in der Projektierungsphase vor SOP an, dazu Implementierungsteams. Standard ist ein Einmalpreis; eine Umlage auf die Preise oder keine Verrechnung braucht eine Begründung.' },
     { id: 'zuschlaege', g: 'preisbildung', titel: 'Zuschläge', kurz: 'Satzmatrix und Wasserfall', hilfe: 'Zuschläge im Hundert: Umsatz = Kosten ÷ (1 − Gewinn − Risiko − Umlagen). Leere Felder gelten wie der Standard der Gesellschaft; Abweichungen sind markiert und brauchen eine Begründung.' },
     { id: 'verteilung', g: 'preisbildung', titel: 'Verteilung', kurz: 'Kostenpositionen auf Preisbausteine', hilfe: 'Je Kostenposition die Anteile auf die Preisbausteine (Zeilensumme 100 %) und den Fixanteil. Rot: nicht oder nicht ganz verteilt – dieser Umsatz fehlt in den Preisen.' },
-    { id: 'preisblatt', g: 'preisbildung', titel: 'Preisblatt', kurz: 'Preise, fix/variabel, Preis-Mengen-Kurve', hilfe: 'Preise je Baustein aus Kosten, Zuschlägen und Verteilung, gerundet auf Cent. Die Kurve zeigt, wie sich der kalkulierte Preis bei anderer Menge ändert.' },
+    { id: 'preisblatt', g: 'preisbildung', titel: 'Preisblatt', kurz: 'Preise, fix/variabel, Preis-Mengen-Kurve', hilfe: 'Preise je Baustein aus Kosten, Zuschlägen und Verteilung, gerundet (unter 10 € auf vier Stellen, sonst auf Cent). Die Kurve zeigt, wie sich der kalkulierte Preis bei anderer Menge ändert.' },
     { id: 'pruefung', g: 'abgabe', titel: 'Prüfungen & Freigabe', kurz: 'Ampel, Überleitung, Freigabestufe', hilfe: 'Rote Punkte sperren die Freigabe. Die Überleitung erklärt jeden Euro zwischen kalkuliertem Umsatz und Laufzeitumsatz (Preis × Menge).' }
   ];
   REG.forEach(function (r, i) { r.n = i + 1; });
@@ -190,7 +190,7 @@
   // ───── Ereignisse ─────
   function liesEingabe(el) {
     var t = el.getAttribute('data-t'), roh = el.type === 'checkbox' ? el.checked : el.value, v;
-    if (t === 'bool') v = roh ? true : undefined;
+    if (t === 'bool') v = el.hasAttribute('data-std-ja') ? (roh ? undefined : false) : (roh ? true : undefined);
     else if (t === 'text' || t === 'textlang' || t === 'datum') v = String(roh).trim() === '' ? undefined : String(roh).trim();
     else if (t === 'wahl') v = roh === '' ? undefined : roh;
     else if (t === 'textzahl') { var n = liesZahl(roh); v = String(roh).trim() === '' ? undefined : (istZahl(n) && /^\s*\d+\s*$/.test(roh) ? n : String(roh).trim()); }

@@ -10,14 +10,16 @@
       feld('zeitraum.vergabe', 'Vergabe (Information)', 'datum') + '</div>' +
       '<div class="feld breit" style="margin-top:10px"><span class="lbl">Projektjahre' + (R ? ' · ' + zahl(R.laufzeitMonate, 1) + ' Monate' : '') + '</span><div style="display:flex;gap:6px;flex-wrap:wrap">' + jahrText + '</div>' +
       '<span class="erkl">Erstes Jahr auf eine Nachkommastelle abgerundet, letztes aufgerundet (wie die Mappe).</span></div></div>';
-    h += '<div class="card"><h3>Preisregel</h3><div class="felder">' + feld('preisregel', 'Preisregel des Angebots', 'wahl', { werte: werteVon(TEXTE.regel, K.REGELN), leer: 'Festpreis (Standard)' });
+    h += '<div class="card"><h3>Preisregel</h3><div class="felder">' + feld('preisregel', 'Preisregel des Angebots', 'wahl', { werte: werteVon(TEXTE.regel, K.REGELN), leer: 'Festpreis (Standard)' }) +
+      feld('nachkommastellen', 'Nachkommastellen der Preise', 'ganz', { platzhalter: 'automatisch', erkl: 'leer: unter ' + K.STELLEN_GRENZE + ' € vier Stellen, sonst zwei; je Preisbaustein übersteuerbar' });
     if (regel === 'gleitklausel' || regel === 'kunde' || (P.preise || []).some(function (p) { return p.preisregel === 'gleitklausel' || p.preisregel === 'kunde'; })) {
       h += feld('preisformel.personalanteil', 'Personalanteil der Formel', 'pct', { platzhalter: 'je Baustein', erkl: 'leer: Personalanteil des Preisbausteins aus der Kalkulation' });
+      h += feld('preisformel.festanteil', 'Festanteil der Gleitklausel', 'pct', { platzhalter: 'je Baustein', erkl: 'gleitet nicht; leer: Investitionen, Positionen ohne Inflation und Implementierung des Preisbausteins' });
       h += feld('preisformel.abschlag', 'Produktivitätsabschlag je Jahr', 'pct', { erkl: 'nur Kundenformel' });
       h += verlauf('preisformel.lohnsteigerung', 'Lohnsteigerung der Formel', 'pct', { erkl: 'leer: Lohnsteigerung (Standard) aus Kalender & Lohn' });
       h += verlauf('preisformel.inflation', 'Inflation der Formel', 'pct', { erkl: 'leer: Inflation aus Kalender & Lohn' });
     }
-    h += '</div><p class="hinweis">Festpreis: ein Preis über die Laufzeit. Preis je Jahr: eigener Preis für jedes Jahr. Gleitklausel: Basispreis × Index aus Lohn und Inflation. Kundenformel: nur der Personalanteil gleitet, abzüglich Produktivitätsabschlag.</p></div>';
+    h += '</div><p class="hinweis">Festpreis: ein Preis über die Laufzeit. Preis je Jahr: eigener Preis für jedes Jahr. Gleitklausel: Basispreis × (Festanteil + Personalanteil × Lohnindex + Rest × Inflationsindex), als Kostenelementeklausel nur für Kosten, die tatsächlich steigen. Kundenformel: nur der Personalanteil gleitet, abzüglich Produktivitätsabschlag.</p></div>';
     h += '<div class="card"><h3>Freigabe und Währung</h3><div class="felder">' +
       feld('zielmarge', 'Zielmarge (EBITA vom Umsatz)', 'pct', { erkl: 'Wert der Gesellschaft; Preise unter der Kalkulation gibt die Vertriebsleitung frei, solange sie gehalten wird' }) +
       feld('stammdatenStand', 'Stand der Stammdaten', 'text', { platzhalter: 'z. B. 2026-12' }) +

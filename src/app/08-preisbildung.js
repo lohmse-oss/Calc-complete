@@ -228,7 +228,7 @@
   // ───── Preisblatt ─────
   ANSICHTEN.preisblatt = function () {
     var R = ok() ? S.R : null, sel = S.sel.preisblatt;
-    var h = ansichtKopf(REG_BY.preisblatt, 'Preise je Baustein aus Kosten, Zuschlägen und Verteilung, auf Cent gerundet. Fix und variabel zeigen, welcher Teil bei anderer Menge bleibt.',
+    var h = ansichtKopf(REG_BY.preisblatt, 'Preise je Baustein aus Kosten, Zuschlägen und Verteilung, gerundet: unter 10 € auf vier Stellen, sonst auf Cent. Fix und variabel zeigen, welcher Teil bei anderer Menge bleibt.',
       '<button type="button" class="btn" data-act="csv-preisblatt">Als CSV</button>');
     if (!R) return h + '<div class="card"><p class="leer-text">Rechnung gesperrt, siehe Prüfungen.</p></div>';
     var L = R.laufzeitumsatz, liste = R.kostentraeger;
@@ -237,9 +237,9 @@
       var jeJahr = R.jahre.some(function (j) { return p.preise[j] !== p.preis && p.preise[j] !== null; });
       var getr = p.imLaufzeitumsatz ? '' : ' <span class="chip gelb">' + esc({ abruf: 'Abruf', unverbindlich: 'unverbindlich', alternative: 'Alternative', option: 'Option' }[p.getrennt] || p.getrennt) + '</span>';
       h += wahlZeile('preisblatt', p.id, sel, '<td class="name">' + esc(p.name) + getr + (p.quelle !== 'kalkulation' ? ' <span class="chip' + (p.quelle === 'hand' ? ' abw' : '') + '">' + esc(TEXTE.quelle[p.quelle]) + '</span>' : '') + '</td>' +
-        '<td>' + esc(TEXTE.art[p.art] || p.art) + (p.einheit ? ' · ' + esc(p.einheit) : '') + '</td><td class="z">' + zahl(p.menge, p.menge % 1 ? 1 : 0) + '</td><td class="z">' + euro(p.selbstkosten.jeEinheit, 2) + '</td>' +
-        '<td class="z"><b>' + euro(p.preis, 2) + '</b>' + (jeJahr ? '<span class="sub">' + R.jahre.map(function (j) { return j + ': ' + euro(p.preise[j], 2); }).join(' · ') + '</span>' : '') + '</td>' +
-        '<td class="z">' + euro(p.preisFix, 2) + '</td><td class="z">' + euro(p.preisVariabel, 2) + '</td><td class="z">' + euro(p.umsatz) + (p.imLaufzeitumsatz && L.angebot ? '<span class="sub">' + pct(p.umsatz / L.angebot) + '</span>' : '') + '</td>');
+        '<td>' + esc(TEXTE.art[p.art] || p.art) + (p.einheit ? ' · ' + esc(p.einheit) : '') + '</td><td class="z">' + zahl(p.menge, p.menge % 1 ? 1 : 0) + '</td><td class="z">' + euroPreis(p.selbstkosten.jeEinheit, p) + '</td>' +
+        '<td class="z"><b>' + euroPreis(p.preis, p) + '</b>' + (jeJahr ? '<span class="sub">' + R.jahre.map(function (j) { return j + ': ' + euroPreis(p.preise[j], p); }).join('<br>') + '</span>' : '') + '</td>' +
+        '<td class="z">' + euroPreis(p.preisFix, p) + '</td><td class="z">' + euroPreis(p.preisVariabel, p) + '</td><td class="z">' + euro(p.umsatz) + (p.imLaufzeitumsatz && L.angebot ? '<span class="sub">' + pct(p.umsatz / L.angebot) + '</span>' : '') + '</td>');
     });
     h += '</tbody><tfoot><tr><td colspan="7">Laufzeitumsatz <span class="dim">· ohne Verhandlung (Walkaway) ' + euro(L.walkaway) + '</span></td><td class="z">' + euro(L.angebot) + '</td></tr></tfoot></table></div>' +
       '<p class="hinweis">Fix und variabel je Einheit beziehen sich auf den kalkulierten Preis. Zeile wählen für Rechenweg, Kostenarten und Preis-Mengen-Kurve.</p></div>';
@@ -247,22 +247,26 @@
     if (p) h += preisDetail(p);
     return h;
   };
+  // Anteile der Gleitklausel wie im Kern: Übersteuerung aus preisformel, sonst je Preisbaustein
+  function gkPersonal(p) { var F = S.P.preisformel || {}; return typeof F.personalanteil === 'number' ? F.personalanteil : p.personalanteil || 0; }
+  function gkFest(p) { var F = S.P.preisformel || {}; return Math.max(0, Math.min(1 - gkPersonal(p), typeof F.festanteil === 'number' ? F.festanteil : p.festanteil || 0)); }
   function preisDetail(p) {
     var R = S.R, h = '<div class="card detail"><div class="card-kopf"><h3>' + esc(p.name) + ' · Preis</h3><div class="aktionen">' + (p.auto ? '' : '<button type="button" class="btn klein" data-go="preise" data-sel="' + esc(p.id) + '">Baustein bearbeiten</button>') + '<button type="button" class="ib" data-act="zu" data-view="preisblatt" aria-label="Detail schließen">✕</button></div></div>';
-    h += '<div class="kacheln">' + kachel('Menge Laufzeit', zahl(p.menge, p.menge % 1 ? 1 : 0), esc(p.einheit || TEXTE.art[p.art])) + kachel('Selbstkosten je Einheit', euro(p.selbstkosten.jeEinheit, 2), 'fix ' + euro(p.selbstkosten.fixJeEinheit, 2)) +
-      kachel('Preis', euro(p.preis, 2), esc(TEXTE.regel[p.preisregel] || p.preisregel)) + kachel('Walkaway', euro(p.preisWalkaway, 2), 'ohne Verhandlung') + kachel('Personalanteil', pct(p.personalanteil), 'an den Selbstkosten') +
+    h += '<div class="kacheln">' + kachel('Menge Laufzeit', zahl(p.menge, p.menge % 1 ? 1 : 0), esc(p.einheit || TEXTE.art[p.art])) + kachel('Selbstkosten je Einheit', euroPreis(p.selbstkosten.jeEinheit, p), 'fix ' + euroPreis(p.selbstkosten.fixJeEinheit, p)) +
+      kachel('Preis', euroPreis(p.preis, p), esc(TEXTE.regel[p.preisregel] || p.preisregel)) + kachel('Walkaway', euroPreis(p.preisWalkaway, p), 'ohne Verhandlung') + kachel('Personalanteil', pct(p.personalanteil), 'an den Selbstkosten') +
       kachel('Umsatz', euro(p.umsatz), p.imLaufzeitumsatz ? 'im Laufzeitumsatz' : 'nicht im Laufzeitumsatz', !p.imLaufzeitumsatz) + '</div>';
     var rw;
-    if (p.quelle === 'kalkulation') rw = 'Preis = kalkulierter Umsatz mit Verhandlung <code>' + euro(p.umsatzKalkuliert, 2) + '</code> ÷ Menge <code>' + zahl(p.menge, 2).replace(/,00$/, '') + '</code> = ' + euro(p.preisKalkuliert, 4) + ' → gerundet <b>' + euro(p.preis, 2) + '</b>' +
-      (p.preisregel === 'gleitklausel' || p.preisregel === 'kunde' ? '<br>Gleitend: Basispreis × Index je Jahr, Summe über die Laufzeit wie kalkuliert.' : p.preisregel === 'jahr' ? '<br>Preis je Jahr: Umsatz des Jahres ÷ Menge des Jahres.' : '');
-    else if (p.quelle === 'hand') rw = 'Preis von Hand: <b>' + euro(p.preis, 2) + '</b>; kalkuliert wären ' + euro(p.preisKalkuliert, 2) + '. Begründung: ' + (p.begruendung ? esc(p.begruendung) : '<span class="neg">fehlt</span>');
-    else if (p.quelle === 'bezug') rw = 'Preis aus Bezug auf einen anderen Preisbaustein (Anteil und Aufschlag), kalkuliert wären ' + euro(p.preisKalkuliert, 2) + '.';
+    if (p.quelle === 'kalkulation') rw = 'Preis = kalkulierter Umsatz mit Verhandlung <code>' + euro(p.umsatzKalkuliert, 2) + '</code> ÷ Menge <code>' + zahl(p.menge, 2).replace(/,00$/, '') + '</code> = ' + euro(p.preisKalkuliert, Math.max(4, p.stellen + 2)) + ' → gerundet auf ' + p.stellen + ' Stellen <b>' + euroPreis(p.preis, p) + '</b>' +
+      (p.preisregel === 'gleitklausel' ? '<br>Gleitend: Basispreis × Index je Jahr, Summe über die Laufzeit wie kalkuliert. Index = Festanteil ' + pct(gkFest(p)) + ' + Personalanteil ' + pct(gkPersonal(p)) + ' × Lohnindex + ' + pct(Math.max(0, 1 - gkFest(p) - gkPersonal(p))) + ' × Inflationsindex' + (p.index ? ' (' + Object.keys(p.index).map(function (j) { return j + ': ' + zahl(p.index[j], 4); }).join(', ') + ')' : '') + '.' :
+       p.preisregel === 'kunde' ? '<br>Gleitend: Basispreis × Index je Jahr, Summe über die Laufzeit wie kalkuliert.' : p.preisregel === 'jahr' ? '<br>Preis je Jahr: Umsatz des Jahres ÷ Menge des Jahres.' : '');
+    else if (p.quelle === 'hand') rw = 'Preis von Hand: <b>' + euroPreis(p.preis, p) + '</b>; kalkuliert wären ' + euroPreis(p.preisKalkuliert, p) + '. Begründung: ' + (p.begruendung ? esc(p.begruendung) : '<span class="neg">fehlt</span>');
+    else if (p.quelle === 'bezug') rw = 'Preis aus Bezug auf einen anderen Preisbaustein (Anteil und Aufschlag), kalkuliert wären ' + euroPreis(p.preisKalkuliert, p) + '.';
     else rw = 'Abruf: Stundensatz der Funktion mit vollen Zuschlägen des Personals je geleisteter Stunde.';
     h += '<details class="rw" open><summary>Rechenweg</summary><div class="rechenweg">' + rw + '</div></details>';
     var ka = Object.keys(p.kostenarten || {}).filter(function (b) { return p.kostenarten[b]; }), ks = summe(ka.map(function (b) { return p.kostenarten[b]; }));
     h += '<div class="zwei" style="margin-top:12px"><div><h3>Preis-Mengen-Kurve</h3>' + kurve(p) + '</div><div><h3>Kostenarten</h3>' + (ka.length ? '<div class="tw"><table class="tb"><thead><tr><th>Kostenblock</th><th class="z">Selbstkosten</th><th class="z">Anteil</th></tr></thead><tbody>' +
       ka.map(function (b) { return '<tr><td>' + esc(TEXTE.block[b] || b) + '</td><td class="z">' + euro(p.kostenarten[b]) + '</td><td class="z">' + pct(p.kostenarten[b] / ks) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="leer-text">Keine Kosten verteilt.</p>') +
-      (p.baender && p.baender.length ? '<h3 style="margin-top:12px">Bandpreise</h3><div class="tw"><table class="tb"><thead><tr><th>Band</th><th class="z">Preis</th><th class="z">Walkaway</th></tr></thead><tbody>' + p.baender.map(function (b) { return '<tr><td>' + pct(b.von, 0) + ' – ' + pct(b.bis, 0) + '</td><td class="z">' + euro(b.preis, 2) + '</td><td class="z">' + euro(b.preisWalkaway, 2) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
+      (p.baender && p.baender.length ? '<h3 style="margin-top:12px">Bandpreise</h3><div class="tw"><table class="tb"><thead><tr><th>Band</th><th class="z">Preis</th><th class="z">Walkaway</th></tr></thead><tbody>' + p.baender.map(function (b) { return '<tr><td>' + pct(b.von, 0) + ' – ' + pct(b.bis, 0) + '</td><td class="z">' + euroPreis(b.preis, p) + '</td><td class="z">' + euroPreis(b.preisWalkaway, p) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
       '</div></div></div>';
     return h;
   }
@@ -292,24 +296,24 @@
     var dez = st < 1 ? 2 : 0;
     var lin = function (k) { return d.map(function (x, i) { return (i ? 'L' : 'M') + X(x.f).toFixed(1) + ' ' + Y(x[k]).toFixed(1); }).join(' '); };
     var last = d[d.length - 1], first = d[0];
-    var svg = '<svg class="kurve" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Preis-Mengen-Kurve ' + esc(p.name) + ': kalkulierter Preis von ' + euro(first.preis, 2) + ' bei 80 % bis ' + euro(last.preis, 2) + ' bei 120 % der Planmenge">';
+    var svg = '<svg class="kurve" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Preis-Mengen-Kurve ' + esc(p.name) + ': kalkulierter Preis von ' + euroPreis(first.preis, p) + ' bei 80 % bis ' + euroPreis(last.preis, p) + ' bei 120 % der Planmenge">';
     ticks.forEach(function (t) { svg += '<line class="ax" x1="' + l + '" x2="' + (W - r) + '" y1="' + Y(t).toFixed(1) + '" y2="' + Y(t).toFixed(1) + '"/><text x="' + (l - 6) + '" y="' + (Y(t) + 4).toFixed(1) + '" text-anchor="end">' + zahl(t, dez) + ' €</text>'; });
     [0.8, 0.9, 1, 1.1, 1.2].forEach(function (f) { svg += '<text x="' + X(f).toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle">' + zahl(f * 100, 0) + ' %</text>'; });
     svg += '<line x1="' + X(1) + '" x2="' + X(1) + '" y1="' + o + '" y2="' + (H - u) + '" stroke="#c9cce0" stroke-width="1"/>';
     // Angebotspreis als Bezugslinie
-    svg += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + Y(p.preis).toFixed(1) + '" y2="' + Y(p.preis).toFixed(1) + '" stroke="#5a5f7a" stroke-width="1"/><text x="' + (W - r + 6) + '" y="' + (Y(p.preis) + 4).toFixed(1) + '" style="fill:#1b1f3b">Angebot ' + euro(p.preis, 2) + '</text>';
+    svg += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + Y(p.preis).toFixed(1) + '" y2="' + Y(p.preis).toFixed(1) + '" stroke="#5a5f7a" stroke-width="1"/><text x="' + (W - r + 6) + '" y="' + (Y(p.preis) + 4).toFixed(1) + '" style="fill:#1b1f3b">Angebot ' + euroPreis(p.preis, p) + '</text>';
     svg += '<path d="' + lin('preis') + '" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
     svg += '<path d="' + lin('sk') + '" fill="none" stroke="var(--s2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
     var ly1 = Y(last.preis), ly2 = Y(last.sk); if (Math.abs(ly1 - ly2) < 13) { if (ly1 < ly2) { ly1 -= 6; ly2 += 6; } else { ly1 += 6; ly2 -= 6; } }
     if (Math.abs(ly1 - Y(p.preis)) < 12) ly1 += ly1 > Y(p.preis) ? 8 : -8;
     svg += '<circle cx="' + X(last.f) + '" cy="' + Y(last.preis) + '" r="4" fill="var(--s1)" stroke="#fff" stroke-width="2"/><circle cx="' + X(last.f) + '" cy="' + Y(last.sk) + '" r="4" fill="var(--s2)" stroke="#fff" stroke-width="2"/>';
-    svg += '<text x="' + (X(last.f) + 8) + '" y="' + (ly1 + 4).toFixed(1) + '" style="fill:#1b1f3b">' + euro(last.preis, 2) + '</text><text x="' + (X(last.f) + 8) + '" y="' + (ly2 + 4).toFixed(1) + '" style="fill:#1b1f3b">' + euro(last.sk, 2) + '</text>';
+    svg += '<text x="' + (X(last.f) + 8) + '" y="' + (ly1 + 4).toFixed(1) + '" style="fill:#1b1f3b">' + euroPreis(last.preis, p) + '</text><text x="' + (X(last.f) + 8) + '" y="' + (ly2 + 4).toFixed(1) + '" style="fill:#1b1f3b">' + euroPreis(last.sk, p) + '</text>';
     var bw = (W - l - r) / (d.length - 1);
-    d.forEach(function (x) { svg += '<rect x="' + (X(x.f) - bw / 2).toFixed(1) + '" y="' + o + '" width="' + bw.toFixed(1) + '" height="' + (H - o - u) + '" fill="transparent" tabindex="0" data-tip="' + esc(euro(x.preis, 2) + '|Menge ' + zahl(x.f * 100, 0) + ' % der Planung|Selbstkosten ' + euro(x.sk, 2) + ' je Einheit|kalkulierter Preis ' + euro(x.preis, 2)) + '"/>'; });
+    d.forEach(function (x) { svg += '<rect x="' + (X(x.f) - bw / 2).toFixed(1) + '" y="' + o + '" width="' + bw.toFixed(1) + '" height="' + (H - o - u) + '" fill="transparent" tabindex="0" data-tip="' + esc(euroPreis(x.preis, p) + '|Menge ' + zahl(x.f * 100, 0) + ' % der Planung|Selbstkosten ' + euroPreis(x.sk, p) + ' je Einheit|kalkulierter Preis ' + euroPreis(x.preis, p)) + '"/>'; });
     svg += '</svg>';
     var lo = d[0], hi = d[d.length - 1];
     return '<div class="legende"><span><i style="background:var(--s1)"></i>kalkulierter Preis</span><span><i style="background:var(--s2)"></i>Selbstkosten je Einheit</span></div>' + svg +
-      '<p class="hinweis">Menge dieses Bausteins in % der Planung, übrige Mengen wie geplant. Bei 80 % läge der kalkulierte Preis bei ' + euro(lo.preis, 2) + ' (' + vorz(lo.preis / p.preisKalkuliert - 1) + '), bei 120 % bei ' + euro(hi.preis, 2) + ' (' + vorz(hi.preis / p.preisKalkuliert - 1) + '): Der Fixanteil wird auf weniger oder mehr Einheiten umgelegt.</p>';
+      '<p class="hinweis">Menge dieses Bausteins in % der Planung, übrige Mengen wie geplant. Bei 80 % läge der kalkulierte Preis bei ' + euroPreis(lo.preis, p) + ' (' + vorz(lo.preis / p.preisKalkuliert - 1) + '), bei 120 % bei ' + euroPreis(hi.preis, p) + ' (' + vorz(hi.preis / p.preisKalkuliert - 1) + '): Der Fixanteil wird auf weniger oder mehr Einheiten umgelegt.</p>';
   }
   function achsenSchritt(x) { var e = Math.pow(10, Math.floor(Math.log10(x || 1))), m = x / e; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * e; }
   function vorz(v) { return (v > 0 ? '+' : v < 0 ? '−' : '±') + zahl(Math.abs(v) * 100, 1) + ' %'; }

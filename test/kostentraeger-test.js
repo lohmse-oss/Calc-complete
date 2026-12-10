@@ -65,7 +65,8 @@ ok(pj.preise[2028] !== pj.preise[2029], 'Jahrespreise unterscheiden sich');
 near(pj.umsatz, pj.umsatzKalkuliert, 'Jahrespreise: Umsatz wie kalkuliert (bis auf Rundung)', 0.005 * pj.menge);
 const PG = projekt(); PG.preisregel = 'gleitklausel';
 const RG = K.rechne(PG), pg = kt(RG, 'pb1'), a = pg.personalanteil;
-near(pg.preise[2029] / pg.preise[2028], (a * 1.025 + (1 - a) * 1.02) / 1, 'Gleitklausel: Personalanteil nach Lohn, Rest nach Inflation', 1e-3);
+const fa = pg.festanteil;
+near(pg.preise[2029] / pg.preise[2028], fa + a * 1.025 + (1 - a - fa) * 1.02, 'Gleitklausel: Festanteil fest, Personalanteil nach Lohn, Rest nach Inflation', 1e-3);
 near(pg.umsatz, pg.umsatzKalkuliert, 'Gleitklausel: Summe wie kalkuliert (bis auf Rundung)', 0.005 * pg.menge);
 const PK = projekt(); PK.preisregel = 'kunde'; PK.preisformel = { abschlag: 0.01 };
 const pk = kt(K.rechne(PK), 'pb1');
@@ -252,6 +253,57 @@ near(S_RSm.szenario.selbstkosten, S_R0m.szenario.selbstkosten, 'Szenario: geschl
 const S_PSv = projekt(); S_PSv.verteilung['fr-reinigung'] = { fix: 0.5, schluessel: 'personal' };
 const S_RSv = K.rechne(S_PSv, { mengen: { pb1: 2 } }), S_RSv0 = K.rechne(S_PSv, { mengen: {} });
 ok(S_RSv.szenario.selbstkosten > S_RSv0.szenario.selbstkosten + 1, 'Szenario: mit Fixanteil 50 % wächst die geschlüsselte Reinigung mit der Menge');
+
+// ── Implementierung in den laufenden Preisen: Zinsen der Vorfinanzierung (Annuität über die Laufzeit) ──
+const I_P = () => { const P = projekt(); P.implementierung.verrechnung = 'umlage'; P.verteilung.implementierung = { fix: 1, anteile: { pb1: 0.5, pb2: 0.5 } }; return P; };
+const I_R = K.rechne(I_P()), I_im = I_R.implementierung[0], I_n = I_R.laufzeitMonate, I_r = 0.06 / 12;
+near(I_im.zinsenSumme, I_n * I_im.gesamt * I_r / (1 - Math.pow(1 + I_r, -I_n)) - I_im.gesamt, 'Umlage: Zinsen = Annuität × Monate − Implementierung');
+near(I_im.zinsen[2028] / 12, I_im.zinsen[2030] / 6, 'Umlage: Zinsen gleich je Monat');
+near(summe(J.map((j) => I_im.kosten[j])), I_im.gesamt + I_im.zinsenSumme, 'Umlage: Zinsen in den Selbstkosten');
+ok(I_R.hinweise.some((h) => /Zinsen der Vorfinanzierung 17\.143 €/.test(h)), 'Hinweis nennt die Zinsen (Fall A: 17.143 €)');
+const I_P0 = I_P(); I_P0.implementierung.zinsen = false;
+const I_R0 = K.rechne(I_P0);
+ok(I_R0.implementierung[0].zinsenSumme === 0 && I_R0.hinweise.some((h) => /ohne Zinsen der Vorfinanzierung/.test(h)), 'Zinsen abschaltbar, mit Hinweis');
+near(I_R.ueberleitung.kalkuliert - I_R0.ueberleitung.kalkuliert, I_im.zinsenSumme / (1 - 0.165) / (1 - 0.04), 'Zinsen erhöhen den kalkulierten Umsatz mit den Zuschlägen im Hundert', 1e-6);
+ok(K.rechne(projekt()).implementierung[0].zinsenSumme === 0, 'Einmalpreis: keine Zinsen');
+ok(K.rechne(I_P(), { excel: true }).implementierung[0].zinsenSumme === 0, 'Excel-Modus: keine Zinsen (V6.1)');
+
+// ── Gleitklausel: Festanteil aus der Kostenstruktur (Kostenelementeklausel) ──
+const G_P = () => { const P = projekt(); P.preisregel = 'gleitklausel'; return P; };
+const G_R = K.rechne(G_P()), G_p1 = kt(G_R, 'pb1'), G_p3 = kt(G_R, 'pb3');
+const G_fest = (R, pb) => R.cbd.zeilen.filter((z) => z.kostentraeger === pb && z.position && (z.kostenart === 'capex' || z.position === 'op-leasing' || z.position === 'mi-buero')).reduce((s, z) => s + z.selbstkosten, 0)
+  / R.cbd.zeilen.filter((z) => z.kostentraeger === pb && z.position).reduce((s, z) => s + z.selbstkosten, 0);
+near(G_p1.festanteil, G_fest(G_R, 'pb1'), 'Festanteil pb1 = Investitionen + Leasing ohne Inflation', 1e-9);
+near(G_p3.festanteil, G_fest(G_R, 'pb3'), 'Festanteil pb3 = Scanner + Büromiete ohne Inflation', 1e-9);
+ok(G_p1.festanteil > 0.1 && G_p3.festanteil > 0.2, 'Festanteile 12 % und 21 % wie in der Prüfung');
+near(G_p1.index[2030], G_p1.festanteil + G_p1.personalanteil * 1.025 * 1.025 + (1 - G_p1.festanteil - G_p1.personalanteil) * 1.02 * 1.02, 'Index 2030 aus Fest-, Personal- und Sachanteil', 1e-12);
+ok(kt(G_R, 'implementierung').index[2030] === 1, 'Einmalpreis Implementierung: Festanteil 100 %, Index bleibt 1');
+const G_PF = G_P(); G_PF.preisformel = { personalanteil: 0.7, festanteil: 0.5 };
+const G_pF = kt(K.rechne(G_PF), 'pb1');
+near(G_pF.index[2029], 0.3 + 0.7 * 1.025, 'Übersteuerung: Festanteil auf 1 − Personalanteil begrenzt', 1e-12);
+const G_PA = G_P(); G_PA.preise.push({ id: 'G_abruf', name: 'Regie Lager', art: 'stunde', status: 'abruf', funktion: 'p-lager' });
+const G_ab = kt(K.rechne(G_PA), 'G_abruf');
+near(G_ab.index[2029], 1.025, 'Abruf über den Stundensatz: Index folgt dem Lohn (Personalanteil 100 %)', 1e-12);
+near(K.preisIndex(G_P(), 'gleitklausel', 0.5, 0.2)[2029], 0.2 + 0.5 * 1.025 + 0.3 * 1.02, 'API preisIndex mit Festanteil', 1e-12);
+near(K.preisIndex(G_P(), 'gleitklausel', 0.5)[2029], 0.5 * 1.025 + 0.5 * 1.02, 'API preisIndex ohne Festanteil wie bisher', 1e-12);
+
+// ── Nachkommastellen: unter 10 € vier Stellen, sonst zwei; je Projekt und je Preisbaustein übersteuerbar; Excel-Modus Cent ──
+const N_R = K.rechne(projekt()), N_p2 = kt(N_R, 'pb2'), N_p1 = kt(N_R, 'pb1');
+ok(N_p2.stellen === 4 && N_p2.preis === Math.round(N_p2.preisKalkuliert * 1e4) / 1e4 && N_p1.stellen === 2 && N_p1.preis === Math.round(N_p1.preisKalkuliert * 100) / 100, 'automatisch: Kommission (1,62 €) vier Stellen, Wareneingang zwei');
+const N_rund = (R) => (R.ueberleitung.zeilen.find((z) => z.art === 'rundung') || { betrag: 0 }).betrag;
+ok(Math.abs(N_rund(N_R)) < 500 && N_R.ueberleitung.zeilen.some((z) => z.text === 'Rundung der Preise'), 'Rundungsdifferenz Fall A unter 500 € (auf Cent: −2.865 €)');
+const N_P2 = projekt(); N_P2.nachkommastellen = 2;
+const N_R2 = K.rechne(N_P2);
+ok(kt(N_R2, 'pb2').preis === 1.62 && N_rund(N_R2) < -2000, 'Projekt auf zwei Stellen: 1,62 €, Rundung über 2.000 € zulasten der Marge');
+const N_P3 = projekt(); N_P3.nachkommastellen = 2; N_P3.preise[1].nachkommastellen = 3;
+ok(kt(K.rechne(N_P3), 'pb2').stellen === 3 && kt(K.rechne(N_P3), 'pb1').stellen === 2, 'Preisbaustein übersteuert das Projekt');
+const N_Pb = projekt(); N_Pb.preise[1].baender = [{ von: 0.5, bis: 1 }];
+const N_bp = kt(K.rechne(N_Pb), 'pb2').baender[0].preis;
+ok(N_bp === Math.round(N_bp * 1e4) / 1e4 && N_bp !== Math.round(N_bp * 100) / 100, 'Bandpreise mit den Stellen des Bausteins');
+ok(kt(K.rechne(projekt(), { excel: true }), 'pb2').stellen === 2, 'Excel-Modus: Cent wie V6.1');
+const N_Pf = projekt(); N_Pf.nachkommastellen = 2.5; N_Pf.preise[0].nachkommastellen = 5;
+const N_Rf = K.rechne(N_Pf);
+ok(N_Rf.gesperrt && N_Rf.fehler.filter((f) => /Nachkommastellen ganzzahlig von 0 bis 4/.test(f)).length === 2, 'ungültige Stellen sperren');
 
 console.log(fails ? fails + ' von ' + n + ' Prüfungen fehlgeschlagen' : 'Kostenträgerrechnung: alle ' + n + ' Prüfungen bestanden');
 process.exit(fails ? 1 : 0);

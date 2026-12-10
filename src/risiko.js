@@ -213,8 +213,8 @@
       jahre.forEach(function (j) { if (ok(p.preise[j])) { sM += num(p.mengen[j]); sU += p.preise[j] * num(p.mengen[j]); } });
       var pBand = bd ? band(bd, 1) : null;
       return { id: p.id, name: p.name, preise: p.preise, mengen: p.mengen, mindest: p.mindestmengen, baender: bd,
-        bezugspreis: pBand && ok(pBand.preis) ? pBand.preis : (sM ? sU / sM : null), regel: p.preisregel, personalanteil: p.personalanteil,
-        I0: p.preisregel === 'gleitklausel' || p.preisregel === 'kunde' ? K.preisIndex(P, p.preisregel, p.personalanteil) : null };
+        bezugspreis: pBand && ok(pBand.preis) ? pBand.preis : (sM ? sU / sM : null), regel: p.preisregel, personalanteil: p.personalanteil, festanteil: p.festanteil,
+        I0: p.preisregel === 'gleitklausel' || p.preisregel === 'kunde' ? K.preisIndex(P, p.preisregel, p.personalanteil, p.festanteil) : null };
     });
     return { P: P, js: JSON.stringify(P), R0: R0, jahre: jahre, laufzeitumsatz: lzu0, umlagen: uml0, umlagenQuote: lzu0 ? uml0 / lzu0 : 0, risiko: ris0,
       selbstkosten: kost0, ebita: R0.ueberleitung.ebita, marge: R0.ueberleitung.marge, plan: plan, pb: pb };
@@ -232,7 +232,7 @@
     if (R.gesperrt) return null;
     var sz = R.szenario, ums = 0, bJ = 0, bAus = 0;
     B.pb.forEach(function (p) {
-      var I1 = p.I0 ? K.preisIndex(c, p.regel, p.personalanteil) : null;
+      var I1 = p.I0 ? K.preisIndex(c, p.regel, p.personalanteil, p.festanteil) : null;
       B.jahre.forEach(function (j) {
         var pr = p.preise[j]; if (!ok(pr)) return;
         var q = num(sz.mengen[p.id][j]), pl = num(p.mengen[j]);

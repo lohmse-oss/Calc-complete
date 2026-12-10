@@ -23,7 +23,8 @@
         (!hat && v !== undefined && v !== null && v !== '' ? '<option value="' + esc(v) + '" selected>' + esc(v) + ' (unbekannt)</option>' : '') +
         werte.map(function (w) { return '<option value="' + esc(w[0]) + '"' + (gleich(w) ? ' selected' : '') + '>' + esc(w[1]) + '</option>'; }).join('') + '</select>';
     }
-    if (typ === 'bool') return '<input type="checkbox"' + a + (v ? ' checked' : '') + '>';
+    // standardJa: ohne Angabe gilt ja; abgehakt speichert false, angehakt entfernt die Angabe
+    if (typ === 'bool') return '<input type="checkbox"' + a + (o.standardJa ? ' data-std-ja' : '') + ((o.standardJa ? v !== false : v) ? ' checked' : '') + '>';
     if (typ === 'datum') return '<input type="date" class="' + esc(kl) + '"' + a + ' value="' + esc(v || '') + '">';
     if (typ === 'textlang') return '<textarea class="' + esc(kl) + '"' + a + ' placeholder="' + esc(o.platzhalter || '') + '">' + esc(v || '') + '</textarea>';
     var inp = '<input type="text" class="' + esc(kl) + '"' + a + (typ !== 'text' ? ' inputmode="decimal"' : '') + ' value="' + esc(zeigWert(v, typ, o)) + '" placeholder="' + esc(o.platzhalter || '') + '" autocomplete="off">';

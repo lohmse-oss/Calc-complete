@@ -161,7 +161,7 @@ const hist = [{ marge: 0.12, umlagenQuote: 0.1, personalanteil: 0.5, umsatzJeFte
   { kennzahlen: { marge: 0.11, umlagenQuote: 0.095, personalanteil: 0.6, umsatzJeFte: 140000 } }];
 const RW = V.richtwerte(kz, hist), rm = RW.werte.find((w) => w.id === 'marge');
 ok(rm.lage === 'unter' && rm.min === 0.11 && rm.median === 0.12 && rm.max === 0.14, 'Richtwert: Min, Median, Max, Lage');
-ok(RW.hinweise.length === 1 && /EBITA-Marge 9,6 % liegt unter dem Bereich früherer Angebote \(11,0 % bis 14,0 %/.test(RW.hinweise[0]), 'Hinweis bei Abweichung');
+ok(RW.hinweise.length === 1 && /EBITA-Marge 9,7 % liegt unter dem Bereich früherer Angebote \(11,0 % bis 14,0 %/.test(RW.hinweise[0]), 'Hinweis bei Abweichung');
 ok(V.richtwerte(kz, hist.slice(0, 2)).werte.every((w) => w.lage === null), 'unter drei Angeboten kein Richtwert');
 
 // ── 7 Monte-Carlo ──

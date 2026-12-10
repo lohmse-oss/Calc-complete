@@ -18,6 +18,8 @@
   function istZahl(v) { return typeof v === 'number' && isFinite(v); }
   function zahl(v, d) { return istZahl(v) ? nf(d || 0).format(Math.abs(v) < 0.5 * Math.pow(10, -(d || 0)) ? 0 : v).replace(/^-/, '−') : '–'; }
   function euro(v, d) { return istZahl(v) ? zahl(v, d || 0) + ' €' : '–'; }
+  // Preis mit den Nachkommastellen seines Preisbausteins (Kern: unter 10 € vier, sonst zwei)
+  function euroPreis(v, kt) { return euro(v, kt && typeof kt.stellen === 'number' ? kt.stellen : 2); }
   function pct(v, d) { return istZahl(v) ? zahl(v * 100, d === undefined ? 1 : d) + ' %' : '–'; }
   // Kompakt für Kennzahlen: 3.670.353 € → 3,67 Mio. €
   function euroK(v) {

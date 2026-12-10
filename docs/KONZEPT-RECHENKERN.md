@@ -61,7 +61,7 @@ und in der Kalkulation nur übernommen (ggf. mit sichtbarer Übersteuerung, sieh
 | `implementierung` | Projektierungsmonate, Monate je Block `monateBlock` (`opex`, `miete`; in der Mappe IMP_OPEX!J4 und IMP_MIETE!I4, ohne Angabe die Projektierungsmonate), Umlage der Kosten (`jahr1`/`laufzeit`), Implementierungsteams (`team`: Mann-Wochen, Wochenstunden, `funktion` für die Selbstkosten je Stunde oder `stundensatz`), Verrechnung (`einmalpreis` Standard, `umlage`, `keine` mit Begründung) | manuell |
 | `preise` | Preisbausteine: Abrechnungsart `art`, `einheit`, Menge je Jahr (`mengen`, `mindestmengen`), `status` (`plan`, `abruf`, `unverbindlich`), Alternativ`gruppe` mit `aktiv`, `option`, `los`, `preisregel`, `preisVonHand` mit `begruendung`, `bezug` (Prozent oder Aufschlag auf einen anderen Baustein), `funktion` (Stundensatz für Abruf), `baender` (Anteile der Planmenge) | **PCF** (Katalog), Prozesszeitentool (Mengengerüst) |
 | `verteilung` | je Kostenposition: feste `anteile`, `treiber` (Gewicht je Preisbaustein, z. B. Stunden je Einheit) mit `mindest` und `stufe`, ein `schluessel` für Gemeinkosten (`personal`, `kosten`) oder `wie` (Anteile einer anderen Kostenposition); `korrektur` von Hand; `fix` nur als gesetzte Übersteuerung | Vorschlag aus den **Stunden-Anteilen** des Prozesszeitentools, manuell |
-| `preisregel`, `preisformel`, `zielmarge` | Standard-Preisregel des Angebots (`festpreis`); Personalanteil, Lohnsteigerung, Inflation, Abschlag für Gleitklausel und Kundenformel; Zielmarge (EBITA) der Gesellschaft | Vertrieb, Stammdaten |
+| `preisregel`, `preisformel`, `zielmarge`, `nachkommastellen` | Standard-Preisregel des Angebots (`festpreis`); Personalanteil, Festanteil, Lohnsteigerung, Inflation, Abschlag für Gleitklausel und Kundenformel; Zielmarge (EBITA) der Gesellschaft; Nachkommastellen der Preise | Vertrieb, Stammdaten |
 | `kundenformat` | `kategorien` des Kunden je Kostenposition, Typ (z. B. `overhead`) oder Kostenart; Regel des Kostenausweises `ausweis` (`selbstkosten`, `kundensaetze`) mit `saetze` je Kategorie; `begruendungen` der Differenz je Kategorie | Vertrieb; Regel von Controlling und Recht (Nr. 10) |
 | `angebot` | Angebotswährung `waehrung` und Wechselkurs `kurs` (x je €) für die OtO-Werte | Stammdaten (Wechselkurse), Vertrieb |
 | `risikoschwelle` | höchste Wahrscheinlichkeit, die Zielmarge zu verfehlen, ohne den Risikosatz anzupassen (Monte-Carlo, Nr. 6) | Gesellschaft (Wert offen) |
@@ -73,7 +73,7 @@ Der vollständige Referenzfall steht als Beispiel in `test/fall-a.js`, Abwandlun
 Sonderprozesse, Implementierungsteam, fünf Schichtmodelle und Angebotswährung in `test/fall-b.js`, Teiljahre in `test/fall-d.js`.
 Ein Kundenprojekt (P2, anonymisiert, einmalig aus der Mappe übernommen) steht in `test/daten/fall-c-projekt.json`.
 
-**Schema:** `src/schema.js` schreibt die Projektakte fest: alle 235 Felder mit Typ, Pflicht, Wertebereich, Auswahlwerten,
+**Schema:** `src/schema.js` schreibt die Projektakte fest: alle 239 Felder mit Typ, Pflicht, Wertebereich, Auswahlwerten,
 Verweisen und Erklärung. Die Feldreferenz [PROJEKTAKTE.md](PROJEKTAKTE.md) entsteht daraus (`node tools/schema-doku.js`); ein
 Test prüft, dass sie aktuell ist.
 - `pruefe(P)` meldet Fehler: falscher Typ, fehlende Pflichtfelder, unbekannte Auswahlwerte, doppelte Kennungen und Verweise ins
@@ -134,6 +134,10 @@ mit Inflation steigt der Preis ab dem zweiten Jahr um den Index des Jahres.
 in Monaten vor SOP (`vorlaufMonate`, Nr. 19), höchstens die Monate ihres Blocks; ohne Angabe die Monate des Blocks
 (`monateBlock`), sonst die ganze Projektierungsphase. Beides gilt auch im Excel-Modus: In der Mappe sind die Monate je Block
 (IMP_OPEX!J4, IMP_MIETE!I4) und die Laufzeit je Zeile (IMP_OPEX Spalte G, IMP_MIETE Spalte F) überschreibbar.
+Wird die Implementierung über die laufenden Preise verdient (`verrechnung: 'umlage'`), finanzieren wir sie vor (ENTSCHEIDUNGEN
+Nr. 20): Zinsen = Annuität(Kapitalzins/12, Laufzeitmonate, Implementierung) × Monate − Implementierung ÷ Laufzeitmonate × Monate,
+gleich je Monat, in den Selbstkosten der Implementierung. Abschaltbar mit `zinsen: false` (Zahlung nach Meilensteinen); nicht beim
+Einmalpreis und nicht im Excel-Modus.
 
 **R9 Preisbildung im Hundert** je Position mit den Sätzen ihres Kostenblocks:
 Umsatz ohne Verhandlung = Kosten / (1 − Gewinn − Risiko − HV − BU − NL); Gewinn, Risiko und Umlagen sind die Anteile daran.
@@ -240,7 +244,8 @@ Der **Laufzeitumsatz** ist der Umsatz, der nach dem Preisblatt fakturiert wird:
 - Summe über die aktiven Preisbausteine mit Mengenstatus `plan`: Preis nach Preisregel × Abrechnungsmenge, **monatsgenau von SOP bis EOP**;
 - **nominal**, mit Steigerungen auf derselben Basis wie die Kosten (keine Steigerung doppelt: nicht Gleitklausel und eingerechnete Steigerung zugleich).
   Standard ist der Festpreis über die Laufzeit mit eingerechneter Steigerung;
-- **netto** ohne Umsatzsteuer, aus den **auf Cent gerundeten** Preisen;
+- **netto** ohne Umsatzsteuer, aus den **gerundeten** Preisen: automatisch Preise unter 10 € auf vier Nachkommastellen, sonst auf
+  zwei; je Projekt (`nachkommastellen`) und je Preisbaustein übersteuerbar (ENTSCHEIDUNGEN Nr. 22). Excel-Modus auf Cent;
 - Positionen nach Aufwand zählen mit dem geplanten Betrag und stehen in einer eigenen Zeile.
 
 **Nicht** im Laufzeitumsatz, aber in eigenen Zeilen daneben: Abrufpositionen, nicht aktive Alternativen, das Optionsjahr, Bonus/Malus.
@@ -258,7 +263,7 @@ Er wird in drei Ständen geführt:
 Kalkulation und Preisblatt dürfen voneinander abweichen, aber jede Abweichung muss erklärt sein. Die Überleitung führt vom
 kalkulierten Umsatz (alle Kosten mit Zuschlägen) zum Laufzeitumsatz. Jede Zeile hat Betrag, Wirkung auf das EBITA und eine Ampel:
 
-- **grün:** automatisch und ohne Entscheidung, etwa die Cent-Rundung;
+- **grün:** automatisch und ohne Entscheidung, etwa die Rundung der Preise;
 - **gelb:** bewusst und begründet: Preis von Hand (strategischer oder glatter Preis, gleiche Preise für verschiedene
   Positionen), bewusst nicht verrechnet (etwa die Implementierung als Investition in den Kunden), anderswo abgerechnet (separater Vertrag);
 - **rot:** ohne Begründung. Rot sperrt die Freigabe.
@@ -330,7 +335,7 @@ Diese Objekte bauen die Praxisfälle heute von Hand um die Vorlage herum. Im Mod
 
 | Ergebnis | Inhalt |
 |---|---|
-| `kostentraeger` | je Preisbaustein: Abrechnungsart und -mengen, Selbstkosten gesamt/fix/variabel und je Einheit (auch bei Mindestmenge), Personalanteil, Kosten je Kostenart, kalkulierter Umsatz, Preis je Jahr nach Preisregel (Angebot und Walkaway, auf Cent), Quelle des Preises (`kalkulation`, `stundensatz`, `bezug`, `hand`), Bandpreise |
+| `kostentraeger` | je Preisbaustein: Abrechnungsart und -mengen, Selbstkosten gesamt/fix/variabel und je Einheit (auch bei Mindestmenge), Personalanteil, Kosten je Kostenart, kalkulierter Umsatz, Preis je Jahr nach Preisregel (Angebot und Walkaway, gerundet auf `stellen` Nachkommastellen), Festanteil und Index der Gleitklausel, Quelle des Preises (`kalkulation`, `stundensatz`, `bezug`, `hand`), Bandpreise |
 | `laufzeitumsatz` | Angebot und Walkaway, je Jahr und je Los; getrennte Zeilen für Abruf, unverbindliche Mengen, nicht aktive Alternativen und Optionen |
 | `ueberleitung` | kalkulierter Umsatz, Zeilen mit Betrag, Ampel und Begründung, EBITA und Marge gesamt und je Jahr, Freigabestufe (`regulaer`, `vertriebsleitung`, `geschaeftsfuehrung`, `gesperrt`) |
 | `cbd` | CBD-Tabelle je Kostenträger × Kostenposition × Jahr: Kategorie des Kunden, Kostenart, Menge, Selbstkosten, fix, Gewinn, Risiko, HV, BU, NL, Verhandlung, kalkulierter Anteil, Anteil am Umsatz aus Preis × Menge, Preisanteil je Einheit, Ressource mit Einheit, ausgewiesene Kosten und Differenz; Open Book je Kategorie mit Status (`gleich`, `begruendet`, `offen`); Abgleich je Kategorie |
@@ -360,8 +365,14 @@ Rechenregeln der Umsetzung:
   Stückpreis im Band. Damit deckt der Bandpreis die Selbstkosten an jeder Stelle des Bandes, auch nach einer Personalstufe.
 - **Preisregeln:** Festpreis = kalkulierter Umsatz ÷ Abrechnungsmenge über die Laufzeit. Gleitklausel und Kundenformel setzen einen
   Basispreis so, dass die Summe über die Laufzeit dem kalkulierten Umsatz entspricht; die Jahre folgen dem Index.
+- **Index der Gleitklausel** (ENTSCHEIDUNGEN Nr. 21) als Kostenelementeklausel: Index = Festanteil + Personalanteil × Lohnindex
+  + (1 − Festanteil − Personalanteil) × Inflationsindex. Festanteil = Anteil der Kosten, die über die Laufzeit nicht steigen:
+  Investitionen (AfA, Zinsen, Wartung), Positionen ohne Inflation (z. B. feste Leasingraten) und die Implementierung. Personal- und
+  Festanteil kommen je Preisbaustein aus der Kalkulation; `preisformel.personalanteil` und `.festanteil` übersteuern (der Festanteil
+  höchstens 1 − Personalanteil). Fall A: Festanteil 12 % (Wareneingang), 5 % (Kommission), 21 % (Monatspauschale).
 - **Abruf:** Preis = Stundensatz der Funktion mit den Zuschlägen ihres Kostenblocks, als Festpreis gewichtet nach Monaten. Beim
-  Eigenpersonal ist das der AG-Lohn je Stunde, beim Fremdpersonal der Satz des Dienstleisters.
+  Eigenpersonal ist das der AG-Lohn je Stunde, beim Fremdpersonal der Satz des Dienstleisters. Mit Gleitklausel folgt der Abruf dem
+  Lohnindex (Personalanteil 100 %).
 - **Fremdpersonal:** eigene Kostenart `fremdpersonal` mit eigenen Sätzen (sonst Standard). Kosten = Stundensatz × (1 + Zuschlag) ×
   Einsatzstunden. Die Einsatzstunden sind die Abdeckungsstunden aus dem Prozesszeitentool. Fehlen sie, schätzt der Kern sie aus den
   FTE × produktive Stunden und meldet das. Fremdpersonal zählt zum Personalanteil; mit Treibern folgt es der Menge stetig.

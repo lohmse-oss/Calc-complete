@@ -72,10 +72,11 @@ ok(L9.selbstkosten < L0.selbstkosten && L9.ergebnis < L0.ergebnis, 'Menge −10 
 // ── 4 Vertragsmechanik ──
 // Gleitklausel: Der Preis folgt dem Index bei der tatsächlichen Lohnsteigerung und Inflation
 const PG = fallA((P) => { P.preisregel = 'gleitklausel'; }), BG = RS.basis(PG), RG = K.rechne(PG);
-ok(BG.pb.filter((p) => p.regel === 'gleitklausel').every((p) => p.I0 && p.I0[2028] === 1 && p.I0[2029] > 1), 'Gleitklausel: Index des Plans je Baustein');
+ok(BG.pb.filter((p) => p.regel === 'gleitklausel').every((p) => p.I0 && p.I0[2028] === 1 && (p.festanteil < 1 ? p.I0[2029] > 1 : p.I0[2029] === 1)), 'Gleitklausel: Index des Plans je Baustein (Festanteil 100 % bleibt bei 1)');
+ok(BG.pb.some((p) => p.festanteil > 0 && p.festanteil < 1), 'Gleitklausel: Festanteil je Baustein in der Risikorechnung');
 const LG = laufMit(PG, { tarif: 0.01, inflation: 0.01 }), cG = JSON.parse(JSON.stringify(PG));
 RS.wende(cG, {}, { id: 'tarif' }, 0.01); RS.wende(cG, {}, { id: 'inflation' }, 0.01);
-const sollG = summe(BG.pb.map((p) => { const I1 = p.I0 ? K.preisIndex(cG, p.regel, p.personalanteil) : null;
+const sollG = summe(BG.pb.map((p) => { const I1 = p.I0 ? K.preisIndex(cG, p.regel, p.personalanteil, p.festanteil) : null;
   return summe(J.map((j) => (p.preise[j] || 0) * (I1 ? I1[j] / p.I0[j] : 1) * p.mengen[j])); }));
 near(LG.umsatz, sollG, 'Gleitklausel: Umsatz = Preis × Index bei simulierter Steigerung ÷ Index des Plans', 1e-3);
 ok(LG.umsatz > RG.laufzeitumsatz.angebot, 'Gleitklausel: höhere Steigerung hebt den Umsatz');

@@ -111,6 +111,14 @@ Zielmarge (EBITA vom Umsatz) der Gesellschaft für die Freigabe.
 |---|---|---|---|---|
 | `zielmarge` | Zahl ≥ 0 |  |  | Zielmarge (EBITA vom Umsatz) der Gesellschaft für die Freigabe |
 
+### `nachkommastellen`
+
+Nachkommastellen der Preise (0–4); ohne Angabe automatisch: unter 10 € vier, sonst zwei.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `nachkommastellen` | Zahl 0–4 |  |  | Nachkommastellen der Preise (0–4); ohne Angabe automatisch: unter 10 € vier, sonst zwei |
+
 ### `risikoschwelle`
 
 höchste Wahrscheinlichkeit, die Zielmarge zu verfehlen (Monte-Carlo); ein Urteil gibt es nur mit Spannen aus der Nachkalkulation.
@@ -272,6 +280,7 @@ Projektierungsphase und Implementierung.
 | `implementierung.umlage` | Auswahl: jahr1, laufzeit |  |  | Umlage der Kosten: erstes Jahr oder anteilig über die Laufzeit |
 | `implementierung.verrechnung` | Auswahl: einmalpreis, umlage, keine |  |  | Verrechnung: Einmalpreis, Umlage auf die Preise oder keine (mit Begründung) |
 | `implementierung.begruendung` | Text |  |  | Begründung, wenn nicht verrechnet wird |
+| `implementierung.zinsen` | ja/nein |  |  | Zinsen der Vorfinanzierung bei Umlage auf die laufenden Preise (Kapitalzins, Annuität über die Laufzeit); ohne Angabe ja |
 | `implementierung.team` | Liste |  |  | Implementierungsteams |
 | `implementierung.team[].name` | Text |  |  | Bezeichnung |
 | `implementierung.team[].team` | Auswahl: standort, anlauf |  |  | Standortteam oder Anlaufteam |
@@ -310,6 +319,7 @@ Preisbausteine (Kostenträger).
 | `preise[].option` | ja/nein |  |  | Option, nicht im Laufzeitumsatz |
 | `preise[].los` | Text |  | `lose` | Los oder Bereich (Kennung aus `lose`) |
 | `preise[].preisregel` | Auswahl: festpreis, jahr, gleitklausel, kunde |  |  | Preisregel (sonst die des Angebots) |
+| `preise[].nachkommastellen` | Zahl 0–4 |  |  | Nachkommastellen des Preises (0–4), übersteuert die Angabe des Projekts |
 | `preise[].preisVonHand` | Zahl oder Zahl je Jahr |  |  | Preis von Hand, ein Wert oder je Jahr |
 | `preise[].begruendung` | Text |  |  | Begründung des Preises von Hand |
 | `preise[].bezug` | Objekt |  |  | Preis als Bezug auf einen anderen Preisbaustein |
@@ -353,7 +363,8 @@ Gleitklausel und Kundenformel.
 | Feld | Typ | Pflicht | Verweis | Erklärung |
 |---|---|---|---|---|
 | `preisformel` | Objekt |  |  | Gleitklausel und Kundenformel |
-| `preisformel.personalanteil` | Zahl 0–1 |  |  | Personalanteil der Formel |
+| `preisformel.personalanteil` | Zahl 0–1 |  |  | Personalanteil der Formel, ohne Angabe je Preisbaustein aus der Kalkulation |
+| `preisformel.festanteil` | Zahl 0–1 |  |  | Festanteil der Gleitklausel (gleitet nicht), ohne Angabe je Preisbaustein aus der Kalkulation: Investitionen, Positionen ohne Inflation, Implementierung |
 | `preisformel.abschlag` | Zahl |  |  | Abschlag |
 | `preisformel.lohnsteigerung` | Zahl oder Zahl je Jahr |  |  | Lohnsteigerung der Formel |
 | `preisformel.inflation` | Zahl oder Zahl je Jahr |  |  | Inflation der Formel |

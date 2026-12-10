@@ -19,12 +19,12 @@
       h += wahlZeile('preise', p.id, sel, '<td class="name">' + esc(p.name || p.id) + (p.pcf ? '<span class="sub">PCF ' + esc(p.pcf) + '</span>' : '') + '</td><td>' + esc(TEXTE.art[p.art || 'stueck']) + (p.einheit ? ' · ' + esc(p.einheit) : '') + '</td>' +
         '<td>' + esc(TEXTE.status[p.status || 'plan']) + getr + '</td>' +
         (zeigJahre ? js.map(function (j) { var m = kt ? kt.mengen[j] : jwVorjahr(p.mengen, j, js, null); return '<td class="z">' + zahl(m, m % 1 ? 1 : 0) + '</td>'; }).join('') : '<td>' + esc(verlaufKurz(p.mengen, 'zahl', { dez: 0 })) + '</td>') +
-        '<td class="z">' + (kt ? euro(kt.preis, 2) : '–') + (q !== 'kalkulation' ? '<span class="sub"><span class="chip' + (q === 'hand' ? ' abw' : '') + '">' + esc(TEXTE.quelle[q]) + '</span></span>' : '') + '</td><td class="z">' + (kt ? euro(kt.umsatz) : '–') + '</td>');
+        '<td class="z">' + (kt ? euroPreis(kt.preis, kt) : '–') + (q !== 'kalkulation' ? '<span class="sub"><span class="chip' + (q === 'hand' ? ' abw' : '') + '">' + esc(TEXTE.quelle[q]) + '</span></span>' : '') + '</td><td class="z">' + (kt ? euro(kt.umsatz) : '–') + '</td>');
     });
     // automatisch angelegter Einmalpreis der Implementierung
     if (R) R.kostentraeger.filter(function (p) { return p.auto; }).forEach(function (p) {
       h += '<tr><td class="name">' + esc(p.name) + '<span class="sub">automatisch aus ' + schritt('impl') + '</span></td><td>einmalig</td><td>Planmenge</td>' + (zeigJahre ? js.map(function (j) { return '<td class="z">' + zahl(p.mengen[j]) + '</td>'; }).join('') : '<td></td>') +
-        '<td class="z">' + euro(p.preis, 2) + '</td><td class="z">' + euro(p.umsatz) + '</td></tr>';
+        '<td class="z">' + euroPreis(p.preis, p) + '</td><td class="z">' + euro(p.umsatz) + '</td></tr>';
     });
     if (!liste.length) h += '<tr><td colspan="' + (5 + (zeigJahre ? js.length : 1)) + '" class="leer-text">Noch kein Preisbaustein. Bausteine kommen aus dem PCF-Katalog bzw. dem Mengengerüst des Kunden.</td></tr>';
     h += '</tbody>' + (R ? '<tfoot><tr><td colspan="' + (3 + (zeigJahre ? js.length : 1)) + '">Laufzeitumsatz (Preis × Planmenge)</td><td></td><td class="z">' + euro(R.laufzeitumsatz.angebot) + '</td></tr></tfoot>' : '') + '</table></div>' +
@@ -46,6 +46,7 @@
       '</div><h3 style="margin-top:14px">Preis</h3><div class="felder">' +
       verlauf(b.concat('preisVonHand'), 'Preis von Hand', 'euro', { einheit: '€', erkl: 'übersteuert den kalkulierten Preis; die Differenz steht in der Überleitung' }) +
       feld(b.concat('begruendung'), 'Begründung des Preises von Hand', 'text', { breit: true }) +
+      feld(b.concat('nachkommastellen'), 'Nachkommastellen des Preises', 'ganz', { platzhalter: typeof P.nachkommastellen === 'number' ? 'wie das Angebot (' + P.nachkommastellen + ')' : 'automatisch' + (kt ? ' (' + kt.stellen + ')' : ''), erkl: '0 bis 4; automatisch: unter 10 € vier Stellen, sonst zwei' }) +
       feld(b.concat('bezug', 'id'), 'Bezug auf Preisbaustein', 'wahl', { werte: andere.map(function (x) { return [x.id, x.name || x.id]; }), leer: 'kein Bezug', nach: 'bezug', erkl: 'Preis = Preis des Bezugs × (1 + Anteil) + Aufschlag' }) +
       (p.bezug ? feld(b.concat('bezug', 'prozent'), 'Anteil am Bezug', 'pct') + feld(b.concat('bezug', 'aufschlag'), 'Aufschlag je Einheit', 'euro', { dez: 2 }) : '') +
       (p.status === 'abruf' ? feld(b.concat('funktion'), 'Funktion für den Stundensatz', 'wahl', { werte: (P.personal || []).map(function (f) { return [f.id, f.name || f.id]; }), leer: 'keine', erkl: 'Abruf wird mit dem Stundensatz der Funktion abgerechnet' }) : '') +
@@ -56,7 +57,7 @@
     var bd = p.baender || [], bp = kt && kt.baender || [];
     h += '<h3 style="margin-top:14px">Mengenbänder</h3>' + (bd.length ? '<div class="tw"><table class="tb"><thead><tr><th class="z">von (Anteil Planmenge)</th><th class="z">bis</th><th class="z">Bandpreis</th><th class="z">Selbstkosten/Einheit</th><th></th></tr></thead><tbody>' +
       bd.map(function (x, k) { var r = bp[k] || {}; return '<tr><td class="z">' + eingabe(b.concat('baender', k, 'von'), 'pct', { klasse: 'zelle', label: 'Band ' + (k + 1) + ' von' }) + '</td><td class="z">' + eingabe(b.concat('baender', k, 'bis'), 'pct', { klasse: 'zelle', label: 'Band ' + (k + 1) + ' bis' }) + '</td>' +
-        '<td class="z">' + euro(r.preis, 2) + '</td><td class="z">' + euro(r.selbstkostenJeEinheit, 2) + '</td><td class="c"><button type="button" class="ib weg" data-act="band-weg" data-i="' + i + '" data-k="' + k + '" aria-label="Band löschen">✕</button></td></tr>'; }).join('') +
+        '<td class="z">' + euroPreis(r.preis, kt) + '</td><td class="z">' + euroPreis(r.selbstkostenJeEinheit, kt) + '</td><td class="c"><button type="button" class="ib weg" data-act="band-weg" data-i="' + i + '" data-k="' + k + '" aria-label="Band löschen">✕</button></td></tr>'; }).join('') +
       '</tbody></table></div>' : '<p class="hinweis">Keine Bänder: ein Preis für jede Menge.</p>') + '<button type="button" class="btn klein" style="margin-top:8px" data-act="band-neu" data-i="' + i + '">+ Band</button>';
     h += '</div>';
     return h;

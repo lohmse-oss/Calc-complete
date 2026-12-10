@@ -1,11 +1,12 @@
 # Entscheidungen Kalkulationstool
 
-Stand: 10.12.2026 (Nr. 6 ergänzt, Nr. 15 geändert) · gehört zu [KONZEPT-RECHENKERN.md](KONZEPT-RECHENKERN.md), Abschnitt 5 „Preisbaustein-Modell“
+Stand: 10.12.2026 (Nr. 6 ergänzt, Nr. 15 geändert, Nr. 20–22 neu, Vorlagen V1–V3 offen) · gehört zu [KONZEPT-RECHENKERN.md](KONZEPT-RECHENKERN.md), Abschnitt 5 „Preisbaustein-Modell“
 
 Diese Datei hält fest, was vor dem Umbau des Rechenkerns entschieden wurde. Jeder Punkt nennt die Entscheidung, die verworfenen
 Optionen, den Beleg und die Folge für den Kern. Teil A legt den Aufbau des Kerns fest, Teil B das Preisblatt, Teil C Umfang und
 Betrieb, Teil D einzelne Rechenregeln. Alle Punkte sind am 09.12.2026 entschieden; am 10.12.2026 wurde Nr. 6 nach der Prüfung
-der Simulation ergänzt und Nr. 15 geändert.
+der Simulation ergänzt und Nr. 15 geändert. Teil E hält fest, was nach der Prüfung des Rechenkerns auf Plausibilität und
+Literaturkonformität am 10.12.2026 entschieden wurde; Teil F legt die offenen Punkte dieser Prüfung zur Entscheidung vor.
 
 ## Übersicht
 
@@ -38,13 +39,23 @@ der Simulation ergänzt und Nr. 15 geändert.
 | 17 | Wartung | Prozentsatz vom Anschaffungswert je Jahr |
 | 18 | Kunden-Arbeitstage | künftig aus Prozesszeitentool und Abdeckungsplaner; bis dahin ein Wert je Projekt |
 | 19 | Projektierungsphase | Startmonat je Position |
+| 20 | Vorfinanzierung der Implementierung | bei Umlage auf die laufenden Preise Zinsen mit dem Kapitalzins; je Angebot abschaltbar |
+| 21 | Gleitklausel | Kostenelementeklausel mit Festanteil aus der Kostenstruktur; Abrufstunden gleiten mit dem Lohn |
+| 22 | Nachkommastellen | Preise unter 10 € mit vier Stellen, sonst zwei; je Angebot und Preisbaustein übersteuerbar |
+| V1 | Schichtzuschläge | **offen:** Zuschläge in der bezahlten Abwesenheit, keine Sozialversicherung auf steuerfreie Zuschläge |
+| V2 | Abrufstunden | **offen:** Stundensatz mit Gemeinkosten des Standorts |
+| V3 | EBITA | **offen:** vor kalkulatorischen Zinsen, Ergebnis nach Kapitalkosten daneben |
 
 ## Stand der Umsetzung im Kern
 
 Stand Dezember 2026; Dateien `src/kalk-kern.js`, `src/varianten.js`, `src/risiko.js`, `src/monte-carlo.js`, `src/uebernahme.js`
 und `src/schema.js`.
 
-- **Umgesetzt:** E1, E2, E3, E8 sowie Nr. 1–9, 11, 13–17 und 19.
+- **Umgesetzt:** E1, E2, E3, E8 sowie Nr. 1–9, 11, 13–17 und 19–22.
+- **Prüfung des Rechenkerns (10.12.2026):** zwei Fehler behoben, ohne Entscheidung, weil die Regel eindeutig ist: Ein Tarif je
+  Jahr aus der Projektakte gilt in seinem Jahr (bisher las der Kern nur das Startjahr), und die kalkulatorischen Zinsen verzinsen
+  den Restwert mit, der bis zum Ende gebunden bleibt (Annuität auf Anschaffungswert − Barwert des Restwerts). Der Excel-Modus
+  rechnet beides wie die V6.1.
 - **Nr. 6:** Kipppunkte und Tornado stehen vor der Simulation. Die Simulation prüft den Risikosatz, urteilt aber erst mit Spannen
   aus der Nachkalkulation. Die Schwelle und die Spannen sind offene Werte.
 - **Nr. 12:** Das Datenmodell ist vollständig: Los/Bereich, Varianten, Stände mit Vergleich, Richtwerte, Treiber, Eigen- und
@@ -261,9 +272,127 @@ Fall A ist der Referenzfall aus der V6.1, gegen den der Kern geprüft ist (`test
 - **Entscheidung:** Jede Position der Projektierungsphase bekommt einen Startmonat; nur die Monate ab dann zählen.
 - **Verworfen:** wie V6.1 alle Projektierungsmonate für jede Position.
 
+## E. Nach der Prüfung des Rechenkerns
+
+Am 10.12.2026 wurde der Kern auf Plausibilität und Konformität mit Literatur und Recht geprüft. Konform sind unter anderem die
+Lohnkette mit der bezahlten Abwesenheit, die Abschreibung auf Anschaffungswert − Restwert, die Zuschläge im Hundert, die
+sprungfixen Kosten, die Bandpreise und der Schlüssel Personalkosten auf den direkten Lohn. Die folgenden drei Punkte wurden
+entschieden und umgesetzt.
+
+### 20 Vorfinanzierung der Implementierung
+
+- **Entscheidung:** Wird die Implementierung über die laufenden Preise verdient (Verrechnung „Umlage“), trägt sie Zinsen mit dem
+  Kapitalzins, als Annuität über die Laufzeit und damit gleich je Monat, wie die Investitionen (Nr. 2). Je Angebot abschaltbar,
+  etwa wenn der Kunde die Implementierung nach Meilensteinen zahlt.
+- **Verworfen:** ohne Zinsen wie die V6.1.
+- **Beleg:** Fall A mit Umlage: 216.000 € Implementierung über 30 Monate, Zinsen bei 6 % 17.143 € (0,47 % vom Laufzeitumsatz).
+- **Folge:** Der Hinweis zur Umlage nennt den Betrag. Beim Einmalpreis und im Excel-Modus keine Zinsen.
+
+### 21 Gleitklausel mit Festanteil
+
+- **Entscheidung:** Die Gleitklausel ist eine Kostenelementeklausel (§ 1 Abs. 2 Nr. 3 Preisklauselgesetz): Sie führt nur Kosten
+  nach, die sich tatsächlich ändern. Index = Festanteil + Personalanteil × Lohnindex + Rest × Inflationsindex, also
+  P = P₀ × (a + b·L/L₀ + c·V/V₀). Der Festanteil sind die Kosten, die über die Laufzeit nicht steigen: Investitionen (AfA, Zinsen,
+  Wartung), Positionen ohne Inflation (z. B. feste Leasingraten) und die Implementierung. Personal- und Festanteil kommen je
+  Preisbaustein aus der Kalkulation und sind je Angebot übersteuerbar. Abrufstunden gleiten mit dem Lohn.
+- **Verworfen:** alle Sachkosten mit der Inflation (bisher). Das hob den Preis auch für Abschreibung, Zinsen und feste
+  Leasingraten und machte die Klausel als Kostenelementeklausel angreifbar.
+- **Beleg:** Fall A: Festanteil 12 % (Wareneingang), 5 % (Kommission), 21 % (Monatspauschale). Abrufstunden liefen bisher mit der
+  Inflation, obwohl sie reine Personalkosten sind.
+- **Folge:** Der Kern liefert je Preisbaustein Festanteil und Index; die Risikorechnung rechnet mit demselben Index.
+
+### 22 Nachkommastellen der Preise
+
+- **Entscheidung:** Preise unter 10 € auf vier Nachkommastellen, sonst auf zwei. Maßgeblich ist der höchste ungerundete Preis des
+  Bausteins über die Jahre. Je Angebot und je Preisbaustein übersteuerbar (0–4), etwa wenn der Kunde Cent verlangt.
+- **Verworfen:** immer auf Cent wie die V6.1; immer aufrunden (ein systematischer Aufschlag zulasten des Kunden).
+- **Beleg:** Fall A: Kommission kalkuliert 1,62372 €, auf Cent 1,62 €. Bei 770.000 Positionen fehlten 2.865 €; mit vier Stellen
+  (1,6237 €) bleibt eine Rundung von +310 €.
+- **Folge:** Preisblatt, Bandpreise, Preisuntergrenze der Simulation und CSV zeigen die Stellen des Bausteins. Excel-Modus auf Cent.
+
+## F. Vorlagen zur Entscheidung
+
+Drei Befunde der Prüfung verlangen eine Festlegung des Geschäfts. Der Kern rechnet sie bis zur Entscheidung wie bisher.
+
+### V1 Schichtzuschläge: bezahlte Abwesenheit und beitragsfreie Zuschläge
+
+- **Befund:** Die Lohnkette (E5) weicht an zwei Stellen vom Recht ab, in entgegengesetzter Richtung:
+  1. Die Soziallöhne für Urlaub, Feiertage, Krankheit und Freistellung rechnen nur auf den Grundlohn. Regelmäßige Schichtzuschläge
+     fehlen, ebenso regelmäßige Prämien. Die Kosten sind zu niedrig.
+  2. Die Sozialversicherung des Arbeitgebers wird auf den ganzen Schichtzuschlag gerechnet. Steuerfreie Zuschläge für Nacht-,
+     Sonntags- und Feiertagsarbeit sind aber beitragsfrei. Die Kosten sind zu hoch.
+- **Grundlage:**
+  - § 11 Bundesurlaubsgesetz: Urlaubsentgelt nach dem Durchschnittsverdienst der letzten 13 Wochen, ohne Überstunden. Regelmäßige
+    Zuschläge zählen mit.
+  - §§ 2 und 4 Entgeltfortzahlungsgesetz: an Feiertagen und bei Krankheit das Entgelt, das ohne den Ausfall gezahlt worden wäre
+    (Lohnausfallprinzip), ohne Überstunden.
+  - § 3b Einkommensteuergesetz: steuerfrei sind Zuschläge für tatsächlich geleistete Arbeit bis zu Höchstsätzen vom Grundlohn: Nacht
+    (20–6 Uhr) 25 %, 0–4 Uhr 40 % bei Arbeitsbeginn vor 0 Uhr, Sonntag 50 %, Feiertag und 31.12. ab 14 Uhr 125 %, 24.12. ab 14 Uhr,
+    25./26.12. und 1.5. 150 %. Samstagszuschläge sind nicht steuerfrei. In Urlaub oder Krankheit fortgezahlte Zuschläge sind
+    steuer- und beitragspflichtig, weil keine Arbeit geleistet wurde.
+  - § 1 Abs. 1 Nr. 1 Sozialversicherungsentgeltverordnung: steuerfreie Zuschläge sind beitragsfrei, soweit der Grundlohn höchstens
+    25 € je Stunde beträgt; für die Unfallversicherung zählen sie immer.
+  - Tarifverträge dürfen die Bemessung anders regeln (§ 13 Bundesurlaubsgesetz, § 4 Abs. 4 Entgeltfortzahlungsgesetz).
+- **Wirkung Fall A** (Lager, sieben Tage, drei Schichten; Grundlohn 2028 19,83 €/h, Schichtzuschlag 11,7 % = 2,32 €/h,
+  Quote der bezahlten Abwesenheit 25 %, AG-Lohn 34,34 €/h):
+  - Zuschläge in der bezahlten Abwesenheit, mit Sozialversicherung: +0,72 €/h;
+  - keine Sozialversicherung auf den steuerfreien Anteil (Nacht und Sonntag, 8,5 % vom Grundlohn): −0,40 €/h;
+  - zusammen +0,32 €/h (+0,9 %), rund +7.100 € über die Laufzeit. Mit regelmäßigen Prämien in der Abwesenheit +1,4 %, rund +11.100 €.
+- **Optionen:**
+  - a) wie heute (Lohnkette der V6.1);
+  - b) Kern korrigieren: Soziallöhne auf Grundlohn + Schichtzuschlag (+ regelmäßige Prämien). Keine Sozialversicherung auf den
+    steuerfreien Anteil, mit einem steuerfreien Satz je Zuschlagszone, vorbelegt mit den gesetzlichen Höchstsätzen und je
+    Tarifvertrag übersteuerbar, und mit der Grenze von 25 €/h. Das Prozesszeitentool liefert dazu je Jahr den steuerfreien
+    Anteil neben dem gewichteten Schichtzuschlag;
+  - c) eine pauschale Korrektur je Gesellschaft aus der Lohnbuchhaltung.
+- **Empfehlung:** b, die Vorbelegung aus dem Gesetz, abweichende Tarifverträge als Übersteuerung. E5 ändert sich dafür im
+  Standardmodus; der Excel-Modus bleibt bei der V6.1.
+- **Entscheidet:** Controlling mit der Lohnbuchhaltung; die Übergabe stimmt das Team des Prozesszeitentools ab.
+
+### V2 Abrufstunden mit Gemeinkosten des Standorts
+
+- **Befund:** Der Abrufsatz ist der AG-Lohn je Stunde mit den Zuschlägen im Hundert (Gewinn, Risiko, Umlagen, Verhandlung). Die
+  Gemeinkosten des Standorts fehlen: Teamleitung, Disposition, Arbeitsmittel. Nr. 8 sagt „mit vollen Zuschlägen“; ob das diese
+  Gemeinkosten einschließt, ist nicht festgelegt.
+- **Grundlage:** Der Stundenverrechnungssatz zu Vollkosten deckt Lohnkosten und anteilige Gemeinkosten je verrechenbarer Stunde,
+  dazu Wagnis und Gewinn. Der heutige Satz ist ein Teilkostenpreis: als Preisuntergrenze richtig, solange die Leitung Zusatzstunden
+  ohne Mehrkosten trägt.
+- **Wirkung Fall A:** Die Gemeinkosten des Standorts (Overhead) sind 21,1 % der direkten Personalkosten. Abrufstunde Lager 2028:
+  heute 42,84 €, mit Gemeinkostenzuschlag 51,89 € (+21 %).
+- **Optionen:**
+  - a) wie heute: passt, wenn Abrufstunden selten sind und die Leitung sie mitträgt;
+  - b) Gemeinkostenzuschlag aus der Kalkulation: Overhead ÷ direkte Personalkosten (Fall A 21,1 %), je Angebot übersteuerbar mit
+    Begründung;
+  - c) Zuschlag nur für den mengenabhängigen Teil der Gemeinkosten, z. B. eine Teamleitung je 15 Köpfe, über Treiber.
+- **Empfehlung:** b als Standard (Vollkosten). a bleibt als begründete Ausnahme, gelb in der Überleitung. Derselbe Satz dient
+  als Grundlage für Nachträge.
+- **Entscheidet:** Vertrieb und Controlling.
+
+### V3 EBITA vor oder nach kalkulatorischen Zinsen
+
+- **Befund:** Nach Nr. 2 stehen die kalkulatorischen Zinsen in den Selbstkosten (Investitionen, nach Nr. 20 auch die
+  Vorfinanzierung der Implementierung). Das „EBITA“ der Überleitung ist damit ein Ergebnis nach Zinsen.
+- **Grundlage:** EBITA ist das Ergebnis vor Zinsen, Steuern und Abschreibungen auf immaterielle Werte; Abschreibungen auf
+  Sachanlagen sind abgezogen. Kalkulatorische Zinsen sind Opportunitätskosten des gebundenen Kapitals, keine Aufwendungen der
+  GuV; tatsächliche Zinsaufwendungen stehen unter dem EBITA. Die Zielmarge der Gesellschaft ist eine GuV-Kennzahl.
+- **Wirkung Fall A:** kalkulatorische Zinsen 7.496 €. EBITA heute 355.491 € (9,65 %), vor Zinsen 362.987 € (9,85 %). Mit Umlage
+  der Implementierung kämen 17.143 € dazu.
+- **Optionen:**
+  - a) Rechnung wie heute, Kennzahl umbenennen in „Ergebnis nach Kapitalkosten“, die Zielmarge daran messen (strenger als die GuV);
+  - b) EBITA = Laufzeitumsatz − (Selbstkosten − kalkulatorische Zinsen) − Risiko − Umlagen. Die Zinsen bleiben in den Preisen
+    (Nr. 2), die Kennzahl folgt der Definition, die Freigabe misst die Zielmarge am EBITA;
+  - c) beides zeigen: EBITA nach b für die Zielmarge, Ergebnis nach Kapitalkosten für die wirtschaftliche Entscheidung.
+- **Empfehlung:** c, mit der Freigabe am EBITA nach b. Der Risikozuschlag zählt wie in Nr. 6 weiter als Kosten; auch er ist
+  kalkulatorisch und macht das EBITA bewusst vorsichtig.
+- **Entscheidet:** Controlling (Definition der Zielmarge).
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 - Zielmarge (Mindest-EBITA) und Risikosatz je Gesellschaft: Stammdaten von Controlling.
+- Krankheitstage und Sozialversicherung des Overheads je Gesellschaft (Prüfung vom 10.12.2026): Der Standard von 10 Krankheitstagen
+  ist knapp; die Kassen melden für 2025 je Beschäftigten 18,5 (TK) bis 23,3 (AOK) Fehltage (Kalendertage, ab der 7. Woche zahlt die
+  Kasse), Lager deutlich darüber. Der SV-Satz gilt pauschal ohne Beitragsbemessungsgrenze (Kranken- und Pflegeversicherung 2027:
+  76.500 € im Jahr); bei Gehältern darüber sind die Kosten zu hoch. Werte aus der Lohnbuchhaltung.
 - Ab welcher Wahrscheinlichkeit, die Zielmarge zu verfehlen, der Risikosatz angepasst werden muss (Nr. 6), und mit welcher
   Sicherheit die Preisuntergrenze gilt (Vorschlag im Kern: 90 %).
 - Regel für den Kostenausweis im Kundenformat: Controlling und Recht (Nr. 10).
