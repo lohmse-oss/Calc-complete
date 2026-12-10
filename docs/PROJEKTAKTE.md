@@ -25,6 +25,19 @@ Eine gespeicherte Kalkulation ist eine JSON-Datei mit Hülle:
 
 ## Felder
 
+### `kopf`
+
+Kopfdaten des Angebots (Anzeige, Dateiname, Summary).
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `kopf` | Objekt |  |  | Kopfdaten des Angebots (Anzeige, Dateiname, Summary) |
+| `kopf.name` | Text |  |  | Bezeichnung des Projekts |
+| `kopf.kunde` | Text |  |  | Kunde |
+| `kopf.standort` | Text |  |  | Standort |
+| `kopf.nummer` | Text |  |  | Angebots- oder Projektnummer |
+| `kopf.bearbeiter` | Text |  |  | Bearbeiter der Kalkulation |
+
 ### `zeitraum`
 
 Laufzeit des Angebots.
@@ -70,6 +83,7 @@ Zuschlagssätze: `standard` und je Kostenblock; ein fehlender Satz gilt wie der 
 | `saetze.*.bu` | Zahl ≥ 0 |  |  | Umlage Business Unit, Anteil im Hundert |
 | `saetze.*.nl` | Zahl ≥ 0 |  |  | Umlage Niederlassung, Anteil im Hundert |
 | `saetze.*.verhandlung` | Zahl ≥ 0 |  |  | Verhandlungsaufschlag, Anteil im Hundert |
+| `saetze.*.begruendung` | Text |  |  | Begründung der Abweichung vom Standard (Satzmatrix) |
 
 ### `zielmarge`
 

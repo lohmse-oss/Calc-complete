@@ -132,8 +132,8 @@ Abgabe wird als Bid gespeichert. Damit wird die Hilfstabelle aus den Lessons Lea
 
 ### 3.9 Abgabe
 
-Management-Summary (DE/EN, wie MGMT-Kopf), OtO-Werte zum Kopieren bzw. als Datei, Preisblatt als Excel/PDF. Für den Übergang
-zusätzlich ein Export in die V6.1, damit die bestehenden Abläufe (Freigabe, Ablage) weiterlaufen.
+Management-Summary (DE/EN, wie MGMT-Kopf), OtO-Werte zum Kopieren bzw. als Datei, Preisblatt als Excel/PDF. Einen Export in
+die V6.1 gibt es nicht (ENTSCHEIDUNGEN.md, Nr. 15); Freigabe und Ablage laufen über die Projektakte als Datei.
 
 ## 4 Was bewusst wegfällt
 
@@ -146,7 +146,7 @@ zusätzlich ein Export in die V6.1, damit die bestehenden Abläufe (Freigabe, Ab
 | Stufe | Inhalt | Ergebnis |
 |---|---|---|
 | 1 | Kern vollständig (Bausteine aus dem Rechenkonzept), Projektakte als Schema, Referenzfälle B–D | Kern ersetzt die V6.1-Rechnung |
-| 2 | Oberfläche: Rahmen, Kostenpositionen, Satzmatrix, Wasserfall, Verteilung, Preisblatt, Prüfungen | Kalkulation ohne Excel, Export in V6.1 |
+| 2 | Oberfläche: Rahmen, Kostenpositionen, Satzmatrix, Wasserfall, Verteilung, Preisblatt, Prüfungen | Kalkulation ohne Excel |
 | 3 | Übernahme aus Prozesszeitentool und Lagerplaner als Projektakte (statt Excel), Herkunft und Abgleich | durchgängige Kette Menge → Preis |
 | 4 | Kipppunkte, Tornado, Szenarien, Monte-Carlo, Verhandlung, Bid-Historie | Bewertung und Angebotsstrategie |
 | 5 | gemeinsame App-Hülle der drei Werkzeuge, zentrale Stammdaten und Ablage (falls Betrieb geklärt) | ein Werkzeug |
@@ -154,5 +154,46 @@ zusätzlich ein Export in die V6.1, damit die bestehenden Abläufe (Freigabe, Ab
 Stand Dezember 2026: Stufe 1 ist umgesetzt (Kern, Schema der Projektakte, Referenzfälle A–D, Risikorechnung und Übernahme
 aus dem Prozesszeitentool). Offen sind nur noch Werte, siehe KONZEPT-RECHENKERN.md, Abschnitt 10.
 
-Vor Stufe 2 empfiehlt sich ein klickbarer Entwurf der Ansichten 3.1, 3.3, 3.4 und 3.7 mit den Zahlen aus Referenzfall A, um ihn
-mit zwei, drei Kalkulatoren zu prüfen.
+Stufe 2 ist umgesetzt als eine HTML-Datei, die offline im Browser läuft (`dist/kalkulationstool.html`, Abschnitt 6). Der nächste
+Schritt ist die Prüfung mit zwei, drei Kalkulatoren an Referenzfall A und einem eigenen Projekt.
+
+## 6 Umsetzung Stufe 2
+
+**Aufbau.** Eine Datei, alles eingebettet, ohne Server und ohne Anmeldung: Rechenkern (`src/kalk-kern.js`), Schema
+(`src/schema.js`), Oberfläche (`src/index.html`, `src/style.css`, `src/app/01–10-*.js`) und Referenzfall A als Beispiel.
+`npm run build` baut sie, `npm run verify` prüft, dass die eingecheckte Datei zu den Quellen passt. Der Rahmen folgt dem
+gemeinsamen Rahmen der Werkzeuge (`docs/OBERFLAECHE.md` im Prozessplaner): Kopfzeile mit Speichern als einziger Primäraktion,
+Navigation links, Kennzahlenleiste rechts (einklappbar), Fußzeile mit Qualitätsstatus. Kein Dunkelmodus.
+
+**Arbeitsablauf in 16 Schritten**, links nummeriert und in fünf Gruppen:
+
+| Gruppe | Schritte | Ansicht |
+|---|---|---|
+| Rahmen | 1 Projekt & Zeitraum · 2 Kalender & Lohn · 3 Schichtmodelle | Kopfdaten, Laufzeit, Preisregel, Zielmarge; Feiertage und Inflation je Jahr, Tarif je Lohngruppe; Schichtraster 7 × 24 zum Malen |
+| Leistung | 4 Preisbausteine & Mengen | Mengen je Jahr, Status, Bezug, Bänder, Mindestmengen; automatischer Einmalpreis der Implementierung |
+| Ressourcen | 5 Personal · 6 Overhead · 7 Investitionen · 8 Betrieb & Leasing · 9 Flächen & Miete · 10 Fremdleistungen · 11 Sonderprozesse · 12 Implementierung | Liste mit Kosten je Jahr, Detail mit Lohnkette, Zeitstrahl und Rechenweg; Herkunft (PZT oder manuell) als Merkmal |
+| Preisbildung | 13 Zuschläge · 14 Verteilung · 15 Preisblatt | Satzmatrix mit Standard und Abweichung samt Begründung, Wasserfall der Preisbildung; Verteilung je Kostenposition mit Lücke; Preisblatt mit Rechenweg, Kostenarten und Preis-Mengen-Kurve |
+| Abgabe | 16 Prüfungen & Freigabe | Ampel aus Schema, Kern, Überleitung und Regeln der Checkliste; Freigabestufe; Überleitung und EBITA je Jahr |
+
+**Bedienung.** Jede Eingabe schreibt sofort in die Projektakte, der Kern rechnet neu (unter 1 ms), Kennzahlen und Prüfungen
+folgen. Leere Jahre gelten wie das Vorjahr (Platzhalter zeigt den geltenden Wert), Abweichungen sind orange markiert.
+Rückgängig und Wiederholen (Strg+Z/Y) über alle Änderungen; Suche (Taste /) über Schritte und Zeilen; Jahresauswahl in der
+Kopfzeile für Kosten- und FTE-Spalten.
+
+**Datei.** Gespeichert wird die Projektakte mit Hülle und Formatversion als `.calc.json` (Strg+S). Öffnen per Menü oder
+Ziehen auf das Fenster; ungültige Dateien melden den Grund. Bis zum Speichern hält der Browser einen Entwurf, der das
+Neuladen übersteht. Export: Preisblatt und Kostenausweis (CBD) als CSV für Excel, Drucken der aktuellen Ansicht.
+
+**Prüfungen statt Checkliste.** Rot sperrt (Schemafehler, Kernfehler, rote Zeilen der Überleitung, Verteilung über 100 %),
+Gelb ist zu prüfen (Hinweise des Schemas und Kerns, Satzabweichung ohne Begründung, fehlende Zielmarge oder Standardsätze,
+Freigabe durch Vertriebsleitung oder Geschäftsführung), „Zur Kenntnis“ sammelt Hinweise ohne Handlungsbedarf. Jede Prüfung
+springt zum Schritt, in dem sie behoben wird.
+
+**Noch nicht in Stufe 2:** Übernahme aus dem Prozesszeitentool über die Oberfläche (Kern vorhanden, Stufe 3), Risiko,
+Szenarien und Verhandlung (Kern vorhanden, Stufe 4), Varianten und Stände, Management-Summary und OtO, Kundenformat,
+Vier-Augen-Bestätigung der Freigabe.
+
+**Test.** `npm run test:ui` öffnet die gebaute Datei in Chromium (Playwright) und prüft unter anderem: keine Fehler in der
+Konsole, alle Ansichten zeichnen, Laufzeitumsatz gleich dem Kern (auch nach einer Änderung), Rückgängig und Wiederholen,
+Prüfungen reagieren auf Begründung und Verteilung, Speichern und Öffnen ergeben dieselbe Projektakte, Entwurf nach dem
+Neuladen, CSV-Export, kein seitliches Scrollen bei 1280, 1024 und 390 px.

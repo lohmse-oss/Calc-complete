@@ -1,0 +1,150 @@
+  /* Schritte 1–3: Projekt & Zeitraum, Kalender & Lohn, Schichtmodelle */
+  ANSICHTEN.projekt = function () {
+    var P = S.P, R = ok() ? S.R : null, pf = P.preisformel || {}, regel = P.preisregel || 'festpreis';
+    var h = ansichtKopf(REG_BY.projekt, 'Kopfdaten, Laufzeit und die Regeln, nach denen Preise gebildet und freigegeben werden.');
+    h += '<div class="cards">';
+    h += '<div class="card"><h3>Kopfdaten</h3><div class="felder">' + feld('kopf.name', 'Projekt', 'text', { breit: true }) + feld('kopf.kunde', 'Kunde', 'text') +
+      feld('kopf.standort', 'Standort', 'text') + feld('kopf.nummer', 'Angebotsnummer', 'text') + feld('kopf.bearbeiter', 'Bearbeiter', 'text') + '</div></div>';
+    var jahrText = R ? R.jahre.map(function (j) { return '<span class="chip">' + j + ' · ' + zahl(R.monate[j], 1) + ' Mon.</span>'; }).join(' ') : '<span class="dim">–</span>';
+    h += '<div class="card"><h3>Laufzeit</h3><div class="felder">' + feld('zeitraum.sop', 'Start (SOP)', 'datum') + feld('zeitraum.eop', 'Ende', 'datum') +
+      feld('zeitraum.vergabe', 'Vergabe (Information)', 'datum') + '</div>' +
+      '<div class="feld breit" style="margin-top:10px"><span class="lbl">Projektjahre' + (R ? ' · ' + zahl(R.laufzeitMonate, 1) + ' Monate' : '') + '</span><div style="display:flex;gap:6px;flex-wrap:wrap">' + jahrText + '</div>' +
+      '<span class="erkl">Erstes Jahr auf eine Nachkommastelle abgerundet, letztes aufgerundet (wie die Mappe).</span></div></div>';
+    h += '<div class="card"><h3>Preisregel</h3><div class="felder">' + feld('preisregel', 'Preisregel des Angebots', 'wahl', { werte: werteVon(TEXTE.regel, K.REGELN), leer: 'Festpreis (Standard)' });
+    if (regel === 'gleitklausel' || regel === 'kunde' || (P.preise || []).some(function (p) { return p.preisregel === 'gleitklausel' || p.preisregel === 'kunde'; })) {
+      h += feld('preisformel.personalanteil', 'Personalanteil der Formel', 'pct', { platzhalter: 'je Baustein', erkl: 'leer: Personalanteil des Preisbausteins aus der Kalkulation' });
+      h += feld('preisformel.abschlag', 'Produktivitätsabschlag je Jahr', 'pct', { erkl: 'nur Kundenformel' });
+      h += verlauf('preisformel.lohnsteigerung', 'Lohnsteigerung der Formel', 'pct', { erkl: 'leer: Lohnsteigerung (Standard) aus Kalender & Lohn' });
+      h += verlauf('preisformel.inflation', 'Inflation der Formel', 'pct', { erkl: 'leer: Inflation aus Kalender & Lohn' });
+    }
+    h += '</div><p class="hinweis">Festpreis: ein Preis über die Laufzeit. Preis je Jahr: eigener Preis für jedes Jahr. Gleitklausel: Basispreis × Index aus Lohn und Inflation. Kundenformel: nur der Personalanteil gleitet, abzüglich Produktivitätsabschlag.</p></div>';
+    h += '<div class="card"><h3>Freigabe und Währung</h3><div class="felder">' +
+      feld('zielmarge', 'Zielmarge (EBITA vom Umsatz)', 'pct', { erkl: 'Wert der Gesellschaft; Preise unter der Kalkulation gibt die Vertriebsleitung frei, solange sie gehalten wird' }) +
+      feld('stammdatenStand', 'Stand der Stammdaten', 'text', { platzhalter: 'z. B. 2026-12' }) +
+      feld('angebot.waehrung', 'Angebotswährung', 'text', { platzhalter: 'EUR' }) + feld('angebot.kurs', 'Kurs (Einheiten je €)', 'zahl', { platzhalter: '1' }) + '</div></div>';
+    h += '</div>';
+    return h;
+  };
+
+  ANSICHTEN.kalender = function () {
+    var P = S.P, R = ok() ? S.R : null, js = jahre(), L = P.lohn || {}, j0 = js[0];
+    var h = ansichtKopf(REG_BY.kalender, 'Abwesenheiten bestimmen die produktiven Stunden und die Soziallöhne; der Tarif je Lohngruppe gilt im Startjahr.');
+    h += '<div class="cards"><div class="card"><h3>Kalender</h3><div class="felder eng">' +
+      feld('kalender.urlaub', 'Urlaub', 'zahl', { einheit: 'Tage', platzhalter: '30' }) + feld('kalender.freistellung', 'Freistellung', 'zahl', { einheit: 'Tage', platzhalter: '0' }) +
+      feld('kalender.krankheit', 'Krankheit', 'zahl', { einheit: 'Tage', platzhalter: '10' }) + feld('kalender.stundenTag', 'Stunden je Tag', 'zahl', { einheit: 'h', platzhalter: '8' }) +
+      feld('kalender.kundenAT', 'Arbeitstage Kunde', 'zahl', { einheit: 'Tage', platzhalter: '250' }) + feld('kalender.azSchicht', 'Arbeitszeit je Schicht', 'zahl', { einheit: 'h', platzhalter: '8' }) +
+      verlauf('kalender.feiertage', 'Feiertage auf Werktagen', 'zahl', { einheit: 'Tage', erkl: 'aus Land und Bundesland; fehlen sie, ist die Anwesenheit zu hoch' }) +
+      verlauf('kalender.inflation', 'Inflation', 'pct', { erkl: 'Monatspositionen mit „Inflation“ steigen ab dem zweiten Jahr' }) + '</div></div>';
+    h += '<div class="card"><h3>Produktive Stunden je Jahr</h3>' + (R ? '<div class="tw"><table class="tb"><thead><tr><th>Jahr</th><th class="z">Tage</th><th class="z">Wochenende</th><th class="z">Feiertage</th><th class="z">Anwesenheit</th><th class="z">Prod. Stunden</th><th class="z">Bez. Abwesenheit</th></tr></thead><tbody>' +
+      js.map(function (j) { var c = R.kalender[j]; return '<tr><td>' + j + '</td><td class="z">' + c.tage + '</td><td class="z">' + c.wochenende + '</td><td class="z">' + zahl(c.feiertage, 1) + '</td><td class="z">' + zahl(c.anwesenheit, 1) + '</td><td class="z">' + zahl(c.prodStunden, 0) + '</td><td class="z">' + pct(c.quoteBezahlteAbwesenheit) + '</td></tr>'; }).join('') +
+      '</tbody></table></div><p class="hinweis">Anwesenheit = Tage − Wochenende − Feiertage − Urlaub − Freistellung − Krankheit; Quote der bezahlten Abwesenheit = (Feiertage + Urlaub + Freistellung + Krankheit) ÷ Anwesenheit → Soziallöhne.</p>' : '<p class="leer-text">Rechnung gesperrt, siehe Prüfungen.</p>') + '</div></div>';
+    // Tarif je Lohngruppe
+    var tarif = L.tarif || {}, lgs = Object.keys(tarif).sort(function (a, b) { return (+a || 0) - (+b || 0) || (a < b ? -1 : 1); });
+    var nutzer = function (lg) { return (P.personal || []).filter(function (f) { return f.herkunft !== 'fremd' && String(f.lg) === String(lg); }).map(function (f) { return f.name || f.id; }); };
+    h += '<div class="cards"><div class="card"><div class="card-kopf"><h3>Tarif je Lohngruppe' + (j0 ? ' · Startjahr ' + j0 : '') + '</h3><div class="aktionen"><input class="zelle" id="neu-lg" style="width:90px" placeholder="LG" aria-label="neue Lohngruppe"><button type="button" class="btn klein" data-act="lg-neu">+ Lohngruppe</button></div></div>' +
+      (lgs.length ? '<div class="tw"><table class="tb"><thead><tr><th>LG</th><th class="z">Tarif ' + (j0 || '') + ' €/h</th><th class="z">Steigerung</th><th>genutzt von</th><th></th></tr></thead><tbody>' +
+        lgs.map(function (lg) {
+          var st = (L.steigerung || {})[lg], stv = typeof st === 'object' && st ? jw(st, js[1], null) : st;
+          return '<tr><td class="name">' + esc(lg) + '</td><td class="z">' + eingabe(['lohn', 'tarif', lg], 'euro', { wert: jw(tarif[lg], j0, null), dez: 2, klasse: 'zelle', label: 'Tarif LG ' + lg }) + '</td>' +
+            '<td class="z">' + eingabe(['lohn', 'steigerung', lg], 'pct', { wert: stv, klasse: 'zelle', label: 'Steigerung LG ' + lg, platzhalter: L.steigerungStandard !== undefined ? zeigWert(L.steigerungStandard, 'pct') + ' (Standard)' : 'Standard' }) + '</td>' +
+            '<td>' + (esc(nutzer(lg).join(', ')) || '<span class="dim">–</span>') + '</td><td class="c"><button type="button" class="ib weg" data-act="lg-weg" data-id="' + esc(lg) + '" aria-label="Lohngruppe ' + esc(lg) + ' löschen" title="Lohngruppe löschen">✕</button></td></tr>';
+        }).join('') + '</tbody></table></div>' : '<p class="leer-text">Noch keine Lohngruppe. Tarif aus dem Tarifvertrag des Standorts eintragen.</p>') +
+      '<p class="hinweis">Leere Steigerung: Lohnsteigerung (Standard). Der Tarif gilt im Startjahr; die Folgejahre rechnet der Kern mit der Steigerung.</p></div>';
+    h += '<div class="card"><h3>Lohnnebenkosten und Steigerungen</h3><div class="felder eng">' +
+      feld('lohn.steigerungStandard', 'Lohnsteigerung (Standard)', 'pct') + feld('lohn.steigerungOverhead', 'Gehaltssteigerung Overhead', 'pct') +
+      feld('lohn.praemien', 'Prämien vom Lohn', 'pct') + feld('lohn.svAG', 'Sozialversicherung AG', 'pct') + feld('lohn.lohnnebengemeinkosten', 'Lohnnebengemeinkosten', 'pct') + '</div>' +
+      '<h3 style="margin-top:14px">Abwesenheiten des Overheads</h3><div class="felder eng">' +
+      ['urlaub', 'freistellung', 'krankheit'].map(function (f) { return feld('kalender.overhead.' + f, { urlaub: 'Urlaub', freistellung: 'Freistellung', krankheit: 'Krankheit' }[f], 'zahl', { einheit: 'Tage', platzhalter: zeigWert(hole(P, 'kalender.' + f), 'zahl') || 'wie direkt' }); }).join('') +
+      feld('kalender.overhead.stundenTag', 'Stunden je Tag', 'zahl', { einheit: 'h', platzhalter: zeigWert(hole(P, 'kalender.stundenTag'), 'zahl') || '8' }) +
+      '</div><p class="hinweis">Nur für den Stundensatz des Overheads im Implementierungsteam; leer wie beim direkten Personal.</p></div></div>';
+    return h;
+  };
+  AKTIONEN['lg-neu'] = function () {
+    var i = $('#neu-lg'), lg = (i.value || '').trim();
+    if (!lg) { melde('Bezeichnung der Lohngruppe eingeben, z. B. 6'); i.focus(); return; }
+    if (S.P.lohn && S.P.lohn.tarif && S.P.lohn.tarif[lg] !== undefined) { melde('Lohngruppe ' + lg + ' gibt es schon'); return; }
+    aendere(function (P) { setze(P, ['lohn', 'tarif', lg], 0); }, 'Lohngruppe ' + lg + ' angelegt');
+  };
+  AKTIONEN['lg-weg'] = function (t) {
+    var lg = t.getAttribute('data-id'), n = (S.P.personal || []).filter(function (f) { return f.herkunft !== 'fremd' && String(f.lg) === lg; });
+    if (n.length) { melde('Lohngruppe ' + lg + ' wird noch genutzt: ' + n.map(function (f) { return f.name; }).join(', ')); return; }
+    aendere(function (P) { setze(P, ['lohn', 'tarif', lg], undefined); setze(P, ['lohn', 'steigerung', lg], undefined); }, 'Lohngruppe ' + lg + ' gelöscht');
+  };
+
+  // ───── Schichtmodelle ─────
+  var TAGE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+  var ZONEN_FARBEN = ['#f1f2f7', '#fdf0d5', '#e3ecfb', '#e7f3e2', '#f9e4ec', '#efe6fa', '#e2f4f2'];
+  function zonenFarben() {
+    var z = (S.P.schichtzonen || {}).zonen, namen = [], f = {};
+    if (z) z.forEach(function (r) { r.forEach(function (x) { if (x && namen.indexOf(x) < 0) namen.push(x); }); });
+    namen.forEach(function (n, i) { f[n] = ZONEN_FARBEN[(i + 1) % ZONEN_FARBEN.length]; });
+    return { namen: namen, farbe: f };
+  }
+  ANSICHTEN.schicht = function () {
+    var P = S.P, R = ok() ? S.R : null, ms = P.schichtmodelle || [], zf = zonenFarben(), zonen = (P.schichtzonen || {}).zonen;
+    var h = ansichtKopf(REG_BY.schicht, 'Belegte Stunden je Wochentag. Daraus rechnet der Kern Schichten, Leistungsstunden und den gewichteten Schichtzuschlag.',
+      '<button type="button" class="btn" data-act="sm-neu">+ Schichtmodell</button>');
+    if (!ms.length) return h + '<div class="card"><p class="leer-text">Noch kein Schichtmodell. Mit Planung kommen die Modelle aus der Betriebsplanung des Prozesszeitentools.</p></div>';
+    ms.forEach(function (m, i) {
+      var k = R && R.schicht[m.id], genutzt = (P.personal || []).filter(function (f) { return f.schichtmodell === m.id; }).map(function (f) { return f.name; });
+      var raster = '<div class="raster" data-i="' + i + '" role="grid" aria-label="Wochenraster ' + esc(m.name || m.id) + '"><span></span>';
+      for (var t = 0; t < 24; t++) raster += '<span class="rh">' + (t % 3 === 0 ? t : '') + '</span>';
+      for (var d = 0; d < 7; d++) {
+        raster += '<span class="rt">' + TAGE[d] + '</span>';
+        for (var s = 0; s < 24; s++) {
+          var v = m.belegung && m.belegung[d] ? +m.belegung[d][s] || 0 : 0, z = zonen && zonen[d] ? zonen[d][s] : null;
+          raster += '<span class="rc' + (v >= 1 ? ' an' : v > 0 ? ' teil' : '') + '" data-d="' + d + '" data-s="' + s + '" style="--zone:' + (z ? zf.farbe[z] : '#f1f2f7') + '" title="' + TAGE[d] + ' ' + s + '–' + (s + 1) + ' Uhr' + (z ? ' · Zone ' + esc(z) : '') + (v ? ' · belegt' + (v < 1 ? ' ' + zahl(v * 100, 0) + ' %' : '') : '') + '"></span>';
+        }
+      }
+      raster += '</div>';
+      h += '<div class="card"><div class="card-kopf"><h3>' + esc(m.name || m.id) + '</h3><div class="aktionen"><span class="dim">' + (genutzt.length ? 'genutzt von ' + esc(genutzt.join(', ')) : 'nicht genutzt') + '</span>' +
+        '<button type="button" class="btn klein weg" data-act="sm-weg" data-i="' + i + '">Löschen</button></div></div>' +
+        '<div class="zwei"><div>' + raster + '</div><div><div class="felder eng">' + feld(['schichtmodelle', i, 'name'], 'Bezeichnung', 'text') +
+        feld(['schichtmodelle', i, 'wochenKorrektur'], 'Arbeitswochen von Hand', 'zahl', { platzhalter: k ? zahl(k.wochen, 1) : '', erkl: 'leer: Arbeitstage Kunde ÷ Betriebstage' }) + '</div>' +
+        (k ? '<div class="kacheln" style="margin-top:10px">' +
+          kachel('Stunden je Woche', zahl(k.stundenWoche, 1)) + kachel('Schichten je Woche', zahl(k.schichtenWoche, 0), 'je Tag ' + k.schichtenTag) +
+          kachel('Arbeitswochen', zahl(k.wochen, 1), m.wochenKorrektur ? 'von Hand' : 'aus Kalender', !!k.warnung) + kachel('Leistungsstunden', zahl(k.leistungsstunden, 0), 'je Jahr') +
+          kachel('Schichtzuschlag', pct(k.zuschlag, 2), 'gewichtet über die Zonen') + kachel('Betriebstage', k.aktiveTage, 'je Woche') + '</div>' +
+          (k.warnung ? '<p class="hinweis" style="color:var(--warn)">' + esc(k.warnung) + '</p>' : '') : '') + '</div></div></div>';
+    });
+    if (zf.namen.length) {
+      h += '<div class="card"><h3>Zuschlagszonen</h3><div class="zonen">' + zf.namen.map(function (n) {
+        return '<label><i class="zf" style="background:' + zf.farbe[n] + '"></i>' + esc(n) + ' ' + eingabe(['schichtzonen', 'zuschlaege', n], 'pct', { label: 'Zuschlag Zone ' + n }) + '</label>';
+      }).join('') + '</div><p class="hinweis">Die Zonen (Nacht, Sonntag, Feiertag …) liegen farbig unter dem Raster; der Zuschlag je Zone gewichtet sich mit den belegten Stunden.</p></div>';
+    }
+    return h;
+  };
+  function kachel(l, v, s, abw) { return '<div class="kachel' + (abw ? ' abw' : '') + '"><div class="kl">' + esc(l) + '</div><div class="kv">' + v + '</div>' + (s ? '<div class="ks">' + s + '</div>' : '') + '</div>'; }
+  AKTIONEN['sm-neu'] = function () {
+    aendere(function (P) {
+      var ids = (P.schichtmodelle || []).map(function (m) { return m.id; }), n = 1; while (ids.indexOf('sm' + n) >= 0) n++;
+      var b = []; for (var d = 0; d < 7; d++) { var r = []; for (var s = 0; s < 24; s++) r.push(d < 5 && s >= 6 && s < 14 ? 1 : 0); b.push(r); }
+      (P.schichtmodelle = P.schichtmodelle || []).push({ id: 'sm' + n, name: 'MO-FR 1 (neu)', belegung: b });
+    }, 'Schichtmodell angelegt');
+  };
+  AKTIONEN['sm-weg'] = function (t) {
+    var i = +t.getAttribute('data-i'), m = S.P.schichtmodelle[i], n = (S.P.personal || []).filter(function (f) { return f.schichtmodell === m.id; });
+    aendere(function (P) {
+      P.personal && P.personal.forEach(function (f) { if (f.schichtmodell === m.id) delete f.schichtmodell; });
+      P.schichtmodelle.splice(i, 1); if (!P.schichtmodelle.length) delete P.schichtmodelle;
+    }, 'Schichtmodell ' + (m.name || m.id) + ' gelöscht');
+    if (n.length) melde('Schichtmodell gelöscht; ohne Modell: ' + n.map(function (f) { return f.name; }).join(', '));
+  };
+  // Raster mit der Maus belegen: Klick schaltet um, Ziehen malt mit dem Wert der ersten Zelle
+  var malen = null;
+  document.addEventListener('pointerdown', function (e) {
+    var c = e.target.closest('.raster .rc'); if (!c || e.button !== 0) return;
+    e.preventDefault();
+    malen = { i: +c.parentNode.getAttribute('data-i'), wert: c.classList.contains('an') ? 0 : 1, zellen: {} };
+    male(c);
+  });
+  document.addEventListener('pointerover', function (e) { if (!malen) return; var c = e.target.closest('.raster .rc'); if (c && +c.parentNode.getAttribute('data-i') === malen.i) male(c); });
+  document.addEventListener('pointerup', function () {
+    if (!malen) return;
+    var m = malen; malen = null;
+    aendere(function (P) {
+      var b = P.schichtmodelle[m.i].belegung;
+      Object.keys(m.zellen).forEach(function (k) { var x = k.split(','); b[+x[0]][+x[1]] = m.wert; });
+    }, 'Wochenraster geändert');
+  });
+  function male(c) { malen.zellen[c.getAttribute('data-d') + ',' + c.getAttribute('data-s')] = true; c.classList.toggle('an', malen.wert === 1); c.classList.remove('teil'); }

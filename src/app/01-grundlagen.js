@@ -1,0 +1,155 @@
+(function () {
+  'use strict';
+  /* Grundlagen der Oberfläche: Zustand, Formate, Eingaben lesen, Ändern mit Rückgängig, Entwurf im Browser.
+   * Die Teildateien src/app/NN-*.js teilen sich diesen Gültigkeitsbereich (build.js fügt sie zusammen).
+   * Rechnen: window.PZKALK (src/kalk-kern.js), Prüfen und Datei: window.PZKALKSCHEMA (src/schema.js). */
+  var K = window.PZKALK, SC = window.PZKALKSCHEMA;
+  var VERSION = window.KALK_VERSION || '';
+  var ENTWURF_KEY = 'kalk-entwurf', LEISTE_KEY = 'kalk-kennzahlen';
+
+  // ───── DOM ─────
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  // ───── Zahlen (deutsches Format) ─────
+  var NF = {};
+  function nf(d) { return NF[d] || (NF[d] = new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d })); }
+  function istZahl(v) { return typeof v === 'number' && isFinite(v); }
+  function zahl(v, d) { return istZahl(v) ? nf(d || 0).format(Math.abs(v) < 0.5 * Math.pow(10, -(d || 0)) ? 0 : v).replace(/^-/, '−') : '–'; }
+  function euro(v, d) { return istZahl(v) ? zahl(v, d || 0) + ' €' : '–'; }
+  function pct(v, d) { return istZahl(v) ? zahl(v * 100, d === undefined ? 1 : d) + ' %' : '–'; }
+  // Kompakt für Kennzahlen: 3.670.353 € → 3,67 Mio. €
+  function euroK(v) {
+    if (!istZahl(v)) return '–';
+    var a = Math.abs(v);
+    if (a >= 1e6) return zahl(v / 1e6, 2) + ' Mio. €';
+    if (a >= 1e4) return zahl(v / 1e3, 0) + ' T€';
+    return euro(v, 0);
+  }
+  // Eingabe lesen: „1.234,5“, „1234,5“, „6 %“, „1.200“ (Tausenderpunkt), „0.5“ (Dezimalpunkt) → Zahl; leer → null; sonst NaN
+  function liesZahl(s) {
+    s = String(s === undefined || s === null ? '' : s).replace(/[\s €%]/g, '').replace(/−/g, '-');
+    if (s === '') return null;
+    if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+    else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    var v = Number(s);
+    return isFinite(v) ? v : NaN;
+  }
+  function slug(s) { return String(s || 'kalkulation').toLowerCase().replace(/[äöüß]/g, function (c) { return { 'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'ß': 'ss' }[c]; }).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'kalkulation'; }
+  function summe(a) { var s = 0; a.forEach(function (x) { s += istZahl(x) ? x : 0; }); return s; }
+  function jw(m, j, d) { if (m === null || m === undefined) return d; if (typeof m === 'number') return m; return m[j] !== undefined ? m[j] : d; }
+  // Wert eines Jahres mit „wie Vorjahr“ (wie der Kern): fehlt das Jahr, gilt der letzte Wert davor
+  function jwVorjahr(m, j, jahre, d) {
+    if (m === null || m === undefined || typeof m !== 'object') return jw(m, j, d);
+    if (m[j] !== undefined) return m[j];
+    for (var k = jahre.indexOf(j) - 1; k >= 0; k--) if (m[jahre[k]] !== undefined) return m[jahre[k]];
+    return d;
+  }
+
+  // ───── Zustand ─────
+  var S = {
+    P: null,                 // Projektakte (Schema src/schema.js)
+    meta: { titel: '', gespeichert: '', datei: '' },
+    R: null, pr: null,       // Ergebnis des Kerns, Prüfung des Schemas
+    pruef: [],               // Prüfungen mit Ampel (09-pruefung.js)
+    view: 'start', jahr: 'lz', sel: {}, offen: {}, filter: {},
+    undo: [], redo: [], dirty: false, gespeichertUm: null
+  };
+
+  // Pfade in der Projektakte: Liste von Schlüsseln, z. B. ['personal', 0, 'fteNetto', '2029']
+  // Schlüssel bleiben Texte („0“ greift auch in Listen); fehlende Zwischenstufen werden immer Objekte, Listen legt nur die Ansicht an.
+  function pfad(p) { return Array.isArray(p) ? p.map(String) : String(p).split('.'); }
+  function hole(o, p) { p = pfad(p); for (var i = 0; i < p.length; i++) { if (o === null || o === undefined) return undefined; o = o[p[i]]; } return o; }
+  // setze(o, p, v): legt fehlende Objekte an; v === undefined/null löscht den Schlüssel und räumt leere Objekte auf
+  function setze(o, p, v) {
+    p = pfad(p);
+    var kette = [o];
+    for (var i = 0; i < p.length - 1; i++) {
+      if (o[p[i]] === null || o[p[i]] === undefined || typeof o[p[i]] !== 'object') { if (v === undefined || v === null) return; o[p[i]] = {}; }
+      o = o[p[i]]; kette.push(o);
+    }
+    var k = p[p.length - 1];
+    if (v === undefined || v === null) {
+      if (Array.isArray(o)) o.splice(+k, 1); else delete o[k];
+      // leere Objekte aufräumen, aber nie einen Listeneintrag und nie bis in die Liste selbst
+      for (var j = kette.length - 1; j > 0; j--) {
+        var x = kette[j];
+        if (Array.isArray(x) || Array.isArray(kette[j - 1]) || Object.keys(x).length) break;
+        delete kette[j - 1][p[j - 1]];
+      }
+    } else o[k] = v;
+  }
+  function kopie(x) { return JSON.parse(JSON.stringify(x)); }
+
+  // ───── Rechnen und Ändern ─────
+  function rechnen() {
+    S.pr = SC.pruefe(S.P);
+    try { S.R = K.rechne(S.P); } catch (e) { S.R = { gesperrt: true, fehler: ['Rechenkern: ' + e.message], hinweise: [] }; }
+    S.pruef = pruefungen();
+  }
+  function ok() { return S.R && !S.R.gesperrt; }
+  function jahre() { return ok() ? S.R.jahre : jahreAusZeitraum(); }
+  function jahreAusZeitraum() {
+    var z = (S.P && S.P.zeitraum) || {}, a = parseInt(String(z.sop || '').slice(0, 4), 10), b = parseInt(String(z.eop || '').slice(0, 4), 10), out = [];
+    if (a && b && b >= a && b - a < 30) for (var j = a; j <= b; j++) out.push(j);
+    return out;
+  }
+  // aendere(fn, text): fn ändert S.P; Rückgängig hält den Stand davor fest
+  function aendere(fn, text) {
+    var vor = JSON.stringify(S.P);
+    fn(S.P);
+    if (JSON.stringify(S.P) === vor) return false;
+    S.undo.push({ p: vor, text: text || '' }); if (S.undo.length > 200) S.undo.shift();
+    S.redo = []; S.dirty = true;
+    nachAenderung();
+    return true;
+  }
+  function nachAenderung() { rechnen(); entwurfSichern(); zeichne(); }
+  function rueckgaengig() {
+    var u = S.undo.pop(); if (!u) return;
+    S.redo.push({ p: JSON.stringify(S.P), text: u.text }); S.P = JSON.parse(u.p); S.dirty = true;
+    nachAenderung(); melde('Rückgängig' + (u.text ? ': ' + u.text : ''));
+  }
+  function wiederholen() {
+    var r = S.redo.pop(); if (!r) return;
+    S.undo.push({ p: JSON.stringify(S.P), text: r.text }); S.P = JSON.parse(r.p); S.dirty = true;
+    nachAenderung(); melde('Wiederholt' + (r.text ? ': ' + r.text : ''));
+  }
+  function lade(P, meta, quelle) {
+    S.P = P; S.meta = { titel: (meta && meta.titel) || '', gespeichert: (meta && meta.gespeichert) || '', datei: (meta && meta.datei) || '' };
+    S.undo = []; S.redo = []; S.sel = {}; S.offen = {}; S.dirty = false; S.gespeichertUm = null;
+    rechnen();
+    var js = jahre();
+    if (S.jahr !== 'lz' && js.indexOf(+S.jahr) < 0) S.jahr = 'lz';
+    entwurfSichern(quelle);
+    zeichne();
+  }
+
+  // ───── Entwurf im Browser (überlebt das Neuladen; die Datei bleibt das Original) ─────
+  function entwurfSichern() {
+    try { localStorage.setItem(ENTWURF_KEY, JSON.stringify({ datei: SC.datei(S.P, { titel: titel() }), meta: S.meta, dirty: S.dirty, zeit: new Date().toISOString() })); } catch (e) { /* voll oder gesperrt: kein Entwurf */ }
+  }
+  function entwurfLesen() {
+    try { var t = localStorage.getItem(ENTWURF_KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; }
+  }
+  function titel() { return (S.P && S.P.kopf && S.P.kopf.name) || S.meta.titel || ''; }
+
+  // ───── Meldungen ─────
+  var toastT = null;
+  function melde(text) {
+    var t = $('#toast'); t.textContent = text; t.classList.add('an');
+    clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('an'); }, 3200);
+  }
+  // Dialog: frage(titel, html, knöpfe) → Promise mit dem Wert des gewählten Knopfs (Esc: null)
+  function frage(kopf, html, knoepfe) {
+    var d = $('#dlg');
+    knoepfe = knoepfe || [{ wert: true, text: 'OK', prim: true }];
+    d.innerHTML = '<form method="dialog"><div class="dlg-k"><h3>' + esc(kopf) + '</h3>' + html + '</div><div class="dlg-f">' +
+      knoepfe.map(function (k, i) { return '<button class="btn' + (k.prim ? ' prim' : '') + '" value="' + i + '">' + esc(k.text) + '</button>'; }).join('') + '</div></form>';
+    return new Promise(function (res) {
+      d.onclose = function () { var i = d.returnValue; res(i !== '' && knoepfe[+i] ? knoepfe[+i].wert : null); };
+      d.returnValue = ''; d.showModal();
+      var p = d.querySelector('.btn.prim'); if (p) p.focus();
+    });
+  }

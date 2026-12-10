@@ -1,0 +1,233 @@
+  /* Schritte 13–15: Zuschläge (Satzmatrix, Wasserfall), Verteilung auf Preisbausteine, Preisblatt mit Preis-Mengen-Kurve. */
+
+  // ───── Tooltip für Diagramme: Elemente mit data-tip (Text, Zeilen mit „|“ getrennt) ─────
+  var tipEl = null;
+  function tipZeigen(e, el) {
+    if (!tipEl) { tipEl = document.createElement('div'); tipEl.className = 'tip'; tipEl.setAttribute('role', 'tooltip'); document.body.appendChild(tipEl); }
+    var t = el.getAttribute('data-tip').split('|');
+    tipEl.innerHTML = '';
+    var b = document.createElement('b'); b.textContent = t[0]; tipEl.appendChild(b);
+    t.slice(1).forEach(function (z) { var d = document.createElement('div'); d.textContent = z; tipEl.appendChild(d); });
+    var r = el.getBoundingClientRect(), x = e && e.clientX ? e.clientX : r.left + r.width / 2, y = e && e.clientY ? e.clientY : r.top;
+    tipEl.style.left = Math.min(x + 14, window.innerWidth - 220) + 'px'; tipEl.style.top = Math.max(y - 10 - tipEl.offsetHeight, 8) + 'px'; tipEl.hidden = false;
+  }
+  function tipWeg() { if (tipEl) tipEl.hidden = true; }
+  document.addEventListener('pointermove', function (e) { var el = e.target.closest && e.target.closest('[data-tip]'); if (el) tipZeigen(e, el); else tipWeg(); });
+  document.addEventListener('focusin', function (e) { var el = e.target.closest && e.target.closest('[data-tip]'); if (el) tipZeigen(null, el); else tipWeg(); });
+
+  // ───── Zuschläge ─────
+  function blockSummen() {
+    var R = S.R, out = {};
+    K.BLOECKE.forEach(function (b) {
+      var s = { kosten: 0, gewinn: 0, risiko: 0, umlagen: 0, verhandlung: 0, umsatzOhneV: 0, umsatzMitV: 0 };
+      R.jahre.forEach(function (j) { var x = R.bloecke[b][j]; Object.keys(s).forEach(function (f) { s[f] += x[f]; }); });
+      out[b] = s;
+    });
+    return out;
+  }
+  ANSICHTEN.zuschlaege = function () {
+    var P = S.P, st = (P.saetze || {}).standard || {}, R = ok() ? S.R : null, B = R ? blockSummen() : null;
+    var h = ansichtKopf(REG_BY.zuschlaege, 'Zuschläge im Hundert je Kostenblock. Leere Felder gelten wie der Standard der Gesellschaft; Abweichungen sind orange und brauchen eine Begründung.');
+    h += '<div class="card"><h3>Satzmatrix</h3><div class="tw"><table class="tb matrix"><thead><tr><th>Kostenblock</th>' + K.SATZ_FELDER.map(function (f) { return '<th class="z" title="' + esc(TEXTE.satzLang[f]) + '">' + esc(TEXTE.satz[f]) + '</th>'; }).join('') +
+      '<th class="z" title="Gewinn + Risiko + Umlagen: Anteil im Hundert">im Hundert</th><th>Begründung</th></tr></thead><tbody>';
+    ['standard'].concat(K.BLOECKE).forEach(function (b) {
+      var s = (P.saetze || {})[b] || {}, abw = false, eff = {};
+      K.SATZ_FELDER.forEach(function (f) { eff[f] = s[f] !== undefined ? s[f] : (b === 'standard' ? 0 : st[f] || 0); if (b !== 'standard' && s[f] !== undefined && s[f] !== st[f]) abw = true; });
+      var ih = eff.gewinn + eff.risiko + eff.hv + eff.bu + eff.nl;
+      h += '<tr class="' + (b === 'standard' ? 'std' : '') + '"><td class="name">' + (b === 'standard' ? 'Standard der Gesellschaft' : esc(TEXTE.block[b])) + (B && b !== 'standard' && !B[b].kosten ? '<span class="sub">keine Kosten</span>' : '') + '</td>' +
+        K.SATZ_FELDER.map(function (f) {
+          var gesetzt = s[f] !== undefined, a = b !== 'standard' && gesetzt && s[f] !== st[f];
+          return '<td class="z satz' + (a ? ' abw' : '') + '">' + eingabe(['saetze', b, f], 'pct', { label: TEXTE.satzLang[f] + ' ' + (b === 'standard' ? 'Standard' : TEXTE.block[b]), platzhalter: b === 'standard' ? '' : zeigWert(st[f] || 0, 'pct'), titel: a ? 'Abweichung vom Standard ' + pct(st[f] || 0, 2) : '' }) + '</td>';
+        }).join('') +
+        '<td class="z' + (ih >= 1 ? ' rot' : '') + '">' + pct(ih, 1) + '</td><td class="beg">' + (b === 'standard' ? '<span class="dim">Stammdaten</span>' : eingabe(['saetze', b, 'begruendung'], 'text', { klasse: abw && !s.begruendung ? 'fehlt' : '', label: 'Begründung ' + TEXTE.block[b], platzhalter: abw ? 'Begründung fehlt' : '' })) + '</td></tr>';
+    });
+    h += '</tbody></table></div><p class="hinweis">HV, BU, NL = Umlagen Hauptverwaltung, Business Unit, Niederlassung. Umsatz = Kosten ÷ (1 − Gewinn − Risiko − Umlagen); Verhandlung = Umsatz ÷ (1 − Verhandlung) − Umsatz.</p></div>';
+    if (!R) return h + '<div class="card"><p class="leer-text">Rechnung gesperrt, siehe Prüfungen.</p></div>';
+    // Wasserfall
+    var t = { kosten: 0, umlagen: 0, risiko: 0, gewinn: 0, verhandlung: 0, ohneV: 0, mitV: 0 };
+    K.BLOECKE.forEach(function (b) { var x = B[b]; t.kosten += x.kosten; t.umlagen += x.umlagen; t.risiko += x.risiko; t.gewinn += x.gewinn; t.verhandlung += x.verhandlung; t.ohneV += x.umsatzOhneV; t.mitV += x.umsatzMitV; });
+    var U = R.ueberleitung, lzu = R.laufzeitumsatz.angebot, diff = lzu - t.mitV, max = Math.max(t.mitV, lzu) * 1.02;
+    var stufen = [
+      { l: 'Selbstkosten', a: 0, w: t.kosten, sum: true },
+      { l: '+ Umlagen HV, BU, NL', a: t.kosten, w: t.umlagen },
+      { l: '+ Risiko', a: t.kosten + t.umlagen, w: t.risiko },
+      { l: '+ Gewinn', a: t.kosten + t.umlagen + t.risiko, w: t.gewinn },
+      { l: '= Walkaway (kalkuliert)', a: 0, w: t.ohneV, sum: true, s: 'EBITA ' + pct((t.ohneV - t.kosten - t.risiko - t.umlagen) / t.ohneV) },
+      { l: '+ Verhandlung', a: t.ohneV, w: t.verhandlung },
+      { l: '= Angebot (kalkuliert)', a: 0, w: t.mitV, sum: true, s: 'EBITA ' + pct((t.mitV - t.kosten - t.risiko - t.umlagen) / t.mitV) }
+    ];
+    if (Math.abs(diff) >= 1) stufen.push({ l: (diff < 0 ? '− ' : '+ ') + 'Überleitung', a: Math.min(t.mitV, lzu), w: Math.abs(diff), s: 'siehe Prüfungen' });
+    stufen.push({ l: '= Laufzeitumsatz (Preis × Menge)', a: 0, w: lzu, sum: true, s: 'EBITA ' + pct(U.marge) });
+    h += '<div class="card"><h3>Preisbildung über die Laufzeit</h3><div class="wf" role="table" aria-label="Wasserfall der Preisbildung">' + stufen.map(function (x) {
+      return '<div class="wl' + (x.sum ? ' sum' : '') + '" role="rowheader">' + esc(x.l) + '</div><div class="wb" role="cell"><i class="' + (x.sum ? 'sum' : '') + '" style="left:' + (x.a / max * 100).toFixed(3) + '%;width:' + Math.max(x.w / max * 100, 0.3).toFixed(3) + '%" tabindex="0" data-tip="' + esc(euro(x.w) + '|' + x.l.replace(/^[=+−] /, '') + (x.sum ? '' : '|' + pct(x.w / t.mitV) + ' vom Angebot')) + '"></i></div>' +
+        '<div class="wv' + (x.sum ? ' sum' : '') + '" role="cell">' + euro(x.w) + (x.s ? '<small>' + esc(x.s) + '</small>' : '') + '</div>';
+    }).join('') + '</div><p class="hinweis">EBITA = Umsatz − Selbstkosten − Risiko − Umlagen. Maßgeblich ist der Laufzeitumsatz aus gerundeten Preisen × Planmengen.</p></div>';
+    // Beträge je Kostenblock
+    var mitKosten = K.BLOECKE.filter(function (b) { return B[b].kosten; });
+    h += '<div class="card"><h3>Beträge je Kostenblock</h3><div class="tw"><table class="tb"><thead><tr><th>Kostenblock</th><th class="z">Kosten</th><th class="z">Zuschläge</th><th class="z">Umsatz</th><th class="z">Anteil</th></tr></thead><tbody>' +
+      mitKosten.map(function (b) { var x = B[b]; return '<tr><td>' + esc(TEXTE.block[b]) + '</td><td class="z">' + euro(x.kosten) + '</td><td class="z" data-tip="' + esc('Zuschläge ' + TEXTE.block[b] + '|Gewinn ' + euro(x.gewinn) + '|Risiko ' + euro(x.risiko) + '|Umlagen ' + euro(x.umlagen) + '|Verhandlung ' + euro(x.verhandlung)) + '">' + euro(x.umsatzMitV - x.kosten) + '</td><td class="z">' + euro(x.umsatzMitV) + '</td><td class="z">' + pct(x.umsatzMitV / t.mitV) + '</td></tr>'; }).join('') +
+      '</tbody><tfoot><tr><td>Summe</td><td class="z">' + euro(t.kosten) + '</td><td class="z">' + euro(t.mitV - t.kosten) + '</td><td class="z">' + euro(t.mitV) + '</td><td class="z">100,0 %</td></tr></tfoot></table></div></div></div>';
+    return h;
+  };
+
+  // ───── Verteilung ─────
+  function kostenpositionen() {
+    // alle Kostenpositionen mit Kosten über die Laufzeit (aus dem Ergebnis, sonst aus der Projektakte)
+    var P = S.P, R = ok() ? S.R : null, out = [];
+    if (R) [].concat(R.personal, R.overhead, R.capex, R.positionen, R.implementierung).forEach(function (x) { out.push({ id: x.id, name: x.name || x.id, block: x.typ === 'overhead' ? 'overhead' : x.block, kosten: summe(R.jahre.map(function (j) { return x.kosten[j]; })) }); });
+    else ['personal', 'overhead', 'capex', 'positionen'].forEach(function (l) { (P[l] || []).forEach(function (x) { out.push({ id: x.id, name: x.name || x.id, block: l === 'personal' ? (x.herkunft === 'fremd' ? 'fremdpersonal' : 'personal') : l === 'overhead' ? 'overhead' : l === 'capex' ? 'capex' : x.block, kosten: null }); }); });
+    return out;
+  }
+  var VT_GRUPPEN = [['personal', 'Personal direkt'], ['fremdpersonal', 'Fremdpersonal'], ['overhead', 'Overhead'], ['capex', 'Investitionen'], ['opex', 'Betrieb & Leasing'], ['miete', 'Flächen & Miete'], ['fremd', 'Fremdleistungen'], ['sopro', 'Sonderprozesse'], ['implementierung', 'Implementierung']];
+  ANSICHTEN.verteilung = function () {
+    var P = S.P, R = ok() ? S.R : null, vt = P.verteilung || {}, pbs = (P.preise || []), I = P.implementierung || {}, nurOffen = !!S.filter.vtOffen;
+    var auto = R ? R.kostentraeger.filter(function (p) { return p.auto; })[0] : null, kp = kostenpositionen(), k = R ? kennzahlen() : null;
+    var h = ansichtKopf(REG_BY.verteilung, 'Je Kostenposition die Anteile auf die Preisbausteine (Summe 100 %) und der Fixanteil. Gewichte statt Anteile (Treiber) verteilen nach Gewicht × Menge.');
+    if (k) {
+      var anteil = k.kalkuliert ? k.luecke / k.kalkuliert : 0;
+      h += '<div class="luecke' + (k.luecke > 0.5 ? '' : ' ok') + '"><span class="dot ' + (k.luecke > 0.5 ? 'rot' : 'gruen') + '"></span><span>' + (k.luecke > 0.5 ? '<b>' + euro(k.luecke) + '</b> (' + pct(anteil) + ' des kalkulierten Umsatzes) stecken in keinem Preis' : 'Alle Kosten stecken in Preisen') + '</span>' +
+        '<span class="lb" aria-hidden="true"><i style="width:' + ((1 - anteil) * 100).toFixed(2) + '%;background:var(--s1)"></i>' + (k.luecke > 0.5 ? '<i style="width:' + (anteil * 100).toFixed(2) + '%;background:var(--c-err)"></i>' : '') + '</span>' +
+        '<label class="filter"><input type="checkbox" data-act="vt-filter"' + (nurOffen ? ' checked' : '') + '> nur offene</label></div>';
+    }
+    if (!pbs.length) return h + '<div class="card"><p class="leer-text">Zuerst Preisbausteine anlegen (Schritt 4).</p></div>';
+    h += '<div class="card"><div class="tw"><table class="tb vt"><thead><tr><th>Kostenposition</th><th class="z">Kosten Laufzeit</th><th class="z" title="Fixanteil der Kosten: bleibt bei anderer Menge">Fix</th>' +
+      pbs.map(function (p) { return '<th class="z" title="' + esc(p.name || p.id) + '">' + esc(kuerze(p.name || p.id, 16)) + '</th>'; }).join('') + '<th class="z">Summe</th><th></th></tr></thead><tbody>';
+    var zeilen = 0;
+    VT_GRUPPEN.forEach(function (g) {
+      var xs = kp.filter(function (x) { return x.block === g[0]; });
+      if (!xs.length) return;
+      var auf = S.offen['vt-' + g[0]] !== false, offenG = 0, rows = '';
+      xs.forEach(function (x) {
+        var v = vt[x.id], istImpl = x.id === 'implementierung', treiber = v && v.treiber, s = 0;
+        if (v && v.anteile) Object.keys(v.anteile).forEach(function (id) { s += v.anteile[id] || 0; });
+        if (v && v.korrektur) Object.keys(v.korrektur).forEach(function (id) { s += v.korrektur[id] || 0; });
+        var sonder = istImpl && auto ? 'Einmalpreis (automatisch, eigener Preisbaustein)' : (istImpl && I.verrechnung === 'keine' ? 'nicht verrechnet' + (I.begruendung ? ': ' + I.begruendung : ' (Begründung fehlt)') : '');
+        var offen = !sonder && (!v || (!treiber && Math.abs(s - 1) > 1e-6));
+        if (offen) offenG++;
+        if (nurOffen && !offen) return;
+        zeilen++;
+        var cells;
+        if (sonder) cells = '<td class="z"></td><td colspan="' + (pbs.length + 1) + '" class="dim">' + esc(sonder) + '</td>';
+        else {
+          var b = ['verteilung', x.id];
+          cells = '<td class="z ant">' + eingabe(b.concat('fix'), 'pct', { label: 'Fixanteil ' + x.name, platzhalter: treiber ? 'Treiber' : (v ? '100' : '') }) + '</td>' +
+            pbs.map(function (p) {
+              if (treiber) {
+                var tw = 0; Object.keys(v.treiber).forEach(function (id) { tw += (v.treiber[id] || 0) * jw((ktVon(id) || {}).menge, 0, 0); });
+                var anteilT = tw ? (v.treiber[p.id] || 0) * ((ktVon(p.id) || {}).menge || 0) / tw : 0;
+                return '<td class="z ant">' + eingabe(b.concat('treiber', p.id), 'zahl', { label: 'Gewicht ' + x.name + ' auf ' + (p.name || p.id), platzhalter: '–' }) + (v.treiber[p.id] ? '<span class="tr">' + pct(anteilT, 0) + '</span>' : '') + '</td>';
+              }
+              return '<td class="z ant">' + eingabe(b.concat('anteile', p.id), 'pct', { label: 'Anteil ' + x.name + ' auf ' + (p.name || p.id), platzhalter: '–' }) + '</td>';
+            }).join('') +
+            '<td class="z' + (offen ? ' rot' : '') + '">' + (treiber ? 'Treiber' : (v ? pct(s, 0) : 'offen')) + '</td>';
+        }
+        rows += '<tr class="' + (offen ? 'offen' : '') + '"><td class="name">' + esc(x.name) + (v && v.quelle === 'prozesszeitentool' ? ' <span class="chip pzt">PZT</span>' : '') + (v && v.korrektur ? ' <span class="chip abw" title="Korrektur von Hand">Korr.</span>' : '') + '</td><td class="z">' + (x.kosten === null ? '–' : euro(x.kosten)) + '</td>' + cells +
+          '<td class="c">' + (sonder || treiber ? '' : '<button type="button" class="btn klein" data-act="vt-gleich" data-id="' + esc(x.id) + '" title="gleichmäßig auf alle Plan-Preisbausteine mit Menge">gleich</button>') + '</td></tr>';
+      });
+      h += '<tr class="grp" data-act="vt-grp" data-g="' + g[0] + '"><td colspan="' + (pbs.length + 5) + '">' + (auf ? '▾ ' : '▸ ') + esc(g[1]) + ' · ' + xs.length + (offenG ? ' · <span class="neg">' + offenG + ' offen</span>' : '') + '</td></tr>' + (auf ? rows : '');
+    });
+    if (nurOffen && !zeilen) h += '<tr><td colspan="' + (pbs.length + 5) + '" class="leer-text">Keine offene Kostenposition.</td></tr>';
+    h += '</tbody></table></div><p class="hinweis">Anteile in Prozent der Kosten einer Position; leere Felder sind 0. Fix: Anteil, der bei anderer Menge bleibt (100 % = alles fix). Gruppenkopf klappt ein.</p></div>';
+    return h;
+  };
+  function kuerze(s, n) { s = String(s); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+  AKTIONEN['vt-filter'] = function (t) { S.filter.vtOffen = !S.filter.vtOffen; zeichne(); };
+  AKTIONEN['vt-grp'] = function (t) { var g = 'vt-' + t.getAttribute('data-g'); S.offen[g] = S.offen[g] === false; zeichne(); };
+  AKTIONEN['vt-gleich'] = function (t) {
+    var id = t.getAttribute('data-id'), ziele = (S.P.preise || []).filter(function (p) { var kt = ktVon(p.id); return kt ? kt.imLaufzeitumsatz && kt.menge > 0 : true; });
+    if (!ziele.length) { melde('Kein Preisbaustein mit Planmenge'); return; }
+    aendere(function (P) {
+      var v = (P.verteilung = P.verteilung || {})[id] = P.verteilung[id] || {};
+      v.anteile = {}; ziele.forEach(function (p, i) { v.anteile[p.id] = i === ziele.length - 1 ? Math.round((1 - Math.round(1 / ziele.length * 1e6) / 1e6 * (ziele.length - 1)) * 1e6) / 1e6 : Math.round(1 / ziele.length * 1e6) / 1e6; });
+      delete v.treiber;
+    }, 'Verteilung gleichmäßig');
+  };
+
+  // ───── Preisblatt ─────
+  ANSICHTEN.preisblatt = function () {
+    var R = ok() ? S.R : null, sel = S.sel.preisblatt;
+    var h = ansichtKopf(REG_BY.preisblatt, 'Preise je Baustein aus Kosten, Zuschlägen und Verteilung, auf Cent gerundet. Fix und variabel zeigen, welcher Teil bei anderer Menge bleibt.',
+      '<button type="button" class="btn" data-act="csv-preisblatt">Als CSV</button>');
+    if (!R) return h + '<div class="card"><p class="leer-text">Rechnung gesperrt, siehe Prüfungen.</p></div>';
+    var L = R.laufzeitumsatz, liste = R.kostentraeger;
+    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th>Abrechnung</th><th class="z">Menge Laufzeit</th><th class="z" title="Selbstkosten je Einheit">Kosten/Einheit</th><th class="z">Preis</th><th class="z" title="Fixanteil des Preises je Einheit">davon fix</th><th class="z" title="Variabler Anteil des Preises je Einheit">variabel</th><th class="z">Umsatz</th></tr></thead><tbody>';
+    liste.forEach(function (p) {
+      var jeJahr = R.jahre.some(function (j) { return p.preise[j] !== p.preis && p.preise[j] !== null; });
+      var getr = p.imLaufzeitumsatz ? '' : ' <span class="chip gelb">' + esc({ abruf: 'Abruf', unverbindlich: 'unverbindlich', alternative: 'Alternative', option: 'Option' }[p.getrennt] || p.getrennt) + '</span>';
+      h += wahlZeile('preisblatt', p.id, sel, '<td class="name">' + esc(p.name) + getr + (p.quelle !== 'kalkulation' ? ' <span class="chip' + (p.quelle === 'hand' ? ' abw' : '') + '">' + esc(TEXTE.quelle[p.quelle]) + '</span>' : '') + '</td>' +
+        '<td>' + esc(TEXTE.art[p.art] || p.art) + (p.einheit ? ' · ' + esc(p.einheit) : '') + '</td><td class="z">' + zahl(p.menge, p.menge % 1 ? 1 : 0) + '</td><td class="z">' + euro(p.selbstkosten.jeEinheit, 2) + '</td>' +
+        '<td class="z"><b>' + euro(p.preis, 2) + '</b>' + (jeJahr ? '<span class="sub">' + R.jahre.map(function (j) { return j + ': ' + euro(p.preise[j], 2); }).join(' · ') + '</span>' : '') + '</td>' +
+        '<td class="z">' + euro(p.preisFix, 2) + '</td><td class="z">' + euro(p.preisVariabel, 2) + '</td><td class="z">' + euro(p.umsatz) + (p.imLaufzeitumsatz && L.angebot ? '<span class="sub">' + pct(p.umsatz / L.angebot) + '</span>' : '') + '</td>');
+    });
+    h += '</tbody><tfoot><tr><td colspan="7">Laufzeitumsatz <span class="dim">· ohne Verhandlung (Walkaway) ' + euro(L.walkaway) + '</span></td><td class="z">' + euro(L.angebot) + '</td></tr></tfoot></table></div>' +
+      '<p class="hinweis">Fix und variabel je Einheit beziehen sich auf den kalkulierten Preis. Zeile wählen für Rechenweg, Kostenarten und Preis-Mengen-Kurve.</p></div>';
+    var p = liste.filter(function (x) { return x.id === sel; })[0];
+    if (p) h += preisDetail(p);
+    return h;
+  };
+  function preisDetail(p) {
+    var R = S.R, h = '<div class="card detail"><div class="card-kopf"><h3>' + esc(p.name) + ' · Preis</h3><div class="aktionen">' + (p.auto ? '' : '<button type="button" class="btn klein" data-go="preise" data-sel="' + esc(p.id) + '">Baustein bearbeiten</button>') + '<button type="button" class="ib" data-act="zu" data-view="preisblatt" aria-label="Detail schließen">✕</button></div></div>';
+    h += '<div class="kacheln">' + kachel('Menge Laufzeit', zahl(p.menge, p.menge % 1 ? 1 : 0), esc(p.einheit || TEXTE.art[p.art])) + kachel('Selbstkosten je Einheit', euro(p.selbstkosten.jeEinheit, 2), 'fix ' + euro(p.selbstkosten.fixJeEinheit, 2)) +
+      kachel('Preis', euro(p.preis, 2), esc(TEXTE.regel[p.preisregel] || p.preisregel)) + kachel('Walkaway', euro(p.preisWalkaway, 2), 'ohne Verhandlung') + kachel('Personalanteil', pct(p.personalanteil), 'an den Selbstkosten') +
+      kachel('Umsatz', euro(p.umsatz), p.imLaufzeitumsatz ? 'im Laufzeitumsatz' : 'nicht im Laufzeitumsatz', !p.imLaufzeitumsatz) + '</div>';
+    var rw;
+    if (p.quelle === 'kalkulation') rw = 'Preis = kalkulierter Umsatz mit Verhandlung <code>' + euro(p.umsatzKalkuliert, 2) + '</code> ÷ Menge <code>' + zahl(p.menge, 2).replace(/,00$/, '') + '</code> = ' + euro(p.preisKalkuliert, 4) + ' → gerundet <b>' + euro(p.preis, 2) + '</b>' +
+      (p.preisregel === 'gleitklausel' || p.preisregel === 'kunde' ? '<br>Gleitend: Basispreis × Index je Jahr, Summe über die Laufzeit wie kalkuliert.' : p.preisregel === 'jahr' ? '<br>Preis je Jahr: Umsatz des Jahres ÷ Menge des Jahres.' : '');
+    else if (p.quelle === 'hand') rw = 'Preis von Hand: <b>' + euro(p.preis, 2) + '</b>; kalkuliert wären ' + euro(p.preisKalkuliert, 2) + '. Begründung: ' + (p.begruendung ? esc(p.begruendung) : '<span class="neg">fehlt</span>');
+    else if (p.quelle === 'bezug') rw = 'Preis aus Bezug auf einen anderen Preisbaustein (Anteil und Aufschlag), kalkuliert wären ' + euro(p.preisKalkuliert, 2) + '.';
+    else rw = 'Abruf: Stundensatz der Funktion mit vollen Zuschlägen des Personals je geleisteter Stunde.';
+    h += '<details class="rw" open><summary>Rechenweg</summary><div class="rechenweg">' + rw + '</div></details>';
+    var ka = Object.keys(p.kostenarten || {}).filter(function (b) { return p.kostenarten[b]; }), ks = summe(ka.map(function (b) { return p.kostenarten[b]; }));
+    h += '<div class="zwei" style="margin-top:12px"><div><h3>Preis-Mengen-Kurve</h3>' + kurve(p) + '</div><div><h3>Kostenarten</h3>' + (ka.length ? '<div class="tw"><table class="tb"><thead><tr><th>Kostenblock</th><th class="z">Selbstkosten</th><th class="z">Anteil</th></tr></thead><tbody>' +
+      ka.map(function (b) { return '<tr><td>' + esc(TEXTE.block[b] || b) + '</td><td class="z">' + euro(p.kostenarten[b]) + '</td><td class="z">' + pct(p.kostenarten[b] / ks) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="leer-text">Keine Kosten verteilt.</p>') +
+      (p.baender && p.baender.length ? '<h3 style="margin-top:12px">Bandpreise</h3><div class="tw"><table class="tb"><thead><tr><th>Band</th><th class="z">Preis</th><th class="z">Walkaway</th></tr></thead><tbody>' + p.baender.map(function (b) { return '<tr><td>' + pct(b.von, 0) + ' – ' + pct(b.bis, 0) + '</td><td class="z">' + euro(b.preis, 2) + '</td><td class="z">' + euro(b.preisWalkaway, 2) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
+      '</div></div></div>';
+    return h;
+  }
+  // Preis-Mengen-Kurve: kalkulierter Preis und Selbstkosten je Einheit bei 80–120 % der Planmenge dieses Bausteins
+  var kurvenCache = {};
+  function kurvenDaten(p) {
+    var key = p.id + '|' + JSON.stringify(S.P);
+    if (kurvenCache.key === key) return kurvenCache.d;
+    var d = [];
+    for (var f = 0.8; f <= 1.2001; f += 0.05) {
+      var m = {}; m[p.id] = Math.round(f * 100) / 100;
+      var r = K.rechne(S.P, { mengen: m }), x = r.gesperrt || !r.szenario ? null : r.szenario.kostentraeger[p.id];
+      if (x && x.preisKalkuliert !== null) d.push({ f: Math.round(f * 100) / 100, preis: x.preisKalkuliert, sk: x.selbstkostenJeEinheit });
+    }
+    kurvenCache = { key: key, d: d };
+    return d;
+  }
+  function kurve(p) {
+    if (!(p.menge > 0) || p.quelle !== 'kalkulation') return '<p class="leer-text">Nur für kalkulierte Preise mit Planmenge.</p>';
+    var d = kurvenDaten(p);
+    if (d.length < 2) return '<p class="leer-text">Keine Kurve: Rechnung bei anderer Menge nicht möglich.</p>';
+    var W = 460, H = 230, l = 62, r = 118, o = 14, u = 32, ys = d.map(function (x) { return x.preis; }).concat(d.map(function (x) { return x.sk; }), [p.preis]);
+    var ymin = Math.min.apply(null, ys), ymax = Math.max.apply(null, ys), pad = (ymax - ymin) * 0.12 || ymax * 0.1 || 1; ymin = Math.max(0, ymin - pad); ymax += pad;
+    var X = function (f) { return l + (f - 0.8) / 0.4 * (W - l - r); }, Y = function (v) { return o + (1 - (v - ymin) / (ymax - ymin)) * (H - o - u); };
+    var ticks = [], st = schritt((ymax - ymin) / 4);
+    for (var t = Math.ceil(ymin / st) * st; t <= ymax; t += st) ticks.push(t);
+    var dez = st < 1 ? 2 : 0;
+    var lin = function (k) { return d.map(function (x, i) { return (i ? 'L' : 'M') + X(x.f).toFixed(1) + ' ' + Y(x[k]).toFixed(1); }).join(' '); };
+    var last = d[d.length - 1], first = d[0];
+    var svg = '<svg class="kurve" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Preis-Mengen-Kurve ' + esc(p.name) + ': kalkulierter Preis von ' + euro(first.preis, 2) + ' bei 80 % bis ' + euro(last.preis, 2) + ' bei 120 % der Planmenge">';
+    ticks.forEach(function (t) { svg += '<line class="ax" x1="' + l + '" x2="' + (W - r) + '" y1="' + Y(t).toFixed(1) + '" y2="' + Y(t).toFixed(1) + '"/><text x="' + (l - 6) + '" y="' + (Y(t) + 4).toFixed(1) + '" text-anchor="end">' + zahl(t, dez) + ' €</text>'; });
+    [0.8, 0.9, 1, 1.1, 1.2].forEach(function (f) { svg += '<text x="' + X(f).toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle">' + zahl(f * 100, 0) + ' %</text>'; });
+    svg += '<line x1="' + X(1) + '" x2="' + X(1) + '" y1="' + o + '" y2="' + (H - u) + '" stroke="#c9cce0" stroke-width="1"/>';
+    // Angebotspreis als Bezugslinie
+    svg += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + Y(p.preis).toFixed(1) + '" y2="' + Y(p.preis).toFixed(1) + '" stroke="#5a5f7a" stroke-width="1"/><text x="' + (W - r + 6) + '" y="' + (Y(p.preis) + 4).toFixed(1) + '" style="fill:#1b1f3b">Angebot ' + euro(p.preis, 2) + '</text>';
+    svg += '<path d="' + lin('preis') + '" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+    svg += '<path d="' + lin('sk') + '" fill="none" stroke="var(--s2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+    var ly1 = Y(last.preis), ly2 = Y(last.sk); if (Math.abs(ly1 - ly2) < 13) { if (ly1 < ly2) { ly1 -= 6; ly2 += 6; } else { ly1 += 6; ly2 -= 6; } }
+    if (Math.abs(ly1 - Y(p.preis)) < 12) ly1 += ly1 > Y(p.preis) ? 8 : -8;
+    svg += '<circle cx="' + X(last.f) + '" cy="' + Y(last.preis) + '" r="4" fill="var(--s1)" stroke="#fff" stroke-width="2"/><circle cx="' + X(last.f) + '" cy="' + Y(last.sk) + '" r="4" fill="var(--s2)" stroke="#fff" stroke-width="2"/>';
+    svg += '<text x="' + (X(last.f) + 8) + '" y="' + (ly1 + 4).toFixed(1) + '" style="fill:#1b1f3b">' + euro(last.preis, 2) + '</text><text x="' + (X(last.f) + 8) + '" y="' + (ly2 + 4).toFixed(1) + '" style="fill:#1b1f3b">' + euro(last.sk, 2) + '</text>';
+    var bw = (W - l - r) / (d.length - 1);
+    d.forEach(function (x) { svg += '<rect x="' + (X(x.f) - bw / 2).toFixed(1) + '" y="' + o + '" width="' + bw.toFixed(1) + '" height="' + (H - o - u) + '" fill="transparent" tabindex="0" data-tip="' + esc(euro(x.preis, 2) + '|Menge ' + zahl(x.f * 100, 0) + ' % der Planung|Selbstkosten ' + euro(x.sk, 2) + ' je Einheit|kalkulierter Preis ' + euro(x.preis, 2)) + '"/>'; });
+    svg += '</svg>';
+    var lo = d[0], hi = d[d.length - 1];
+    return '<div class="legende"><span><i style="background:var(--s1)"></i>kalkulierter Preis</span><span><i style="background:var(--s2)"></i>Selbstkosten je Einheit</span></div>' + svg +
+      '<p class="hinweis">Menge dieses Bausteins in % der Planung, übrige Mengen wie geplant. Bei 80 % läge der kalkulierte Preis bei ' + euro(lo.preis, 2) + ' (' + vorz(lo.preis / p.preisKalkuliert - 1) + '), bei 120 % bei ' + euro(hi.preis, 2) + ' (' + vorz(hi.preis / p.preisKalkuliert - 1) + '): Der Fixanteil wird auf weniger oder mehr Einheiten umgelegt.</p>';
+  }
+  function schritt(x) { var e = Math.pow(10, Math.floor(Math.log10(x || 1))), m = x / e; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * e; }
+  function vorz(v) { return (v > 0 ? '+' : v < 0 ? '−' : '±') + zahl(Math.abs(v) * 100, 1) + ' %'; }

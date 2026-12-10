@@ -73,7 +73,7 @@ Der vollständige Referenzfall steht als Beispiel in `test/fall-a.js`, Abwandlun
 Sonderprozesse, Implementierungsteam, fünf Schichtmodelle und Angebotswährung in `test/fall-b.js`, Teiljahre in `test/fall-d.js`.
 Ein Kundenprojekt (P2, anonymisiert, einmalig aus der Mappe übernommen) steht in `test/daten/fall-c-projekt.json`.
 
-**Schema:** `src/schema.js` schreibt die Projektakte fest: alle 204 Felder mit Typ, Pflicht, Wertebereich, Auswahlwerten,
+**Schema:** `src/schema.js` schreibt die Projektakte fest: alle 211 Felder mit Typ, Pflicht, Wertebereich, Auswahlwerten,
 Verweisen und Erklärung. Die Feldreferenz [PROJEKTAKTE.md](PROJEKTAKTE.md) entsteht daraus (`node tools/schema-doku.js`); ein
 Test prüft, dass sie aktuell ist.
 - `pruefe(P)` meldet Fehler: falscher Typ, fehlende Pflichtfelder, unbekannte Auswahlwerte, doppelte Kennungen und Verweise ins

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalkulationstool</title>
+<style>/*__STYLE__*/</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Zum Inhalt springen</a>
+<div class="app">
+<nav class="sidebar" id="nav" aria-label="Arbeitsschritte"></nav>
+<div class="main">
+<header class="top">
+  <button class="hb ico sb-toggle" id="sb-toggle" type="button" aria-label="Seitenleiste ein- oder ausblenden" aria-controls="nav" title="Seitenleiste ein- oder ausblenden">☰</button>
+  <h1 id="h-titel"></h1>
+  <span class="proj" id="proj"></span>
+  <button class="hb ico" data-act="undo" id="btn-undo" type="button" hidden aria-label="Rückgängig" title="Letzte Änderung rückgängig machen (Strg+Z)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+  <button class="hb ico" data-act="redo" id="btn-redo" type="button" hidden aria-label="Wiederholen" title="Rückgängig gemachte Änderung wiederholen (Strg+Umschalt+Z)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+  <label class="jahr" title="Jahr für die Spalten „Kosten“, „FTE“ und die Lohnkette; „Laufzeit“ summiert alle Jahre"><span class="jl">Jahr</span> <select id="jahr-sel" aria-label="Jahr"></select></label>
+  <div class="qs">
+    <input type="search" id="q" placeholder="Suchen (Taste /) …" aria-label="Arbeitsschritte, Preisbausteine und Kostenpositionen durchsuchen" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="qs-pop">
+    <div class="qs-pop" id="qs-pop" role="listbox" hidden></div>
+  </div>
+  <span class="spacer"></span>
+  <span class="saved" id="saved"></span>
+  <button class="hb hb-main" data-act="save" id="btn-save" type="button" title="Kalkulation als Datei speichern (.calc.json, Strg+S)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3"/><path d="M8 21v-7h8v7"/></svg> Speichern</button>
+  <details class="dd" id="dd-export">
+    <summary class="hb" aria-haspopup="menu" title="Export: Preisblatt, Kostenausweis, Druck">Export ▾</summary>
+    <div class="dd-menu" role="menu">
+      <button type="button" role="menuitem" data-act="csv-preisblatt"><b>Preisblatt (CSV)</b><span>Preise, Mengen und Umsatz je Preisbaustein, für Excel</span></button>
+      <button type="button" role="menuitem" data-act="csv-cbd"><b>Kostenausweis CBD (CSV)</b><span>Kostenträger × Kostenposition × Jahr mit Zuschlägen</span></button>
+      <hr class="dd-sep">
+      <button type="button" role="menuitem" data-act="drucken"><b>Drucken …</b><span>aktuelle Ansicht, auch als PDF</span></button>
+    </div>
+  </details>
+  <details class="dd" id="dd-datei">
+    <summary class="hb" aria-haspopup="menu" title="Datei: Neu, Öffnen, Speichern, Beispiel">Datei ▾</summary>
+    <div class="dd-menu" role="menu">
+      <button type="button" role="menuitem" data-act="neu"><b>Neu</b><span>leere Kalkulation</span></button>
+      <button type="button" role="menuitem" data-act="oeffnen"><b>Öffnen …</b><span>Kalkulation aus Datei (.calc.json)</span></button>
+      <button type="button" role="menuitem" data-act="save"><b>Speichern …</b><span>Kalkulation als Datei herunterladen</span></button>
+      <hr class="dd-sep">
+      <button type="button" role="menuitem" data-act="beispiel"><b>Beispiel öffnen</b><span>Referenzfall A: Lager mit drei Preisbausteinen</span></button>
+    </div>
+  </details>
+  <button class="hb ico" data-act="hilfe" id="btn-hilfe" type="button" aria-label="Hilfe" title="Hilfe und Bedienung"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></button>
+  <input type="file" id="file-open" accept=".json,application/json" hidden aria-label="Kalkulation (.calc.json) zum Öffnen auswählen">
+</header>
+<div class="sb-backdrop" id="sb-backdrop" hidden></div>
+<div class="shell" id="shell">
+  <main id="main" tabindex="-1"></main>
+  <aside id="status" aria-label="Kennzahlen"></aside>
+</div>
+<footer id="app-footer"><span class="fs-rel">Kalkulationstool · Version /*__VERSION__*/</span><button type="button" id="fs-amp" class="fs-amp amp-neutral" data-go="pruefung" aria-label="Qualitätsstatus, öffnet die Prüfungen"></button></footer>
+</div>
+</div>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<!-- Rechenkern (src/kalk-kern.js) und Schema der Projektakte (src/schema.js) -->
+<script>/*__KERN__*/</script>
+<script>/*__SCHEMA__*/</script>
+<script>window.KALK_BEISPIEL = /*__BEISPIEL__*/;</script>
+<script>window.KALK_VERSION = '/*__VERSION__*/';</script>
+<!-- Oberfläche (src/app/*.js) -->
+<script>/*__APP__*/</script>
+</body>
+</html>

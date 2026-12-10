@@ -1,0 +1,113 @@
+  /* Schritt 16: Prüfungen mit Ampel (Schema, Kern, Überleitung, Regeln der Oberfläche), Qualitätsstatus und Freigabe. */
+  function regVon(t) {
+    var m = /^positionen\[(\d+)\]/.exec(t), mp = /^Position (.+?):/.exec(t);
+    if (m && S.P.positionen && S.P.positionen[+m[1]]) return S.P.positionen[+m[1]].block;
+    if (mp) { var x = (S.P.positionen || []).filter(function (p) { return (p.name || p.id) === mp[1]; })[0]; if (x) return x.block; }
+    var regeln = [
+      [/^(zeitraum|kopf|preisregel|preisformel|angebot|zielmarge|risikoschwelle|stammdatenStand)\b|^(Zeitraum|Angebot|Preisregel)|Angebotswährung/, 'projekt'],
+      [/^(kalender|lohn)\b|Feiertage/, 'kalender'],
+      [/^(schichtmodelle|schichtzonen)\b|^Schichtmodell/, 'schicht'],
+      [/^(saetze)\b|^Sätze/, 'zuschlaege'],
+      [/^(verteilung)\b|^Verteilung|^Fixanteil|keinem Preisbaustein zugeordnet/, 'verteilung'],
+      [/^(implementierung)\b|^Implementierung/, 'impl'],
+      [/^(personal)\b|^Personal|Brutto-FTE|Einsatzstunden/, 'personal'],
+      [/^(overhead)\b|^Overhead/, 'overhead'],
+      [/^(capex|kapital)\b|^Investition|ROCE/, 'capex'],
+      [/^(preise)\b|^Preisbaustein|^Alternativgruppe|Bandpreise|Bezug/, 'preise']
+    ];
+    for (var i = 0; i < regeln.length; i++) if (regeln[i][0].test(t)) return regeln[i][1];
+    // Hinweise des Kerns, die mit dem Namen einer Zeile beginnen („Lager FTE 2029: wie Vorjahr übernommen“)
+    var L = [['personal', 'personal'], ['overhead', 'overhead'], ['capex', 'capex'], ['preise', 'preise'], ['positionen', null]];
+    for (var a = 0; a < L.length; a++) {
+      var x = (S.P[L[a][0]] || []).filter(function (y) { return t.indexOf((y.name || y.id) + ' ') === 0; })[0];
+      if (x) return L[a][1] || x.block;
+    }
+    return 'pruefung';
+  }
+  var INFO_HINWEISE = [/wie Vorjahr übernommen$/, /^Brutto-FTE im Kern aus dem Bruttofaktor/, /^Fixanteil von Hand gesetzt/, /^Überleitung: /, /^Einsatzstunden des Fremdpersonals aus FTE geschätzt/];
+  function pruefungen() {
+    var P = S.P, out = [], R = S.R;
+    if (!P) return out;
+    function add(ampel, text, reg, quelle) { out.push({ ampel: ampel, text: text, reg: reg || regVon(text), quelle: quelle || '' }); }
+    (S.pr && S.pr.fehler || []).forEach(function (t) { add('rot', t, null, 'Projektakte'); });
+    (S.pr && S.pr.hinweise || []).forEach(function (t) { add('gelb', t, null, 'Projektakte'); });
+    if (R && R.gesperrt) R.fehler.forEach(function (t) { if (!out.some(function (c) { return c.text === t; })) add('rot', t, null, 'Rechenkern'); });
+    (R && R.hinweise || []).forEach(function (t) { add(INFO_HINWEISE.some(function (r) { return r.test(t); }) ? 'info' : 'gelb', t, null, 'Rechenkern'); });
+    if (R && !R.gesperrt) {
+      var REG_ART = { 'nicht-verteilt': 'verteilung', hand: 'preise', getrennt: 'verteilung', 'nicht-verrechnet': 'impl', menge: 'preise', offen: 'pruefung', zinsen: 'capex', bezug: 'preise' };
+      R.ueberleitung.zeilen.forEach(function (z) {
+        if (z.ampel === 'gruen') return;
+        add(z.ampel, z.text + ': ' + euro(z.betrag) + (z.begruendung && z.begruendung !== 'automatisch' ? ' – „' + z.begruendung + '“' : ''), REG_ART[z.art] || 'pruefung', 'Überleitung');
+      });
+      var f = R.ueberleitung.freigabe;
+      if (f.stufe === 'vertriebsleitung' || f.stufe === 'geschaeftsfuehrung') add('gelb', 'Freigabe durch die ' + FREIGABE[f.stufe] + ': ' + f.grund, 'pruefung', 'Freigabe');
+    }
+    // Regeln der Oberfläche (Checkliste CU+LL als Prüfung)
+    if (!hatEingaben()) return out;
+    if (!(P.preise || []).length) add('gelb', 'Noch kein Preisbaustein: Ohne Preise gibt es keinen Laufzeitumsatz', 'preise', 'Regel');
+    if (typeof P.zielmarge !== 'number') add('gelb', 'Zielmarge der Gesellschaft fehlt: Die Freigabe kann Preise unter der Kalkulation nicht einstufen', 'projekt', 'Regel');
+    var st = (P.saetze || {}).standard || {};
+    if (!K.SATZ_FELDER.some(function (f) { return st[f]; })) add('gelb', 'Standardsätze der Gesellschaft fehlen: Gewinn, Risiko und Umlagen sind 0', 'zuschlaege', 'Regel');
+    K.BLOECKE.forEach(function (b) {
+      var s = (P.saetze || {})[b]; if (!s) return;
+      var abw = K.SATZ_FELDER.filter(function (f) { return s[f] !== undefined && s[f] !== st[f]; });
+      if (abw.length && !s.begruendung) add('gelb', 'Sätze ' + TEXTE.block[b] + ' weichen vom Standard ab (' + abw.map(function (f) { return TEXTE.satz[f] + ' ' + pct(s[f], 1); }).join(', ') + ') ohne Begründung', 'zuschlaege', 'Regel');
+    });
+    Object.keys(P.verteilung || {}).forEach(function (id) {
+      var v = P.verteilung[id]; if (!v || v.treiber || !v.anteile) return;
+      var s = summe(Object.keys(v.anteile).map(function (k) { return v.anteile[k]; })) + summe(Object.keys(v.korrektur || {}).map(function (k) { return v.korrektur[k]; }));
+      var x = kostenpositionen().filter(function (y) { return y.id === id; })[0];
+      if (s > 1 + 1e-6) add('rot', 'Verteilung ' + (x ? x.name : id) + ' ergibt ' + pct(s, 1) + ' statt 100 %: Kosten werden doppelt verrechnet', 'verteilung', 'Regel');
+    });
+    (P.personal || []).forEach(function (f) {
+      var pzt = f.fteBrutto !== undefined && f.fteBrutto !== null;
+      if (f.herkunft !== 'fremd' && !pzt && !f.schichtmodell) add('gelb', 'Personal ' + (f.name || f.id) + ': ohne Schichtmodell und ohne Brutto-FTE, kein Bruttofaktor (Brutto = Netto)', 'personal', 'Regel');
+    });
+    if ((P.positionen || []).some(function (p) { return p.block === 'miete'; })) add('info', 'Lessons Learned: Eine Mietkaution verursacht Avalkosten – als Position unter Betrieb oder Fremdleistungen erfassen, falls vereinbart', 'miete', 'Regel');
+    return out;
+  }
+  function qualitaet() {
+    if (!S.P || !hatEingaben()) return { stufe: 'neutral', text: 'Noch keine Eingaben', grund: 'Preisbausteine und Kosten erfassen', anzahl: '' };
+    var rot = S.pruef.filter(function (c) { return c.ampel === 'rot'; }), gelb = S.pruef.filter(function (c) { return c.ampel === 'gelb'; });
+    var anzahl = [rot.length ? rot.length + ' Fehler' : '', gelb.length ? gelb.length + ' zu prüfen' : ''].filter(Boolean).join(', ');
+    if (rot.length) return { stufe: 'rot', text: 'Rot', grund: rot[0].text + (rot.length > 1 ? ' (+' + (rot.length - 1) + ' weitere)' : ''), reg: rot[0].reg, anzahl: anzahl };
+    if (gelb.length) return { stufe: 'gelb', text: 'Gelb', grund: gelb[0].text + (gelb.length > 1 ? ' (+' + (gelb.length - 1) + ' weitere)' : ''), reg: gelb[0].reg, anzahl: anzahl };
+    return { stufe: 'gruen', text: 'Grün', grund: 'plausibel; Freigabe ' + (ok() ? FREIGABE[S.R.ueberleitung.freigabe.stufe] : ''), reg: 'pruefung', anzahl: '' };
+  }
+
+  ANSICHTEN.pruefung = function () {
+    var R = ok() ? S.R : null, q = qualitaet();
+    var h = ansichtKopf(REG_BY.pruefung, 'Automatische Prüfungen statt Checkliste: Rot sperrt die Freigabe, Gelb ist zu prüfen. Die Überleitung erklärt den Unterschied zwischen kalkuliertem Umsatz und Laufzeitumsatz.');
+    if (R) {
+      var f = R.ueberleitung.freigabe;
+      h += '<div class="card"><div class="freigabe"><span class="dot ' + (f.stufe === 'gesperrt' ? 'rot' : f.stufe === 'regulaer' ? 'gruen' : 'gelb') + '" style="width:14px;height:14px"></span><div><div class="stufe">Freigabe: ' + esc(FREIGABE[f.stufe] || f.stufe) + '</div><div class="dim">' + esc(f.grund) + '</div></div></div>' +
+        '<p class="hinweis">Regulär: keine Preise unter der Kalkulation. Vertriebsleitung: Preise unter der Kalkulation bei gehaltener Zielmarge. Geschäftsführung: Zielmarge unterschritten oder nicht gesetzt. Gesperrt: rote Zeilen in der Überleitung.</p></div>';
+    }
+    var gruppen = [['rot', 'Fehler'], ['gelb', 'Zu prüfen'], ['info', 'Zur Kenntnis']];
+    h += '<div class="card"><div class="card-kopf"><h3>Prüfungen</h3><div class="aktionen"><span class="chip ' + (q.stufe === 'rot' ? 'rot' : q.stufe === 'gelb' ? 'gelb' : q.stufe === 'gruen' ? 'ok' : '') + '">' + esc(q.text) + '</span></div></div>';
+    var leer = true;
+    gruppen.forEach(function (g) {
+      var cs = S.pruef.filter(function (c) { return c.ampel === g[0]; });
+      if (!cs.length) return;
+      leer = false;
+      h += '<h3 style="margin:10px 0 6px;font-size:13px">' + esc(g[1]) + ' (' + cs.length + ')</h3><div class="pl">' + cs.map(function (c) {
+        var r = REG_BY[c.reg];
+        return '<div class="pz"><span class="dot ' + c.ampel + '"></span><div class="tx">' + esc(c.text) + '<small>' + esc(c.quelle) + (r && r.n ? ' · Schritt ' + r.n + ' ' + r.titel : '') + '</small></div>' +
+          (r && r.n && c.reg !== 'pruefung' ? '<button type="button" class="btn klein" data-go="' + c.reg + '">Zu Schritt ' + r.n + '</button>' : '') + '</div>';
+      }).join('') + '</div>';
+    });
+    if (leer) h += '<p class="leer-text">' + (hatEingaben() ? 'Keine Auffälligkeiten.' : 'Noch keine Eingaben.') + '</p>';
+    h += '</div>';
+    if (R) {
+      var U = R.ueberleitung;
+      h += '<div class="card"><h3>Überleitung</h3><div class="tw"><table class="tb"><thead><tr><th></th><th>Position</th><th class="z">Betrag</th><th>Begründung</th></tr></thead><tbody>' +
+        '<tr><td></td><td class="name">Kalkulierter Umsatz (alle Kosten mit Zuschlägen)</td><td class="z">' + euro(U.kalkuliert) + '</td><td></td></tr>' +
+        U.zeilen.map(function (z) { return '<tr><td class="c"><span class="dot ' + z.ampel + '"></span></td><td>' + esc(z.text) + '</td><td class="z' + (z.betrag < 0 ? ' neg' : '') + '">' + (z.betrag > 0 ? '+ ' : '') + euro(z.betrag) + '</td><td>' + esc(z.begruendung === 'automatisch' ? '' : z.begruendung || '') + '</td></tr>'; }).join('') +
+        '</tbody><tfoot><tr><td></td><td>Laufzeitumsatz (Preis × Planmenge)</td><td class="z">' + euro(U.laufzeitumsatz) + '</td><td></td></tr>' +
+        '<tr><td></td><td>EBITA (Laufzeitumsatz − Selbstkosten − Risiko − Umlagen)</td><td class="z">' + euro(U.ebita) + '</td><td>' + pct(U.marge) + ' · ohne Verhandlung ' + pct(U.margeWalkaway) + '</td></tr></tfoot></table></div>' +
+        '<h3 style="margin-top:14px">EBITA je Jahr</h3><div class="tw"><table class="tb"><thead><tr><th>Jahr</th><th class="z">Umsatz</th><th class="z">Selbstkosten</th><th class="z">Risiko</th><th class="z">Umlagen</th><th class="z">EBITA</th><th class="z">Marge</th></tr></thead><tbody>' +
+        R.jahre.map(function (j) { var m = U.margeJahr[j]; return '<tr><td>' + j + '</td><td class="z">' + euro(m.umsatz) + '</td><td class="z">' + euro(m.selbstkosten) + '</td><td class="z">' + euro(m.risiko) + '</td><td class="z">' + euro(m.umlagen) + '</td><td class="z' + (m.ebita < 0 ? ' neg' : '') + '">' + euro(m.ebita) + '</td><td class="z">' + pct(m.marge) + '</td></tr>'; }).join('') +
+        '</tbody></table></div><p class="hinweis">Die Implementierung im ersten Jahr drückt dort die Marge; über die Laufzeit gleicht der Einmalpreis sie aus.</p></div>';
+    }
+    return h;
+  };

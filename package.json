@@ -1,11 +1,14 @@
 {
   "name": "calc-complete",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Kalkulations- und Angebotstool Kontraktlogistik: Rechenkern, Szenarien und Preisbildung über Prozesszeitentool, Lagerplaner und PCF",
   "license": "UNLICENSED",
   "scripts": {
-    "test": "node test/kalk-kern-test.js && node test/kostentraeger-test.js && node test/erweiterungen-test.js && node test/uebernahme-test.js && node test/teiljahre-test.js && node test/fall-b-test.js && node test/fall-c-test.js && node test/schema-test.js && node test/risiko-test.js"
+    "build": "node build.js",
+    "verify": "node build.js --check",
+    "test": "node test/kalk-kern-test.js && node test/kostentraeger-test.js && node test/erweiterungen-test.js && node test/uebernahme-test.js && node test/teiljahre-test.js && node test/fall-b-test.js && node test/fall-c-test.js && node test/schema-test.js && node test/risiko-test.js",
+    "test:ui": "node test/ui-test.js"
   },
   "engines": {
     "node": ">=20"

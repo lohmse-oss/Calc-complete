@@ -1,0 +1,119 @@
+  /* Felder: Eingaben mit Beschriftung über dem Feld, Verlaufszeile je Jahr, Auswahllisten. Jede Eingabe trägt ihren Pfad in der
+   * Projektakte (data-p) und ihren Typ (data-t); der gemeinsame change-Handler (03-rahmen.js) liest sie und ändert über aendere(). */
+  var NF_FREI = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 4 });
+  function zeigWert(v, typ, o) {
+    o = o || {};
+    if (v === undefined || v === null || v === '') return '';
+    if (typ === 'pct') return istZahl(v) ? (o.dez !== undefined ? nf(o.dez).format(v * 100) : NF_FREI.format(Math.round(v * 1e8) / 1e6)) : String(v);
+    if (typ === 'zahl' || typ === 'euro') return istZahl(v) ? (o.dez !== undefined ? nf(o.dez).format(v) : NF_FREI.format(v)) : String(v);
+    if (typ === 'ganz') return String(v);
+    return String(v);
+  }
+  function pAttr(p) { return esc(Array.isArray(p) ? p.join('.') : p); }
+
+  // Eingabe ohne Beschriftung (Tabellenzelle oder im Feld)
+  function eingabe(p, typ, o) {
+    o = o || {};
+    var v = o.wert !== undefined ? o.wert : hole(S.P, p), kl = (o.klasse || '') + (typ === 'zahl' || typ === 'pct' || typ === 'euro' || typ === 'ganz' ? ' num' : '');
+    var a = ' data-p="' + pAttr(p) + '" data-t="' + typ + '"' + (o.dez !== undefined ? ' data-dez="' + o.dez + '"' : '') + (o.label ? ' aria-label="' + esc(o.label) + '"' : '') +
+      (o.id ? ' id="' + esc(o.id) + '"' : '') + (o.ro ? ' disabled' : '') + (o.titel ? ' title="' + esc(o.titel) + '"' : '') + (o.nach ? ' data-nach="' + esc(o.nach) + '"' : '');
+    if (typ === 'wahl') {
+      var werte = o.werte || [], gleich = function (w) { return v !== undefined && v !== null && String(w[0]) === String(v); }, hat = werte.some(gleich);
+      return '<select class="' + esc(kl) + '"' + a + '>' + (o.leer !== false ? '<option value=""' + (v === undefined || v === null || v === '' ? ' selected' : '') + '>' + esc(o.leer || '–') + '</option>' : '') +
+        (!hat && v !== undefined && v !== null && v !== '' ? '<option value="' + esc(v) + '" selected>' + esc(v) + ' (unbekannt)</option>' : '') +
+        werte.map(function (w) { return '<option value="' + esc(w[0]) + '"' + (gleich(w) ? ' selected' : '') + '>' + esc(w[1]) + '</option>'; }).join('') + '</select>';
+    }
+    if (typ === 'bool') return '<input type="checkbox"' + a + (v ? ' checked' : '') + '>';
+    if (typ === 'datum') return '<input type="date" class="' + esc(kl) + '"' + a + ' value="' + esc(v || '') + '">';
+    if (typ === 'textlang') return '<textarea class="' + esc(kl) + '"' + a + ' placeholder="' + esc(o.platzhalter || '') + '">' + esc(v || '') + '</textarea>';
+    var inp = '<input type="text" class="' + esc(kl) + '"' + a + (typ !== 'text' ? ' inputmode="decimal"' : '') + ' value="' + esc(zeigWert(v, typ, o)) + '" placeholder="' + esc(o.platzhalter || '') + '" autocomplete="off">';
+    var einheit = o.einheit || (typ === 'pct' ? '%' : typ === 'euro' ? '€' : '');
+    return einheit ? '<span class="einheit' + (einheit.length > 2 ? ' lang' : '') + '">' + inp + '<span>' + esc(einheit) + '</span></span>' : inp;
+  }
+  // Feld mit Beschriftung über der Eingabe
+  function feld(p, label, typ, o) {
+    o = o || {};
+    var id = 'f-' + pAttr(p).replace(/[^a-zA-Z0-9]/g, '-');
+    var inner = typ === 'bool'
+      ? '<label class="check">' + eingabe(p, typ, mitO(o, { id: id })) + '<span>' + esc(o.text || label) + '</span></label>'
+      : eingabe(p, typ, mitO(o, { id: id }));
+    return '<div class="feld' + (o.breit ? ' breit' : '') + '">' + (typ === 'bool' ? '<span class="lbl">' + esc(label) + '</span>' : '<label for="' + id + '">' + esc(label) + '</label>') +
+      inner + (o.erkl ? '<span class="erkl">' + o.erkl + '</span>' : '') + '</div>';
+  }
+  function mitO(a, b) { var o = {}; Object.keys(a || {}).forEach(function (k) { o[k] = a[k]; }); Object.keys(b || {}).forEach(function (k) { o[k] = b[k]; }); return o; }
+  // Nur Anzeige (gerechneter Wert)
+  function anzeige(label, text, o) {
+    o = o || {};
+    return '<div class="feld' + (o.breit ? ' breit' : '') + '"><span class="lbl">' + esc(label) + '</span><div class="wert">' + text + '</div>' + (o.erkl ? '<span class="erkl">' + o.erkl + '</span>' : '') + '</div>';
+  }
+
+  // Verlaufszeile: ein Feld je Projektjahr. Leer heißt „wie Vorjahr“ (der Platzhalter zeigt den geltenden Wert),
+  // ein gesetzter Wert, der vom Vorjahr abweicht, ist markiert. Ein einzelner Wert (Zahl) gilt für alle Jahre.
+  function verlauf(p, label, typ, o) {
+    o = o || {};
+    var m = hole(S.P, p), js = jahre(), d = o.standard !== undefined ? o.standard : null;
+    if (!js.length) return anzeige(label, '<span class="dim">Zuerst die Laufzeit festlegen</span>');
+    var zellen = js.map(function (j, i) {
+      var gesetzt = m !== null && typeof m === 'object' ? m[j] : (i === 0 ? m : undefined);
+      var gilt = jwVorjahr(typeof m === 'number' ? (function () { var x = {}; x[js[0]] = m; return x; })() : m, j, js, d);
+      var vor = i ? jwVorjahr(typeof m === 'number' ? (function () { var x = {}; x[js[0]] = m; return x; })() : m, js[i - 1], js, d) : null;
+      var abw = i > 0 && gesetzt !== undefined && gesetzt !== null && gesetzt !== vor;
+      var vm = i === 0 ? (gesetzt === undefined || gesetzt === null ? (d !== null ? 'Standard' : 'nicht gesetzt') : 'Startwert') : (gesetzt === undefined || gesetzt === null ? 'wie Vorjahr' : (abw ? 'geändert' : 'gleich'));
+      return '<div class="vj' + (abw ? ' abw' : '') + '"><span class="jl">' + j + (S.R && S.R.monate && S.R.monate[j] && S.R.monate[j] < 12 ? ' (' + zahl(S.R.monate[j], 1) + ' Mon.)' : '') + '</span>' +
+        '<input type="text" inputmode="decimal" data-p="' + pAttr(pfad(p).concat([String(j)])) + '" data-t="' + typ + '" data-vl="' + pAttr(p) + '" data-j0="' + js[0] + '"' + (o.dez !== undefined ? ' data-dez="' + o.dez + '"' : '') +
+        ' aria-label="' + esc(label + ' ' + j) + '" value="' + esc(gesetzt === undefined || gesetzt === null ? '' : zeigWert(gesetzt, typ, o)) + '" placeholder="' + esc(gilt === null || gilt === undefined ? '' : zeigWert(gilt, typ, o)) + '" autocomplete="off">' +
+        '<span class="vm">' + vm + '</span></div>';
+    }).join('');
+    return '<div class="feld' + (o.breit !== false ? ' breit' : '') + '"><span class="lbl">' + esc(label) + (o.einheit ? ' in ' + esc(o.einheit) : (typ === 'pct' ? ' in %' : '')) + '</span>' +
+      '<div class="verlauf" style="--vj:' + Math.min(js.length, 10) + '">' + zellen + '</div>' + (o.erkl ? '<span class="erkl">' + o.erkl + '</span>' : '') + '</div>';
+  }
+  // Wert einer Verlaufszeile kurz: „4 → 3 ab 2029“
+  function verlaufKurz(m, typ, o) {
+    var js = jahre(); if (m === undefined || m === null) return '–';
+    var fmt = function (v) { return typ === 'pct' ? pct(v, 1) : zahl(v, (o && o.dez) !== undefined ? o.dez : 2).replace(/,00$/, ''); };
+    if (typeof m === 'number') return fmt(m);
+    var t = [], letzt;
+    js.forEach(function (j, i) { var v = jwVorjahr(m, j, js, null); if (v === null) return; if (i === 0 || v !== letzt) t.push(i === 0 ? fmt(v) : fmt(v) + ' ab ' + j); letzt = v; });
+    return t.join(' → ') || '–';
+  }
+
+  // Auswahlwerte mit Klartext
+  var TEXTE = {
+    block: { personal: 'Personal', fremdpersonal: 'Fremdpersonal', capex: 'Investitionen', opex: 'Betrieb & Leasing', fremd: 'Fremdleistungen', miete: 'Flächen & Miete', sopro: 'Sonderprozesse', implementierung: 'Implementierung' },
+    art: { stueck: 'je Stück', stunde: 'je Stunde', monat: 'je Monat', jahr: 'je Jahr', einmal: 'einmalig', aufwand: 'nach Aufwand' },
+    status: { plan: 'Planmenge', abruf: 'Abruf', unverbindlich: 'unverbindlich' },
+    regel: { festpreis: 'Festpreis über die Laufzeit', jahr: 'Preis je Jahr', gleitklausel: 'Gleitklausel', kunde: 'Kundenformel' },
+    verrechnung: { einmalpreis: 'Einmalpreis', umlage: 'Umlage auf die laufenden Preise', keine: 'keine Verrechnung (mit Begründung)' },
+    umlage: { jahr1: 'im ersten Jahr', laufzeit: 'anteilig über die Laufzeit' },
+    team: { standort: 'Standortteam', anlauf: 'Anlaufteam' },
+    herkunft: { eigen: 'Eigenpersonal', fremd: 'Fremdpersonal' },
+    opexArt: { leasing: 'Leasing', verbrauch: 'Verbrauch' },
+    ausweis: { selbstkosten: 'Selbstkosten', kundensaetze: 'mit Sätzen des Kunden' },
+    satz: { gewinn: 'Gewinn', risiko: 'Risiko', hv: 'HV', bu: 'BU', nl: 'NL', verhandlung: 'Verhandlung' },
+    satzLang: { gewinn: 'Gewinn', risiko: 'Risiko', hv: 'Umlage Hauptverwaltung', bu: 'Umlage Business Unit', nl: 'Umlage Niederlassung', verhandlung: 'Verhandlungsaufschlag' },
+    quelle: { kalkulation: 'kalkuliert', hand: 'von Hand', bezug: 'Bezug', stundensatz: 'Stundensatz' }
+  };
+  function werteVon(map, liste) { return (liste || Object.keys(map)).map(function (k) { return [k, map[k] || k]; }); }
+
+  // Neue Kennung im Namensraum der Kostenpositionen bzw. der Liste
+  function neueId(praefix, listen) {
+    var vergeben = {};
+    (listen || ['personal', 'overhead', 'capex', 'positionen']).forEach(function (l) { (S.P[l] || []).forEach(function (x) { vergeben[x.id] = true; }); });
+    vergeben.implementierung = true;
+    for (var i = 1; ; i++) if (!vergeben[praefix + i]) return praefix + i;
+  }
+  // Kostenposition löschen: Verteilung mitnehmen; Preisbaustein löschen: Verweise in der Verteilung und in Bezügen entfernen
+  function entferneKostenposition(P, id) {
+    if (P.verteilung) delete P.verteilung[id];
+    (P.implementierung && P.implementierung.team || []).forEach(function (t) { if (t.funktion === id) delete t.funktion; });
+    if (P.verteilung && !Object.keys(P.verteilung).length) delete P.verteilung;
+  }
+  function entfernePreisbaustein(P, id) {
+    Object.keys(P.verteilung || {}).forEach(function (k) {
+      var v = P.verteilung[k];
+      ['anteile', 'treiber', 'korrektur'].forEach(function (f) { if (v[f]) { delete v[f][id]; if (!Object.keys(v[f]).length) delete v[f]; } });
+    });
+    (P.preise || []).forEach(function (p) { if (p.bezug && p.bezug.id === id) delete p.bezug; });
+    var R = P.risiko;
+    if (R && R.ereignisse) R.ereignisse.forEach(function (e) { if (e.preise) e.preise = e.preise.filter(function (x) { return x !== id; }); });
+  }

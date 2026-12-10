@@ -40,7 +40,13 @@
     SATZFELDER[f] = SATZ({ gewinn: 'Gewinn', risiko: 'Risiko', hv: 'Umlage Hauptverwaltung', bu: 'Umlage Business Unit', nl: 'Umlage Niederlassung', verhandlung: 'Verhandlungsaufschlag' }[f] + ', Anteil im Hundert');
   });
 
+  var SATZBLOCK = mit({}, SATZFELDER); SATZBLOCK.begruendung = T('Begründung der Abweichung vom Standard (Satzmatrix)');
+
   var SCHEMA = objekt('Projektakte der Kalkulation', {
+    kopf: objekt('Kopfdaten des Angebots (Anzeige, Dateiname, Summary)', {
+      name: T('Bezeichnung des Projekts'), kunde: T('Kunde'), standort: T('Standort'), nummer: T('Angebots- oder Projektnummer'),
+      bearbeiter: T('Bearbeiter der Kalkulation')
+    }),
     zeitraum: objekt('Laufzeit des Angebots', {
       sop: feld('datum', 'Start der Produktion (Start of Production)', { pflicht: true }),
       eop: feld('datum', 'Ende der Laufzeit (End of Production)', { pflicht: true }),
@@ -56,7 +62,7 @@
       })
     }),
     saetze: je('Zuschlagssätze: `standard` und je Kostenblock; ein fehlender Satz gilt wie der Standard',
-      { werte: ['standard'].concat(K.BLOECKE) }, objekt('Sätze eines Kostenblocks', SATZFELDER)),
+      { werte: ['standard'].concat(K.BLOECKE) }, objekt('Sätze eines Kostenblocks', SATZBLOCK)),
     zielmarge: SATZ('Zielmarge (EBITA vom Umsatz) der Gesellschaft für die Freigabe'),
     risikoschwelle: ANTEIL('höchste Wahrscheinlichkeit, die Zielmarge zu verfehlen (Monte-Carlo); ein Urteil gibt es nur mit Spannen aus der Nachkalkulation'),
     lohn: objekt('Lohnkette des direkten Personals', {

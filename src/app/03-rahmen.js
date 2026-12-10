@@ -1,0 +1,277 @@
+  /* Rahmen: Arbeitsschritte (Seitenleiste), Kopfzeile, Kennzahlenleiste, Fußzeile, Suche, Menüs und die gemeinsamen Ereignisse.
+   * Gemeinsames Design der drei Werkzeuge: docs/OBERFLAECHE.md im Prozessplaner. */
+  var GRUPPEN = [
+    { id: 'rahmen', titel: 'Rahmen', zweck: 'Laufzeit, Kalender, Lohn und Schichtmodelle: die Grundlagen jeder Kostenrechnung' },
+    { id: 'leistung', titel: 'Leistung', zweck: 'Was abgerechnet wird: Preisbausteine mit Mengen je Jahr' },
+    { id: 'ressourcen', titel: 'Ressourcen', zweck: 'Was die Leistung kostet: Personal, Investitionen, Betrieb, Flächen, Fremdleistungen' },
+    { id: 'preisbildung', titel: 'Preisbildung', zweck: 'Wie aus Kosten Preise werden: Zuschläge, Verteilung, Preisblatt' },
+    { id: 'abgabe', titel: 'Abgabe', zweck: 'Ob das Angebot raus kann: Prüfungen, Überleitung und Freigabestufe' }
+  ];
+  // Register (Arbeitsschritte), durchgehend nummeriert. hilfe steht über den Kennzahlen.
+  var REG = [
+    { id: 'projekt', g: 'rahmen', titel: 'Projekt & Zeitraum', kurz: 'Kopfdaten, Laufzeit, Preisregel, Zielmarge', hilfe: 'Kopfdaten und Laufzeit festlegen. SOP und Ende bestimmen die Projektjahre; Teiljahre werden nach Monaten gerechnet. Die Preisregel gilt für alle Preisbausteine, sofern ein Baustein keine eigene hat.' },
+    { id: 'kalender', g: 'rahmen', titel: 'Kalender & Lohn', kurz: 'Abwesenheiten, Inflation, Tarif, Lohnnebenkosten', hilfe: 'Feiertage, Urlaub und Krankheit bestimmen die produktiven Stunden und die Soziallöhne. Der Tarif je Lohngruppe gilt im Startjahr und steigt mit der Lohnsteigerung.' },
+    { id: 'schicht', g: 'rahmen', titel: 'Schichtmodelle', kurz: 'Wochenraster, Leistungsstunden, Zuschlag', hilfe: 'Belegte Stunden im Wochenraster anklicken oder mit gedrückter Maustaste ziehen. Daraus folgen Leistungsstunden, Bruttofaktor (Grobkalkulation) und der gewichtete Schichtzuschlag.' },
+    { id: 'preise', g: 'leistung', titel: 'Preisbausteine & Mengen', kurz: 'Abrechnungsart, Mengen je Jahr, Status', hilfe: 'Jeder Preisbaustein ist ein Kostenträger. Planmengen je Jahr eintragen; leere Jahre gelten wie das Vorjahr. Abruf, unverbindliche Mengen und Optionen stehen nicht im Laufzeitumsatz.' },
+    { id: 'personal', g: 'ressourcen', titel: 'Personal direkt', kurz: 'Funktionen, FTE, Lohnkette', hilfe: 'Eine Zeile je Funktion. FTE netto je Tag im Verlauf pflegen; Brutto-FTE kommen mit Planung aus dem Prozesszeitentool, sonst rechnet der Kern den Bruttofaktor aus dem Schichtmodell.' },
+    { id: 'overhead', g: 'ressourcen', titel: 'Overhead', kurz: 'Standortteam mit Jahresgehalt', hilfe: 'Indirektes Personal mit Jahresgehalt, Zuschlag und FTE je Jahr. Die Gehaltssteigerung steht unter Kalender & Lohn.' },
+    { id: 'capex', g: 'ressourcen', titel: 'Investitionen', kurz: 'Abschreibung, Zinsen, Wartung, Restwert', hilfe: 'Investitionen werden über die Jahre der Abschreibung monatlich umgelegt. Zinsen und Wartung kommen dazu, der Restwert wird abgezogen. Stückpreise bis zur GWG-Grenze gelten als GWG.' },
+    { id: 'opex', g: 'ressourcen', titel: 'Betrieb & Leasing', kurz: 'Leasing und Verbräuche je Monat', hilfe: 'Monatspositionen für Leasing und Verbräuche. Leasing zählt in den OtO-Wert „Leasing p. a.“. Vorlauf: Monate vor SOP in der Projektierungsphase.' },
+    { id: 'miete', g: 'ressourcen', titel: 'Flächen & Miete', kurz: 'Hallen, Büros, Freiflächen', hilfe: 'Mietflächen als Monatspreis × Menge. Hinweis aus den Lessons Learned: Eine Mietkaution verursacht Avalkosten.' },
+    { id: 'fremd', g: 'ressourcen', titel: 'Fremdleistungen', kurz: 'Reinigung, Wachdienst, Dienstleister', hilfe: 'Leistungen Dritter als Monatsposition. Fremdpersonal mit Stundensatz steht unter Personal direkt (Herkunft Fremdpersonal).' },
+    { id: 'sopro', g: 'ressourcen', titel: 'Sonderprozesse', kurz: 'zusätzliche Prozesse je Monat', hilfe: 'Sonderprozesse als Monatsposition mit eigenem Kostenblock und eigenen Sätzen.' },
+    { id: 'impl', g: 'ressourcen', titel: 'Implementierung', kurz: 'Projektierungsphase, Teams, Verrechnung', hilfe: 'Miete und Betrieb laufen in der Projektierungsphase vor SOP an, dazu Implementierungsteams. Standard ist ein Einmalpreis; eine Umlage auf die Preise oder keine Verrechnung braucht eine Begründung.' },
+    { id: 'zuschlaege', g: 'preisbildung', titel: 'Zuschläge', kurz: 'Satzmatrix und Wasserfall', hilfe: 'Zuschläge im Hundert: Umsatz = Kosten ÷ (1 − Gewinn − Risiko − Umlagen). Leere Felder gelten wie der Standard der Gesellschaft; Abweichungen sind markiert und brauchen eine Begründung.' },
+    { id: 'verteilung', g: 'preisbildung', titel: 'Verteilung', kurz: 'Kostenpositionen auf Preisbausteine', hilfe: 'Je Kostenposition die Anteile auf die Preisbausteine (Zeilensumme 100 %) und den Fixanteil. Rot: nicht oder nicht ganz verteilt – dieser Umsatz fehlt in den Preisen.' },
+    { id: 'preisblatt', g: 'preisbildung', titel: 'Preisblatt', kurz: 'Preise, fix/variabel, Preis-Mengen-Kurve', hilfe: 'Preise je Baustein aus Kosten, Zuschlägen und Verteilung, gerundet auf Cent. Die Kurve zeigt, wie sich der kalkulierte Preis bei anderer Menge ändert.' },
+    { id: 'pruefung', g: 'abgabe', titel: 'Prüfungen & Freigabe', kurz: 'Ampel, Überleitung, Freigabestufe', hilfe: 'Rote Punkte sperren die Freigabe. Die Überleitung erklärt jeden Euro zwischen kalkuliertem Umsatz und Laufzeitumsatz (Preis × Menge).' }
+  ];
+  REG.forEach(function (r, i) { r.n = i + 1; });
+  var REG_BY = {}; REG.forEach(function (r) { REG_BY[r.id] = r; });
+  REG_BY.start = { id: 'start', titel: 'Start', hilfe: 'Neue Kalkulation anlegen, eine Datei öffnen oder das Beispiel laden. Der Arbeitsablauf führt von oben nach unten durch die Schritte.' };
+  REG_BY.ueber = { id: 'ueber', titel: 'Über', hilfe: 'Version, Rechenkern und Hinweise zur Nutzung.' };
+  var ANSICHTEN = {};   // id → function () → html (in den Teildateien 04–09 belegt)
+
+  // ───── Zeichnen ─────
+  var zeichnenGeplant = false;
+  function zeichne() {
+    if (zeichnenGeplant) return;
+    zeichnenGeplant = true;
+    requestAnimationFrame(function () { zeichnenGeplant = false; zeichneJetzt(); });
+  }
+  function zeichneJetzt() {
+    var main = $('#main'), ae = document.activeElement, fk = ae && ae !== document.body ? (ae.getAttribute('data-p') || ae.id || '') : '';
+    var sel = ae && typeof ae.selectionStart === 'number' ? [ae.selectionStart, ae.selectionEnd] : null;
+    var scroll = main.scrollTop, gleich = main.getAttribute('data-view') === S.view;
+    zeichneKopf(); zeichneNav(); zeichneKennzahlen(); zeichneFuss();
+    var f = ANSICHTEN[S.view] || ANSICHTEN.start, html;
+    if (!S.P) html = ANSICHTEN.start();
+    else { try { html = f(); } catch (e) { html = '<div class="card"><h3>Ansicht konnte nicht gezeichnet werden</h3><p class="hinweis">' + esc(e.message) + '</p></div>'; console.error(e); } }
+    main.innerHTML = html;
+    main.setAttribute('data-view', S.view);
+    main.scrollTop = gleich ? scroll : 0;
+    if (NACH_ZEICHNEN[S.view]) NACH_ZEICHNEN[S.view]();
+    if (fk) {
+      var el = main.querySelector('[data-p="' + fk.replace(/"/g, '\\"') + '"]') || document.getElementById(fk);
+      if (el && el !== document.activeElement) { el.focus({ preventScroll: true }); if (sel && typeof el.setSelectionRange === 'function' && el.type === 'text') try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { /* */ } }
+    }
+  }
+  var NACH_ZEICHNEN = {};
+
+  function geheZu(view, sel) {
+    if (!REG_BY[view]) view = 'start';
+    if (sel !== undefined) S.sel[view] = sel;
+    if (location.hash !== '#/' + view) history.pushState(null, '', '#/' + view);
+    S.view = view;
+    document.body.classList.remove('sb-auf'); $('#sb-backdrop').hidden = true;
+    zeichne();
+    $('#main').scrollTop = 0;
+  }
+  window.addEventListener('popstate', function () { var v = (location.hash || '').replace(/^#\/?/, ''); S.view = REG_BY[v] ? v : 'start'; zeichne(); });
+
+  function zeichneKopf() {
+    var r = REG_BY[S.view] || REG_BY.start;
+    $('#h-titel').innerHTML = r.n ? '<span class="num">' + r.n + '</span>' + esc(r.titel) : esc(r.titel);
+    var t = titel(), k = S.P && S.P.kopf || {};
+    $('#proj').innerHTML = S.P ? esc(t || 'Neue Kalkulation') + (k.kunde ? ' · ' + esc(k.kunde) : '') : '';
+    $('#proj').title = S.P ? 'Projektbezeichnung ändern (Klick)' : '';
+    $('#btn-undo').hidden = !S.undo.length; $('#btn-redo').hidden = !S.redo.length;
+    $('#btn-undo').title = 'Rückgängig' + (S.undo.length && S.undo[S.undo.length - 1].text ? ': ' + S.undo[S.undo.length - 1].text : '') + ' (Strg+Z)';
+    var js = jahre(), sl = $('#jahr-sel'), soll = ['lz'].concat(js).join(',');
+    if (sl.getAttribute('data-js') !== soll) {
+      sl.innerHTML = '<option value="lz">Laufzeit</option>' + js.map(function (j) { return '<option value="' + j + '">' + j + '</option>'; }).join('');
+      sl.setAttribute('data-js', soll);
+    }
+    sl.value = String(S.jahr);
+    var sv = $('#saved');
+    if (!S.P) { sv.textContent = ''; sv.className = 'saved'; }
+    else if (S.dirty) { sv.textContent = 'Nicht gespeichert · Entwurf im Browser'; sv.className = 'saved dirty'; }
+    else if (S.gespeichertUm) { sv.textContent = 'Gespeichert ' + S.gespeichertUm; sv.className = 'saved'; }
+    else { sv.textContent = S.meta.datei ? 'Geöffnet: ' + S.meta.datei : 'Unverändert'; sv.className = 'saved'; }
+  }
+
+  function zeichneNav() {
+    var nav = $('#nav'), zaehl = {};
+    (S.pruef || []).forEach(function (c) { if (!c.reg || c.ampel === 'info' || c.ampel === 'gruen') return; var z = zaehl[c.reg] = zaehl[c.reg] || { rot: 0, gelb: 0 }; z[c.ampel]++; });
+    function eintrag(r, top) {
+      var z = zaehl[r.id], badge = z && z.rot ? '<span class="badge rot" title="' + z.rot + ' Fehler">' + z.rot + '</span>' : (z && z.gelb ? '<span class="badge gelb" title="' + z.gelb + ' Hinweise">' + z.gelb + '</span>' : '');
+      return '<button type="button" class="nav' + (top ? ' top' : '') + (S.view === r.id ? ' on' : '') + '" data-go="' + r.id + '"' + (S.view === r.id ? ' aria-current="page"' : '') + '>' +
+        (r.n ? '<span class="n">' + r.n + '</span>' : '') + '<span class="t">' + esc(r.titel) + '</span>' + badge + '</button>';
+    }
+    var h = '<button type="button" class="sb-brand" data-go="start"><b>Kalkulationstool</b><span class="sb-ver">v' + esc(VERSION) + '</span><span class="tag">Kosten · Preise · Angebot</span></button>';
+    h += eintrag(REG_BY.start, true);
+    GRUPPEN.forEach(function (g) {
+      h += '<div class="nav-grp">' + esc(g.titel) + '</div>';
+      REG.filter(function (r) { return r.g === g.id; }).forEach(function (r) { h += eintrag(r); });
+    });
+    h += '<div class="sb-sep"></div><button type="button" class="nav top" data-act="hilfe"><span class="t">Hilfe</span></button>' + eintrag(REG_BY.ueber, true);
+    h += '<div class="sb-foot">Kalkulation und Preisbildung, lokal im Browser · Version ' + esc(VERSION) + '</div>';
+    nav.innerHTML = h;
+  }
+
+  // ───── Kennzahlenleiste ─────
+  function zelle(l, v, o) {
+    o = o || {};
+    return '<div class="ks-cell" role="button" tabindex="0" data-go="' + (o.go || 'pruefung') + '" title="' + esc(o.titel || l) + '"><span class="l">' + esc(l) + '</span><span class="v' + (o.farbe ? ' ' + o.farbe : '') + '">' + v + '</span>' +
+      (o.s ? '<span class="s">' + o.s + '</span>' : '') + '</div>';
+  }
+  function paar(a, b) { return '<div class="ks-pair' + (b ? '' : ' ks-full') + '">' + a + (b || '') + '</div>'; }
+  function kennzahlen() {
+    // Werte für Leiste, Startseite und Prüfung
+    if (!ok()) return null;
+    var R = S.R, U = R.ueberleitung, L = R.laufzeitumsatz, js = R.jahre, lzJ = R.laufzeitMonate / 12;
+    var kosten = 0, ag = [], fteB = 0, fteN = 0, j0 = S.jahr === 'lz' ? js[0] : +S.jahr;
+    js.forEach(function (j) { K.BLOECKE.forEach(function (b) { kosten += R.bloecke[b][j].kosten; }); });
+    R.personal.forEach(function (p) { var z = p.jahre[j0]; if (!z) return; if (p.herkunft === 'eigen') { fteB += z.fteBrutto || 0; fteN += z.fteNetto || 0; ag.push([z.agLohnStunde, z.fteBrutto]); } });
+    var agS = summe(ag.map(function (x) { return x[1]; })), agM = agS ? summe(ag.map(function (x) { return x[0] * x[1]; })) / agS : null;
+    var rot = U.zeilen.filter(function (z) { return z.ampel === 'rot'; }), luecke = -summe(rot.map(function (z) { return z.betrag; }));
+    return { angebot: L.angebot, walkaway: L.walkaway, pa: L.angebot / lzJ, spanne: L.angebot - L.walkaway, marge: U.marge, margeW: U.margeWalkaway, ebita: U.ebita,
+      ziel: S.P.zielmarge, freigabe: U.freigabe, kosten: kosten, fteB: fteB, fteN: fteN, ag: agM, jahrFte: j0, luecke: luecke, rot: rot.length, kalkuliert: U.kalkuliert };
+  }
+  var FREIGABE = { regulaer: 'regulär', vertriebsleitung: 'Vertriebsleitung', geschaeftsfuehrung: 'Geschäftsführung', gesperrt: 'gesperrt' };
+  function zeichneKennzahlen() {
+    var a = $('#status'), r = REG_BY[S.view] || REG_BY.start, zu = $('#shell').classList.contains('status-zu');
+    var h = '<div class="reg-hilfe"><b>' + esc(r.n ? r.n + ' ' + r.titel : r.titel) + '</b>' + esc(r.hilfe || '') + '</div>';
+    h += '<div class="st-head"><span class="st-title">Kennzahlen</span><button type="button" class="st-tg" data-act="leiste" aria-expanded="' + (!zu) + '" aria-label="Kennzahlenleiste ' + (zu ? 'ausklappen' : 'einklappen') + '" title="Kennzahlenleiste ' + (zu ? 'ausklappen' : 'einklappen') + '">' + (zu ? '‹' : '›') + '</button></div>';
+    var k = S.P && hatEingaben() ? kennzahlen() : null;
+    if (!k) {
+      var g = S.R && S.R.gesperrt;
+      h += '<div class="st-body ks-empty">' + (g ? '<h4 class="ks-group">Rechnung gesperrt</h4>' + paar(zelle('Fehler', '<span class="red">' + S.R.fehler.length + '</span>', { s: 'siehe Prüfungen' })) : '') +
+        '<h4 class="ks-group">Angebot</h4>' + paar(zelle('Angebot', '–'), zelle('Walkaway', '–')) + '<h4 class="ks-group">Marge</h4>' + paar(zelle('EBITA', '–'), zelle('Zielmarge', '–')) + '</div>';
+      a.innerHTML = h; return;
+    }
+    var farbeM = k.marge === null ? '' : (k.marge < 0 ? 'red' : (istZahl(k.ziel) ? (k.marge >= k.ziel ? 'green' : 'amber') : ''));
+    h += '<div class="st-body">';
+    h += '<h4 class="ks-group">Angebot</h4>' + paar(zelle('Angebot', euroK(k.angebot), { go: 'preisblatt', s: 'Laufzeit · ' + euroK(k.pa) + ' p. a.', titel: 'Laufzeitumsatz: Preise × Planmengen ' + euro(k.angebot) }),
+      zelle('Walkaway', euroK(k.walkaway), { go: 'zuschlaege', s: 'Spanne ' + euroK(k.spanne), titel: 'Umsatz ohne Verhandlungsaufschlag ' + euro(k.walkaway) }));
+    h += '<h4 class="ks-group">Marge</h4>' + paar(zelle('EBITA', pct(k.marge), { farbe: farbeM, go: 'zuschlaege', s: euroK(k.ebita), titel: 'EBITA vom Laufzeitumsatz (mit Verhandlungsaufschlag)' }),
+      zelle('Walkaway', pct(k.margeW), { go: 'zuschlaege', s: 'EBITA ohne Verhandlung' }));
+    h += paar(zelle('Zielmarge', istZahl(k.ziel) ? pct(k.ziel) : '–', { farbe: istZahl(k.ziel) ? '' : 'amber', go: 'projekt', s: istZahl(k.ziel) ? (k.marge >= k.ziel ? 'gehalten' : 'unterschritten um ' + pct(k.ziel - k.marge)) : 'nicht gesetzt' }),
+      zelle('Freigabe', esc(FREIGABE[k.freigabe.stufe] || k.freigabe.stufe), { farbe: k.freigabe.stufe === 'gesperrt' ? 'red' : (k.freigabe.stufe === 'regulaer' ? 'green' : 'amber'), go: 'pruefung', s: esc(k.freigabe.grund), titel: k.freigabe.grund }));
+    h += '<h4 class="ks-group">Kosten · ' + (S.jahr === 'lz' ? 'Laufzeit' : S.jahr) + '</h4>' + paar(zelle('Selbstkosten', euroK(S.jahr === 'lz' ? k.kosten : kostenJahr(+S.jahr)), { go: 'zuschlaege' }),
+      zelle('FTE brutto', zahl(k.fteB, 2), { go: 'personal', s: k.jahrFte + ' · netto ' + zahl(k.fteN, 2) }));
+    h += paar(zelle('AG-Lohn Ø', k.ag === null ? '–' : euro(k.ag, 2) + '/h', { go: 'personal', s: 'direktes Personal ' + k.jahrFte + ', nach FTE gewichtet' }),
+      zelle('Nicht in Preisen', k.luecke > 0.5 ? euroK(k.luecke) : '0 €', { farbe: k.luecke > 0.5 ? 'red' : '', go: 'verteilung', s: k.rot ? k.rot + ' rote Zeile' + (k.rot === 1 ? '' : 'n') : 'alles verteilt', titel: 'Umsatz, der in keinem Preis steckt (rote Zeilen der Überleitung)' }));
+    h += '</div>';
+    a.innerHTML = h;
+  }
+  function kostenJahr(j) { var s = 0; K.BLOECKE.forEach(function (b) { s += S.R.bloecke[b][j] ? S.R.bloecke[b][j].kosten : 0; }); return s; }
+  function hatEingaben() { var P = S.P; return !!P && ['personal', 'overhead', 'capex', 'positionen', 'preise'].some(function (l) { return (P[l] || []).length; }); }
+
+  function zeichneFuss() {
+    var b = $('#fs-amp'), q = qualitaet();
+    b.className = 'fs-amp amp-' + q.stufe;
+    b.innerHTML = '<span class="fs-label">Qualitätsstatus</span><b>' + esc(q.text) + '</b><span class="grund">' + esc(q.grund) + '</span>';
+  }
+
+  // ───── Suche ─────
+  function suchTreffer(q) {
+    q = q.trim().toLowerCase(); if (!q) return [];
+    var t = [];
+    REG.concat([REG_BY.start, REG_BY.ueber]).forEach(function (r) { if ((r.titel + ' ' + (r.kurz || '')).toLowerCase().indexOf(q) >= 0) t.push({ text: r.titel, wo: r.n ? 'Schritt ' + r.n : '', view: r.id }); });
+    if (S.P) {
+      var L = [['preise', 'preise', 'Preisbaustein'], ['personal', 'personal', 'Personal'], ['overhead', 'overhead', 'Overhead'], ['capex', 'capex', 'Investition']];
+      L.forEach(function (l) { (S.P[l[0]] || []).forEach(function (x) { if (String(x.name || x.id).toLowerCase().indexOf(q) >= 0) t.push({ text: x.name || x.id, wo: l[2], view: l[1], sel: x.id }); }); });
+      (S.P.positionen || []).forEach(function (x) { if (String(x.name || x.id).toLowerCase().indexOf(q) >= 0) t.push({ text: x.name || x.id, wo: TEXTE.block[x.block] || x.block, view: x.block, sel: x.id }); });
+    }
+    return t.slice(0, 12);
+  }
+  function zeigeSuche() {
+    var q = $('#q').value, pop = $('#qs-pop'), t = suchTreffer(q);
+    if (!q.trim()) { pop.hidden = true; $('#q').setAttribute('aria-expanded', 'false'); return; }
+    pop.innerHTML = t.length ? t.map(function (x, i) { return '<button type="button" role="option" class="' + (i === 0 ? 'on' : '') + '" data-go="' + x.view + '"' + (x.sel ? ' data-sel="' + esc(x.sel) + '"' : '') + '>' + esc(x.text) + '<span>' + esc(x.wo) + '</span></button>'; }).join('') : '<div class="leer">Nichts gefunden</div>';
+    pop.hidden = false; $('#q').setAttribute('aria-expanded', 'true');
+  }
+
+  // ───── Ereignisse ─────
+  function liesEingabe(el) {
+    var t = el.getAttribute('data-t'), roh = el.type === 'checkbox' ? el.checked : el.value, v;
+    if (t === 'bool') v = roh ? true : undefined;
+    else if (t === 'text' || t === 'textlang' || t === 'datum') v = String(roh).trim() === '' ? undefined : String(roh).trim();
+    else if (t === 'wahl') v = roh === '' ? undefined : roh;
+    else if (t === 'textzahl') { var n = liesZahl(roh); v = String(roh).trim() === '' ? undefined : (istZahl(n) && /^\s*\d+\s*$/.test(roh) ? n : String(roh).trim()); }
+    else {
+      v = liesZahl(roh);
+      if (v === null) v = undefined;
+      else if (!istZahl(v)) return { fehler: '„' + roh + '“ ist keine Zahl' };
+      else if (t === 'pct') v = Math.round(v * 1e8) / 1e10;
+      else if (t === 'ganz') v = Math.round(v);
+    }
+    return { wert: v };
+  }
+  document.addEventListener('change', function (e) {
+    var el = e.target;
+    if (el.id === 'jahr-sel') { S.jahr = el.value === 'lz' ? 'lz' : +el.value; zeichne(); return; }
+    if (el.id === 'file-open') { if (el.files && el.files[0]) oeffneDatei(el.files[0]); el.value = ''; return; }
+    if (!el.hasAttribute('data-p') || !S.P) return;
+    var r = liesEingabe(el);
+    if (r.fehler) { el.classList.add('fehl'); melde(r.fehler); return; }
+    el.classList.remove('fehl');
+    var p = el.getAttribute('data-p'), vl = el.getAttribute('data-vl'), lbl = el.getAttribute('aria-label') || (el.id && $('label[for="' + el.id + '"]') ? $('label[for="' + el.id + '"]').textContent : '');
+    aendere(function (P) {
+      if (vl) {
+        var m = hole(P, vl);
+        if (typeof m === 'number') { var o = {}; o[el.getAttribute('data-j0')] = m; setze(P, vl, o); }
+      }
+      setze(P, p, r.wert);
+      if (el.hasAttribute('data-nach')) NACH_AENDERUNG[el.getAttribute('data-nach')](P, p, r.wert);
+    }, lbl ? lbl + ' geändert' : '');
+  });
+  var NACH_AENDERUNG = {};
+  // Enter übernimmt die Eingabe wie Tab
+  document.addEventListener('keydown', function (e) {
+    var el = e.target;
+    if (e.key === 'Enter' && el.tagName === 'INPUT' && el.hasAttribute('data-p') && el.type === 'text') { el.blur(); el.focus(); }
+    if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(el.tagName)) { e.preventDefault(); $('#q').focus(); }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      // In einem Feld mit ungespeicherter Eingabe gilt das Rückgängig des Browsers; sonst das der Kalkulation
+      var k = e.key.toLowerCase(), nativ = /INPUT|TEXTAREA/.test(el.tagName) && !(el.hasAttribute('data-p') && el.value === el.defaultValue);
+      if (k === 's') { e.preventDefault(); speichern(); }
+      else if (k === 'z' && !nativ) { e.preventDefault(); if (e.shiftKey) wiederholen(); else rueckgaengig(); }
+      else if (k === 'y' && !nativ) { e.preventDefault(); wiederholen(); }
+    }
+    if (e.key === 'Escape') { $$('details.dd[open]').forEach(function (d) { d.open = false; }); $('#qs-pop').hidden = true; }
+    if ((e.key === 'Enter' || e.key === ' ') && el.classList.contains('ks-cell')) { e.preventDefault(); el.click(); }
+  });
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-go],[data-act]');
+    $$('details.dd[open]').forEach(function (d) { if (!d.contains(e.target)) d.open = false; });
+    if (!e.target.closest('.qs')) $('#qs-pop').hidden = true;
+    if (!t) return;
+    if (t.closest('.dd-menu')) { var dd = t.closest('details.dd'); if (dd) dd.open = false; }
+    if (t.hasAttribute('data-go')) {
+      e.preventDefault();
+      if (t.closest('.qs-pop')) { $('#q').value = ''; $('#qs-pop').hidden = true; }
+      geheZu(t.getAttribute('data-go'), t.hasAttribute('data-sel') ? t.getAttribute('data-sel') : undefined);
+      return;
+    }
+    var act = t.getAttribute('data-act'), f = AKTIONEN[act];
+    if (f) { e.preventDefault(); f(t, e); }
+  });
+  var AKTIONEN = {
+    undo: rueckgaengig, redo: wiederholen,
+    leiste: function () { var s = $('#shell'); s.classList.toggle('status-zu'); try { localStorage.setItem(LEISTE_KEY, s.classList.contains('status-zu') ? 'zu' : 'auf'); } catch (e) { /* */ } zeichneKennzahlen(); },
+    sel: function (t) { var v = t.getAttribute('data-view') || S.view, id = t.getAttribute('data-id'); S.sel[v] = S.sel[v] === id && t.hasAttribute('data-toggle') ? undefined : id; zeichne(); },
+    zu: function (t) { S.sel[t.getAttribute('data-view') || S.view] = undefined; zeichne(); }
+  };
+  $('#sb-toggle').addEventListener('click', function () {
+    if (window.matchMedia('(max-width: 1024px)').matches) { var auf = document.body.classList.toggle('sb-auf'); $('#sb-backdrop').hidden = !auf; }
+    else document.body.classList.toggle('sb-zu');
+  });
+  $('#sb-backdrop').addEventListener('click', function () { document.body.classList.remove('sb-auf'); $('#sb-backdrop').hidden = true; });
+  $('#q').addEventListener('input', zeigeSuche);
+  $('#q').addEventListener('keydown', function (e) {
+    var pop = $('#qs-pop'), bs = $$('button', pop), i = bs.findIndex(function (b) { return b.classList.contains('on'); });
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!bs.length) return; if (i >= 0) bs[i].classList.remove('on'); i = (i + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length; bs[i].classList.add('on'); }
+    if (e.key === 'Enter' && i >= 0) { e.preventDefault(); bs[i].click(); $('#q').blur(); }
+  });
+  // Projektbezeichnung im Kopf: Klick macht daraus ein Eingabefeld
+  $('#proj').addEventListener('click', function () {
+    if (!S.P || $('#proj input')) return;
+    var p = $('#proj'), alt = (S.P.kopf && S.P.kopf.name) || '';
+    p.innerHTML = '<input type="text" aria-label="Projektbezeichnung" value="' + esc(alt) + '">';
+    var i = p.querySelector('input'); i.focus(); i.select();
+    var fertig = function (uebernehmen) { var v = i.value.trim(); i.onblur = null; if (uebernehmen && v !== alt) aendere(function (P) { setze(P, 'kopf.name', v || undefined); }, 'Projektbezeichnung geändert'); else zeichneKopf(); };
+    i.onblur = function () { fertig(true); };
+    i.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); fertig(true); } if (e.key === 'Escape') { e.preventDefault(); fertig(false); } };
+  });
