@@ -140,5 +140,8 @@ zusätzlich ein Export in die V6.1, damit die bestehenden Abläufe (Freigabe, Ab
 | 4 | Szenarien, Monte-Carlo, Verhandlung, Bid-Historie | Bewertung und Angebotsstrategie |
 | 5 | gemeinsame App-Hülle der drei Werkzeuge, zentrale Stammdaten und Ablage (falls Betrieb geklärt) | ein Werkzeug |
 
+Stand Dezember 2026: Stufe 1 ist umgesetzt (Kern, Schema der Projektakte, Referenzfälle A–D, dazu Import aus der V6.1 und
+Übernahme aus dem Prozesszeitentool). Offen sind nur noch Werte, siehe KONZEPT-RECHENKERN.md, Abschnitt 10.
+
 Vor Stufe 2 empfiehlt sich ein klickbarer Entwurf der Ansichten 3.1, 3.3, 3.4 und 3.7 mit den Zahlen aus Referenzfall A, um ihn
 mit zwei, drei Kalkulatoren zu prüfen.

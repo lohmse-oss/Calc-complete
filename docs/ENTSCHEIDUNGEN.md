@@ -40,12 +40,14 @@ Betrieb, Teil D einzelne Rechenregeln. Alle Punkte sind am 09.12.2026 entschiede
 
 ## Stand der Umsetzung im Kern
 
-Stand Dezember 2026; Dateien `src/kalk-kern.js`, `src/varianten.js`, `src/monte-carlo.js`, `src/uebernahme.js` und `src/import-v61.js`.
+Stand Dezember 2026; Dateien `src/kalk-kern.js`, `src/varianten.js`, `src/monte-carlo.js`, `src/uebernahme.js`, `src/import-v61.js`
+und `src/schema.js`.
 
 - **Umgesetzt:** E1, E2, E3, E8 sowie Nr. 1–9, 11, 13–17 und 19.
 - **Nr. 6:** Die Simulation prüft den Risikosatz. Die Schwelle ist ein offener Wert.
 - **Nr. 12:** Das Datenmodell ist vollständig: Los/Bereich, Varianten, Stände mit Vergleich, Richtwerte, Treiber, Eigen- und
-  Fremdpersonal, Monte-Carlo. Die Oberfläche folgt.
+  Fremdpersonal, Monte-Carlo. Es ist als Schema festgeschrieben (`src/schema.js`, Feldreferenz `docs/PROJEKTAKTE.md`). Die
+  Oberfläche folgt.
 - **Nr. 10:** Technisch umgesetzt; der Kern rechnet beide Regeln (Selbstkosten oder Sätze des Kunden) und zeigt die Differenz.
   Welche Regel gilt, legen Controlling und Recht fest.
 - **Nr. 16:** Die Übernahme der Brutto-FTE aus dem Prozesszeitentool steht in `src/uebernahme.js`. Der Prozessplaner speichert

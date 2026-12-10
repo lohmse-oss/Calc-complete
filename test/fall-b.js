@@ -8,7 +8,7 @@ const g = (ref) => { if (G[ref] === undefined || G[ref] === null) throw new Erro
 
 function projekt() {
   const P = projektA();
-  P.schichtmodelle = G._sz.modelle.map((m, i) => ({ id: 'sm' + (i + 1), name: m.name, belegung: m.belegung, wochenKorrektur: m.wochenKorrektur }));
+  P.schichtmodelle = G._sz.modelle.map((m, i) => ({ id: 'sm' + (i + 1), name: m.name, belegung: JSON.parse(JSON.stringify(m.belegung)), wochenKorrektur: m.wochenKorrektur }));
   P.personal.push(
     { id: 'p-versand', name: 'Versand', lg: 6, zulage: 0, schichtmodell: 'sm3', fteNetto: { 2028: 3 } },
     { id: 'p-kommission', name: 'Kommission', lg: 6, zulage: 0.3, schichtmodell: 'sm4', fteNetto: { 2028: 5 } },

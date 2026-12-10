@@ -960,6 +960,7 @@
   }
 
   var API = { rechne: rechne, pruefe: pruefe, zeitachse: zeitachse, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
-    BLOECKE: BLOECKE, ARTEN: ARTEN, STATUS: STATUS, REGELN: REGELN, HERKUNFT: HERKUNFT, AUSWEIS: AUSWEIS, KOSTENARTEN: KOSTENARTEN };
+    BLOECKE: BLOECKE, ARTEN: ARTEN, STATUS: STATUS, REGELN: REGELN, HERKUNFT: HERKUNFT, AUSWEIS: AUSWEIS, KOSTENARTEN: KOSTENARTEN,
+    VERRECHNUNG: VERRECHNUNG, POS_BLOECKE: POS_BLOECKE, OPEX_ARTEN: OPEX_ARTEN, SATZ_FELDER: SATZ_FELDER };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALK = API;
 })(typeof window !== 'undefined' ? window : this);

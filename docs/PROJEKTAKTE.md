@@ -1,0 +1,375 @@
+# Projektakte der Kalkulation: Feldreferenz
+
+Erzeugt aus `src/schema.js` mit `node tools/schema-doku.js`; nicht von Hand ändern. Fachliche Bedeutung und Herkunft der
+Bereiche: [KONZEPT-RECHENKERN.md](KONZEPT-RECHENKERN.md), Abschnitt 3.
+
+## Datei
+
+Eine gespeicherte Kalkulation ist eine JSON-Datei mit Hülle:
+
+```json
+{ "format": "calc-projekt", "formatVersion": 1, "werkzeug": "calc-complete", "gespeichert": "2026-12-10T09:00:00.000Z", "titel": "…", "projekt": { … } }
+```
+
+- `datei(P, meta)` baut die Hülle, `lies(text oder objekt)` liest sie: Es erkennt das Format, hebt ältere Versionen schrittweise
+  an und prüft die Projektakte. Eine Projektakte ohne Hülle gilt als Version 0 (Testdaten, Import).
+- Eine Datei mit neuerer Formatversion als das Werkzeug wird abgelehnt, ebenso fremde Formate (z. B. `pzt-uebergabe`, die
+  Übergabe aus dem Prozesszeitentool, die `uebernimm` liest).
+- `pruefe(P)` meldet **Fehler** (falscher Typ, fehlende Pflichtfelder, unbekannte Auswahlwerte, doppelte Kennungen, Verweise ins
+  Leere) und **Hinweise** (unbekannte Felder mit Vorschlag bei Tippfehlern, Felder, die bei dieser Herkunft nicht wirken).
+  Fachliche Prüfungen (Tarif im Startjahr, Sätze unter 100 %, Ende nach Start …) macht der Kern vor jeder Rechnung.
+- Kennungen von Personal, Overhead, Investitionen und Monatspositionen teilen sich einen Namensraum, weil die Verteilung sie
+  über die Kennung anspricht. Preisbausteine, Schichtmodelle, Lose und Stände haben je einen eigenen.
+- Zahlen je Jahr sind Objekte mit dem Jahr als Schlüssel, z. B. `{ "2028": 4, "2029": 5 }`. „Zahl oder Zahl je Jahr“ erlaubt
+  auch einen Wert für alle Jahre. Anteile und Sätze sind Dezimalzahlen (0,06 = 6 %).
+
+## Felder
+
+### `zeitraum`
+
+Laufzeit des Angebots.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `zeitraum` | Objekt | ja |  | Laufzeit des Angebots |
+| `zeitraum.sop` | Datum JJJJ-MM-TT | ja |  | Start der Produktion (Start of Production) |
+| `zeitraum.eop` | Datum JJJJ-MM-TT | ja |  | Ende der Laufzeit (End of Production) |
+| `zeitraum.vergabe` | Datum JJJJ-MM-TT |  |  | geplante Vergabe, nur Information |
+
+### `kalender`
+
+Kalender und Inflation.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `kalender` | Objekt |  |  | Kalender und Inflation |
+| `kalender.feiertage` | Zahl oder Zahl je Jahr |  |  | Feiertage auf Werktagen, ein Wert oder je Jahr (aus Land/Bundesland) |
+| `kalender.urlaub` | Zahl ≥ 0 |  |  | Urlaubstage je Jahr |
+| `kalender.freistellung` | Zahl ≥ 0 |  |  | Freistellungstage je Jahr |
+| `kalender.krankheit` | Zahl ≥ 0 |  |  | Krankheitstage je Jahr |
+| `kalender.stundenTag` | Zahl ≥ 0 |  |  | Arbeitsstunden je Tag |
+| `kalender.kundenAT` | Zahl ≥ 0 |  |  | Arbeitstage des Kunden je Jahr (Grobkalkulation) |
+| `kalender.azSchicht` | Zahl ≥ 0 |  |  | Arbeitszeit je Schicht in Stunden |
+| `kalender.inflation` | Zahl oder Zahl je Jahr |  |  | Inflation, ein Satz oder je Jahr |
+| `kalender.overhead` | Objekt |  |  | eigene Abwesenheiten des Overheads (FTE_OH); ohne Angabe wie beim direkten Personal |
+| `kalender.overhead.urlaub` | Zahl ≥ 0 |  |  | Urlaubstage |
+| `kalender.overhead.freistellung` | Zahl ≥ 0 |  |  | Freistellungstage |
+| `kalender.overhead.krankheit` | Zahl ≥ 0 |  |  | Krankheitstage |
+| `kalender.overhead.stundenTag` | Zahl ≥ 0 |  |  | Stunden je Tag |
+
+### `saetze`
+
+Zuschlagssätze: `standard` und je Kostenblock; ein fehlender Satz gilt wie der Standard.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `saetze` | je standard, personal, fremdpersonal, capex, opex, fremd, miete, sopro, implementierung |  |  | Zuschlagssätze: `standard` und je Kostenblock; ein fehlender Satz gilt wie der Standard |
+| `saetze.*.gewinn` | Zahl ≥ 0 |  |  | Gewinn, Anteil im Hundert |
+| `saetze.*.risiko` | Zahl ≥ 0 |  |  | Risiko, Anteil im Hundert |
+| `saetze.*.hv` | Zahl ≥ 0 |  |  | Umlage Hauptverwaltung, Anteil im Hundert |
+| `saetze.*.bu` | Zahl ≥ 0 |  |  | Umlage Business Unit, Anteil im Hundert |
+| `saetze.*.nl` | Zahl ≥ 0 |  |  | Umlage Niederlassung, Anteil im Hundert |
+| `saetze.*.verhandlung` | Zahl ≥ 0 |  |  | Verhandlungsaufschlag, Anteil im Hundert |
+
+### `zielmarge`
+
+Zielmarge (EBITA vom Umsatz) der Gesellschaft für die Freigabe.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `zielmarge` | Zahl ≥ 0 |  |  | Zielmarge (EBITA vom Umsatz) der Gesellschaft für die Freigabe |
+
+### `risikoschwelle`
+
+höchste Wahrscheinlichkeit, die Zielmarge zu verfehlen (Monte-Carlo).
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `risikoschwelle` | Zahl 0–1 |  |  | höchste Wahrscheinlichkeit, die Zielmarge zu verfehlen (Monte-Carlo) |
+
+### `lohn`
+
+Lohnkette des direkten Personals.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `lohn` | Objekt |  |  | Lohnkette des direkten Personals |
+| `lohn.tarif` | je Lohngruppe |  |  | Stundenlohn je Lohngruppe |
+| `lohn.steigerung` | je Lohngruppe |  |  | Lohnsteigerung je Lohngruppe |
+| `lohn.steigerungStandard` | Zahl ≥ 0 |  |  | Lohnsteigerung, wenn für die Lohngruppe keine angegeben ist |
+| `lohn.steigerungOverhead` | Zahl ≥ 0 |  |  | Gehaltssteigerung des Overheads |
+| `lohn.praemien` | Zahl ≥ 0 |  |  | Prämien vom Lohn |
+| `lohn.svAG` | Zahl ≥ 0 |  |  | Sozialversicherung Arbeitgeber |
+| `lohn.lohnnebengemeinkosten` | Zahl ≥ 0 |  |  | Lohnnebengemeinkosten |
+
+### `schichtzonen`
+
+Zuschlagszonen der Schichtzuschläge.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `schichtzonen` | Objekt |  |  | Zuschlagszonen der Schichtzuschläge |
+| `schichtzonen.zonen` | Texte 7 × 24 |  |  | Zone je Wochentag (Montag bis Sonntag) und Stunde |
+| `schichtzonen.zuschlaege` | je Zone |  |  | Zuschlagssatz je Zone |
+
+### `schichtmodelle`
+
+Schichtmodelle (Betriebsregime).
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `schichtmodelle` | Liste |  |  | Schichtmodelle (Betriebsregime) |
+| `schichtmodelle[].id` | Text | ja |  | Kennung |
+| `schichtmodelle[].name` | Text |  |  | Bezeichnung, z. B. MO-FR 2 |
+| `schichtmodelle[].belegung` | Zahlen 7 × 24 | ja |  | Besetzte Stunden je Wochentag (Montag bis Sonntag) und Stunde |
+| `schichtmodelle[].wochenKorrektur` | Zahl ≥ 0 |  |  | Arbeitswochen je Jahr von Hand (sonst Kunden-Arbeitstage ÷ Betriebstage) |
+
+### `personal`
+
+Direktes Personal: Eigenpersonal mit Lohnkette oder Fremdpersonal mit Stundensatz des Dienstleisters.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `personal` | Liste |  |  | Direktes Personal: Eigenpersonal mit Lohnkette oder Fremdpersonal mit Stundensatz des Dienstleisters |
+| `personal[].id` | Text | ja |  | Kennung (Namensraum der Kostenpositionen) |
+| `personal[].name` | Text |  |  | Bezeichnung der Funktion |
+| `personal[].herkunft` | Auswahl: eigen, fremd |  |  | Eigen- oder Fremdpersonal, ohne Angabe eigen |
+| `personal[].lg` | Text oder Zahl |  |  | Lohngruppe (Schlüssel in `lohn.tarif`) (nur bei herkunft eigen) |
+| `personal[].zulage` | Zahl ≥ 0 |  |  | Zulage vom Grundlohn (nur bei herkunft eigen) |
+| `personal[].schichtmodell` | Text |  | `schichtmodelle` | Schichtmodell (Kennung) |
+| `personal[].fteNetto` | Zahl oder Zahl je Jahr |  |  | FTE netto je Tag (ohne Brutto-FTE: mit Bruttofaktor) |
+| `personal[].fteBrutto` | Zahl oder Zahl je Jahr |  |  | Brutto-FTE je Jahr aus der Abdeckungsrechnung |
+| `personal[].schichtzuschlag` | Zahl oder Zahl je Jahr |  |  | gewichteter Schichtzuschlag je Jahr (sonst aus dem Schichtmodell) |
+| `personal[].stunden` | Zahl oder Zahl je Jahr |  |  | Einsatz- bzw. Abdeckungsstunden je Jahr |
+| `personal[].stundensatz` | Zahl oder Zahl je Jahr |  |  | Stundensatz des Dienstleisters (nur bei herkunft fremd) |
+| `personal[].steigerung` | Zahl oder Zahl je Jahr |  |  | Steigerung des Stundensatzes (nur bei herkunft fremd) |
+| `personal[].zuschlag` | Zahl ≥ 0 |  |  | Zuschlag auf den Stundensatz (Steuerung, Overhead des Dienstleisters) (nur bei herkunft fremd) |
+| `personal[].dienstleister` | Text |  |  | Dienstleister (nur bei herkunft fremd) |
+| `personal[].los` | Text |  | `lose` | Los oder Bereich (Kennung aus `lose`) |
+| `personal[].bereiche` | Liste |  |  | Bereiche aus dem Prozesszeitentool |
+| `personal[].pzt` | Text |  |  | Zeilen-Kennung im Prozesszeitentool (Übernahme) |
+| `personal[].quelleFte` | Text |  |  | Herkunft der FTE (Übernahme) |
+| `personal[].funktionPzt` | Text |  |  | Bezeichnung im Prozesszeitentool |
+| `personal[].schichtmodellName` | Text |  |  | Schichtmodell im Prozesszeitentool |
+| `personal[].land` | Text |  |  | Land der Zeile im Prozesszeitentool |
+
+### `overhead`
+
+Overhead (indirektes Personal, Standortteam).
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `overhead` | Liste |  |  | Overhead (indirektes Personal, Standortteam) |
+| `overhead[].id` | Text | ja |  | Kennung (Namensraum der Kostenpositionen) |
+| `overhead[].name` | Text |  |  | Bezeichnung |
+| `overhead[].jahresgehalt` | Zahl ≥ 0 |  |  | Jahresgehalt |
+| `overhead[].zuschlag` | Zahl ≥ 0 |  |  | Zuschlag auf das Gehalt |
+| `overhead[].fte` | Zahl oder Zahl je Jahr |  |  | FTE, ein Wert oder je Jahr |
+| `overhead[].los` | Text |  | `lose` | Los oder Bereich (Kennung aus `lose`) |
+
+### `kapital`
+
+Kapitalkosten.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `kapital` | Objekt |  |  | Kapitalkosten |
+| `kapital.zins` | Zahl ≥ 0 |  |  | kalkulatorischer Zins |
+| `kapital.wartung` | Zahl ≥ 0 |  |  | Wartung vom Anschaffungswert je Jahr |
+| `kapital.roce` | Zahl ≥ 0 |  |  | ROCE (nur Excel-Modus; entfällt nach Befund B10) |
+| `kapital.gwgGrenze` | Zahl ≥ 0 |  |  | Stückpreis bis zu dem eine Investition GWG ist, Standard 1.000 € |
+
+### `capex`
+
+Investitionen.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `capex` | Liste |  |  | Investitionen |
+| `capex[].id` | Text | ja |  | Kennung (Namensraum der Kostenpositionen) |
+| `capex[].name` | Text |  |  | Bezeichnung |
+| `capex[].kategorie` | Text |  |  | Kategorie |
+| `capex[].preis` | Zahl ≥ 0 |  |  | Stückpreis |
+| `capex[].menge` | Zahl ≥ 0 |  |  | Menge |
+| `capex[].vonJahr` | ganze Zahl |  |  | erstes Jahr der Abschreibung |
+| `capex[].bisJahr` | ganze Zahl |  |  | letztes Jahr der Abschreibung |
+| `capex[].einsatzBisJahr` | ganze Zahl |  |  | Einsatz bis zu diesem Jahr (sonst bis zum Ende der Abschreibung) |
+| `capex[].restwert` | Zahl ≥ 0 |  |  | Restwert am Ende |
+| `capex[].zinsen` | ja/nein |  |  | kalkulatorische Zinsen rechnen |
+| `capex[].los` | Text |  | `lose` | Los oder Bereich (Kennung aus `lose`) |
+
+### `positionen`
+
+Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `positionen` | Liste |  |  | Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse |
+| `positionen[].id` | Text | ja |  | Kennung (Namensraum der Kostenpositionen) |
+| `positionen[].name` | Text |  |  | Bezeichnung |
+| `positionen[].block` | Auswahl: opex, fremd, miete, sopro | ja |  | Kostenblock |
+| `positionen[].art` | Auswahl: leasing, verbrauch |  |  | Art bei OPEX (Leasing zählt in den OtO-Wert „Leasing p. a.“) (nur bei block opex) |
+| `positionen[].preisMonat` | Zahl ≥ 0 |  |  | Preis je Monat |
+| `positionen[].menge` | Zahl oder Zahl je Jahr |  |  | Menge, ein Wert oder je Jahr |
+| `positionen[].inflation` | ja/nein |  |  | Preis steigt mit der Inflation |
+| `positionen[].vorlaufMonate` | Zahl ≥ 0 |  |  | Monate vor SOP in der Projektierungsphase (höchstens die Monate des Blocks) |
+| `positionen[].los` | Text |  | `lose` | Los oder Bereich (Kennung aus `lose`) |
+
+### `implementierung`
+
+Projektierungsphase und Implementierung.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `implementierung` | Objekt |  |  | Projektierungsphase und Implementierung |
+| `implementierung.monate` | Zahl ≥ 0 |  |  | Projektierungsmonate vor SOP |
+| `implementierung.monateBlock` | Objekt |  |  | Monate je Block, ohne Angabe die Projektierungsmonate |
+| `implementierung.monateBlock.opex` | Zahl ≥ 0 |  |  | Monate für OPEX |
+| `implementierung.monateBlock.miete` | Zahl ≥ 0 |  |  | Monate für Miete |
+| `implementierung.umlage` | Auswahl: jahr1, laufzeit |  |  | Umlage der Kosten: erstes Jahr oder anteilig über die Laufzeit |
+| `implementierung.verrechnung` | Auswahl: einmalpreis, umlage, keine |  |  | Verrechnung: Einmalpreis, Umlage auf die Preise oder keine (mit Begründung) |
+| `implementierung.begruendung` | Text |  |  | Begründung, wenn nicht verrechnet wird |
+| `implementierung.team` | Liste |  |  | Implementierungsteams |
+| `implementierung.team[].name` | Text |  |  | Bezeichnung |
+| `implementierung.team[].team` | Auswahl: standort, anlauf |  |  | Standortteam oder Anlaufteam |
+| `implementierung.team[].funktion` | Text |  | `funktion` | Funktion aus Personal oder Overhead für die Selbstkosten je Stunde |
+| `implementierung.team[].mannwochen` | Zahl ≥ 0 |  |  | Mann-Wochen |
+| `implementierung.team[].wochenstunden` | Zahl ≥ 0 |  |  | Wochenstunden (beim direkten Personal aus dem Kalender) |
+| `implementierung.team[].stundensatz` | Zahl ≥ 0 |  |  | Stundensatz, wenn keine Funktion angegeben ist |
+
+### `lose`
+
+Lose oder Bereiche als Dimension der Positionen und Preisbausteine; ohne Liste bleibt `los` eine freie Bezeichnung.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `lose` | Liste |  |  | Lose oder Bereiche als Dimension der Positionen und Preisbausteine; ohne Liste bleibt `los` eine freie Bezeichnung |
+| `lose[].id` | Text | ja |  | Kennung |
+| `lose[].name` | Text |  |  | Bezeichnung |
+
+### `preise`
+
+Preisbausteine (Kostenträger).
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `preise` | Liste |  |  | Preisbausteine (Kostenträger) |
+| `preise[].id` | Text | ja |  | Kennung |
+| `preise[].name` | Text |  |  | Bezeichnung |
+| `preise[].pcf` | Text |  |  | Kennung im PCF-Katalog |
+| `preise[].art` | Auswahl: stueck, stunde, monat, jahr, einmal, aufwand |  |  | Abrechnungsart |
+| `preise[].einheit` | Text |  |  | Einheit |
+| `preise[].mengen` | Zahl je Jahr |  |  | Planmenge je Jahr |
+| `preise[].mindestmengen` | Zahl je Jahr |  |  | Mindestmenge je Jahr |
+| `preise[].status` | Auswahl: plan, abruf, unverbindlich |  |  | Mengenstatus: Plan, Abruf, unverbindlich |
+| `preise[].gruppe` | Text |  |  | Alternativgruppe |
+| `preise[].aktiv` | ja/nein |  |  | aktive Position der Alternativgruppe |
+| `preise[].option` | ja/nein |  |  | Option, nicht im Laufzeitumsatz |
+| `preise[].los` | Text |  | `lose` | Los oder Bereich (Kennung aus `lose`) |
+| `preise[].preisregel` | Auswahl: festpreis, jahr, gleitklausel, kunde |  |  | Preisregel (sonst die des Angebots) |
+| `preise[].preisVonHand` | Zahl oder Zahl je Jahr |  |  | Preis von Hand, ein Wert oder je Jahr |
+| `preise[].begruendung` | Text |  |  | Begründung des Preises von Hand |
+| `preise[].bezug` | Objekt |  |  | Preis als Bezug auf einen anderen Preisbaustein |
+| `preise[].bezug.id` | Text | ja | `preise` | Preisbaustein (Kennung) |
+| `preise[].bezug.prozent` | Zahl |  |  | Anteil am Preis des Bezugs |
+| `preise[].bezug.aufschlag` | Zahl |  |  | Aufschlag je Einheit |
+| `preise[].funktion` | Text |  | `personal` | Funktion für den Stundensatz bei Abruf |
+| `preise[].baender` | Liste |  |  | Mengenbänder als Anteil der Planmenge |
+| `preise[].baender[].von` | Zahl ≥ 0 | ja |  | Untergrenze |
+| `preise[].baender[].bis` | Zahl ≥ 0 | ja |  | Obergrenze |
+
+### `verteilung`
+
+Verteilung je Kostenposition (Kennung) auf die Preisbausteine; `implementierung` für die Implementierung.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `verteilung` | je Kostenposition |  | `kostenposition` | Verteilung je Kostenposition (Kennung) auf die Preisbausteine; `implementierung` für die Implementierung |
+| `verteilung.*.anteile` | je Preisbaustein |  | `preise` | feste Anteile je Preisbaustein |
+| `verteilung.*.treiber` | je Preisbaustein |  | `preise` | Gewicht je Preisbaustein (z. B. Stunden je Einheit) |
+| `verteilung.*.korrektur` | je Preisbaustein |  | `preise` | Korrektur von Hand je Preisbaustein |
+| `verteilung.*.fix` | Zahl 0–1 |  |  | Fixanteil als gesetzte Übersteuerung |
+| `verteilung.*.mindest` | Zahl ≥ 0 |  |  | Mindestbesetzung der Ressource |
+| `verteilung.*.stufe` | Zahl ≥ 0 |  |  | Stufe der Ressource (Rundung) |
+| `verteilung.*.quelle` | Text |  |  | Herkunft: `prozesszeitentool` für den Vorschlag der Übernahme (eine neue Übernahme ersetzt ihn), ohne Angabe von Hand |
+
+### `preisregel`
+
+Preisregel des Angebots.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `preisregel` | Auswahl: festpreis, jahr, gleitklausel, kunde |  |  | Preisregel des Angebots |
+
+### `preisformel`
+
+Gleitklausel und Kundenformel.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `preisformel` | Objekt |  |  | Gleitklausel und Kundenformel |
+| `preisformel.personalanteil` | Zahl 0–1 |  |  | Personalanteil der Formel |
+| `preisformel.abschlag` | Zahl |  |  | Abschlag |
+| `preisformel.lohnsteigerung` | Zahl oder Zahl je Jahr |  |  | Lohnsteigerung der Formel |
+| `preisformel.inflation` | Zahl oder Zahl je Jahr |  |  | Inflation der Formel |
+
+### `kundenformat`
+
+Kostenausweis im Format des Kunden (CBD, Open Book).
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `kundenformat` | Objekt |  |  | Kostenausweis im Format des Kunden (CBD, Open Book) |
+| `kundenformat.kategorien` | je Kostenposition, Typ oder Kostenart |  |  | Kategorie des Kunden je Kostenposition, Typ oder Kostenart |
+| `kundenformat.ausweis` | Auswahl: selbstkosten, kundensaetze |  |  | Regel des Kostenausweises |
+| `kundenformat.saetze` | je Kategorie |  |  | Sätze des Kunden je Kategorie |
+| `kundenformat.begruendungen` | je Kategorie |  |  | Begründung der Differenz je Kategorie |
+| `kundenformat.ohneZuordnung` | Text |  |  | Kategorie für Kosten ohne Zuordnung |
+
+### `angebot`
+
+Angebotswährung für die OtO-Werte.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `angebot` | Objekt |  |  | Angebotswährung für die OtO-Werte |
+| `angebot.waehrung` | Text |  |  | Währung (ISO-Code, z. B. USD) |
+| `angebot.kurs` | Zahl > 0 |  |  | Wechselkurs, Einheiten der Währung je € |
+
+### `stammdatenStand`
+
+Stand der Stammdaten, mit dem gerechnet wird.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `stammdatenStand` | Text |  |  | Stand der Stammdaten, mit dem gerechnet wird |
+
+### `varianten`
+
+Varianten als Änderung gegenüber der Basis (src/varianten.js).
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `varianten` | Liste |  |  | Varianten als Änderung gegenüber der Basis (src/varianten.js) |
+| `varianten[].name` | Text | ja |  | Bezeichnung |
+| `varianten[].patch` | Objekt (frei) |  |  | Änderung gegenüber der Basis (Format wie src/delta.js im Prozessplaner) |
+
+### `staende`
+
+Eingefrorene Stände (src/varianten.js).
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `staende` | Liste |  |  | Eingefrorene Stände (src/varianten.js) |
+| `staende[].id` | Text | ja |  | Kennung |
+| `staende[].titel` | Text |  |  | Titel, z. B. Angebotsrunde |
+| `staende[].datum` | Datum JJJJ-MM-TT |  |  | Datum des Einfrierens |
+| `staende[].bearbeiter` | Text |  |  | Bearbeiter |
+| `staende[].stammdaten` | Text |  |  | Stand der Stammdaten |
+| `staende[].excel` | ja/nein |  |  | im Excel-Modus gerechnet |
+| `staende[].eingaben` | Objekt (frei) | ja |  | Kopie der Eingaben |
+| `staende[].pruefsumme` | Text | ja |  | Prüfsumme der Eingaben |
+| `staende[].kennzahlen` | Objekt (frei) |  |  | Kennzahlen beim Einfrieren |
+
+Verweise: `kostenposition` = Kennung aus Personal, Overhead, Investitionen oder Monatspositionen (dazu `implementierung`);
+`funktion` = Personal oder Overhead; `lose` wird nur geprüft, wenn die Liste `lose` angelegt ist.

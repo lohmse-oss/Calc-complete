@@ -1,0 +1,379 @@
+/* Schema der Projektakte (KONZEPT-RECHENKERN.md Abschnitt 3), Muster: src/schema.js im Prozessplaner.
+ * Reine Funktionen ohne Oberfläche; Browser: window.PZKALKSCHEMA (lädt nach window.PZKALK), Node: require.
+ *
+ *   SCHEMA                 Beschreibung aller Felder: Typ, Pflicht, Wertebereich, Auswahlwerte, Verweise, Erklärung
+ *   pruefe(P)              → { ok, fehler, hinweise }: Typen, Pflichtfelder, Auswahlwerte, eindeutige Kennungen (auch über
+ *                          Listen hinweg), Verweise zwischen Listen, unbekannte Felder (Hinweis mit Vorschlag bei Tippfehlern).
+ *                          Verändert nichts. Fachliche Prüfungen (Tarif im Startjahr, Sätze unter 100 % …) macht der Kern
+ *                          mit pruefe(P) vor jeder Rechnung; beide zusammen ergeben die volle Prüfung beim Laden.
+ *   datei(P, meta)         Dateihülle zum Speichern: { format: 'calc-projekt', formatVersion, werkzeug, gespeichert, titel, projekt }
+ *   lies(x)                Datei (Text oder Objekt) lesen: Hülle erkennen, ältere Versionen heben, prüfen
+ *                          → { projekt, version, migriert, meta, fehler, hinweise }
+ *   felder()               flache Liste aller Felder für Doku und Oberfläche (docs/PROJEKTAKTE.md entsteht daraus)
+ *
+ * Kennungen: Personal, Overhead, Investitionen und Monatspositionen teilen sich einen Namensraum (Kostenpositionen), weil die
+ * Verteilung sie über die Kennung anspricht. Preisbausteine, Schichtmodelle, Lose und Stände haben je einen eigenen.
+ */
+(function (root) {
+  'use strict';
+  var K = root.PZKALK || (typeof require !== 'undefined' ? require('./kalk-kern.js') : null);
+  var FORMAT = 'calc-projekt', VERSION = 1, WERKZEUG = 'calc-complete';
+  var UMLAGEN = ['jahr1', 'laufzeit'], TEAMS = ['standort', 'anlauf'];
+
+  // ───────────── Beschreibung ─────────────
+  function feld(typ, text, o) { var d = { typ: typ, text: text }; Object.keys(o || {}).forEach(function (k) { d[k] = o[k]; }); return d; }
+  function objekt(text, felder, o) { return feld('objekt', text, mit({ felder: felder }, o)); }
+  function liste(text, eintrag, o) { return feld('liste', text, mit({ eintrag: eintrag }, o)); }
+  function je(text, schluessel, wert, o) { return feld('je', text, mit({ schluessel: schluessel, wert: wert }, o)); }
+  function mit(a, b) { Object.keys(b || {}).forEach(function (k) { a[k] = b[k]; }); return a; }
+  var Z = function (text, o) { return feld('zahl', text, o); };
+  var ANTEIL = function (text, o) { return feld('zahl', text, mit({ min: 0, max: 1 }, o)); };
+  var SATZ = function (text, o) { return feld('zahl', text, mit({ min: 0 }, o)); };
+  var T = function (text, o) { return feld('text', text, o); };
+  var JW = function (text, o) { return feld('zahlJahre', text, o); };
+  var LOS = function () { return T('Los oder Bereich (Kennung aus `lose`)', { verweis: 'lose' }); };
+  var NUR_FREMD = { feld: 'herkunft', werte: ['fremd'], stufe: 'hinweis' }, NUR_EIGEN = { feld: 'herkunft', werte: ['eigen', undefined], stufe: 'hinweis' };
+
+  var SATZFELDER = {};
+  ['gewinn', 'risiko', 'hv', 'bu', 'nl', 'verhandlung'].forEach(function (f) {
+    SATZFELDER[f] = SATZ({ gewinn: 'Gewinn', risiko: 'Risiko', hv: 'Umlage Hauptverwaltung', bu: 'Umlage Business Unit', nl: 'Umlage Niederlassung', verhandlung: 'Verhandlungsaufschlag' }[f] + ', Anteil im Hundert');
+  });
+
+  var SCHEMA = objekt('Projektakte der Kalkulation', {
+    zeitraum: objekt('Laufzeit des Angebots', {
+      sop: feld('datum', 'Start der Produktion (Start of Production)', { pflicht: true }),
+      eop: feld('datum', 'Ende der Laufzeit (End of Production)', { pflicht: true }),
+      vergabe: feld('datum', 'geplante Vergabe, nur Information')
+    }, { pflicht: true }),
+    kalender: objekt('Kalender und Inflation', {
+      feiertage: JW('Feiertage auf Werktagen, ein Wert oder je Jahr (aus Land/Bundesland)'),
+      urlaub: SATZ('Urlaubstage je Jahr'), freistellung: SATZ('Freistellungstage je Jahr'), krankheit: SATZ('Krankheitstage je Jahr'),
+      stundenTag: SATZ('Arbeitsstunden je Tag'), kundenAT: SATZ('Arbeitstage des Kunden je Jahr (Grobkalkulation)'),
+      azSchicht: SATZ('Arbeitszeit je Schicht in Stunden'), inflation: JW('Inflation, ein Satz oder je Jahr'),
+      overhead: objekt('eigene Abwesenheiten des Overheads (FTE_OH); ohne Angabe wie beim direkten Personal', {
+        urlaub: SATZ('Urlaubstage'), freistellung: SATZ('Freistellungstage'), krankheit: SATZ('Krankheitstage'), stundenTag: SATZ('Stunden je Tag')
+      })
+    }),
+    saetze: je('Zuschlagssätze: `standard` und je Kostenblock; ein fehlender Satz gilt wie der Standard',
+      { werte: ['standard'].concat(K.BLOECKE) }, objekt('Sätze eines Kostenblocks', SATZFELDER)),
+    zielmarge: SATZ('Zielmarge (EBITA vom Umsatz) der Gesellschaft für die Freigabe'),
+    risikoschwelle: ANTEIL('höchste Wahrscheinlichkeit, die Zielmarge zu verfehlen (Monte-Carlo)'),
+    lohn: objekt('Lohnkette des direkten Personals', {
+      tarif: je('Stundenlohn je Lohngruppe', { art: 'text', name: 'Lohngruppe' }, JW('Tarif, ein Wert oder je Jahr')),
+      steigerung: je('Lohnsteigerung je Lohngruppe', { art: 'text', name: 'Lohngruppe' }, JW('Steigerung, ein Satz oder je Jahr')),
+      steigerungStandard: SATZ('Lohnsteigerung, wenn für die Lohngruppe keine angegeben ist'),
+      steigerungOverhead: SATZ('Gehaltssteigerung des Overheads'),
+      praemien: SATZ('Prämien vom Lohn'), svAG: SATZ('Sozialversicherung Arbeitgeber'), lohnnebengemeinkosten: SATZ('Lohnnebengemeinkosten')
+    }),
+    schichtzonen: objekt('Zuschlagszonen der Schichtzuschläge', {
+      zonen: feld('matrix', 'Zone je Wochentag (Montag bis Sonntag) und Stunde', { zeilen: 7, spalten: 24, wert: 'text' }),
+      zuschlaege: je('Zuschlagssatz je Zone', { art: 'text', name: 'Zone' }, SATZ('Zuschlag'))
+    }),
+    schichtmodelle: liste('Schichtmodelle (Betriebsregime)', objekt('Schichtmodell', {
+      id: T('Kennung', { pflicht: true }), name: T('Bezeichnung, z. B. MO-FR 2'),
+      belegung: feld('matrix', 'Besetzte Stunden je Wochentag (Montag bis Sonntag) und Stunde', { zeilen: 7, spalten: 24, wert: 'zahl', pflicht: true }),
+      wochenKorrektur: SATZ('Arbeitswochen je Jahr von Hand (sonst Kunden-Arbeitstage ÷ Betriebstage)')
+    }), { raum: 'schichtmodelle' }),
+    personal: liste('Direktes Personal: Eigenpersonal mit Lohnkette oder Fremdpersonal mit Stundensatz des Dienstleisters', objekt('Funktion', {
+      id: T('Kennung (Namensraum der Kostenpositionen)', { pflicht: true }), name: T('Bezeichnung der Funktion'),
+      herkunft: feld('wahl', 'Eigen- oder Fremdpersonal, ohne Angabe eigen', { werte: K.HERKUNFT }),
+      lg: feld('textZahl', 'Lohngruppe (Schlüssel in `lohn.tarif`)', { nur: NUR_EIGEN }),
+      zulage: SATZ('Zulage vom Grundlohn', { nur: NUR_EIGEN }),
+      schichtmodell: T('Schichtmodell (Kennung)', { verweis: 'schichtmodelle' }),
+      fteNetto: JW('FTE netto je Tag (ohne Brutto-FTE: mit Bruttofaktor)'),
+      fteBrutto: JW('Brutto-FTE je Jahr aus der Abdeckungsrechnung'),
+      schichtzuschlag: JW('gewichteter Schichtzuschlag je Jahr (sonst aus dem Schichtmodell)'),
+      stunden: JW('Einsatz- bzw. Abdeckungsstunden je Jahr'),
+      stundensatz: JW('Stundensatz des Dienstleisters', { nur: NUR_FREMD }),
+      steigerung: JW('Steigerung des Stundensatzes', { nur: NUR_FREMD }),
+      zuschlag: SATZ('Zuschlag auf den Stundensatz (Steuerung, Overhead des Dienstleisters)', { nur: NUR_FREMD }),
+      dienstleister: T('Dienstleister', { nur: NUR_FREMD }),
+      los: LOS(), bereiche: liste('Bereiche aus dem Prozesszeitentool', T('Bereich')),
+      pzt: T('Zeilen-Kennung im Prozesszeitentool (Übernahme)'), quelleFte: T('Herkunft der FTE (Übernahme)'),
+      funktionPzt: T('Bezeichnung im Prozesszeitentool'), schichtmodellName: T('Schichtmodell im Prozesszeitentool'), land: T('Land der Zeile im Prozesszeitentool')
+    }), { raum: 'kostenposition' }),
+    overhead: liste('Overhead (indirektes Personal, Standortteam)', objekt('Funktion', {
+      id: T('Kennung (Namensraum der Kostenpositionen)', { pflicht: true }), name: T('Bezeichnung'),
+      jahresgehalt: SATZ('Jahresgehalt'), zuschlag: SATZ('Zuschlag auf das Gehalt'), fte: JW('FTE, ein Wert oder je Jahr'), los: LOS()
+    }), { raum: 'kostenposition' }),
+    kapital: objekt('Kapitalkosten', {
+      zins: SATZ('kalkulatorischer Zins'), wartung: SATZ('Wartung vom Anschaffungswert je Jahr'),
+      roce: SATZ('ROCE (nur Excel-Modus; entfällt nach Befund B10)'), gwgGrenze: SATZ('Stückpreis bis zu dem eine Investition GWG ist, Standard 1.000 €')
+    }),
+    capex: liste('Investitionen', objekt('Investition', {
+      id: T('Kennung (Namensraum der Kostenpositionen)', { pflicht: true }), name: T('Bezeichnung'), kategorie: T('Kategorie'),
+      preis: SATZ('Stückpreis'), menge: SATZ('Menge'), vonJahr: feld('ganz', 'erstes Jahr der Abschreibung'), bisJahr: feld('ganz', 'letztes Jahr der Abschreibung'),
+      einsatzBisJahr: feld('ganz', 'Einsatz bis zu diesem Jahr (sonst bis zum Ende der Abschreibung)'), restwert: SATZ('Restwert am Ende'),
+      zinsen: feld('bool', 'kalkulatorische Zinsen rechnen'), los: LOS()
+    }), { raum: 'kostenposition' }),
+    positionen: liste('Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse', objekt('Position', {
+      id: T('Kennung (Namensraum der Kostenpositionen)', { pflicht: true }), name: T('Bezeichnung'),
+      block: feld('wahl', 'Kostenblock', { werte: K.POS_BLOECKE, pflicht: true }),
+      art: feld('wahl', 'Art bei OPEX (Leasing zählt in den OtO-Wert „Leasing p. a.“)', { werte: K.OPEX_ARTEN, nur: { feld: 'block', werte: ['opex'], stufe: 'fehler' } }),
+      preisMonat: SATZ('Preis je Monat'), menge: JW('Menge, ein Wert oder je Jahr'), inflation: feld('bool', 'Preis steigt mit der Inflation'),
+      vorlaufMonate: SATZ('Monate vor SOP in der Projektierungsphase (höchstens die Monate des Blocks)'), los: LOS()
+    }), { raum: 'kostenposition' }),
+    implementierung: objekt('Projektierungsphase und Implementierung', {
+      monate: SATZ('Projektierungsmonate vor SOP'),
+      monateBlock: objekt('Monate je Block, ohne Angabe die Projektierungsmonate', { opex: SATZ('Monate für OPEX'), miete: SATZ('Monate für Miete') }),
+      umlage: feld('wahl', 'Umlage der Kosten: erstes Jahr oder anteilig über die Laufzeit', { werte: UMLAGEN }),
+      verrechnung: feld('wahl', 'Verrechnung: Einmalpreis, Umlage auf die Preise oder keine (mit Begründung)', { werte: K.VERRECHNUNG }),
+      begruendung: T('Begründung, wenn nicht verrechnet wird'),
+      team: liste('Implementierungsteams', objekt('Teammitglied', {
+        name: T('Bezeichnung'), team: feld('wahl', 'Standortteam oder Anlaufteam', { werte: TEAMS }),
+        funktion: T('Funktion aus Personal oder Overhead für die Selbstkosten je Stunde', { verweis: 'funktion' }),
+        mannwochen: SATZ('Mann-Wochen'), wochenstunden: SATZ('Wochenstunden (beim direkten Personal aus dem Kalender)'),
+        stundensatz: SATZ('Stundensatz, wenn keine Funktion angegeben ist')
+      }))
+    }),
+    lose: liste('Lose oder Bereiche als Dimension der Positionen und Preisbausteine; ohne Liste bleibt `los` eine freie Bezeichnung',
+      objekt('Los', { id: T('Kennung', { pflicht: true }), name: T('Bezeichnung') }), { raum: 'lose' }),
+    preise: liste('Preisbausteine (Kostenträger)', objekt('Preisbaustein', {
+      id: T('Kennung', { pflicht: true }), name: T('Bezeichnung'), pcf: T('Kennung im PCF-Katalog'),
+      art: feld('wahl', 'Abrechnungsart', { werte: K.ARTEN }), einheit: T('Einheit'),
+      mengen: feld('jahreswerte', 'Planmenge je Jahr'), mindestmengen: feld('jahreswerte', 'Mindestmenge je Jahr'),
+      status: feld('wahl', 'Mengenstatus: Plan, Abruf, unverbindlich', { werte: K.STATUS }),
+      gruppe: T('Alternativgruppe'), aktiv: feld('bool', 'aktive Position der Alternativgruppe'), option: feld('bool', 'Option, nicht im Laufzeitumsatz'),
+      los: LOS(), preisregel: feld('wahl', 'Preisregel (sonst die des Angebots)', { werte: K.REGELN }),
+      preisVonHand: JW('Preis von Hand, ein Wert oder je Jahr'), begruendung: T('Begründung des Preises von Hand'),
+      bezug: objekt('Preis als Bezug auf einen anderen Preisbaustein', {
+        id: T('Preisbaustein (Kennung)', { pflicht: true, verweis: 'preise' }), prozent: Z('Anteil am Preis des Bezugs'), aufschlag: Z('Aufschlag je Einheit')
+      }),
+      funktion: T('Funktion für den Stundensatz bei Abruf', { verweis: 'personal' }),
+      baender: liste('Mengenbänder als Anteil der Planmenge', objekt('Band', { von: SATZ('Untergrenze', { pflicht: true }), bis: SATZ('Obergrenze', { pflicht: true }) }))
+    }), { raum: 'preise' }),
+    verteilung: je('Verteilung je Kostenposition (Kennung) auf die Preisbausteine; `implementierung` für die Implementierung',
+      { art: 'text', name: 'Kostenposition', verweis: 'kostenposition', stufe: 'hinweis' }, objekt('Verteilung einer Kostenposition', {
+        anteile: je('feste Anteile je Preisbaustein', { art: 'text', name: 'Preisbaustein', verweis: 'preise' }, SATZ('Anteil')),
+        treiber: je('Gewicht je Preisbaustein (z. B. Stunden je Einheit)', { art: 'text', name: 'Preisbaustein', verweis: 'preise' }, SATZ('Gewicht')),
+        korrektur: je('Korrektur von Hand je Preisbaustein', { art: 'text', name: 'Preisbaustein', verweis: 'preise' }, Z('Korrektur')),
+        fix: ANTEIL('Fixanteil als gesetzte Übersteuerung'), mindest: SATZ('Mindestbesetzung der Ressource'), stufe: SATZ('Stufe der Ressource (Rundung)'),
+        quelle: T('Herkunft: `prozesszeitentool` für den Vorschlag der Übernahme (eine neue Übernahme ersetzt ihn), ohne Angabe von Hand')
+      })),
+    preisregel: feld('wahl', 'Preisregel des Angebots', { werte: K.REGELN }),
+    preisformel: objekt('Gleitklausel und Kundenformel', {
+      personalanteil: ANTEIL('Personalanteil der Formel'), abschlag: Z('Abschlag'), lohnsteigerung: JW('Lohnsteigerung der Formel'), inflation: JW('Inflation der Formel')
+    }),
+    kundenformat: objekt('Kostenausweis im Format des Kunden (CBD, Open Book)', {
+      kategorien: je('Kategorie des Kunden je Kostenposition, Typ oder Kostenart', { art: 'text', name: 'Kostenposition, Typ oder Kostenart' }, T('Kategorie')),
+      ausweis: feld('wahl', 'Regel des Kostenausweises', { werte: K.AUSWEIS }),
+      saetze: je('Sätze des Kunden je Kategorie', { art: 'text', name: 'Kategorie' }, SATZ('Satz')),
+      begruendungen: je('Begründung der Differenz je Kategorie', { art: 'text', name: 'Kategorie' }, T('Begründung')),
+      ohneZuordnung: T('Kategorie für Kosten ohne Zuordnung')
+    }),
+    angebot: objekt('Angebotswährung für die OtO-Werte', {
+      waehrung: T('Währung (ISO-Code, z. B. USD)'), kurs: Z('Wechselkurs, Einheiten der Währung je €', { groesser: 0 })
+    }),
+    stammdatenStand: T('Stand der Stammdaten, mit dem gerechnet wird'),
+    varianten: liste('Varianten als Änderung gegenüber der Basis (src/varianten.js)', objekt('Variante', {
+      name: T('Bezeichnung', { pflicht: true }), patch: feld('roh', 'Änderung gegenüber der Basis (Format wie src/delta.js im Prozessplaner)', { art: 'objekt' })
+    })),
+    staende: liste('Eingefrorene Stände (src/varianten.js)', objekt('Stand', {
+      id: T('Kennung', { pflicht: true }), titel: T('Titel, z. B. Angebotsrunde'), datum: feld('datum', 'Datum des Einfrierens'),
+      bearbeiter: T('Bearbeiter'), stammdaten: T('Stand der Stammdaten'), excel: feld('bool', 'im Excel-Modus gerechnet'),
+      eingaben: feld('roh', 'Kopie der Eingaben', { art: 'objekt', pflicht: true }), pruefsumme: T('Prüfsumme der Eingaben', { pflicht: true }),
+      kennzahlen: feld('roh', 'Kennzahlen beim Einfrieren', { art: 'objekt' })
+    }), { raum: 'staende' })
+  });
+
+  // ───────────── Prüfung ─────────────
+  function istObj(x) { return x !== null && typeof x === 'object' && !Array.isArray(x); }
+  function leer(x) { return x === undefined || x === null; }
+  function zahlOk(v) { return typeof v === 'number' && isFinite(v); }
+  function datumOk(v) {
+    if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+    var d = new Date(v + 'T00:00:00Z');
+    return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+  }
+  function zeig(v) { var s = typeof v === 'string' ? '„' + v + '“' : JSON.stringify(v); return s && s.length > 40 ? s.slice(0, 37) + '…' : s; }
+  // Ähnlichstes bekanntes Feld (Tippfehler): Editierdistanz höchstens 2
+  function abstand(a, b) {
+    var d = [], i, j;
+    for (i = 0; i <= a.length; i++) { d[i] = [i]; }
+    for (j = 0; j <= b.length; j++) d[0][j] = j;
+    for (i = 1; i <= a.length; i++) for (j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1].toLowerCase() === b[j - 1].toLowerCase() ? 0 : 1));
+    return d[a.length][b.length];
+  }
+  function vorschlag(k, bekannt) {
+    var best = null, bd = 3;
+    bekannt.forEach(function (b) { var d = abstand(k, b); if (d < bd) { bd = d; best = b; } });
+    return best;
+  }
+
+  function pruefe(P) {
+    var fehler = [], hinweise = [], zaehler = {}, raeume = { kostenposition: {}, preise: {}, schichtmodelle: {}, lose: {}, staende: {} }, verweise = [];
+    function melde(stufe, regel, text) {
+      var a = stufe === 'fehler' ? fehler : hinweise, k = stufe + regel;
+      zaehler[k] = (zaehler[k] || 0) + 1;
+      if (zaehler[k] <= 5) a.push(text); else if (zaehler[k] === 6) a.push('… weitere Meldungen dieser Art (' + regel + ') unterdrückt');
+    }
+    if (!istObj(P)) return { ok: false, fehler: ['Keine Projektakte (kein Objekt)'], hinweise: [] };
+
+    function typ(v, d, pfad) {
+      var t = d.typ, ok = true, erwartet = '';
+      if (t === 'text') { ok = typeof v === 'string'; erwartet = 'ist kein Text'; }
+      else if (t === 'textZahl') { ok = typeof v === 'string' || zahlOk(v); erwartet = 'ist weder Text noch Zahl'; }
+      else if (t === 'bool') { ok = typeof v === 'boolean'; erwartet = 'ist nicht ja/nein (true/false)'; }
+      else if (t === 'datum') { ok = datumOk(v); erwartet = 'ist kein Datum (JJJJ-MM-TT)'; }
+      else if (t === 'zahl' || t === 'ganz') {
+        ok = zahlOk(v) && (t !== 'ganz' || Math.floor(v) === v); erwartet = t === 'ganz' ? 'ist keine ganze Zahl' : 'ist keine Zahl';
+        if (ok && d.min !== undefined && v < d.min) { melde('fehler', 'Bereich', pfad + ': ' + v + ' liegt unter ' + d.min); return; }
+        if (ok && d.max !== undefined && v > d.max) { melde('fehler', 'Bereich', pfad + ': ' + v + ' liegt über ' + d.max); return; }
+        if (ok && d.groesser !== undefined && !(v > d.groesser)) { melde('fehler', 'Bereich', pfad + ': muss größer als ' + d.groesser + ' sein'); return; }
+      } else if (t === 'wahl') {
+        if (d.werte.indexOf(v) < 0) { melde('fehler', 'Auswahl', pfad + ': ' + zeig(v) + ' ist kein erlaubter Wert (' + d.werte.join(', ') + ')'); return; }
+      }
+      if (!ok) melde('fehler', 'Typ', pfad + ': ' + zeig(v) + ' ' + erwartet);
+    }
+
+    function pruefeFeld(v, d, pfad, eltern) {
+      if (leer(v)) { if (d.pflicht) melde('fehler', 'Pflicht', pfad + ': fehlt'); return; }
+      if (d.nur && eltern && d.nur.werte.indexOf(eltern[d.nur.feld]) < 0) {
+        melde(d.nur.stufe, 'Feld passt nicht', pfad + ': wirkt nur bei ' + d.nur.feld + ' ' + d.nur.werte.filter(function (x) { return x !== undefined; }).join('/') +
+          (d.nur.stufe === 'hinweis' ? ', wird hier nicht gerechnet' : ''));
+      }
+      if (d.typ === 'objekt') {
+        if (!istObj(v)) { melde('fehler', 'Typ', pfad + ': ist kein Objekt'); return; }
+        var bekannt = Object.keys(d.felder);
+        Object.keys(v).forEach(function (k) {
+          if (!d.felder[k]) {
+            var vs = vorschlag(k, bekannt);
+            melde('hinweis', 'unbekanntes Feld', (pfad ? pfad + '.' : '') + k + ': unbekanntes Feld, wird nicht gerechnet' + (vs ? ' (gemeint: ' + vs + '?)' : ''));
+          } else pruefeFeld(v[k], d.felder[k], pfad ? pfad + '.' + k : k, v);
+        });
+        bekannt.forEach(function (k) { if (d.felder[k].pflicht && !(k in v)) pruefeFeld(undefined, d.felder[k], pfad ? pfad + '.' + k : k, v); });
+      } else if (d.typ === 'liste') {
+        if (!Array.isArray(v)) { melde('fehler', 'Typ', pfad + ': ist keine Liste'); return; }
+        v.forEach(function (x, i) {
+          var p = pfad + '[' + i + ']' + (istObj(x) && typeof x.name === 'string' && x.name ? ' (' + x.name + ')' : '');
+          pruefeFeld(x, d.eintrag, p, null);
+          if (d.raum && istObj(x) && typeof x.id === 'string' && x.id) {
+            var r = raeume[d.raum];
+            if (r[x.id]) melde('fehler', 'Kennung doppelt', p + ': Kennung „' + x.id + '“ gibt es schon (' + r[x.id] + ')');
+            else r[x.id] = pfad + '[' + i + ']';
+          } else if (d.raum && istObj(x) && zahlOk(x.id)) melde('fehler', 'Typ', p + '.id: Kennung als Text angeben');
+        });
+      } else if (d.typ === 'je') {
+        if (!istObj(v)) { melde('fehler', 'Typ', pfad + ': ist kein Objekt'); return; }
+        Object.keys(v).forEach(function (k) {
+          var s = d.schluessel;
+          if (s.werte && s.werte.indexOf(k) < 0) melde('fehler', 'Schlüssel', pfad + '.' + k + ': unbekannter Schlüssel (' + s.werte.join(', ') + ')');
+          if (s.verweis) verweise.push({ raum: s.verweis, id: k, pfad: pfad + '.' + k, stufe: s.stufe || 'fehler' });
+          pruefeFeld(v[k], d.wert, pfad + '.' + k, v);
+        });
+      } else if (d.typ === 'jahreswerte' || (d.typ === 'zahlJahre' && istObj(v))) {
+        if (!istObj(v)) { melde('fehler', 'Typ', pfad + ': erwartet Zahl je Jahr, z. B. { "2028": 1 }'); return; }
+        Object.keys(v).forEach(function (j) {
+          if (!/^\d{4}$/.test(j)) melde('fehler', 'Schlüssel', pfad + '.' + j + ': Schlüssel ist kein Jahr');
+          if (!leer(v[j]) && !zahlOk(v[j])) melde('fehler', 'Typ', pfad + '.' + j + ': ' + zeig(v[j]) + ' ist keine Zahl');
+        });
+      } else if (d.typ === 'zahlJahre') {
+        if (!zahlOk(v)) melde('fehler', 'Typ', pfad + ': ' + zeig(v) + ' ist keine Zahl und keine Zahl je Jahr');
+      } else if (d.typ === 'matrix') {
+        var okM = Array.isArray(v) && v.length === d.zeilen && v.every(function (z) { return Array.isArray(z) && z.length === d.spalten; });
+        if (!okM) { melde('fehler', 'Typ', pfad + ': erwartet ' + d.zeilen + ' Zeilen mit je ' + d.spalten + ' Werten'); return; }
+        v.forEach(function (z, i) { z.forEach(function (x, j) {
+          if (leer(x) || x === '') return;
+          if (d.wert === 'zahl' ? !zahlOk(x) || x < 0 : typeof x !== 'string') melde('fehler', 'Typ', pfad + '[' + i + '][' + j + ']: ' + zeig(x) + (d.wert === 'zahl' ? ' ist keine Zahl ≥ 0' : ' ist kein Text'));
+        }); });
+      } else if (d.typ === 'roh') {
+        if (d.art === 'objekt' ? !istObj(v) : !Array.isArray(v)) melde('fehler', 'Typ', pfad + ': ist ' + (d.art === 'objekt' ? 'kein Objekt' : 'keine Liste'));
+      } else typ(v, d, pfad);
+      if (d.verweis && (typeof v === 'string' || zahlOk(v))) verweise.push({ raum: d.verweis, id: String(v), pfad: pfad, stufe: 'fehler' });
+    }
+    pruefeFeld(P, SCHEMA, '', null);
+
+    // Verweise zwischen den Listen
+    var funktionen = {};
+    [['personal', P.personal], ['overhead', P.overhead]].forEach(function (l) { (Array.isArray(l[1]) ? l[1] : []).forEach(function (x) { if (istObj(x) && x.id) funktionen[x.id] = l[0]; }); });
+    var NAMEN = { schichtmodelle: 'Schichtmodell', preise: 'Preisbaustein', lose: 'Los', funktion: 'Funktion in Personal oder Overhead',
+      personal: 'Funktion im Personal', kostenposition: 'Kostenposition' };
+    verweise.forEach(function (w) {
+      var ok;
+      if (w.raum === 'funktion') ok = !!funktionen[w.id];
+      else if (w.raum === 'personal') ok = funktionen[w.id] === 'personal';
+      else if (w.raum === 'lose') ok = !Array.isArray(P.lose) || !!raeume.lose[w.id];   // ohne Liste: freie Bezeichnung
+      else if (w.raum === 'kostenposition') ok = !!raeume.kostenposition[w.id] || w.id === 'implementierung';
+      else if (w.raum === 'preise') ok = !!raeume.preise[w.id] || (w.id === 'implementierung' && /^verteilung\.implementierung\./.test(w.pfad));
+      else ok = !!raeume[w.raum][w.id];
+      if (!ok) melde(w.stufe, 'Verweis', w.pfad + ': ' + NAMEN[w.raum] + ' „' + w.id + '“ gibt es nicht' +
+        (w.stufe === 'hinweis' ? ', wirkt nicht' : ''));
+    });
+
+    // Schichtzonen: jede verwendete Zone braucht einen Zuschlag (sonst rechnet sie still mit 0)
+    var SZ = P.schichtzonen;
+    if (istObj(SZ) && Array.isArray(SZ.zonen)) {
+      var ohne = {};
+      SZ.zonen.forEach(function (z) { (Array.isArray(z) ? z : []).forEach(function (x) { if (typeof x === 'string' && x && !(istObj(SZ.zuschlaege) && x in SZ.zuschlaege)) ohne[x] = 1; }); });
+      if (Object.keys(ohne).length) melde('fehler', 'Schichtzonen', 'schichtzonen: kein Zuschlag für Zone ' + Object.keys(ohne).sort().join(', '));
+    }
+    // Angebotswährung als ISO-Code
+    if (istObj(P.angebot) && typeof P.angebot.waehrung === 'string' && !/^[A-Z]{3}$/.test(P.angebot.waehrung)) melde('hinweis', 'Währung', 'angebot.waehrung: „' + P.angebot.waehrung + '“ ist kein ISO-Code aus drei Großbuchstaben');
+    // Kundenformat: Kategorien für unbekannte Kostenpositionen
+    if (istObj(P.kundenformat) && istObj(P.kundenformat.kategorien)) Object.keys(P.kundenformat.kategorien).forEach(function (k) {
+      var bekannt = raeume.kostenposition[k] || K.BLOECKE.indexOf(k) >= 0 || (K.KOSTENARTEN && k in K.KOSTENARTEN) || ['personal', 'overhead', 'capex', 'position', 'implementierung'].indexOf(k) >= 0;
+      if (!bekannt) melde('hinweis', 'Verweis', 'kundenformat.kategorien.' + k + ': weder Kostenposition noch Typ oder Kostenart, wirkt nicht');
+    });
+    return { ok: !fehler.length, fehler: fehler, hinweise: hinweise };
+  }
+
+  // ───────────── Datei ─────────────
+  // Hebt ältere Fassungen schrittweise an: MIGRATIONEN[v] macht aus Version v die Version v + 1.
+  // Version 0 ist die Projektakte ohne Hülle (Testdaten, Import, frühe Dateien); ihr Inhalt entspricht Version 1.
+  var MIGRATIONEN = { 0: function (P) { return P; } };
+  function datei(P, meta) {
+    meta = meta || {};
+    return { format: FORMAT, formatVersion: VERSION, werkzeug: WERKZEUG, gespeichert: meta.gespeichert || new Date().toISOString(), titel: meta.titel || '', projekt: P };
+  }
+  function lies(x) {
+    var aus = { projekt: null, version: null, migriert: [], meta: {}, fehler: [], hinweise: [] };
+    if (typeof x === 'string') { try { x = JSON.parse(x); } catch (e) { aus.fehler.push('Datei ist kein gültiges JSON: ' + e.message); return aus; } }
+    if (!istObj(x)) { aus.fehler.push('Datei enthält kein Objekt'); return aus; }
+    var P, v;
+    if (x.format !== undefined) {
+      if (x.format !== FORMAT) {
+        aus.fehler.push('Format „' + x.format + '“ ist keine Projektakte der Kalkulation' + (x.format === 'pzt-uebergabe' ? ' (Übergabe aus dem Prozesszeitentool: mit uebernimm einlesen)' : ''));
+        return aus;
+      }
+      v = x.formatVersion;
+      if (typeof v !== 'number' || Math.floor(v) !== v || v < 1) { aus.fehler.push('Formatversion „' + v + '“ ist ungültig'); return aus; }
+      if (v > VERSION) { aus.fehler.push('Formatversion ' + v + ' ist neuer als dieses Werkzeug (' + VERSION + '); bitte das Werkzeug aktualisieren'); return aus; }
+      P = x.projekt;
+      aus.meta = { titel: x.titel || '', gespeichert: x.gespeichert || '', werkzeug: x.werkzeug || '' };
+      if (!istObj(P)) { aus.fehler.push('Datei enthält keine Projektakte (Feld projekt)'); return aus; }
+    } else if ('zeitraum' in x || 'preise' in x || 'personal' in x) {
+      v = 0; P = x; aus.hinweise.push('Projektakte ohne Dateihülle gelesen (Version 0)');
+    } else { aus.fehler.push('Datei enthält keine Projektakte (weder Hülle „' + FORMAT + '“ noch zeitraum/preise/personal)'); return aus; }
+    P = JSON.parse(JSON.stringify(P));
+    for (; v < VERSION; v++) { P = MIGRATIONEN[v](P); aus.migriert.push(v + ' → ' + (v + 1)); }
+    var r = pruefe(P);
+    aus.projekt = P; aus.version = VERSION;
+    aus.fehler = aus.fehler.concat(r.fehler); aus.hinweise = aus.hinweise.concat(r.hinweise);
+    return aus;
+  }
+
+  // ───────────── Feldliste für Doku und Oberfläche ─────────────
+  function typText(d) {
+    var t = { text: 'Text', textZahl: 'Text oder Zahl', bool: 'ja/nein', datum: 'Datum JJJJ-MM-TT', ganz: 'ganze Zahl', jahreswerte: 'Zahl je Jahr',
+      zahlJahre: 'Zahl oder Zahl je Jahr', objekt: 'Objekt', liste: 'Liste', roh: d.art === 'objekt' ? 'Objekt (frei)' : 'Liste (frei)' }[d.typ];
+    if (d.typ === 'zahl') t = d.min === 0 && d.max === 1 ? 'Zahl 0–1' : d.min === 0 ? 'Zahl ≥ 0' : d.groesser === 0 ? 'Zahl > 0' : 'Zahl';
+    if (d.typ === 'wahl') t = 'Auswahl: ' + d.werte.join(', ');
+    if (d.typ === 'matrix') t = (d.wert === 'zahl' ? 'Zahlen' : 'Texte') + ' ' + d.zeilen + ' × ' + d.spalten;
+    if (d.typ === 'je') t = 'je ' + (d.schluessel.werte ? d.schluessel.werte.join(', ') : d.schluessel.name);
+    return t;
+  }
+  function felder() {
+    var zeilen = [];
+    (function lauf(d, pfad, ebene) {
+      if (pfad) zeilen.push({ pfad: pfad, ebene: ebene, typ: typText(d), pflicht: !!d.pflicht, verweis: d.verweis || (d.schluessel && d.schluessel.verweis) || '',
+        nur: d.nur ? d.nur.feld + ' ' + d.nur.werte.filter(function (x) { return x !== undefined; }).join('/') : '', text: d.text });
+      if (d.typ === 'objekt') Object.keys(d.felder).forEach(function (k) { lauf(d.felder[k], pfad ? pfad + '.' + k : k, ebene + 1); });
+      if (d.typ === 'liste' && d.eintrag.typ === 'objekt') Object.keys(d.eintrag.felder).forEach(function (k) { lauf(d.eintrag.felder[k], pfad + '[].' + k, ebene + 1); });
+      if (d.typ === 'je' && d.wert.typ === 'objekt') Object.keys(d.wert.felder).forEach(function (k) { lauf(d.wert.felder[k], pfad + '.*.' + k, ebene + 1); });
+    })(SCHEMA, '', 0);
+    return zeilen;
+  }
+
+  var api = { FORMAT: FORMAT, VERSION: VERSION, SCHEMA: SCHEMA, UMLAGEN: UMLAGEN, TEAMS: TEAMS, pruefe: pruefe, datei: datei, lies: lies, felder: felder };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PZKALKSCHEMA = api;
+})(typeof window !== 'undefined' ? window : globalThis);

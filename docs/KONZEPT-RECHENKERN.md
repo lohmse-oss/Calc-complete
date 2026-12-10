@@ -65,11 +65,27 @@ und in der Kalkulation nur übernommen (ggf. mit sichtbarer Übersteuerung, sieh
 | `kundenformat` | `kategorien` des Kunden je Kostenposition, Typ (z. B. `overhead`) oder Kostenart; Regel des Kostenausweises `ausweis` (`selbstkosten`, `kundensaetze`) mit `saetze` je Kategorie; `begruendungen` der Differenz je Kategorie | Vertrieb; Regel von Controlling und Recht (Nr. 10) |
 | `angebot` | Angebotswährung `waehrung` und Wechselkurs `kurs` (x je €) für die OtO-Werte | Stammdaten (Wechselkurse), Vertrieb |
 | `risikoschwelle` | höchste Wahrscheinlichkeit, die Zielmarge zu verfehlen, ohne den Risikosatz anzupassen (Monte-Carlo, Nr. 6) | Gesellschaft (Wert offen) |
+| `lose` | Lose oder Bereiche (`id`, `name`) als Dimension: `los` an Preisbausteinen und Kostenpositionen. Ohne Liste bleibt `los` eine freie Bezeichnung. Der Kern wertet heute den Laufzeitumsatz je Los aus | manuell, Bereiche aus dem Prozesszeitentool |
 | `varianten`, `staende` | Varianten als Änderung gegenüber der Basis (`{ name, patch }`); eingefrorene Stände mit Eingaben, Kennzahlen, Prüfsumme, Datum, Bearbeiter und Stammdatenstand | `src/varianten.js` |
 
 Der vollständige Referenzfall steht als Beispiel in `test/fall-a.js`, Abwandlungen mit den neuen Feldern in `test/kostentraeger-test.js`,
 Sonderprozesse, Implementierungsteam, fünf Schichtmodelle und Angebotswährung in `test/fall-b.js`, Teiljahre in `test/fall-d.js`.
 Ein Kundenprojekt (P2, anonymisiert) steht als Ergebnis des Imports in `test/daten/fall-c-projekt.json`.
+
+**Schema:** `src/schema.js` schreibt die Projektakte fest: alle 178 Felder mit Typ, Pflicht, Wertebereich, Auswahlwerten,
+Verweisen und Erklärung. Die Feldreferenz [PROJEKTAKTE.md](PROJEKTAKTE.md) entsteht daraus (`node tools/schema-doku.js`); ein
+Test prüft, dass sie aktuell ist.
+- `pruefe(P)` meldet Fehler: falscher Typ, fehlende Pflichtfelder, unbekannte Auswahlwerte, doppelte Kennungen und Verweise ins
+  Leere.
+- Personal, Overhead, Investitionen und Monatspositionen teilen sich einen Namensraum der Kennungen, weil die Verteilung sie
+  anspricht.
+- Als Hinweis meldet `pruefe(P)` unbekannte Felder (mit Vorschlag bei Tippfehlern wie `vorlaufMonat`) und Felder, die bei
+  dieser Herkunft nicht wirken.
+- Die fachlichen Prüfungen bleiben im Kern (`pruefe` vor jeder Rechnung).
+- Gespeichert wird mit Hülle `{ format: 'calc-projekt', formatVersion: 1, … projekt }`. `lies` erkennt fremde Formate und
+  lehnt neuere Versionen ab. Ältere Versionen hebt es schrittweise an; eine Akte ohne Hülle gilt als Version 0.
+- Alle Referenzprojekte, Importe und Übernahmen bestehen ohne Befund. In allen Tests meldet das Schema nur Projekte, die auch
+  der Kern sperrt.
 
 ## 4 Rechenregeln
 
@@ -514,7 +530,7 @@ Kundenformat.
    Angebotswährung und GWG ergänzt (R13–R15), Befunde B13–B15. Offen: Mietnebenkosten-Sätze, FFZ-Regiestundensatz,
    Vollkosten-Stundensatz. Der Referenztest Kalkulation ↔ Preisblatt folgt später.
 4. Erledigt (Dezember 2026): Import aus der V6.1 (Abschnitt 7) und Fall C aus P2 (Abschnitt 9), Befunde B16 und B17, Excel-Modus
-   für die V6.0 (`excelVersion`). Offen: die Projektakte als Schema festschreiben (Muster:
+   für die V6.0 (`excelVersion`). Die Projektakte ist als Schema festgeschrieben (Abschnitt 3, `src/schema.js`, Muster:
    [`src/schema.js`](https://github.com/lohmse-oss/Prozessplaner/blob/main/src/schema.js) im Prozessplaner), mit Los/Bereich,
-   Varianten, Ständen und Eigen-/Fremdpersonal.
+   Varianten, Ständen, Eigen-/Fremdpersonal und Dateihülle mit Formatversion.
 5. Betrieb klären: weiter eine Datei offline oder zentral (Stammdaten, Freigabe, Versionen).

@@ -25,6 +25,7 @@ Monte-Carlo-Simulation.
 | Monte-Carlo: festes Angebot und Preissicht, Risikoprüfung, Preisuntergrenze, Einfluss je Parameter | `src/monte-carlo.js` |
 | Übernahme aus dem Prozesszeitentool: Brutto-FTE, Abdeckungsstunden, Schichtzuschlag, Vorschlag für die Verteilung; 38 Prüfungen | `src/uebernahme.js`, `test/uebernahme-test.js`, `tools/pzt-uebergabe/` |
 | Fremdpersonal, CBD-Tabelle mit Kundenformat und Open Book, Kosten bei anderen Mengen, Varianten, Stände, Richtwerte, Monte-Carlo; 98 Prüfungen | `test/erweiterungen-test.js` |
+| Schema der Projektakte: 178 Felder mit Typ, Verweisen und Erklärung, Prüfung beim Laden, Dateihülle mit Formatversion; 79 Prüfungen | `src/schema.js`, `test/schema-test.js`, Feldreferenz `docs/PROJEKTAKTE.md` (`node tools/schema-doku.js`) |
 | Erzeugung der Sollwerte aus der Excel-Mappe (LibreOffice) | `tools/referenzfall/` |
 | Konzept Rechenkern: Datenmodell, Rechenregeln, Preisbaustein-Modell, Befunde der V6.1, Schnittstellen, Szenarien | `docs/KONZEPT-RECHENKERN.md` |
 | Bedienkonzept | `docs/KONZEPT-UX.md` |
@@ -59,6 +60,10 @@ const { projekt: neu, aenderungen, hinweise } = UE.uebernimm(projekt, U, { lohng
 const IM = require('./src/import-v61.js');
 const imp = IM.importiere(zellen);                        // { projekt, hinweise, herkunft, version }
 K.rechne(imp.projekt, { excel: true, excelVersion: imp.version }); // rechnet wie die Mappe
+
+const SCH = require('./src/schema.js');
+const text = JSON.stringify(SCH.datei(projekt, { titel: 'Angebot' }));   // speichern mit Hülle und Formatversion
+const { projekt: geladen, fehler, hinweise } = SCH.lies(text);          // lesen, ältere Versionen heben, prüfen
 ```
 
 Ein Lauf dauert rund 0,2 ms, mit fünf Bandpreisen rund 1 ms; 10.000 Monte-Carlo-Läufe für Referenzfall A brauchen in Node rund 2,7 s.

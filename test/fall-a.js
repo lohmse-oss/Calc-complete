@@ -2,6 +2,7 @@
    gefüllt mit genau diesen Eingaben und neu berechnet (Zellbezug als Schlüssel). projekt() liefert jedes Mal eine frische Kopie. */
 const G = require('./daten/kalk-v61-fallA.json');
 const g = (ref) => { if (G[ref] === undefined || G[ref] === null) throw new Error('Sollwert fehlt: ' + ref); return +G[ref]; };
+const kopie = (x) => JSON.parse(JSON.stringify(x));
 
 function projekt() {
   return {
@@ -9,8 +10,8 @@ function projekt() {
     kalender: { feiertage: { 2028: g('FTE_PROD!K10'), 2029: g('FTE_PROD!L10'), 2030: g('FTE_PROD!M10') }, urlaub: 30, freistellung: 0, krankheit: 10, stundenTag: 8, kundenAT: 250, azSchicht: 8, inflation: 0.02 },
     saetze: { standard: { gewinn: 0.06, risiko: 0.01, hv: 0.05, bu: 0.025, nl: 0.02, verhandlung: 0.04 }, opex: { gewinn: 0.04 }, capex: { risiko: 0.02 } },
     lohn: { tarif: { 6: { 2028: g('FTE_PROD!E28') }, 7: { 2028: g('FTE_PROD!E29') } }, steigerungStandard: 0.025, steigerungOverhead: 0.025, praemien: 0.027, svAG: 0.2386, lohnnebengemeinkosten: 0.005 },
-    schichtzonen: { zonen: G._sz.zonen, zuschlaege: G._sz.zuschlaege },
-    schichtmodelle: G._sz.modelle.slice(0, 2).map((m, i) => ({ id: 'sm' + (i + 1), name: m.name, belegung: m.belegung, wochenKorrektur: m.wochenKorrektur })),
+    schichtzonen: kopie({ zonen: G._sz.zonen, zuschlaege: G._sz.zuschlaege }),
+    schichtmodelle: G._sz.modelle.slice(0, 2).map((m, i) => ({ id: 'sm' + (i + 1), name: m.name, belegung: kopie(m.belegung), wochenKorrektur: m.wochenKorrektur })),
     personal: [
       { id: 'p-lager', name: 'Lager', lg: 6, zulage: 0.5, schichtmodell: 'sm2', fteNetto: { 2028: 4 } },
       { id: 'p-stapler', name: 'Stapler', lg: 7, zulage: 0, schichtmodell: 'sm1', fteNetto: { 2028: 2, 2029: 3 } }
