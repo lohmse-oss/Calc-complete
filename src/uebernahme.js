@@ -4,9 +4,13 @@
  * Abgleich (beide Werkzeuge): Je übernommenem Eintrag hält abgleich.werte fest, was das Werkzeug für seine führenden Felder
  * zuletzt geliefert hat. Weicht der Wert in der Kalkulation davon ab, ist er übersteuert (Begründung in uebersteuert[Feld]).
  * Eine neue Übernahme überschreibt übersteuerte Werte nicht still: Sie bleiben und werden als Konflikt gemeldet, wenn das
- * Werkzeug inzwischen etwas anderes liefert. o.uebersteuerung = 'uebernehmen' nimmt alle Werte des Werkzeugs,
+ * Werkzeug inzwischen etwas anderes liefert. Jahreswerte gleichen sich je Jahr ab: Jahre, die noch dem zuletzt Gelieferten
+ * entsprechen, folgen dem Werkzeug; nur abweichende Jahre bleiben und ergeben einen Konflikt, wenn sich dort die Lieferung
+ * ändert. o.uebersteuerung = 'uebernehmen' nimmt alle Werte des Werkzeugs,
  * o.uebernehmen = ['Kennung.Feld', …] einzelne. uebersteuerungen(P) listet alle übersteuerten Werte.
  *   erkenne(x) → 'prozesszeitentool' | 'lagerplaner' | null    (Datei an Format bzw. Aufbau erkennen)
+ *   leer(U)    → true, wenn die Übergabe nichts Übernehmbares enthält (keine Funktion; keine Fläche, Investition, Fahrzeuganzahl)
+ *   Beide Übergaben tragen formatVersion; eine höhere als FORMAT_VERSION wird gelesen, soweit bekannt, und als Hinweis gemeldet.
  *
  * Eingabe ist das Ergebnis von PZUEB.uebergabe(M, R) im Prozessplaner (src/uebergabe.js), als JSON:
  *   { jahre, pbs: [{ id, name }], zeilen: [{ id, funktionId, funktion, kalkulation, schichtmodell, land, bereiche,
@@ -16,6 +20,9 @@
  *     o.lohngruppen = { Funktions-Id oder Name in der Kalkulation: Lohngruppe }   für neue Funktionen
  *     o.herkunft    = { Funktions-Id oder Name: 'eigen' | 'fremd' }, o.stundensaetze = { …: Satz des Dienstleisters }
  *     o.zuordnung   = { Zeilen-Id des Prozesszeitentools: Personal-Id in der Kalkulation }   bestehende Einträge verknüpfen
+ *     o.preisbausteine = { Preisbaustein-Id des Prozesszeitentools: Preisbaustein-Id der Kalkulation | 'neu' | '-' }
+ *                     ohne Angabe gilt gleiche Kennung, sonst gleicher Name; 'neu' legt ihn an, '-' ordnet nicht zu
+ *     Ergebnis zusätzlich: preisbausteine = [{ pzt, name, preis, wie: 'kennung' | 'name' | 'zuordnung' | 'neu' | null }]
  *     o.verteilung  = 'vorschlag' (Standard: nur wo keine Verteilung von Hand besteht) | 'ersetzen' | 'keine'
  *     o.zeit, o.datei = Zeitpunkt und Dateiname der Übernahme (für quellen; ohne Angabe nicht vermerkt)
  *
@@ -44,7 +51,7 @@
   'use strict';
   var K = root.PZKALK || (typeof require !== 'undefined' ? require('./kalk-kern.js') : null);
   var V = root.PZKALKV || (typeof require !== 'undefined' ? require('./varianten.js') : null);
-  var QUELLE = 'prozesszeitentool', LP = 'lagerplaner';
+  var QUELLE = 'prozesszeitentool', LP = 'lagerplaner', FORMAT_VERSION = 1;
 
   function ok(v) { return typeof v === 'number' && isFinite(v); }
   function copy(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
@@ -55,13 +62,41 @@
 
   // ───────────── Abgleich ─────────────
   // e: Eintrag der Kalkulation, neu: { Feld: Wert des Werkzeugs } (undefined = liefert nichts), q: Protokoll { konflikte, hinweise }
+  // Jahreswerte { 2027: x, … }: ein fehlendes Jahr gilt wie das Vorjahr; eine Zahl gilt für alle Jahre
+  function istJahre(x) { return !!x && typeof x === 'object' && !Array.isArray(x) && Object.keys(x).length > 0 && Object.keys(x).every(function (k) { return /^\d{4}$/.test(k); }); }
+  function jahrWert(m, j) {
+    if (!istJahre(m)) return m;
+    var ks = Object.keys(m).map(Number).filter(function (k) { return k <= j; }).sort(function (a, b) { return a - b; });
+    return ks.length ? m[ks[ks.length - 1]] : undefined;
+  }
+  // Übersteuerte Jahresreihe je Jahr abgleichen: Jahre, die noch dem zuletzt Gelieferten entsprechen, folgen dem Werkzeug;
+  // abweichende Jahre bleiben. → { wert, offen: Jahre, in denen das Werkzeug unter einer Übersteuerung etwas anderes liefert }
+  function jahreAbgleichen(kalk, snap, nv) {
+    var js = {}, wert = {}, offen = [], allesWerkzeug = true;
+    [kalk, snap, nv].forEach(function (m) { if (istJahre(m)) Object.keys(m).forEach(function (k) { js[k] = 1; }); });
+    Object.keys(js).map(Number).sort(function (a, b) { return a - b; }).forEach(function (j) {
+      var c = jahrWert(kalk, j), s = jahrWert(snap, j), n = jahrWert(nv, j);
+      if (gleich(c, s)) wert[j] = n;
+      else { wert[j] = c; if (!gleich(n, s) && !gleich(n, c)) offen.push(j); }
+      if (!gleich(wert[j], n)) allesWerkzeug = false;
+      if (wert[j] === undefined) delete wert[j];
+    });
+    return { wert: allesWerkzeug ? nv : wert, offen: offen };
+  }
   function abgleichen(e, neu, o, q) {
     var alt = e.abgleich && e.abgleich.werte, werte = {}, nimm = o.uebernehmen || [];
     Object.keys(neu).forEach(function (f) {
       var nv = neu[f] === null ? undefined : neu[f], snap = alt ? alt[f] : undefined;
-      var ueber = !!alt && !gleich(e[f], snap);
+      var ueber = !!alt && !gleich(e[f], snap) && !gleich(e[f], nv);   // liefert das Werkzeug jetzt den Wert der Kalkulation, ist die Übersteuerung erledigt
       if (ueber && o.uebersteuerung !== 'uebernehmen' && nimm.indexOf(e.id + '.' + f) < 0) {
-        if (!gleich(nv, snap)) {
+        var offen = !gleich(nv, snap);
+        if (offen && (istJahre(e[f]) || istJahre(snap) || istJahre(nv))) {
+          var ja = jahreAbgleichen(e[f], snap, nv);
+          if (gleich(ja.wert, nv)) { if (nv === undefined) delete e[f]; else e[f] = copy(nv); if (e.uebersteuert) delete e.uebersteuert[f]; }
+          else e[f] = copy(ja.wert);
+          offen = ja.offen.length > 0;
+        }
+        if (offen) {
           var k = { id: e.id, name: e.name || e.id, feld: f, kalkulation: copy(e[f]), vorher: copy(snap), jetzt: copy(nv), begruendung: (e.uebersteuert || {})[f] || '' };
           q.konflikte.push(k);
           q.hinweise.push((e.name || e.id) + ': ' + f + ' ist übersteuert und bleibt; das Werkzeug liefert jetzt ' + JSON.stringify(nv === undefined ? null : nv) + ' statt ' + JSON.stringify(snap === undefined ? null : snap));
@@ -106,12 +141,25 @@
     return null;
   }
 
+  // Neuere Formatversion: lesen, was bekannt ist, und darauf hinweisen
+  function version(U, wer, hinweise) {
+    var v = Number(U.formatVersion);
+    if (v > FORMAT_VERSION) hinweise.push('Die Übergabe ' + wer + ' hat die Formatversion ' + v + ', dieses Kalkulationstool liest Version ' + FORMAT_VERSION + ': Neue Angaben werden nicht übernommen. Werte prüfen oder das Kalkulationstool aktualisieren.');
+  }
+  // Übergabe ohne übernehmbaren Inhalt (keine Funktion bzw. keine Fläche, Investition oder Fahrzeuganzahl)
+  function leer(U) {
+    var art = erkenne(U);
+    if (art === QUELLE) return !(U.zeilen || []).length;
+    if (art === LP) return !(U.flaechen || []).some(function (f) { return ok(f.m2) && f.m2 > 0; }) && !(U.investitionen || []).some(function (x) { return ok(x.menge) && x.menge > 0; }) && !(U.ffz || []).some(function (f) { return ok(f.anzahl) && f.anzahl > 0; });
+    return true;
+  }
   function uebernimm(P, U, o) {
     o = o || {};
     var N = copy(P), hinweise = [], zuordnung = [], konflikte = [], q = { konflikte: konflikte, hinweise: hinweise }, vtModus = o.verteilung || 'vorschlag';
-    if (!U || !Array.isArray(U.zeilen)) return { projekt: N, aenderungen: [], hinweise: ['Keine Übergabe des Prozesszeitentools (zeilen fehlen)'], zuordnung: [], konflikte: [] };
+    if (!U || !Array.isArray(U.zeilen)) return { projekt: N, aenderungen: [], hinweise: ['Keine Übergabe des Prozesszeitentools (zeilen fehlen)'], zuordnung: [], konflikte: [], preisbausteine: [] };
     var jahreU = (U.jahre || []).map(Number);
     N.personal = N.personal || []; N.verteilung = N.verteilung || {};
+    version(U, 'des Prozesszeitentools', hinweise);
     (U.hinweise || []).forEach(function (h) { hinweise.push('Prozesszeitentool: ' + h); });
 
     // Jahre der Kalkulation ohne Werte aus dem Prozesszeitentool
@@ -120,12 +168,32 @@
     if (fehlen.length) hinweise.push('Prozesszeitentool liefert keine Werte für ' + fehlen.join(', ') + ': es gilt der Wert des Vorjahres');
 
     // Preisbausteine des Prozesszeitentools den Preisbausteinen der Kalkulation zuordnen (Kennung, sonst Name)
-    var pbMap = {}, pbNamen = {};
+    var pbMap = {}, pbNamen = {}, pbListe = [], pbWahl = o.preisbausteine || {}, pbNeu = [];
     (U.pbs || []).forEach(function (p) {
       pbNamen[p.id] = p.name || p.id;
-      var q = (N.preise || []).filter(function (x) { return x.id === p.id; })[0] || (N.preise || []).filter(function (x) { return x.name && p.name && x.name.trim().toLowerCase() === p.name.trim().toLowerCase(); })[0];
+      var w = pbWahl[p.id], q = null, wie = null, L = N.preise || [];
+      if (w === 'neu') {
+        q = L.filter(function (x) { return x.id === p.id; })[0];
+        if (!q) {
+          var vergeben = {}, id = p.id, k = 2;
+          L.concat(N.personal || [], N.capex || [], N.positionen || [], N.overhead || []).forEach(function (x) { vergeben[x.id] = 1; });
+          while (vergeben[id]) { id = 'pzt-' + slug(p.id) + (k > 2 ? '-' + k : ''); k++; }
+          q = { id: id, name: p.name || p.id };
+          (N.preise = N.preise || []).push(q); pbNeu.push(q.name);
+        }
+        wie = 'neu';
+      } else if (w && w !== '-') {
+        q = L.filter(function (x) { return x.id === w; })[0]; wie = q ? 'zuordnung' : null;
+      } else if (w !== '-') {
+        q = L.filter(function (x) { return x.id === p.id; })[0];
+        if (q) wie = 'kennung';
+        else { q = L.filter(function (x) { return x.name && p.name && x.name.trim().toLowerCase() === p.name.trim().toLowerCase(); })[0]; if (q) wie = 'name'; }
+      }
       if (q) pbMap[p.id] = q.id;
+      pbListe.push({ pzt: p.id, name: pbNamen[p.id], preis: q ? q.id : null, wie: wie });
     });
+    if (pbNeu.length) hinweise.push((pbNeu.length === 1 ? 'Preisbaustein ' + pbNeu[0] : pbNeu.length + ' Preisbausteine') + ' aus dem Prozesszeitentool angelegt' + (pbNeu.length > 1 ? ' (' + pbNeu.join(', ') + ')' : '') + ': Mengen je Jahr und Abrechnungsart fehlen noch');
+    var ohnePb = {};   // Preisbaustein des Prozesszeitentools ohne Gegenstück → Funktionen, deren Stunden unverteilt bleiben
 
     var genutzt = {};
     U.zeilen.forEach(function (z) {
@@ -169,7 +237,7 @@
           h[pbMap[p]] = (h[pbMap[p]] || 0) + stunden; hGes += stunden;
         });
       });
-      Object.keys(ohne).forEach(function (p) { hinweise.push(f.name + ': Preisbaustein ' + pbNamen[p] + ' aus dem Prozesszeitentool fehlt in der Kalkulation; seine Stunden bleiben unverteilt'); });
+      Object.keys(ohne).forEach(function (p) { (ohnePb[p] = ohnePb[p] || []).push(f.name); });
       if (!(hGes > 0)) return;
       var tr = {}, mitMenge = true;
       Object.keys(h).forEach(function (pb) {
@@ -184,6 +252,10 @@
       N.verteilung[f.id] = v;
     });
 
+    Object.keys(ohnePb).forEach(function (p) {
+      hinweise.push('Preisbaustein ' + pbNamen[p] + ' aus dem Prozesszeitentool fehlt in der Kalkulation; die Stunden von ' + ohnePb[p].join(', ') + ' bleiben dafür unverteilt');
+    });
+
     // Einträge, die das Prozesszeitentool nicht mehr liefert
     N.personal = N.personal.filter(function (f) {
       if (!f.pzt || genutzt[f.id]) return true;
@@ -191,8 +263,9 @@
       if (N.verteilung[f.id]) delete N.verteilung[f.id];
       return false;
     });
+    if (!P.verteilung && !Object.keys(N.verteilung).length) delete N.verteilung;
     vermerke(N, QUELLE, o);
-    return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: zuordnung, konflikte: konflikte };
+    return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: zuordnung, konflikte: konflikte, preisbausteine: pbListe };
   }
 
   // ───────────── Lagerplaner ─────────────
@@ -202,17 +275,19 @@
     if (!U || !(Array.isArray(U.flaechen) || Array.isArray(U.investitionen) || Array.isArray(U.ffz)))
       return { projekt: N, aenderungen: [], hinweise: ['Keine Übergabe des Lagerplaners (flaechen, investitionen, ffz fehlen)'], zuordnung: [], konflikte: [] };
     N.capex = N.capex || []; N.positionen = N.positionen || [];
+    version(U, 'des Lagerplaners', hinweise);
     (U.hinweise || []).forEach(function (h) { hinweise.push('Lagerplaner: ' + h); });
     var Z = N.zeitraum || {}, ach = Z.sop && Z.eop ? K.zeitachse(Z.sop, Z.eop) : null, jahre = ach ? ach.jahre : [];
     var laufzeit = ach ? ach.jahre.reduce(function (s, j) { return s + ach.monate[j]; }, 0) : 0;
     if (U.projekt && Z.sop && U.projekt.sop && (U.projekt.sop !== Z.sop || U.projekt.eop !== Z.eop))
       hinweise.push('Lagerplaner plant mit ' + U.projekt.sop + ' bis ' + U.projekt.eop + ', die Kalkulation mit ' + Z.sop + ' bis ' + Z.eop);
-    var genutzt = {}, neuOhneVt = [];
+    var genutzt = {}, neuOhneVt = [], wechsel = {};
     // liste: 'capex' | 'positionen'; vorlage: neuer Eintrag ohne führende Felder; fuehrend: { Feld: Wert }
     function eintrag(lpId, liste, vorlage, fuehrend) {
       var ziel = (o.zuordnung || {})[lpId], e = null, wo = null;
       ['capex', 'positionen'].forEach(function (l) { N[l].forEach(function (x) { if (!e && (x.lp === lpId || (ziel && x.id === ziel))) { e = x; wo = l; } }); });
       if (e && wo !== liste) {   // z. B. Kauf statt Leasing: der Eintrag wechselt die Liste
+        wechsel[lpId] = hinweise.length;
         hinweise.push((e.name || e.id) + ': Beschaffung geändert, als ' + (liste === 'capex' ? 'Investition' : 'Leasingposition') + ' neu angelegt; Preis prüfen');
         N[wo] = N[wo].filter(function (x) { return x !== e; }); delete (N.verteilung || {})[e.id]; e = null;
       }
@@ -229,6 +304,11 @@
       return e;
     }
     function zahlOk(v) { return ok(v) && v > 0; }
+    // Preis fehlt: nach einem Wechsel der Beschaffung ein gemeinsamer Hinweis
+    function fehlt(e, text) {
+      if (wechsel[e.lp] !== undefined) hinweise[wechsel[e.lp]] = (e.name || e.id) + ': Beschaffung geändert, als ' + (N.capex.indexOf(e) >= 0 ? 'Investition' : 'Leasingposition') + ' neu angelegt; ' + text;
+      else hinweise.push((e.name || e.id) + ': ' + text);
+    }
     (U.flaechen || []).forEach(function (fl) {
       if (!zahlOk(fl.m2)) return;
       var f = { menge: fl.m2 };
@@ -247,10 +327,10 @@
       var kauf = (f.beschaffung || 'kauf') === 'kauf', e;
       if (kauf) {
         e = eintrag(f.id, 'capex', { name: f.name || f.id, kategorie: 'FFZ & Fahrzeuge', vonJahr: j0, bisJahr: j1, zinsen: true }, { menge: f.anzahl });
-        if (!zahlOk(e.preis)) hinweise.push((e.name || e.id) + ': Kaufpreis je Fahrzeug fehlt (den Preis pflegt die Kalkulation)');
+        if (!zahlOk(e.preis)) fehlt(e, 'Kaufpreis je Fahrzeug fehlt (den Preis pflegt die Kalkulation)');
       } else {
         e = eintrag(f.id, 'positionen', { name: f.name || f.id, block: 'opex', art: 'leasing' }, { menge: f.anzahl });
-        if (!zahlOk(e.preisMonat)) hinweise.push((e.name || e.id) + ': ' + (f.beschaffung === 'miete' ? 'Miete' : 'Leasingrate') + ' je Fahrzeug und Monat fehlt (den Preis pflegt die Kalkulation)');
+        if (!zahlOk(e.preisMonat)) fehlt(e, (f.beschaffung === 'miete' ? 'Miete' : 'Leasingrate') + ' je Fahrzeug und Monat fehlt (den Preis pflegt die Kalkulation)');
         if (zahlOk(f.laufzeitMonate) && laufzeit && f.laufzeitMonate < laufzeit - 0.5) hinweise.push((e.name || e.id) + ': Vertragslaufzeit ' + f.laufzeitMonate + ' Monate ist kürzer als die Laufzeit des Angebots (' + Math.round(laufzeit) + ' Monate)');
       }
     });
@@ -268,6 +348,6 @@
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: zuordnung, konflikte: konflikte };
   }
 
-  var API = { uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebersteuerungen: uebersteuerungen, erkenne: erkenne, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP };
+  var API = { uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, FORMAT_VERSION: FORMAT_VERSION };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKUE = API;
 })(typeof window !== 'undefined' ? window : this);

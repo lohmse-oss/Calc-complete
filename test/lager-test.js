@@ -97,7 +97,7 @@ ok(!finde(G4.projekt, 'lp-bom-grating') && !G4.projekt.verteilung['lp-bom-gratin
 ok(!finde(G4.projekt, 'lp-ffz-ameise'), 'Anzahl 0: entfernt');
 const sm = G4.projekt.capex.find((c) => c.lp === 'ffz-schubmast');
 ok(sm && sm.menge === 2 && sm.kategorie === 'FFZ & Fahrzeuge' && !G4.projekt.positionen.some((p) => p.lp === 'ffz-schubmast'), 'Kauf statt Leasing: als Investition neu angelegt');
-ok(G4.hinweise.some((h) => /Schubmaststapler: Beschaffung geändert/.test(h)) && G4.hinweise.some((h) => /Schubmaststapler: Kaufpreis je Fahrzeug fehlt/.test(h)), 'Hinweise zum Wechsel und zum fehlenden Kaufpreis');
+ok(G4.hinweise.filter((h) => /^Schubmaststapler:/.test(h)).length === 1 && G4.hinweise.some((h) => /Schubmaststapler: Beschaffung geändert, als Investition neu angelegt; Kaufpreis je Fahrzeug fehlt/.test(h)), 'Ein Hinweis zum Wechsel mit dem fehlenden Kaufpreis');
 const ohneLp = N4.capex.filter((c) => !c.lp).map((c) => c.id).join();
 ok(G4.projekt.capex.filter((c) => !c.lp).map((c) => c.id).join() === ohneLp, 'Einträge ohne Verknüpfung bleiben unberührt');
 schemaOk(G4.projekt, 'nach Entfernen und Wechsel');
@@ -125,10 +125,35 @@ const T4 = UE.uebernimm(T2, PZT2, LG);
 ok(T4.projekt.personal.find((f) => f.id === f3b.id).fteBrutto[2028] === 6 && T4.konflikte.length === 1 && T4.konflikte[0].feld === 'fteBrutto', 'PZT: neue Lieferung, Konflikt gemeldet, Übersteuerung bleibt');
 const T5 = UE.uebernimm(T2, PZT2, Object.assign({ uebersteuerung: 'uebernehmen' }, LG));
 ok(T5.projekt.personal.find((f) => f.id === f3b.id).fteBrutto[2028] === 5.6 && !T5.projekt.personal.find((f) => f.id === f3b.id).uebersteuert, 'PZT: alle übernommen');
+// Jahreswerte gleichen sich je Jahr ab: nur das übersteuerte Jahr bleibt
+const PZT3 = copy(PZT), z3 = PZT3.zeilen.find((z) => z.id === 'f3|24/7'); z3.fteBrutto[2027] += 1; z3.fteBrutto[2029] += 1;
+const T8 = UE.uebernimm(T2, PZT3, LG), f8 = T8.projekt.personal.find((f) => f.id === f3b.id);
+ok(f8.fteBrutto[2027] === z3.fteBrutto[2027] && f8.fteBrutto[2029] === z3.fteBrutto[2029] && f8.fteBrutto[2028] === 6, 'PZT: Jahre ohne Übersteuerung folgen dem Werkzeug, 2028 bleibt');
+ok(T8.konflikte.length === 0 && f8.uebersteuert.fteBrutto === 'Springer für Inventur' && f8.abgleich.werte.fteBrutto[2027] === z3.fteBrutto[2027], 'PZT: kein Konflikt, Begründung bleibt, Abgleich auf dem neuen Stand');
+ok(T8.aenderungen.some((a) => /fteBrutto/.test(a.pfad)), 'PZT: geänderte Jahre stehen in den Änderungen');
+z3.fteBrutto[2028] = 5.6;
+const T9 = UE.uebernimm(T2, PZT3, LG), f9 = T9.projekt.personal.find((f) => f.id === f3b.id);
+ok(T9.konflikte.length === 1 && f9.fteBrutto[2028] === 6 && f9.fteBrutto[2027] === z3.fteBrutto[2027] && T9.konflikte[0].kalkulation[2027] === z3.fteBrutto[2027], 'PZT: Konflikt nur im übersteuerten Jahr, die übrigen Jahre folgen');
+const PZT4 = copy(PZT); PZT4.zeilen.find((z) => z.id === 'f3|24/7').fteBrutto[2028] = 6;
+const T10 = UE.uebernimm(T2, PZT4, LG), f10 = T10.projekt.personal.find((f) => f.id === f3b.id);
+ok(!f10.uebersteuert && T10.konflikte.length === 0 && UE.uebersteuerungen(T10.projekt).length === 0, 'PZT: Werkzeug liefert den übersteuerten Wert: Übersteuerung erledigt');
+// Menge als Jahresreihe in der Kalkulation, Zahl im Lagerplaner
+const H0 = UE.uebernimmLager(projekt(), U0, {}).projekt, H1 = copy(H0), h1 = finde(H1, 'lp-halle');
+h1.menge = { 2027: h1.menge, 2029: 5000 }; h1.uebersteuert = { menge: 'Erweiterung 2029' };
+const U5 = copy(U0); U5.flaechen.find((f) => f.id === 'halle').m2 += 100;
+const H2 = UE.uebernimmLager(H1, U5, {}), h2 = finde(H2.projekt, 'lp-halle');
+ok(h2.menge[2027] === U5.flaechen.find((f) => f.id === 'halle').m2 && h2.menge[2029] === 5000 && H2.konflikte.length === 1 && H2.konflikte[0].feld === 'menge', 'LP: Zahl gegen Jahresreihe: Startjahr folgt, 2029 bleibt mit Konflikt');
 const f1 = T1.personal.find((f) => f.pzt === 'f1|MO-FR 2'), T6 = copy(T1); T6.personal.find((f) => f.id === f1.id).lg = 6; T6.personal.find((f) => f.id === f1.id).name = 'Staplerfahrer Früh';
 const T7 = UE.uebernimm(T6, PZT2, LG).projekt.personal.find((f) => f.id === f1.id);
 ok(T7.lg === 6 && T7.name === 'Staplerfahrer Früh' && UE.uebersteuerungen(T6).length === 0, 'PZT: Lohngruppe und Name gehören der Kalkulation');
 schemaOk(T4.projekt, 'PZT mit Übersteuerung');
+
+// ───── Formatversion und leere Übergabe ─────
+const V2 = Object.assign(copy(U0), { formatVersion: 2 });
+ok(UE.uebernimmLager(projekt(), V2, {}).hinweise.some((h) => /Formatversion 2/.test(h)) && !UE.uebernimmLager(projekt(), U0, {}).hinweise.some((h) => /Formatversion/.test(h)), 'LP: neuere Formatversion gemeldet');
+ok(UE.uebernimm(projektPzt(), Object.assign(copy(PZT), { formatVersion: 3 }), LG).hinweise.some((h) => /Formatversion 3/.test(h)), 'PZT: neuere Formatversion gemeldet');
+ok(UE.leer({ format: 'lp-uebergabe', formatVersion: 1 }) && UE.leer({ format: 'lp-uebergabe', ffz: [{ id: 'x', anzahl: 0 }], flaechen: [{ id: 'h', m2: 0 }] }) && !UE.leer(U0), 'LP: leere Übergabe erkannt');
+ok(UE.leer({ format: 'pzt-uebergabe', jahre: [2027], zeilen: [] }) && !UE.leer(PZT) && UE.leer(null), 'PZT: leere Übergabe erkannt');
 
 // ───── Datei erkennen ─────
 ok(UE.erkenne(U0) === 'lagerplaner' && UE.erkenne(Object.assign({ format: 'pzt-uebergabe', formatVersion: 1 }, PZT)) === 'prozesszeitentool' && UE.erkenne(PZT) === 'prozesszeitentool', 'Übergaben erkannt');

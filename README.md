@@ -23,11 +23,11 @@ Monte-Carlo-Simulation.
 | Varianten, eingefrorene Stände mit Prüfsumme, Export mit Vermerk „Entwurf“, Richtwerte | `src/varianten.js` |
 | Risiko bei festem Angebot mit Gleitklausel, Mengenbändern und Mindestmengen; Kipppunkte, Tornado, Ereignisrisiken, symmetrische Spannen; 70 Prüfungen | `src/risiko.js`, `test/risiko-test.js` |
 | Monte-Carlo auf derselben Bewertung: Ereignisse, Korrelation, Preissicht, Preisuntergrenze, Einfluss je Parameter; Urteil zum Risikosatz nur mit Spannen aus der Nachkalkulation | `src/monte-carlo.js` |
-| Übernahme aus dem Prozesszeitentool: Brutto-FTE, Abdeckungsstunden, Schichtzuschlag, Vorschlag für die Verteilung; 38 Prüfungen | `src/uebernahme.js`, `test/uebernahme-test.js`, `tools/pzt-uebergabe/` |
-| Übernahme aus dem Lagerplaner (Halle mit Miete, Stückliste, Flurförderzeuge) und Abgleich für beide Werkzeuge: übersteuerte Werte bleiben, Konflikte werden gemeldet; 50 Prüfungen | `src/uebernahme.js`, `test/lager-test.js`, `tools/lp-uebergabe/`, Beispiel `test/daten/lp-uebergabe-beispiel.json` |
+| Übernahme aus dem Prozesszeitentool: Brutto-FTE, Abdeckungsstunden, Schichtzuschlag, Vorschlag für die Verteilung, Zuordnung der Preisbausteine; 46 Prüfungen | `src/uebernahme.js`, `test/uebernahme-test.js`, `tools/pzt-uebergabe/` |
+| Übernahme aus dem Lagerplaner (Halle mit Miete, Stückliste, Flurförderzeuge) und Abgleich für beide Werkzeuge: übersteuerte Werte bleiben (Jahreswerte je Jahr), Konflikte werden gemeldet; 60 Prüfungen | `src/uebernahme.js`, `test/lager-test.js`, `tools/lp-uebergabe/`, Beispiel `test/daten/lp-uebergabe-beispiel.json` |
 | Fremdpersonal, CBD-Tabelle mit Kundenformat und Open Book, Kosten bei anderen Mengen, Varianten, Stände, Richtwerte, Monte-Carlo; 99 Prüfungen | `test/erweiterungen-test.js` |
 | Schema der Projektakte: 233 Felder mit Typ, Verweisen und Erklärung, Prüfung beim Laden, Dateihülle mit Formatversion; 75 Prüfungen | `src/schema.js`, `test/schema-test.js`, Feldreferenz `docs/PROJEKTAKTE.md` (`node tools/schema-doku.js`) |
-| Oberfläche: eine HTML-Datei, offline im Browser; 17 Schritte von Projekt bis Freigabe, Übernahme mit Dialog, Herkunft und Abgleich, Satzmatrix, Wasserfall, Verteilung, Preisblatt mit Preis-Mengen-Kurve, Prüfungen mit Ampel, Speichern als `.calc.json`, CSV-Export; Oberflächentest mit 95 Prüfungen | `dist/kalkulationstool.html` (gebaut aus `src/index.html`, `src/style.css`, `src/app/`, `build.js`), `test/ui-test.js` |
+| Oberfläche: eine HTML-Datei, offline im Browser; 17 Schritte von Projekt bis Freigabe, Übernahme mit Dialog, Herkunft und Abgleich, Satzmatrix, Wasserfall, Verteilung, Preisblatt mit Preis-Mengen-Kurve, Prüfungen mit Ampel, Speichern als `.calc.json`, CSV-Export; Oberflächentest mit 120 Prüfungen | `dist/kalkulationstool.html` (gebaut aus `src/index.html`, `src/style.css`, `src/app/`, `build.js`), `test/ui-test.js` |
 | Erzeugung der Sollwerte aus der Excel-Mappe (LibreOffice) | `tools/referenzfall/` |
 | Konzept Rechenkern: Datenmodell, Rechenregeln, Preisbaustein-Modell, Befunde der V6.1, Schnittstellen, Szenarien | `docs/KONZEPT-RECHENKERN.md` |
 | Bedienkonzept | `docs/KONZEPT-UX.md` |
@@ -39,7 +39,8 @@ Kalkulation“. Gespeichert wird als Datei; bis dahin hält der Browser einen En
 
 ```bash
 npm test           # Rechenkern, Schema, Referenzfälle
-npm run build      # dist/kalkulationstool.html aus den Quellen bauen (nach jeder Änderung an src/)
+npm run build      # dist/kalkulationstool.html aus den Quellen bauen (nach jeder Änderung an src/); bricht ab, wenn zwei Teile
+                   # von src/app/ denselben Namen auf oberster Ebene vergeben (alle teilen einen Gültigkeitsbereich)
 npm run verify     # prüfen, ob dist/ zu den Quellen passt
 npm run test:ui    # Oberflächentest im Browser (braucht Playwright mit Chromium)
 ```

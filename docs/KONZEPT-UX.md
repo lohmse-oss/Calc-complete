@@ -215,15 +215,22 @@ KONZEPT-RECHENKERN.md, Abschnitt 7.
   und Konflikte.
 - *Neue Einträge zuordnen:* je neuem Eintrag „neu anlegen“ oder ein bestehender Eintrag ohne Verknüpfung derselben Art (bei
   Positionen desselben Kostenblocks). Gleiche oder ähnliche Namen sind vorgeschlagen und markiert. Beim Prozesszeitentool
-  die Lohngruppe je neuer Funktion.
+  die Lohngruppe je neuer Funktion; ist im Tarif noch keine angelegt, sagt der Dialog, wo das geschieht (Schritte 3 und 6),
+  statt eine leere Auswahl zu zeigen. Beim Lagerplaner stehen nur Einträge mit möglichem Gegenstück in der Tabelle, die
+  übrigen als Zahl darunter.
+- *Preisbausteine* (Prozesszeitentool): je Baustein des Prozesszeitentools „nicht zuordnen“, „neu anlegen“ oder ein
+  Preisbaustein der Kalkulation. Hat die Kalkulation noch keine, ist „neu anlegen“ vorgeschlagen. Sind bei einer erneuten
+  Übernahme alle über ihre Kennung zugeordnet, steht nur eine Zeile da; die Tabelle klappt auf.
 - *Konflikte:* übersteuerte Werte, die das Werkzeug inzwischen anders liefert, mit Wert der Kalkulation, zuletzt und jetzt
   geliefertem Wert und Begründung. Ohne Haken bleibt der Wert der Kalkulation; der Haken (einzeln oder für alle) nimmt den des
   Werkzeugs.
 - *Änderungen an der Kalkulation:* jede geänderte Eingabe lesbar („Halle · Menge: 1 → 4.320“), ohne die Verwaltungsfelder des
-  Abgleichs; *Hinweise* der Übernahme (fehlende Preise, andere Laufzeit, neue Kosten ohne Verteilung).
+  Abgleichs; *Hinweise* der Übernahme (fehlende Preise, andere Laufzeit, neue Kosten ohne Verteilung). Der gleiche Hinweis
+  zu mehreren Einträgen steht in einer Zeile mit allen Namen.
 
 Jede Auswahl rechnet die Vorschau neu. *Übernehmen* schreibt das Ergebnis als eine Änderung (Strg+Z nimmt die ganze Übernahme
-zurück); ist nichts zu ändern, vermerkt der Knopf nur den Stand.
+zurück); ist nichts zu ändern, vermerkt der Knopf nur den Stand. Eine leere Übergabe (keine Funktion bzw. keine Fläche,
+Investition oder Fahrzeuganzahl) öffnet keinen Übernahmedialog, sondern eine Meldung: Sie würde alle Verknüpfungen entfernen.
 
 **Schritt 2 Übernahme & Abgleich.** Je Werkzeug: was es liefert, wann aus welcher Datei übernommen wurde (beim Lagerplaner
 auch Erstellung und Preisstand), wie viele Einträge verknüpft und wie viele übersteuert sind, was die Kalkulation selbst
@@ -239,4 +246,5 @@ Preis. Zur Kenntnis: Stand jeder Übernahme mit Datei und Preisstand. Neue Koste
 
 **Test.** `npm run test:ui` lädt die Beispielübergaben: Vorschlag der Zuordnung, Ergebnis gleich `uebernimmLager` im Kern,
 Rückgängig, Übersteuern mit Chip und gelber Prüfung, Begründung, Konflikt bei neuer Lieferung, „Wert des Werkzeugs“, gleiche
-Übergabe ohne Änderung, Übergabe des Prozesszeitentools über *Öffnen* mit Lohngruppen (95 Prüfungen insgesamt).
+Übergabe ohne Änderung, Übergabe des Prozesszeitentools über *Öffnen* mit Lohngruppen, neue Kalkulation aus dem
+Prozesszeitentool ohne Tarif mit angelegten Preisbausteinen, leere Übergabe, keine Ansicht mit „NaN“ (120 Prüfungen insgesamt).

@@ -2,6 +2,7 @@
    Beispielmodell des Abdeckungsplaners im Prozessplaner (tools/pzt-uebergabe/erzeuge.js). Aufruf: node test/uebernahme-test.js */
 const K = require('../src/kalk-kern.js');
 const UE = require('../src/uebernahme.js');
+const SC = require('../src/schema.js');
 const { g, projekt } = require('./fall-a.js');
 const U0 = require('./daten/pzt-uebergabe-beispiel.json');
 let fails = 0, n = 0;
@@ -115,6 +116,24 @@ ok(A8.hinweise.some((h) => /Sonderverpackung aus dem Prozesszeitentool fehlt in 
 ok(K.rechne(A8.projekt).ueberleitung.zeilen.some((x) => x.ampel === 'rot' && /Versandmitarbeiter/.test(x.text)), 'nicht verteiltes Personal ist rot');
 ok(!UE.uebernimm(projektPzt(), U0, Object.assign({ verteilung: 'keine' }, LG)).projekt.verteilung['pzt-f2-mo-fr-2'], 'ohne Vorschlag für die Verteilung');
 ok(UE.uebernimm(projektPzt(), {}).hinweise[0] === 'Keine Übergabe des Prozesszeitentools (zeilen fehlen)', 'leere Übergabe');
+
+// Preisbausteine des Prozesszeitentools zuordnen oder anlegen
+const P9 = projektPzt(); P9.preise = []; delete P9.verteilung;
+const A9a = UE.uebernimm(P9, U0, LG);
+ok(A9a.hinweise.filter((h) => /^Preisbaustein Kommission Position aus dem Prozesszeitentool fehlt/.test(h)).length === 1 && A9a.preisbausteine.every((x) => x.preis === null), 'Ohne Preisbausteine: ein Hinweis je fehlendem Baustein');
+ok(A9a.projekt.verteilung === undefined && !A9a.aenderungen.some((x) => x.pfad === 'verteilung'), 'Keine leere Verteilung als Scheinänderung');
+const alleNeu = {}; U0.pbs.forEach((p) => { alleNeu[p.id] = 'neu'; });
+const A9 = UE.uebernimm(P9, U0, Object.assign({ preisbausteine: alleNeu }, LG));
+ok(A9.projekt.preise.map((p) => p.id + ':' + p.name).join() === U0.pbs.map((p) => p.id + ':' + p.name).join() && A9.preisbausteine.every((x) => x.wie === 'neu'), 'Preisbausteine angelegt (Kennung und Name aus dem Prozesszeitentool)');
+ok(A9.projekt.verteilung['pzt-f2-mo-fr-2'].anteile['pb-ko'] > 0.5 && A9.hinweise.some((h) => /^3 Preisbausteine aus dem Prozesszeitentool angelegt \(.*Kommission Position.*\): Mengen/.test(h)), 'Verteilung nach Stunden auf die neuen Bausteine');
+ok(SC.pruefe(A9.projekt).fehler.length === 0 && !K.rechne(A9.projekt).gesperrt, 'Neue Preisbausteine: Projektakte gültig, Kern rechnet');
+const A9b = UE.uebernimm(A9.projekt, U0, Object.assign({ preisbausteine: alleNeu }, LG));
+ok(A9b.projekt.preise.length === 3 && A9b.preisbausteine.every((x) => x.wie === 'neu') && A9b.aenderungen.length === 0, 'Erneut „neu“: kein zweites Mal angelegt');
+const P10 = projektPzt(); P10.preise.forEach((p, i) => { p.id = 'x' + i; p.name = 'Baustein ' + i; });
+const A10 = UE.uebernimm(P10, U0, Object.assign({ preisbausteine: { 'pb-we': 'x0', 'pb-ko': 'x1' } }, LG));
+ok(A10.preisbausteine.map((x) => x.wie).join() === 'zuordnung,zuordnung,' && A10.projekt.verteilung['pzt-f2-mo-fr-2'].treiber.x1 > 0, 'Zuordnung von Hand bei anderem Namen');
+const A11 = UE.uebernimm(projektPzt(), U0, Object.assign({ preisbausteine: { 'pb-va': '-' } }, LG));
+ok(A11.preisbausteine.find((x) => x.pzt === 'pb-va').preis === null && !A11.projekt.verteilung['pzt-f3-24-7'], '„-“: keine Zuordnung trotz gleicher Kennung');
 const E = K.rechne(N, { excel: true });
 ok(!E.gesperrt && pers(E, 'pzt-f3-24-7').jahre[2028].schichtzuschlag === 0, 'Excel-Modus: Schichtzuschlag nur aus dem Schichtmodell');
 

@@ -205,7 +205,7 @@
     var W = 460, H = 230, l = 62, r = 118, o = 14, u = 32, ys = d.map(function (x) { return x.preis; }).concat(d.map(function (x) { return x.sk; }), [p.preis]);
     var ymin = Math.min.apply(null, ys), ymax = Math.max.apply(null, ys), pad = (ymax - ymin) * 0.12 || ymax * 0.1 || 1; ymin = Math.max(0, ymin - pad); ymax += pad;
     var X = function (f) { return l + (f - 0.8) / 0.4 * (W - l - r); }, Y = function (v) { return o + (1 - (v - ymin) / (ymax - ymin)) * (H - o - u); };
-    var ticks = [], st = schritt((ymax - ymin) / 4);
+    var ticks = [], st = achsenSchritt((ymax - ymin) / 4);
     for (var t = Math.ceil(ymin / st) * st; t <= ymax; t += st) ticks.push(t);
     var dez = st < 1 ? 2 : 0;
     var lin = function (k) { return d.map(function (x, i) { return (i ? 'L' : 'M') + X(x.f).toFixed(1) + ' ' + Y(x[k]).toFixed(1); }).join(' '); };
@@ -229,5 +229,5 @@
     return '<div class="legende"><span><i style="background:var(--s1)"></i>kalkulierter Preis</span><span><i style="background:var(--s2)"></i>Selbstkosten je Einheit</span></div>' + svg +
       '<p class="hinweis">Menge dieses Bausteins in % der Planung, übrige Mengen wie geplant. Bei 80 % läge der kalkulierte Preis bei ' + euro(lo.preis, 2) + ' (' + vorz(lo.preis / p.preisKalkuliert - 1) + '), bei 120 % bei ' + euro(hi.preis, 2) + ' (' + vorz(hi.preis / p.preisKalkuliert - 1) + '): Der Fixanteil wird auf weniger oder mehr Einheiten umgelegt.</p>';
   }
-  function schritt(x) { var e = Math.pow(10, Math.floor(Math.log10(x || 1))), m = x / e; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * e; }
+  function achsenSchritt(x) { var e = Math.pow(10, Math.floor(Math.log10(x || 1))), m = x / e; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * e; }
   function vorz(v) { return (v > 0 ? '+' : v < 0 ? '−' : '±') + zahl(Math.abs(v) * 100, 1) + ' %'; }

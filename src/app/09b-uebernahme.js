@@ -7,7 +7,7 @@
   };
   var FELD_TEXT = { fteBrutto: 'Brutto-FTE', fteNetto: 'FTE netto', stunden: 'Einsatzstunden', schichtzuschlag: 'Schichtzuschlag', menge: 'Menge', preis: 'Stückpreis', preisMonat: 'Preis je Monat',
     name: 'Bezeichnung', block: 'Kostenblock', art: 'Art', kategorie: 'Kategorie', vonJahr: 'Abschreibung ab', bisJahr: 'Abschreibung bis', zinsen: 'Zinsen', bereiche: 'Bereiche', lg: 'Lohngruppe', land: 'Land' };
-  var LISTE_TEXT = { personal: 'Personal', capex: 'Investition', positionen: 'Position' };
+  var LISTE_TEXT = { personal: 'Personal', capex: 'Investition', positionen: 'Position', preise: 'Preisbaustein', overhead: 'Overhead' };
 
   function quelleVon(x) { return x.lp ? 'lagerplaner' : (x.pzt ? 'prozesszeitentool' : null); }
   function regVonEintrag(liste, x) { return liste === 'positionen' ? x.block : liste; }
@@ -118,9 +118,11 @@
       h += '<div class="tw"><table class="tb"><thead><tr><th>Eintrag</th><th>Schritt</th><th>Führende Werte</th><th>Herkunft</th></tr></thead><tbody>' +
         V.map(function (v) {
           var x = v.x, reg = regVonEintrag(v.liste, x), w = (x.abgleich && x.abgleich.werte) || {};
-          var werte = UE.FUEHREND[v.liste].filter(function (f) { return f in w || x[f] !== undefined; }).filter(function (f) { return v.liste !== 'personal' || f in w; })
+          var felder = v.liste === 'personal' ? (x.herkunft === 'fremd' ? ['fteBrutto', 'stunden'] : ['fteBrutto', 'fteNetto']) : UE.FUEHREND[v.liste];
+          var werte = felder.filter(function (f) { return f in w || (v.liste !== 'personal' && x[f] !== undefined); })
             .map(function (f) { return FELD_TEXT[f] + ' ' + feldWert(f, x[f]); }).join(' · ');
-          return '<tr><td class="name"><button type="button" class="lnk" data-go="' + esc(reg) + '" data-sel="' + esc(x.id) + '">' + esc(x.name || x.id) + '</button><span class="sub">' + esc(x.lp || x.pzt) + '</span></td>' +
+          var her = v.quelle === 'prozesszeitentool' ? [x.funktionPzt, x.schichtmodellName, x.land].filter(Boolean).join(' · ') : '';
+          return '<tr><td class="name"><button type="button" class="lnk" data-go="' + esc(reg) + '" data-sel="' + esc(x.id) + '">' + esc(x.name || x.id) + '</button>' + (her ? '<span class="sub">' + esc(her) + '</span>' : '') + '</td>' +
             '<td>' + (REG_BY[reg] ? REG_BY[reg].n + ' ' + esc(REG_BY[reg].titel) : esc(reg)) + '</td><td>' + esc(werte || '–') + '</td><td>' + herkunftChip(x) + '</td></tr>';
         }).join('') + '</tbody></table></div>';
     }
@@ -140,6 +142,8 @@
     fr.readAsText(file);
   }
   function uebergabe(U, name) {
+    // Leere Übergabe: Sie würde verknüpfte Einträge entfernen und nichts liefern
+    if (UE.leer(U)) { frage('Übergabe ist leer', '<p>' + esc(name) + ' enthält ' + (UE.erkenne(U) === UE.QUELLE ? 'keine Funktionen' : 'keine Fläche, keine Investition und keine Fahrzeuganzahl') + '. Im Planungswerkzeug die Planung rechnen lassen und die Übergabe neu erzeugen.</p>'); return; }
     if (!S.P) {
       var P = leereAkte(), art = UE.erkenne(U);
       if (art === 'lagerplaner' && U.projekt) {
@@ -184,7 +188,9 @@
   }
   function zeigeUebernahme(U, name) {
     var art = UE.erkenne(U);
-    UD = { U: U, art: art, name: name, vorschlag: {}, o: { zeit: new Date().toISOString(), datei: name, zuordnung: {}, lohngruppen: {}, uebernehmen: [] } };
+    UD = { U: U, art: art, name: name, vorschlag: {}, pbVorschlag: {}, o: { zeit: new Date().toISOString(), datei: name, zuordnung: {}, lohngruppen: {}, uebernehmen: [], preisbausteine: {} } };
+    // Ohne eigene Preisbausteine schlägt der Dialog vor, die des Prozesszeitentools anzulegen
+    if (art === 'prozesszeitentool' && !(S.P.preise || []).length) (U.pbs || []).forEach(function (p) { UD.o.preisbausteine[p.id] = 'neu'; UD.pbVorschlag[p.id] = true; });
     ueRechne(); ueVorschlaege(); ueRechne();
     var d = $('#dlg');
     d.classList.add('breit');
@@ -201,11 +207,13 @@
   function ueDialogAenderung(e) {
     var el = e.target, k;
     if ((k = el.getAttribute('data-ue-z')) !== null) { if (el.value) UD.o.zuordnung[k] = el.value; else delete UD.o.zuordnung[k]; delete UD.vorschlag[k]; }
+    else if ((k = el.getAttribute('data-ue-pb')) !== null) { UD.o.preisbausteine[k] = el.value; delete UD.pbVorschlag[k]; }
     else if ((k = el.getAttribute('data-ue-lg')) !== null) { if (el.value) UD.o.lohngruppen[k] = /^\d+$/.test(el.value) ? +el.value : el.value; else delete UD.o.lohngruppen[k]; }
     else if ((k = el.getAttribute('data-ue-k')) !== null) { UD.o.uebernehmen = UD.o.uebernehmen.filter(function (x) { return x !== k; }); if (el.checked) UD.o.uebernehmen.push(k); }
     else if (el.hasAttribute('data-ue-alle')) UD.o.uebernehmen = el.checked ? UD.konflikte.map(function (c) { return c.id + '.' + c.feld; }) : [];
     else return;
-    var fokus = el.getAttribute('data-ue-z') !== null ? '[data-ue-z="' + k + '"]' : el.getAttribute('data-ue-lg') !== null ? '[data-ue-lg="' + k + '"]' : el.getAttribute('data-ue-k') !== null ? '[data-ue-k="' + k + '"]' : '[data-ue-alle]';
+    var attr = ['data-ue-z', 'data-ue-pb', 'data-ue-lg', 'data-ue-k'].filter(function (a) { return el.getAttribute(a) !== null; })[0];
+    var fokus = attr ? '[' + attr + '="' + String(k).replace(/"/g, '\\"') + '"]' : '[data-ue-alle]';
     ueRechne(); zeichneUeDialog();
     var f = $('#dlg').querySelector(fokus); if (f) f.focus();
   }
@@ -230,10 +238,19 @@
         if (UE_STILL.indexOf(f) >= 0) return;
         if (f === 'lp' || f === 'pzt') { push('link', name + ' (' + wo + ') verknüpft mit ' + QUELLEN[f === 'lp' ? 'lagerplaner' : 'prozesszeitentool'].dem); return; }
         var jahr = teile[1] && /^\d{4}$/.test(teile[1]) ? ' ' + teile[1] : '';
+        if (ueWert(f, a.alt) === ueWert(f, a.neu)) return;
         push('wert', name + ' · ' + (FELD_TEXT[f] || f) + jahr + ': ' + ueWert(f, a.alt) + ' → ' + ueWert(f, a.neu));
         return;
       }
       if (/^quellen\b/.test(a.pfad)) return;
+      if (a.pfad === 'verteilung') {   // die Kalkulation hatte noch keine Verteilung: je Eintrag eine Zeile
+        var alle = {}; [a.alt, a.neu].forEach(function (m) { Object.keys(m || {}).forEach(function (id) { alle[id] = 1; }); });
+        Object.keys(alle).forEach(function (id) {
+          var y = ['personal', 'capex', 'positionen'].map(function (l) { return eintrag(r.projekt, l, id) || eintrag(S.P, l, id); }).filter(Boolean)[0];
+          push('vt', 'Verteilung ' + (y ? y.name || y.id : id) + (!(a.neu || {})[id] ? ' entfernt' : !(a.alt || {})[id] ? ': Vorschlag aus den Stunden je Preisbaustein' : ' angepasst'));
+        });
+        return;
+      }
       var v = /^verteilung\.([^.]+)/.exec(a.pfad);
       if (v) {
         var y = ['personal', 'capex', 'positionen'].map(function (l) { return eintrag(r.projekt, l, v[1]) || eintrag(S.P, l, v[1]); }).filter(Boolean)[0];
@@ -241,7 +258,20 @@
         push('vt', 'Verteilung ' + (y ? y.name || y.id : v[1]) + (ganz && a.neu === undefined ? ' entfernt' : ganz && a.alt === undefined ? ': Vorschlag aus den Stunden je Preisbaustein' : ' angepasst'));
         return;
       }
+      if (ueWert('', a.alt) === ueWert('', a.neu)) return;
       push('wert', a.pfad + ': ' + ueWert('', a.alt) + ' → ' + ueWert('', a.neu));
+    });
+    return out;
+  }
+  // Gleiche Hinweise zu mehreren Einträgen („Name: Text“) als eine Zeile: „Text: Name, Name, …“
+  function ueHinweise(hw) {
+    var nachText = {}, out = [];
+    hw.forEach(function (t) { var m = /^(.+?): (.+)$/.exec(t); if (m) (nachText[m[2]] = nachText[m[2]] || []).push(m[1]); });
+    hw.forEach(function (t) {
+      var m = /^(.+?): (.+)$/.exec(t), namen = m && nachText[m[2]];
+      if (!namen || namen.length < 2) { out.push(t); return; }
+      if (namen[0] !== m[1]) return;   // schon gebündelt
+      out.push(m[2] + ': ' + namen.join(', '));
     });
     return out;
   }
@@ -266,12 +296,16 @@
       '<span class="chip ' + (D.konflikte.length ? 'gelb' : 'ok') + '">' + anz(D.konflikte.length, 'Konflikt', 'Konflikte') + '</span></div>';
 
     // Zuordnung: neue Einträge, mit Vorschlag nach Namen; beim Prozesszeitentool die Lohngruppe neuer Funktionen
-    var zs = r.zuordnung.filter(function (z) { return z.neu || D.o.zuordnung[ueSchluessel(z)]; });
+    var pzt = D.art === 'prozesszeitentool', zAlle = r.zuordnung.filter(function (z) { return z.neu || D.o.zuordnung[ueSchluessel(z)]; });
+    // Beim Lagerplaner nur Einträge, für die es einen bestehenden Eintrag zum Verknüpfen gibt; die übrigen werden neu angelegt
+    var zs = pzt ? zAlle : zAlle.filter(function (z) { return D.o.zuordnung[ueSchluessel(z)] || ueKandidaten(z).length; }), zRest = zAlle.length - zs.length;
     if (zs.length) {
-      var pzt = D.art === 'prozesszeitentool', lgs = Object.keys((S.P.lohn || {}).tarif || {}), zeilen = {};
+      var lgs = Object.keys((S.P.lohn || {}).tarif || {}), zeilen = {};
       (U.zeilen || []).forEach(function (z) { zeilen[z.id] = z; });
       h += '<h4>Neue Einträge zuordnen</h4><p class="hinweis" style="margin-top:0">Ohne Zuordnung legt die Übernahme einen neuen Eintrag an. Ein bestehender Eintrag ohne Verknüpfung kann die Werte stattdessen bekommen; ' +
-        'seine führenden Felder werden dann überschrieben.' + (pzt ? ' Neue Funktionen brauchen eine Lohngruppe.' : '') + '</p><div class="tw"><table class="tb"><thead><tr><th>Aus ' + esc(Qt.dem) + '</th><th>In der Kalkulation</th>' + (pzt ? '<th>Lohngruppe</th>' : '') + '</tr></thead><tbody>' +
+        'seine führenden Felder werden dann überschrieben.' + (pzt ? (lgs.length ? ' Neue Funktionen brauchen eine Lohngruppe.' : ' <b>Im Tarif ist noch keine Lohngruppe angelegt:</b> nach der Übernahme unter ' + esc(schritt('kalender')) + ' Kalender & Lohn anlegen und unter ' + esc(schritt('personal')) + ' Personal je Funktion wählen; bis dahin ist die Rechnung gesperrt.') : '') +
+        (zRest ? ' ' + zRest + ' weitere neue Einträge haben keinen passenden bestehenden Eintrag und werden neu angelegt.' : '') +
+        '</p><div class="tw"><table class="tb"><thead><tr><th>Aus ' + esc(Qt.dem) + '</th><th>In der Kalkulation</th>' + (pzt ? '<th>Lohngruppe</th>' : '') + '</tr></thead><tbody>' +
         zs.map(function (z) {
           var k = ueSchluessel(z), wahl = D.o.zuordnung[k] || '', ks = ueKandidaten(z), x = (r.projekt[pzt ? 'personal' : z.liste] || []).filter(function (y) { return y.id === ueId(z); })[0];
           var sel = '<select data-ue-z="' + esc(k) + '" aria-label="Zuordnung ' + esc(z.name) + '"><option value="">neu anlegen' + (x ? ' (' + esc(pzt ? 'Personal' : x.block ? TEXTE.block[x.block] : 'Investition') + ')' : '') + '</option>' +
@@ -280,12 +314,30 @@
           var zz = zeilen[k], lg = '';
           if (pzt) {
             var fid = zz ? zz.funktionId : k, gw = D.o.lohngruppen[fid];
-            lg = '<td>' + (wahl ? '<span class="dim">aus der Kalkulation</span>' : '<select data-ue-lg="' + esc(fid) + '" aria-label="Lohngruppe ' + esc(z.name) + '"><option value="">wählen</option>' +
+            lg = '<td>' + (wahl ? '<span class="dim">aus der Kalkulation</span>' : !lgs.length ? '<span class="amber">noch kein Tarif</span>' : '<select data-ue-lg="' + esc(fid) + '" aria-label="Lohngruppe ' + esc(z.name) + '"><option value="">wählen</option>' +
               lgs.map(function (g) { return '<option value="' + esc(g) + '"' + (String(gw) === g ? ' selected' : '') + '>LG ' + esc(g) + '</option>'; }).join('') + '</select>') + '</td>';
           }
           var was = pzt ? (zz ? zz.kalkulation + (zz.schichtmodell ? ' (' + zz.schichtmodell + ')' : '') : k) : ueLpName(k);
           return '<tr><td class="name">' + esc(was) + '<span class="sub">' + esc(pzt ? ueKurz('personal', x) : ueKurz(z.liste, x)).replace(/^: /, '') + '</span></td><td>' + sel + '</td>' + lg + '</tr>';
         }).join('') + '</tbody></table></div>';
+    } else if (zRest) h += '<p class="hinweis">' + zRest + ' neue Einträge; in der Kalkulation gibt es keinen passenden bestehenden Eintrag zum Verknüpfen, sie werden neu angelegt.</p>';
+
+    // Preisbausteine des Prozesszeitentools: Ziel der Stunden für den Vorschlag der Verteilung
+    if (pzt && (r.preisbausteine || []).length) {
+      var pbsK = S.P.preise || [];
+      // Alle über ihre Kennung zugeordnet (erneute Übernahme) und nichts gewählt: nur eine Zeile, die Tabelle aufklappbar
+      var pbFest = !Object.keys(D.o.preisbausteine).length && r.preisbausteine.every(function (b) { return b.wie === 'kennung'; });
+      h += (pbFest ? '<details class="rw ue-pb"><summary>Preisbausteine: alle ' + r.preisbausteine.length + ' über ihre Kennung zugeordnet</summary>' : '<h4>Preisbausteine</h4>') +
+        '<p class="hinweis" style="margin-top:' + (pbFest ? '6px' : '0') + '">Die Stunden je Preisbaustein ergeben den Vorschlag für die Verteilung. Ohne Zuordnung bleiben die Stunden dieses Bausteins unverteilt.' +
+        (!pbsK.length ? ' Die Kalkulation hat noch keine Preisbausteine: vorgeschlagen ist, sie aus dem Prozesszeitentool anzulegen (Mengen je Jahr danach unter ' + esc(schritt('preise')) + ').' : '') + '</p>' +
+        '<div class="tw"><table class="tb"><thead><tr><th>Aus dem Prozesszeitentool</th><th>In der Kalkulation</th></tr></thead><tbody>' +
+        r.preisbausteine.map(function (b) {
+          var w = D.o.preisbausteine[b.pzt], wert = w || (b.preis ? b.preis : '-');
+          return '<tr><td class="name">' + esc(b.name) + '</td><td><select data-ue-pb="' + esc(b.pzt) + '" aria-label="Preisbaustein ' + esc(b.name) + '">' +
+            '<option value="-"' + (wert === '-' ? ' selected' : '') + '>nicht zuordnen</option><option value="neu"' + (wert === 'neu' ? ' selected' : '') + '>neu anlegen</option>' +
+            pbsK.map(function (q) { return '<option value="' + esc(q.id) + '"' + (wert === q.id ? ' selected' : '') + '>' + esc(q.name || q.id) + '</option>'; }).join('') + '</select>' +
+            (D.pbVorschlag[b.pzt] || (!w && b.wie === 'name') ? ' <span class="chip pzt" title="' + (b.wie === 'name' ? 'gleicher Name' : 'Kalkulation ohne Preisbausteine') + '">Vorschlag</span>' : !w && b.wie === 'kennung' ? ' <span class="dim">gleiche Kennung</span>' : '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' + (pbFest ? '</details>' : '');
     }
 
     // Konflikte: übersteuerte Werte, die das Werkzeug inzwischen anders liefert
@@ -306,7 +358,7 @@
     h += '<h4>Änderungen an der Kalkulation (' + A.length + ')</h4>' + (A.length ? '<ul class="dlg-liste ue-aend">' + A.slice(0, MAX).map(function (a) {
       return '<li class="' + a.art + '"><span class="ue-art">' + ({ neu: 'neu', weg: 'entfernt', wert: 'geändert', link: 'verknüpft', vt: 'Verteilung' }[a.art]) + '</span>' + esc(a.text) + '</li>';
     }).join('') + (A.length > MAX ? '<li>… und ' + (A.length - MAX) + ' weitere</li>' : '') + '</ul>' : '<p class="leer-text">Keine Änderung: Die Kalkulation entspricht bereits dieser Übergabe.</p>');
-    var hw = r.hinweise.filter(function (t) { return t.indexOf(' ist übersteuert und bleibt') < 0; });
+    var hw = ueHinweise(r.hinweise.filter(function (t) { return t.indexOf(' ist übersteuert und bleibt') < 0; }));
     if (hw.length) h += '<h4>Hinweise (' + hw.length + ')</h4><ul class="dlg-liste">' + hw.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>';
     h += '</div><div class="dlg-f"><button class="btn" value="abbrechen">Abbrechen</button><button class="btn prim" value="ok">' + (A.length ? 'Übernehmen' : 'Stand vermerken') + '</button></div></form>';
     $('#dlg').innerHTML = h;

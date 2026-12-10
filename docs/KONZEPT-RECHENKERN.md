@@ -416,6 +416,11 @@ Wochen jedes Schichtmodells mit seinen eigenen Betriebstagen. `rechne(P, { excel
   - Nicht mehr gelieferte Funktionen werden entfernt, Einträge ohne Verknüpfung nicht angetastet.
   - Aus den Stunden je Preisbaustein entsteht ein Treiber (Stunden je Einheit über die Laufzeit). Er ersetzt nur einen früheren
     Vorschlag, nie eine Verteilung von Hand. Ohne Mengen entstehen feste Anteile nach Stunden.
+  - Die Preisbausteine des Prozesszeitentools finden ihr Gegenstück über die gleiche Kennung, sonst über den gleichen Namen.
+    `o.preisbausteine = { Kennung im Prozesszeitentool: Preisbaustein der Kalkulation | 'neu' | '-' }` ordnet von Hand zu,
+    legt ihn an (Kennung und Name aus dem Prozesszeitentool, Mengen pflegt die Kalkulation) oder lässt ihn weg. Ohne
+    Gegenstück bleiben seine Stunden unverteilt; ein Hinweis je Baustein nennt die betroffenen Funktionen. Das Ergebnis
+    listet unter `preisbausteine` je Baustein, wie er zugeordnet wurde.
   - Das Ergebnis nennt jede geänderte Eingabe mit altem und neuem Wert.
   - Die Beispielübergabe in `test/daten/` erzeugt `tools/pzt-uebergabe/erzeuge.js` aus dem Beispielmodell des Abdeckungsplaners.
   - Im Prozessplaner speichert der Knopf „JSON für die Kalkulation“ (Register *9 Abdeckung › Übergabe*) die Übergabe als Datei
@@ -439,7 +444,7 @@ Wochen jedes Schichtmodells mit seinen eigenen Betriebstagen. `rechne(P, { excel
   - Hinweise: fehlende Preise, eine kürzere Leasinglaufzeit als das Angebot, eine andere Laufzeit im Lagerplaner, neue Kosten
     ohne Verteilung. Wechselt die Beschaffung (Kauf ↔ Leasing), zieht der Eintrag in die andere Liste.
   - Die Beispielübergabe `test/daten/lp-uebergabe-beispiel.json` erzeugt `tools/lp-uebergabe/erzeuge.js` aus dem mittelgroßen
-    Testprojekt des Lagerplaners; `test/lager-test.js` prüft Übernahme und Abgleich (50 Prüfungen).
+    Testprojekt des Lagerplaners; `test/lager-test.js` prüft Übernahme und Abgleich (60 Prüfungen).
 
   **Abgleich (beide Werkzeuge).** Je übernommenem Eintrag hält `abgleich.werte` fest, was das Werkzeug für seine führenden
   Felder zuletzt geliefert hat (Prozesszeitentool: Brutto- und Netto-FTE, Einsatzstunden, Schichtzuschlag; Lagerplaner: Menge,
@@ -448,6 +453,11 @@ Wochen jedes Schichtmodells mit seinen eigenen Betriebstagen. `rechne(P, { excel
   anderes, meldet sie einen **Konflikt** (Wert der Kalkulation, zuletzt und jetzt geliefert, Begründung). Einzelne Werte nimmt
   `o.uebernehmen = ['Kennung.Feld']`, alle `o.uebersteuerung = 'uebernehmen'`. `uebersteuerungen(P)` listet alle übersteuerten
   Werte. Wann aus welcher Datei übernommen wurde, steht unter `quellen`. Bestehende Einträge verknüpft `o.zuordnung`.
+  Jahreswerte gleichen sich **je Jahr** ab: Jahre, die noch dem zuletzt Gelieferten entsprechen, folgen dem Werkzeug; nur die
+  abweichenden Jahre bleiben, und nur dort entsteht ein Konflikt, wenn sich die Lieferung ändert (eine Zahl des Werkzeugs gilt
+  dabei für alle Jahre). Liefert das Werkzeug inzwischen den Wert der Kalkulation, ist die Übersteuerung erledigt.
+  Eine höhere `formatVersion` als die bekannte (1) wird gelesen, soweit bekannt, und als Hinweis gemeldet. `leer(U)` erkennt
+  eine Übergabe ohne übernehmbaren Inhalt; die Oberfläche übernimmt sie nicht, weil sie alle Verknüpfungen entfernen würde.
 - **PCF → Kalkulation:** Katalog der Preisbausteine und Bezugsmengen (Einheitenstamm nach VDA). Ein Preisbaustein trägt die
   PCF-Kennung, damit Preise je Prozess über Projekte vergleichbar werden.
 - **Excel-Mappen → Kalkulation:** kein Import (Nr. 15, geändert am 10.12.2026). Kalkulationen aus V5.01, V5.02, V6.0 und V6.1

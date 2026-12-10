@@ -91,6 +91,7 @@
     else if (S.dirty) { sv.textContent = 'Nicht gespeichert · Entwurf im Browser'; sv.className = 'saved dirty'; }
     else if (S.gespeichertUm) { sv.textContent = 'Gespeichert ' + S.gespeichertUm; sv.className = 'saved'; }
     else { sv.textContent = S.meta.datei ? 'Geöffnet: ' + S.meta.datei : 'Unverändert'; sv.className = 'saved'; }
+    sv.title = sv.textContent;
   }
 
   function zeichneNav() {

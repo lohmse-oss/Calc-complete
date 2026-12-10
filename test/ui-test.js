@@ -50,6 +50,8 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
     await geh(v);
     const t = await pg.textContent('#main');
     ok(!t.includes('konnte nicht gezeichnet werden') && t.length > 100, 'Ansicht ' + v + ' zeichnet');
+    ok(!/NaN/.test(t), 'Ansicht ' + v + ' ohne „NaN“');
+    if (v === 'start') ok(/\(Schritt 2\)/.test(t) && /\(Schritte 6–13\)/.test(t), 'Startseite verweist mit den richtigen Nummern auf die Schritte');
     for (const sel of ['tr.wahl']) { const z = await pg.$('#main ' + sel); if (z) { await z.click(); await pg.waitForTimeout(60); ok(!(await pg.textContent('#main')).includes('konnte nicht gezeichnet werden'), 'Detail in ' + v + ' zeichnet'); } }
   }
   await geh('preisblatt');
@@ -132,7 +134,7 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   ok(dlg.includes('Übernahme aus dem Lagerplaner') && dlg.includes('Preisstand 2026-11'), 'Dialog nennt Quelle und Preisstand');
   ok(await pg.$eval('#dlg [data-ue-z="halle"]', (e) => e.value) === 'mi-halle', 'Halle: Vorschlag nach Namen ist die bestehende Halle');
   ok(dlg.includes('Halle (Flächen & Miete) verknüpft mit dem Lagerplaner') && dlg.includes('Halle · Menge: 1 → 4.320'), 'Änderungsliste nennt Verknüpfung und neue Menge');
-  ok(dlg.includes('Schubmaststapler: Leasingrate je Fahrzeug und Monat fehlt'), 'Hinweise des Abgleichs im Dialog');
+  ok(/Leasingrate je Fahrzeug und Monat fehlt \(den Preis pflegt die Kalkulation\): [^:]*Schubmaststapler/.test(dlg), 'Hinweise des Abgleichs im Dialog, gleiche zu mehreren Einträgen in einer Zeile');
   await pg.selectOption('#dlg [data-ue-z="halle"]', ''); await pg.waitForTimeout(60);
   ok((await pg.textContent('#dlg')).includes('Halle (Flächen & Miete): 4.320 × 5,50 €'), 'Ohne Zuordnung: Halle als neue Position');
   await pg.selectOption('#dlg [data-ue-z="halle"]', 'mi-halle'); await pg.waitForTimeout(60);
@@ -212,6 +214,24 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   ok(c.charCodeAt(0) === 0xfeff && c.includes('Preisbaustein;Art;Einheit') && c.includes('Wareneingang Palette'), 'Preisblatt als CSV mit BOM und Semikolon');
   const [cbd] = await Promise.all([pg.waitForEvent('download'), pg.evaluate(() => document.querySelector('[data-act="csv-cbd"]').click())]);
   ok(fs.readFileSync(await cbd.path(), 'utf8').split('\r\n').length > 10, 'Kostenausweis als CSV');
+
+  // Neue Kalkulation aus dem Prozesszeitentool: ohne Tarif, Preisbausteine werden angelegt
+  await pg.click('#dd-datei summary'); await pg.click('#dd-datei [data-act="neu"]'); await pg.waitForTimeout(120);
+  if (await pg.evaluate(() => document.querySelector('#dlg').open)) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(120); }
+  await pg.setInputFiles('#file-ue', json('pzt-neu.json', PZTU)); await pg.waitForTimeout(150);
+  dlg = await pg.textContent('#dlg');
+  ok(dlg.includes('noch kein Tarif') && /Im Tarif ist noch keine Lohngruppe angelegt: nach der Übernahme unter Schritt 3 Kalender/.test(dlg), 'Ohne Tarif: Hinweis auf Kalender & Lohn statt leerer Auswahl');
+  ok((await pg.$$eval('#dlg [data-ue-pb]', (a) => a.map((e) => e.value))).join() === 'neu,neu,neu', 'Ohne eigene Preisbausteine: Vorschlag, alle anzulegen');
+  await pg.click('#dlg button[value="ok"]'); await pg.waitForTimeout(150);
+  const Pn = await pg.evaluate(() => window.KALK_TEST.S.P);
+  ok(Pn.preise.map((x) => x.id).join() === 'pb-we,pb-ko,pb-va' && Pn.personal.every((f) => Pn.verteilung[f.id] && Pn.verteilung[f.id].quelle === 'prozesszeitentool'), 'Preisbausteine angelegt, Verteilung je Funktion vorgeschlagen');
+  await pg.setInputFiles('#file-ue', json('pzt-neu.json', PZTU)); await pg.waitForTimeout(150);
+  dlg = await pg.textContent('#dlg');
+  ok(dlg.includes('Preisbausteine: alle 3 über ihre Kennung zugeordnet') && dlg.includes('Keine Änderung'), 'Erneut: Preisbausteine eingeklappt, keine Änderung');
+  await pg.keyboard.press('Escape'); await pg.waitForTimeout(80);
+  await pg.setInputFiles('#file-ue', json('pzt-leer.json', Object.assign({}, PZTU, { zeilen: [] }))); await pg.waitForTimeout(150);
+  ok((await pg.textContent('#dlg')).includes('Übergabe ist leer') && (await pg.evaluate(() => window.KALK_TEST.S.P.personal.length)) === Pn.personal.length, 'Leere Übergabe: Meldung, verknüpfte Funktionen bleiben');
+  await pg.keyboard.press('Escape'); await pg.waitForTimeout(80);
 
   // Schmales Fenster: nichts läuft seitlich heraus
   for (const w of [1280, 1024, 390]) {
