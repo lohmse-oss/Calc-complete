@@ -10,7 +10,7 @@
  *                           implementierung, bloecke, gv, kostentraeger, laufzeitumsatz, ueberleitung, cbd, szenario, preise, hinweise,
  *                           fehler: [], gesperrt: false }
  *                       Bei Eingabefehlern nur { gesperrt: true, fehler, hinweise }.
- *   zeitachse(sop, eop) Projektjahre und Monate je Jahr (wie MGMT Zeile 40/42)
+ *   zeitachse(sop, eop, excel) Projektjahre und Monate je Jahr (wie MGMT Zeile 40/42)
  *   schichtmodell(m, zonenSaetze, o)   Kennzahlen eines Schichtmodells aus der Belegung 7 Tage × 24 Stunden
  *   zuschlag(kosten, s) Preisbildung im Hundert: Umsatz = Kosten / (1 − Gewinn − Risiko − Umlagen), Verhandlung = Umsatz / (1 − v) − Umsatz
  *
@@ -26,6 +26,7 @@
   var REGELN = ['festpreis', 'jahr', 'gleitklausel', 'kunde'];
   var VERRECHNUNG = ['einmalpreis', 'umlage', 'keine'];
   var POS_BLOECKE = ['opex', 'fremd', 'miete', 'sopro'];
+  var OPEX_ARTEN = ['leasing', 'verbrauch'];   // Leasing geht in den OtO-Wert „Leasing p. a.“, Verbräuche nicht
   var HERKUNFT = ['eigen', 'fremd'];
   var AUSWEIS = ['selbstkosten', 'kundensaetze'];
   var KOSTENARTEN = { personal: 'Personal', fremdpersonal: 'Fremdpersonal', capex: 'Investitionen', opex: 'Betriebskosten', fremd: 'Fremdleistung',
@@ -66,12 +67,13 @@
     return n;
   }
 
-  // Projektjahre und Monate je Jahr. Wie MGMT!E42: erstes Jahr auf eine Nachkommastelle abgerundet, letztes aufgerundet
-  function zeitachse(sop, eop) {
+  // Projektjahre und Monate je Jahr. Wie MGMT!E42: erstes Jahr auf eine Nachkommastelle abgerundet, letztes aufgerundet.
+  // excel: Liegt das Projekt in einem Jahr, zählt die V6.1 bis zum 31.12. statt bis zum Ende (Befund B13, Fall D2).
+  function zeitachse(sop, eop, excel) {
     var a = datum(sop), e = datum(eop), j0 = a.getUTCFullYear(), j1 = e.getUTCFullYear(), jahre = [], monate = {};
     for (var j = j0; j <= j1; j++) {
       jahre.push(j);
-      var von = j === j0 ? a : new Date(Date.UTC(j, 0, 1)), bis = j === j1 ? e : new Date(Date.UTC(j, 11, 31));
+      var von = j === j0 ? a : new Date(Date.UTC(j, 0, 1)), bis = j === j1 && !(excel && j === j0) ? e : new Date(Date.UTC(j, 11, 31));
       var m = (tageZwischen(von, bis) + 1) / tageImJahr(j) * 12;
       monate[j] = j === j0 ? rundeAb(m, 1) : (j === j1 ? rundeAuf(m, 1) : 12);
     }
@@ -253,17 +255,67 @@
   // Implementierung (IMP_*): Miete, Leasing und Verbräuche laufen in der Projektierungsphase schon vor SOP an,
   // dazu Implementierungsteams (Mann-Wochen × Wochenstunden × Stundensatz). Umlage auf Jahr 1 oder anteilig über die Laufzeit.
   // Standard: je Position ein Vorlauf in Monaten vor SOP (vorlaufMonate, Nr. 19); ohne Angabe die ganze Projektierungsphase.
-  function implementierung(P, ach, ctx) {
+  // Teammitglied mit funktion (wie IMP_FTE): Selbstkosten je Stunde der Funktion im ersten Projektjahr. Direktes Personal:
+  // AG-Lohn je Stunde (FTE_PROD!DE), Wochenstunden aus dem Kalender (Stunden je Tag × 5). Overhead: Jahreskosten je FTE
+  // ÷ produktive Stunden (FTE_OH!J51 / G16). Ohne funktion gilt der eingegebene Stundensatz (Anlaufteam).
+  function teamSatz(t, P, ach, kal, pers, hinweise) {
+    var j0 = ach.jahre[0], p = (pers || []).filter(function (x) { return x.id === t.funktion; })[0];
+    if (p) {
+      var z = p.jahre && p.jahre[j0];
+      if (z && z.agLohnStunde !== undefined) return { satz: z.agLohnStunde, wochenstunden: num((P.kalender || {}).stundenTag, 8) * 5 };
+      if (z && z.stundensatz !== undefined) return { satz: z.stundensatz * (1 + num(z.zuschlag)), wochenstunden: 40 };   // Fremdpersonal
+    }
+    var o = (P.overhead || []).filter(function (x) { return x.id === t.funktion; })[0];
+    if (o && kal[j0]) {
+      // Kalender des Overheads (FTE_OH Zeilen 8–16): eigene Abwesenheiten, ohne Angabe wie beim direkten Personal
+      var L = P.lohn || {}, k = P.kalender || {}, ko = k.overhead || {}, c = kal[j0];
+      var anw = c.tage - c.wochenende - c.feiertage - num(ko.urlaub, num(k.urlaub, 30)) - num(ko.freistellung, num(k.freistellung, 0)) - num(ko.krankheit, num(k.krankheit, 10));
+      var std = anw * num(ko.stundenTag, num(k.stundenTag, 8));
+      if (std > 0) return { satz: num(o.jahresgehalt) * (1 + num(o.zuschlag)) * (1 + num(L.svAG)) / std, wochenstunden: 40 };
+    }
+    hinweise.push('Implementierungsteam ' + (t.name || '') + ': Funktion „' + t.funktion + '“ nicht gefunden, Stundensatz 0');
+    return { satz: 0, wochenstunden: 40 };
+  }
+  function implementierung(P, ach, ctx, kal, pers, hinweise) {
     var I = P.implementierung || {}, mon = num(I.monate), summe = {}, posten = [];
     (P.positionen || []).forEach(function (p) {
       if (!mon || (p.block !== 'miete' && p.block !== 'opex')) return;
       var m = !ctx.excel && p.vorlaufMonate !== undefined && p.vorlaufMonate !== null ? Math.min(mon, Math.max(0, num(p.vorlaufMonate))) : mon;
       if (m) posten.push({ name: p.name, monate: m, kosten: num(p.preisMonat) * num(jahresWert(p.menge, ach.jahre[0], 1)) * m });
     });
-    (I.team || []).forEach(function (t) { posten.push({ name: t.name, kosten: num(t.mannwochen) * num(t.wochenstunden, 40) * num(t.stundensatz) }); });
+    (I.team || []).forEach(function (t) {
+      var f = t.funktion ? teamSatz(t, P, ach, kal, pers, hinweise) : { satz: num(t.stundensatz), wochenstunden: 40 };
+      var ws = t.wochenstunden !== undefined && t.wochenstunden !== null ? num(t.wochenstunden) : f.wochenstunden;
+      posten.push({ name: t.name, team: t.team || (t.funktion ? 'standort' : 'anlauf'), mannwochen: num(t.mannwochen), wochenstunden: ws, stundensatz: f.satz, kosten: num(t.mannwochen) * ws * f.satz });
+    });
     var gesamt = sum(posten.map(function (x) { return x.kosten; }));
     ach.jahre.forEach(function (j, i) { summe[j] = I.umlage === 'laufzeit' ? gesamt * ach.monate[j] / ach.laufzeitMonate : (i === 0 ? gesamt : 0); });
     return gesamt ? [{ id: 'implementierung', name: 'Implementierung', typ: 'implementierung', block: 'implementierung', posten: posten, kosten: summe }] : [];
+  }
+
+  // OtO-Werte (MGMT Zeilen 104–111, Blatt OtO): Jahreswerte als Mittel über die Laufzeit (gewichtet mit den Monaten),
+  // Gross Profit = EBITA + HV + BU mit den Standardsätzen, Investitionen ohne GWG (Stückpreis bis zur GWG-Grenze),
+  // Leasing p. a. = Geräte-Leasing (OPEX mit art 'leasing') + Miete. Angebotswährung: Kurs „x je €“ (Stammdaten DB, Wechselkurse).
+  // Excel-Modus wie die V6.1: nur der Angebots-TO wird umgerechnet (Befund B14); sonst alle Beträge.
+  function otoWerte(P, ach, gv, pos, ctx, hinweise) {
+    var jahre = ach.laufzeitMonate / 12, st = (P.saetze || {}).standard || {}, A = P.angebot || {}, kap = P.kapital || {};
+    var lz = function (f) { return sum(ach.jahre.map(function (j) { return f(gv[j]); })) / jahre; };
+    function werte(u, e) { return { umsatz: u, ebita: e, ebitaMarge: u ? e / u : 0, grossProfit: u * ((u ? e / u : 0) + num(st.hv) + num(st.bu)) }; }
+    var grenze = num(kap.gwgGrenze, 1000), invest = 0, gwg = 0;
+    (P.capex || []).forEach(function (c) { var w = num(c.preis) * num(c.menge, 1); if (num(c.preis) > grenze) invest += w; else gwg += w; });
+    var leasing = sum(pos.filter(function (x) { var q = (P.positionen || []).filter(function (y) { return y.id === x.id; })[0] || {}; return x.block === 'miete' || (x.block === 'opex' && q.art === 'leasing'); })
+      .map(function (x) { return sum(ach.jahre.map(function (j) { return x.kosten[j]; })); })) / jahre;
+    var r = { angebot: werte(lz(function (g) { return g.umsatzMitV; }), lz(function (g) { return g.gewinn + g.verhandlung; })),
+      walkaway: werte(lz(function (g) { return g.umsatzOhneV; }), lz(function (g) { return g.gewinn; })),
+      invest: invest, gwg: gwg, gwgGrenze: grenze, leasing: leasing, waehrung: A.waehrung || 'EUR', kurs: num(A.kurs, 1) };
+    if ((A.waehrung || 'EUR') !== 'EUR' && !(num(A.kurs) > 0)) hinweise.push('Angebotswährung ' + A.waehrung + ' ohne Wechselkurs: Beträge in €');
+    var k = r.kurs, um = function (v) { return v * k; };
+    r.inWaehrung = ctx.excel
+      ? { angebotTO: um(r.angebot.umsatz), grossProfit: r.angebot.grossProfit, ebita: r.angebot.ebita, invest: invest, leasing: leasing,
+          walkaway: r.walkaway.umsatz, walkawayGrossProfit: r.walkaway.grossProfit, walkawayEbita: r.walkaway.ebita }
+      : { angebotTO: um(r.angebot.umsatz), grossProfit: um(r.angebot.grossProfit), ebita: um(r.angebot.ebita), invest: um(invest), leasing: um(leasing),
+          walkaway: um(r.walkaway.umsatz), walkawayGrossProfit: um(r.walkaway.grossProfit), walkawayEbita: um(r.walkaway.ebita) };
+    return r;
   }
 
   // Eingabeprüfung (Nr. 14): Fehler sperren das Ergebnis, statt still weiterzurechnen
@@ -330,7 +382,12 @@
     });
     eindeutig(P.overhead, 'Overhead');
     (P.overhead || []).forEach(function (f) { var n = 'Overhead ' + (f.name || f.id); zahl(f.jahresgehalt, n + ' Jahresgehalt'); zahl(f.zuschlag, n + ' Zuschlag'); zahl(f.fte, n + ' FTE', true); });
-    zahl((P.kapital || {}).zins, 'Kapital Zins'); zahl((P.kapital || {}).wartung, 'Kapital Wartung');
+    zahl((P.kapital || {}).zins, 'Kapital Zins'); zahl((P.kapital || {}).wartung, 'Kapital Wartung'); zahl((P.kapital || {}).gwgGrenze, 'Kapital GWG-Grenze');
+    var AN = P.angebot || {};
+    zahl(AN.kurs, 'Angebot Wechselkurs');
+    if (typeof AN.kurs === 'number' && !(AN.kurs > 0)) fehler.push('Angebot: Wechselkurs muss größer als 0 sein');
+    var KO = (P.kalender || {}).overhead || {};
+    ['urlaub', 'freistellung', 'krankheit', 'stundenTag'].forEach(function (f) { zahl(KO[f], 'Kalender Overhead ' + f); });
     eindeutig(P.capex, 'Investition');
     (P.capex || []).forEach(function (c) {
       var n = 'Investition ' + (c.name || c.id);
@@ -343,6 +400,7 @@
       var n = 'Position ' + (p.name || p.id);
       zahl(p.preisMonat, n + ' Preis je Monat'); zahl(p.menge, n + ' Menge', true); zahl(p.vorlaufMonate, n + ' Vorlauf');
       if (POS_BLOECKE.indexOf(p.block) < 0) fehler.push(n + ': Kostenblock „' + p.block + '“ unbekannt (' + POS_BLOECKE.join(', ') + ')');
+      if (p.art !== undefined && (p.block !== 'opex' || OPEX_ARTEN.indexOf(p.art) < 0)) fehler.push(n + ': Art „' + p.art + '“ gibt es nur bei OPEX (' + OPEX_ARTEN.join(', ') + ')');
     });
     var KF = P.kundenformat;
     if (KF) {
@@ -350,7 +408,14 @@
       Object.keys(KF.saetze || {}).forEach(function (k) { var v = KF.saetze[k]; zahl(v, 'Kundenformat Satz ' + k); if (typeof v === 'number' && v < 0) fehler.push('Kundenformat Satz ' + k + ': negativ'); });
       if (KF.ausweis === 'kundensaetze' && !Object.keys(KF.saetze || {}).length) fehler.push('Kundenformat: Ausweis mit Kundensätzen braucht mindestens einen Satz (saetze.standard)');
     }
-    var I = P.implementierung || {};
+    var I = P.implementierung || {}, fnIds = {};
+    (P.personal || []).concat(P.overhead || []).forEach(function (f) { if (f) fnIds[f.id] = 1; });
+    (I.team || []).forEach(function (t, i) {
+      var n = 'Implementierungsteam ' + (t.name || i + 1);
+      zahl(t.mannwochen, n + ' Mann-Wochen'); zahl(t.wochenstunden, n + ' Wochenstunden'); zahl(t.stundensatz, n + ' Stundensatz');
+      if (t.funktion !== undefined && !fnIds[t.funktion]) fehler.push(n + ': Funktion „' + t.funktion + '“ gibt es nicht im Personal oder Overhead');
+      if (t.funktion === undefined && t.stundensatz === undefined) hinweise.push(n + ': weder Funktion noch Stundensatz, Kosten 0');
+    });
     if (I.verrechnung !== undefined && VERRECHNUNG.indexOf(I.verrechnung) < 0) fehler.push('Implementierung: Verrechnung „' + I.verrechnung + '“ unbekannt (' + VERRECHNUNG.join(', ') + ')');
     if (P.preisregel !== undefined && REGELN.indexOf(P.preisregel) < 0) fehler.push('Preisregel „' + P.preisregel + '“ unbekannt (' + REGELN.join(', ') + ')');
     var F = P.preisformel || {};
@@ -806,7 +871,7 @@
     o = o || {};
     var pr = pruefe(P);
     if (pr.fehler.length) return { gesperrt: true, fehler: pr.fehler, hinweise: pr.hinweise };
-    var ach = zeitachse(P.zeitraum.sop, P.zeitraum.eop), ctx = { excel: !!o.excel, jahre: ach.jahre, vorjahr: {}, grob: [], fremdGeschaetzt: [], mengen: o.mengen || null }, hinweise = pr.hinweise.slice();
+    var ach = zeitachse(P.zeitraum.sop, P.zeitraum.eop, !!o.excel), ctx = { excel: !!o.excel, jahre: ach.jahre, vorjahr: {}, grob: [], fremdGeschaetzt: [], mengen: o.mengen || null }, hinweise = pr.hinweise.slice();
     var kal = kalender(P, ach.jahre, ctx);
     var k = P.kalender || {}, zon = P.schichtzonen || {}, schicht = {}, sms = P.schichtmodelle || [];
     var tage1 = null;
@@ -817,7 +882,7 @@
       schicht[m.id] = r; if (r.warnung) hinweise.push('Schichtmodell ' + m.name + ': ' + r.warnung);
     });
     if (!num(jahresWert(k.feiertage, ach.jahre[0], 0))) hinweise.push('Keine Feiertage hinterlegt: Bundesland/Land fehlt, die Anwesenheit ist zu hoch');
-    var pers = personal(P, ach, kal, schicht, ctx), oh = overhead(P, ach, ctx), cx = capex(P, ach, ctx), pos = positionen(P, ach, ctx), imp = implementierung(P, ach, ctx);
+    var pers = personal(P, ach, kal, schicht, ctx), oh = overhead(P, ach, ctx), cx = capex(P, ach, ctx), pos = positionen(P, ach, ctx), imp = implementierung(P, ach, ctx, kal, pers, hinweise);
     var alle = [].concat(pers, oh, cx, pos, imp);
 
     // Zuschläge je Position und Block (Preisbildung)
@@ -869,6 +934,7 @@
     }
 
     var KT = kostentraeger(P, ctx, ach, alle, pers, cx, bloecke, imp.length > 0, hinweise);
+    var oto = otoWerte(P, ach, gv, pos, ctx, hinweise);
     if (!ctx.excel) {
       preise = KT.liste.map(function (p) { return { id: p.id, name: p.name, umsatz: p.umsatzKalkuliert, menge: p.menge, preis: p.preisKalkuliert, preisFix: p.preisFix, preisVariabel: p.preisVariabel }; });
       if (ctx.fremdGeschaetzt.length) hinweise.push('Einsatzstunden des Fremdpersonals aus FTE geschätzt: ' + ctx.fremdGeschaetzt.join(', ') + '. Mit Planung kommen die Abdeckungsstunden aus dem Prozesszeitentool');
@@ -879,7 +945,7 @@
       if (rote) hinweise.push('Überleitung: ' + rote + (rote === 1 ? ' rote Zeile sperrt' : ' rote Zeilen sperren') + ' die Freigabe');
     }
     return { jahre: ach.jahre, monate: ach.monate, laufzeitMonate: ach.laufzeitMonate, kalender: kal, schicht: schicht, personal: pers, overhead: oh, capex: cx, positionen: pos, implementierung: imp,
-      bloecke: bloecke, gv: gv, kostentraeger: KT.liste, laufzeitumsatz: KT.laufzeitumsatz, ueberleitung: KT.ueberleitung, cbd: KT.cbd, szenario: KT.szenario,
+      bloecke: bloecke, gv: gv, oto: oto, kostentraeger: KT.liste, laufzeitumsatz: KT.laufzeitumsatz, ueberleitung: KT.ueberleitung, cbd: KT.cbd, szenario: KT.szenario,
       preise: preise, hinweise: hinweise, fehler: [], gesperrt: false };
   }
 

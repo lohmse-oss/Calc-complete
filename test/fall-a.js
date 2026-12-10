@@ -10,7 +10,7 @@ function projekt() {
     saetze: { standard: { gewinn: 0.06, risiko: 0.01, hv: 0.05, bu: 0.025, nl: 0.02, verhandlung: 0.04 }, opex: { gewinn: 0.04 }, capex: { risiko: 0.02 } },
     lohn: { tarif: { 6: { 2028: g('FTE_PROD!E28') }, 7: { 2028: g('FTE_PROD!E29') } }, steigerungStandard: 0.025, steigerungOverhead: 0.025, praemien: 0.027, svAG: 0.2386, lohnnebengemeinkosten: 0.005 },
     schichtzonen: { zonen: G._sz.zonen, zuschlaege: G._sz.zuschlaege },
-    schichtmodelle: G._sz.modelle.map((m, i) => ({ id: 'sm' + (i + 1), name: m.name, belegung: m.belegung, wochenKorrektur: m.wochenKorrektur })),
+    schichtmodelle: G._sz.modelle.slice(0, 2).map((m, i) => ({ id: 'sm' + (i + 1), name: m.name, belegung: m.belegung, wochenKorrektur: m.wochenKorrektur })),
     personal: [
       { id: 'p-lager', name: 'Lager', lg: 6, zulage: 0.5, schichtmodell: 'sm2', fteNetto: { 2028: 4 } },
       { id: 'p-stapler', name: 'Stapler', lg: 7, zulage: 0, schichtmodell: 'sm1', fteNetto: { 2028: 2, 2029: 3 } }
@@ -26,8 +26,8 @@ function projekt() {
       { id: 'cx-it', name: 'Scanner', kategorie: 'IT', preis: 800, menge: 10, vonJahr: 2028, bisJahr: 2029, zinsen: false }
     ],
     positionen: [
-      { id: 'op-leasing', block: 'opex', name: 'Leasing Stapler', preisMonat: 1200, menge: 3 },
-      { id: 'op-strom', block: 'opex', name: 'Strom', preisMonat: 2500, menge: 1, inflation: true },
+      { id: 'op-leasing', block: 'opex', art: 'leasing', name: 'Leasing Stapler', preisMonat: 1200, menge: 3 },
+      { id: 'op-strom', block: 'opex', art: 'verbrauch', name: 'Strom', preisMonat: 2500, menge: 1, inflation: true },
       { id: 'fr-reinigung', block: 'fremd', name: 'Reinigung', preisMonat: 1500, menge: 1, inflation: true },
       { id: 'mi-halle', block: 'miete', name: 'Halle', preisMonat: 5000 * 5.5, menge: 1, inflation: true },
       { id: 'mi-buero', block: 'miete', name: 'Büro', preisMonat: 200 * 12, menge: 1 }

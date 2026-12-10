@@ -50,6 +50,8 @@ Stand Dezember 2026; Dateien `src/kalk-kern.js`, `src/varianten.js` und `src/mon
   Welche Regel gilt, legen Controlling und Recht fest.
 - **Nr. 16:** Die Übernahme der Brutto-FTE aus dem Prozesszeitentool steht in `src/uebernahme.js`. Der Prozessplaner speichert
   die Übergabe als JSON-Datei (Knopf „JSON für die Kalkulation“, Pull Request #96, noch nicht gemergt).
+- **Referenzfälle:** A, B und D rechnet der Kern wie die V6.1 (`test/kalk-kern-test.js`, `test/fall-b-test.js`,
+  `test/teiljahre-test.js`). Fall C aus P2 (E8) entsteht mit dem Import aus der V6.1 (Nr. 15).
 - **Offen:** Nr. 15 (Import aus der V6.1) und Nr. 18 (Kunden-Arbeitstage aus dem Prozesszeitentool). Für die Kosten zählen die
   Kunden-Arbeitstage nur noch in der Grobkalkulation.
 - **Ergänzende Regel zu Nr. 3:** Ein von Hand gesetzter Fixanteil wirkt bei anderer Menge. Der variable Teil folgt dann linear der

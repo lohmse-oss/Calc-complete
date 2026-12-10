@@ -55,18 +55,20 @@ und in der Kalkulation nur übernommen (ggf. mit sichtbarer Übersteuerung, sieh
 | `lohn` | Tarif je Lohngruppe und Jahr, Steigerung je Lohngruppe und Jahr, Prämien, SV-AG, Lohnnebengemeinkosten | Stammdaten |
 | `schichtzonen`, `schichtmodelle` | Zuschlagszonen (MO–FR/SA/SO × Früh/Spät/Nacht), Belegung 7 × 24 je Modell, Wochen-Korrektur | **Prozesszeitentool** (Abdeckung/Betriebsregime) |
 | `personal` | Funktion, `herkunft` (`eigen` Standard, `fremd`). Eigenpersonal: Lohngruppe, Zulage, Schichtmodell, `fteBrutto` je Jahr aus der Abdeckungsrechnung (sonst `fteNetto` und Bruttofaktor, siehe R4), `schichtzuschlag` je Jahr (gewichteter Satz; sonst aus dem Schichtmodell). Aus dem Prozesszeitentool dazu `pzt` (Zeilen-Kennung), `bereiche`, `schichtmodellName`. Fremdpersonal: `stundensatz` des Dienstleisters (Zahl oder je Jahr), `steigerung`, `zuschlag`, Einsatzstunden `stunden` je Jahr (Abdeckungsstunden; sonst aus FTE geschätzt), `dienstleister` | **Prozesszeitentool** (`uebergabe.js`), Einkauf |
-| `overhead` | Funktion, Jahresgehalt, Zuschlag, FTE | manuell / Standortteam-Vorlagen |
-| `capex`, `kapital` | Investitionen (Preis, Menge, Abschreibung `vonJahr`–`bisJahr`, Einsatz bis `einsatzBisJahr`, Restwert, Zinsen ja/nein, Kategorie); Zins, Wartungssatz vom Anschaffungswert je Jahr (ROCE entfällt) | **Lagerplaner** (Regale, FFZ, Ausstattung: BOM), manuell |
-| `positionen` | Monatspositionen mit Block `opex`, `fremd`, `miete`, `sopro`: Preis je Monat, Menge je Jahr, Inflation ja/nein, Vorlauf vor SOP (`vorlaufMonate`) | **Lagerplaner** (Flächen), Prozesszeitentool (Geräte), manuell |
-| `implementierung` | Projektierungsmonate, Umlage der Kosten (`jahr1`/`laufzeit`), Implementierungsteams, Verrechnung (`einmalpreis` Standard, `umlage`, `keine` mit Begründung) | manuell |
+| `overhead` | Funktion, Jahresgehalt, Zuschlag, FTE; Kalender des Overheads `kalender.overhead` (Urlaub, Freistellung, Krankheit, Stunden je Tag; ohne Angabe wie beim direkten Personal) | manuell / Standortteam-Vorlagen |
+| `capex`, `kapital` | Investitionen (Preis, Menge, Abschreibung `vonJahr`–`bisJahr`, Einsatz bis `einsatzBisJahr`, Restwert, Zinsen ja/nein, Kategorie); Zins, Wartungssatz vom Anschaffungswert je Jahr (ROCE entfällt), `gwgGrenze` (Stückpreis bis dahin GWG, Standard 1.000 €) | **Lagerplaner** (Regale, FFZ, Ausstattung: BOM), manuell |
+| `positionen` | Monatspositionen mit Block `opex`, `fremd`, `miete`, `sopro`: Preis je Monat, Menge je Jahr, Inflation ja/nein, Vorlauf vor SOP (`vorlaufMonate`), bei OPEX `art` (`leasing`, `verbrauch`) | **Lagerplaner** (Flächen), Prozesszeitentool (Geräte), manuell |
+| `implementierung` | Projektierungsmonate, Umlage der Kosten (`jahr1`/`laufzeit`), Implementierungsteams (`team`: Mann-Wochen, Wochenstunden, `funktion` für die Selbstkosten je Stunde oder `stundensatz`), Verrechnung (`einmalpreis` Standard, `umlage`, `keine` mit Begründung) | manuell |
 | `preise` | Preisbausteine: Abrechnungsart `art`, `einheit`, Menge je Jahr (`mengen`, `mindestmengen`), `status` (`plan`, `abruf`, `unverbindlich`), Alternativ`gruppe` mit `aktiv`, `option`, `los`, `preisregel`, `preisVonHand` mit `begruendung`, `bezug` (Prozent oder Aufschlag auf einen anderen Baustein), `funktion` (Stundensatz für Abruf), `baender` (Anteile der Planmenge) | **PCF** (Katalog), Prozesszeitentool (Mengengerüst) |
 | `verteilung` | je Kostenposition: feste `anteile` oder `treiber` (Gewicht je Preisbaustein, z. B. Stunden je Einheit) mit `mindest` und `stufe`; `korrektur` von Hand; `fix` nur als gesetzte Übersteuerung | Vorschlag aus den **Stunden-Anteilen** des Prozesszeitentools, manuell |
 | `preisregel`, `preisformel`, `zielmarge` | Standard-Preisregel des Angebots (`festpreis`); Personalanteil, Lohnsteigerung, Inflation, Abschlag für Gleitklausel und Kundenformel; Zielmarge (EBITA) der Gesellschaft | Vertrieb, Stammdaten |
 | `kundenformat` | `kategorien` des Kunden je Kostenposition, Typ (z. B. `overhead`) oder Kostenart; Regel des Kostenausweises `ausweis` (`selbstkosten`, `kundensaetze`) mit `saetze` je Kategorie; `begruendungen` der Differenz je Kategorie | Vertrieb; Regel von Controlling und Recht (Nr. 10) |
+| `angebot` | Angebotswährung `waehrung` und Wechselkurs `kurs` (x je €) für die OtO-Werte | Stammdaten (Wechselkurse), Vertrieb |
 | `risikoschwelle` | höchste Wahrscheinlichkeit, die Zielmarge zu verfehlen, ohne den Risikosatz anzupassen (Monte-Carlo, Nr. 6) | Gesellschaft (Wert offen) |
 | `varianten`, `staende` | Varianten als Änderung gegenüber der Basis (`{ name, patch }`); eingefrorene Stände mit Eingaben, Kennzahlen, Prüfsumme, Datum, Bearbeiter und Stammdatenstand | `src/varianten.js` |
 
-Der vollständige Referenzfall steht als Beispiel in `test/fall-a.js`, Abwandlungen mit den neuen Feldern in `test/kostentraeger-test.js`.
+Der vollständige Referenzfall steht als Beispiel in `test/fall-a.js`, Abwandlungen mit den neuen Feldern in `test/kostentraeger-test.js`,
+Sonderprozesse, Implementierungsteam, fünf Schichtmodelle und Angebotswährung in `test/fall-b.js`, Teiljahre in `test/fall-d.js`.
 
 ## 4 Rechenregeln
 
@@ -121,10 +123,22 @@ Preisbaustein. Die Anteile einer Position müssen 100 % ergeben; nicht verteilte
 
 **R12 Preise:** je Preisbaustein Ø-Preis = verteilter Umsatz / Menge über die Laufzeit, getrennt nach fixem und variablem Anteil.
 
-Noch nicht im Prototyp, aber in der Mappe: Sonderprozesse (Monatsbasis), Mietnebenkosten-Sätze, GWG-Grenze und
-Kategorien-Auswertung, FFZ-Regiestundensatz, Implementierungsteams mit Selbstkosten aus FTE_PROD/FTE_OH,
-Wechselkurse/Angebotswährung, OtO-Werte (gewichtetes Mittel), Vollkosten-Stundensatz und FTE-Kennzahlen, Bid-Historie.
-Alle folgen denselben Mustern und kommen in Phase 1 dazu.
+**R13 Sonderprozesse:** Monatsposition im Block `sopro` mit eigenen Sätzen; Kosten je Jahr = Preis je Monat × Menge × Monate
+des Jahres, ohne Inflation (wie SOPRO/MGMT Zeile 78).
+
+**R14 Implementierungsteam:** Kosten = Mann-Wochen × Wochenstunden × Selbstkosten je Stunde. Mit `funktion` kommen die
+Selbstkosten aus der Funktion im ersten Projektjahr: direktes Personal AG-Lohn je Stunde und Wochenstunden = Stunden je Tag × 5
+(FTE_PROD!DE, COCKPIT!D21 × 5), Overhead Jahreskosten je FTE ÷ produktive Stunden nach dem Kalender des Overheads
+(FTE_OH!J51 / G16), Fremdpersonal Stundensatz mit Zuschlag. Ohne `funktion` gilt `stundensatz` (Anlaufteam).
+
+**R15 OtO-Werte:** Angebots-TO, EBITA (Gewinn + Verhandlung) und Walkaway (ohne Verhandlung, EBITA = Gewinn) als Mittel je Jahr
+über die Laufzeit (gewichtet mit den Monaten, MGMT Zeilen 105–111); Gross Profit = Umsatz × (EBITA-Marge + HV + BU) mit den
+Standardsätzen. Investitionen ohne GWG (Stückpreis über `gwgGrenze`), Leasing p. a. = OPEX `art: 'leasing'` + Miete über die
+Laufzeit ÷ Jahre. In der Angebotswährung: Beträge × `angebot.kurs` (Excel-Modus nur der Angebots-TO, Befund B14). Ergebnis `R.oto`.
+
+Noch nicht im Kern, aber in der Mappe: Mietnebenkosten-Sätze, FFZ-Regiestundensatz, Vollkosten-Stundensatz und
+FTE-Kennzahlen (MGMT Zeilen 8–24 rechnen mit einer eigenen Zusammenfassung, die im Fall B 5.830 € unter Zeile 101 liegt;
+die Ursache ist noch offen) und die Auswertung je GWG-Kategorie. Die Bid-Historie lösen eingefrorene Stände ab (Abschnitt 5.7).
 
 ## 5 Preisbaustein-Modell
 
@@ -355,8 +369,12 @@ nach, damit der Abgleich gelingt. Ohne Schalter rechnet er den Vorschlag.
 | B10 | ROCE und kalkulatorische Zinsen hängen am selben Schalter „Berechnung Zinsen“ | ROCE ohne Zinsen nicht möglich | entfällt | entschieden: ROCE entfällt (12/2026) |
 | B11 | 20 alte Namen mit `#REF!` (DM-/FRF-Wechselkurse, Szenario-Manager `scen_*`, SAP-BEx) | Ballast, keine Rechenwirkung | nicht übernehmen | – |
 | B12 | Feste Kapazitäten (Abschnitt 2), CBD-Zeitraum als Textschlüssel `Σ (2028-2030)` | Grenzen, Bruchstellen bei Umbenennung | Listen ohne Grenze; Zeitraum als Daten | – |
+| B13 | MGMT!E42 zählt die Monate des ersten Jahres immer bis zum 31.12., auch wenn das Projekt im selben Jahr endet | Projekt 01.03.–31.10.2028 rechnet 10 statt 8 Monate: alle Monatskosten 25 % zu hoch (Fall D2) | Monate bis zum Ende des Projekts | – (Fehler; Kern rechnet richtig, Excel-Modus wie V6.1) |
+| B14 | OtO rechnet nur den Angebots-TO in die Angebotswährung um; Gross Profit, EBITA, Walkaway, Investitionen und Leasing bleiben in €, stehen aber unter der Angebotswährung | Margen im OtO-Blatt passen bei Fremdwährung nicht zum TO (Fall B: USD, Kurs 1,08275) | alle Beträge umrechnen | – (Fehler; Kern rechnet alle um, Excel-Modus wie V6.1) |
+| B15 | FTE_OH hat eigene Abwesenheiten (Vorlage: 11 Krankheitstage gegen 10 beim direkten Personal), sichtbar nur im Stundensatz des Implementierungsteams | Selbstkosten je Stunde des Overheads 0,5 % höher als mit dem Kalender des direkten Personals (Fall B) | ein Kalender mit bewusster Abweichung je Personalart | offen: gewollt oder Altlast? |
 
 Im Referenzfall fehlen damit im Preisblatt der V6.1 zusammen **281.604 €** (B1 + B2), die die Summary als Umsatz ausweist.
+B13 stammt aus Fall D, B14 und B15 aus Fall B.
 
 ## 7 Schnittstellen zu den Planungswerkzeugen
 
@@ -440,9 +458,14 @@ Schicht und Fläche bis in den Preis durch, statt als Excel-Export von Hand übe
 
 - **Referenzfälle** aus der echten V6.1: Eingaben füllen, mit LibreOffice neu rechnen (von 114.909 Zahlenzellen der Vorlage
   weichen nur 190 von Excel ab: Kalenderwochen-Köpfe in IMP_FTE und leere Array-Zellen), Sollwerte nach Zellbezug in
-  `test/daten/*.json` (Ablauf: `tools/referenzfall/LIESMICH.md`). Fall A ist angelegt.
-- Nächste Fälle: B (Sonderprozesse, Implementierungsteam, Umlage über die Laufzeit, 5 Schichtmodelle, Wechselkurs),
-  C (Praxisfall P2, anonymisiert; die Freigabe liegt vor), D (Teiljahre am Anfang und Ende, Projekt unter 12 Monaten).
+  `test/daten/*.json` (Ablauf: `tools/referenzfall/LIESMICH.md`). Angelegt: A (86 Prüfungen), B (74) und D (80).
+  - B: Sonderprozesse, Implementierungsteam mit Selbstkosten, Umlage über die Laufzeit, fünf Schichtmodelle, OtO-Werte mit
+    Angebotswährung USD, Investitionen ohne GWG (`test/fall-b-test.js`).
+  - D: Teiljahre am Anfang und Ende unter 12 Monaten (D1) und ein Projekt innerhalb eines Jahres (D2, `test/teiljahre-test.js`).
+- Offen: C (Praxisfall P2, anonymisiert; die Freigabe liegt vor). P2 ist eine V6.0-Mappe; ihre Eingabebereiche liegen wie in
+  der V6.1 (über 99 % gleiche Formeln in FTE_PROD, CAPEX, OPEX, MIETE, SOPRO, PREISE, SZ). Fall C entsteht deshalb mit dem
+  Import aus der V6.1 (Abschnitt 10, Schritt 4): Eingaben von P2 in die V6.1 übertragen, neu rechnen, als Projektakte
+  einlesen und anonymisieren.
 - Später: ein Referenztest Kalkulation ↔ befülltes Preisblatt, sobald zusammengehörige Paare vorliegen.
 - Bewusste Abweichungen (Befunde) sind im Test benannt: Excel-Modus für den Abgleich, Vorschlag als Standard.
 
@@ -459,7 +482,8 @@ Kundenformat.
    und Jahr aus dem Prozesszeitentool (Abschnitt 7). Den Knopf zum Speichern der Übergabe als JSON
    bringt Pull Request #96 im Prozessplaner. Offen: später die Kunden-Arbeitstage übernehmen. Mit Brutto-FTE aus dem Prozesszeitentool braucht die Kostenrechnung die Kunden-Arbeitstage nur noch
    in der Grobkalkulation.
-3. Referenzfälle B–D anlegen (C = P2, anonymisiert); Kern um die Bausteine aus Abschnitt 4 (Ende) ergänzen. Der Referenztest
-   Kalkulation ↔ Preisblatt folgt später.
+3. Erledigt (Dezember 2026): Referenzfälle B und D; Kern um Sonderprozesse, Implementierungsteam mit Selbstkosten, OtO-Werte,
+   Angebotswährung und GWG ergänzt (R13–R15), Befunde B13–B15. Offen: Fall C (mit dem Import, Schritt 4), Mietnebenkosten-Sätze,
+   FFZ-Regiestundensatz, Vollkosten-Stundensatz. Der Referenztest Kalkulation ↔ Preisblatt folgt später.
 4. Projektakte als Schema (Muster: [`src/schema.js`](https://github.com/lohmse-oss/Prozessplaner/blob/main/src/schema.js) im Prozessplaner) festschreiben, mit Los/Bereich, Varianten, Ständen und Eigen-/Fremdpersonal; Import aus der V6.1.
 5. Betrieb klären: weiter eine Datei offline oder zentral (Stammdaten, Freigabe, Versionen).

@@ -16,6 +16,8 @@ Monte-Carlo-Simulation.
 |---|---|
 | Rechenkern (reine Funktionen, Browser und Node): Kostenträger-Stückkostenrechnung, Excel-Modus für die Abnahme | `src/kalk-kern.js` |
 | Abgleich mit der V6.1: Referenzfall A, 86 Prüfungen, alle bestanden | `test/kalk-kern-test.js`, `test/fall-a.js`, `test/daten/kalk-v61-fallA.json` |
+| Referenzfall B: Sonderprozesse, Implementierungsteam, Umlage über die Laufzeit, fünf Schichtmodelle, OtO-Werte mit Angebotswährung, GWG; 74 Prüfungen | `test/fall-b-test.js`, `test/fall-b.js`, `test/daten/kalk-v61-fallB.json` |
+| Referenzfall D: Teiljahre unter 12 Monaten und Projekt innerhalb eines Jahres; 80 Prüfungen | `test/teiljahre-test.js`, `test/fall-d.js`, `test/daten/kalk-v61-fallD1.json`, `…D2.json` |
 | Kostenträgerrechnung: Preise wie V6.1 über den Kostenweg, Laufzeitumsatz, Überleitung, Preisregeln, Treiber, Bänder, Abruf, Eingabeprüfung; 88 Prüfungen | `test/kostentraeger-test.js` |
 | Varianten, eingefrorene Stände mit Prüfsumme, Export mit Vermerk „Entwurf“, Richtwerte | `src/varianten.js` |
 | Monte-Carlo: festes Angebot und Preissicht, Risikoprüfung, Preisuntergrenze, Einfluss je Parameter | `src/monte-carlo.js` |

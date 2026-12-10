@@ -1,4 +1,4 @@
-# Liest die Sollwerte aus der neu berechneten Mappe (Ausgabe von strip.py) und schreibt test/daten/kalk-v61-fallA.json.
+# Liest die Sollwerte aus der neu berechneten Mappe (Ausgabe von strip.py) und schreibt test/daten/kalk-v61-fall<Fall>.json.
 # Aufruf: python3 extract.py <fallA_neu_berechnet.xlsx> <fallA_eingaben.xlsx> <ziel.json>
 import json, sys, openpyxl
 from openpyxl.utils import column_index_from_string as CI
@@ -19,12 +19,23 @@ take('CBD', ['AJ274','AJ20','AJ21','AJ52','AJ104','AJ125','AJ196','AJ218','AJ220
 take('PREISE', [f'{c}{r}' for c in 'MOPQSTU' for r in (6,7,8)])
 take('OPEX', ['JN7','JO7','JP7','JN35','JO35','JP35'])
 take('COCKPIT', ['M15','M17','M18'])
-# Schichtmodelle: Zuschlagszonen und Belegung 7 × 24 der Modelle 1 und 2
+# Fall B: Sonderprozesse, Implementierung (Team, Umlage), Schichtmodelle 3–5, OtO-Werte, Vollkosten-Stundensatz, GWG
+take('MGMT', [f'{c}{r}' for r in [77,78,79,80,81,82,84,85,86,87,88] for c in 'EFGP'] + [f'P{r}' for r in range(105, 112)] +
+     ['O107','O111','M15','M16','M17','M19','M24','C24','H22','H24'])
+take('SOPRO', ['H27','J34','K34','L34','T34','AA34','AE34'])
+take('IMP_FTE', [f'{c}{r}' for c in 'EFGHIJ' for r in (8, 18, 48)] + ['I65','I66','I67','J65','J66','J67'])
+take('VII_IMP_GES', [f'{c}{r}' for c in 'CDE' for r in range(7, 14)])
+take('SZ', [f'{c}{r}' for c in ['BF','BW','CN'] for r in (35, 39, 40, 45, 46)])
+take('FTE_PROD', [f'{c}{r}' for c in ['BX','DE','EL'] for r in (64, 65, 66)] + [f'{c}{r}' for c in ['AG','AR','AS'] for r in (30, 31, 32)] + ['V16','E30','E31','E32'])
+take('OtO', ['B19','B21','B23','B25','B27','B35','B37','B39','D15','D16'])
+take('CAPEX', ['K57','K58','L2','B7','B8'])
+take('CBD', ['AJ22','AJ23','AJ24','AJ247','AJ248'] + [f'AJ{r}' for r in range(268, 273)] + [f'V{r}' for r in range(268, 273)])
+# Schichtmodelle: Zuschlagszonen und Belegung 7 × 24 der Modelle 1 bis 5
 ws = openpyxl.load_workbook(sys.argv[2])['SZ']
 def grid(c0):
     c = CI(c0); return [[ws.cell(6 + h, c + d).value or 0 for h in range(24)] for d in range(7)]
 g['_sz'] = {'zonen': [[ws.cell(6 + h, 3 + d).value for h in range(24)] for d in range(7)],
             'zuschlaege': {ws.cell(r, 11).value: ws.cell(r, 12).value for r in range(33, 42)},
-            'modelle': [{'name': ws[f'{n}5'].value, 'belegung': grid(c), 'wochenKorrektur': ws[k].value} for n, c, k in [('J','L','X42'), ('AA','AC','AO42')]]}
+            'modelle': [{'name': ws[f'{n}5'].value, 'belegung': grid(c), 'wochenKorrektur': ws[k].value} for n, c, k in [('J','L','X42'), ('AA','AC','AO42'), ('AR','AT','BF42'), ('BI','BK','BW42'), ('BZ','CB','CN42')]]}
 json.dump(g, open(sys.argv[3], 'w'), indent=0, default=str)
 print(len(g), 'Sollwerte geschrieben,', sum(1 for v in g.values() if v is None), 'leer')
