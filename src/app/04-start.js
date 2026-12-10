@@ -11,6 +11,7 @@
     var posR = function (b) { return R ? R.positionen.filter(function (x) { return x.block === b; }) : []; };
     switch (id) {
       case 'projekt': return P.zeitraum && P.zeitraum.sop ? (R ? R.jahre[0] + '–' + R.jahre[R.jahre.length - 1] + ' · ' + zahl(R.laufzeitMonate, 1) + ' Monate' : 'Laufzeit prüfen') : 'Laufzeit fehlt';
+      case 'uebernahme': return ueStand();
       case 'kalender': return Object.keys((P.lohn || {}).tarif || {}).length + ' Lohngruppen · Inflation ' + verlaufKurz((P.kalender || {}).inflation, 'pct');
       case 'schicht': return n('schichtmodelle') + ' Modelle';
       case 'preise': return n('preise') + ' Bausteine' + (R ? ' · ' + euroK(R.laufzeitumsatz.angebot) : '');
@@ -37,13 +38,13 @@
     var h = '';
     if (!S.P) {
       h += '<section class="hero"><div><h2>Kalkulation und Preisbildung</h2><p>Kosten erfassen, Zuschläge setzen, auf Preisbausteine verteilen und das Angebot prüfen. Alles rechnet im Browser, ohne Excel; gespeichert wird als Datei.</p></div>' +
-        '<div class="hero-akt"><button type="button" data-act="neu">Neue Kalkulation</button><button type="button" data-act="oeffnen">Datei öffnen …</button><button type="button" data-act="beispiel">Beispiel öffnen</button></div></section>';
+        '<div class="hero-akt"><button type="button" data-act="neu">Neue Kalkulation</button><button type="button" data-act="oeffnen">Datei öffnen …</button><button type="button" data-act="ue-laden">Übergabe übernehmen …</button><button type="button" data-act="beispiel">Beispiel öffnen</button></div></section>';
     } else {
       var k = S.P.kopf || {}, q = qualitaet(), R = ok() ? S.R : null;
       var meta = [k.kunde, k.standort, k.nummer].filter(Boolean).map(esc);
       if (R) meta.push('Laufzeit ' + esc(S.P.zeitraum.sop) + ' bis ' + esc(S.P.zeitraum.eop) + ' (' + zahl(R.laufzeitMonate, 1) + ' Monate)');
       var stand = S.gespeichertUm ? 'gespeichert ' + S.gespeichertUm : (S.meta.gespeichert ? 'Stand ' + new Date(S.meta.gespeichert).toLocaleDateString('de-DE') : 'noch nicht gespeichert');
-      h += '<section class="hero"><div><h2>' + esc(titel() || 'Neue Kalkulation') + '</h2><p>' + (meta.join(' · ') || 'Kopfdaten unter Schritt 1 erfassen') + '</p>' +
+      h += '<section class="hero"><div><h2>' + esc(titel() || 'Neue Kalkulation') + '</h2><p>' + (meta.join(' · ') || 'Kopfdaten unter ' + schritt('projekt') + ' erfassen') + '</p>' +
         '<div class="meta"><span><i class="dot ' + (q.stufe === 'neutral' ? 'info' : q.stufe) + '"></i>' + esc(q.text) + ': ' + esc(q.grund) + '</span><span>' + esc(stand) + (S.dirty ? ' · Änderungen nur im Browser' : '') + '</span></div></div>' +
         '<div class="hero-akt">' + (R ? '<button type="button" data-go="' + (q.reg || 'pruefung') + '">' + (q.stufe === 'gruen' ? 'Zu den Prüfungen' : 'Nächster offener Punkt') + '</button>' : '') +
         '<button type="button" data-act="oeffnen">Datei öffnen …</button><button type="button" data-act="neu">Neu</button></div></section>';
@@ -64,15 +65,16 @@
       '<div><b>6 Überleitung</b><code>Laufzeitumsatz = Σ Preis × Menge</code>; EBITA = Laufzeitumsatz − Selbstkosten − Risiko − Umlagen</div>' +
       '</div><p class="hinweis">Rechenregeln: KONZEPT-RECHENKERN.md, Abschnitte 4 und 5. Standard ist die Kostenträger-Stückkostenrechnung (Entscheidungen vom 09.12.2026).</p></div>';
     h += '<div class="card"><h3>Verfahrensanweisung</h3><ol class="va">' +
-      '<li><b>Kopfdaten und Laufzeit</b> erfassen, Preisregel und Zielmarge der Gesellschaft setzen (Schritt 1).</li>' +
-      '<li><b>Kalender und Lohn</b> prüfen: Feiertage des Bundeslands, Tarif je Lohngruppe im Startjahr, Steigerungen (Schritt 2).</li>' +
-      '<li><b>Schichtmodelle</b> im Wochenraster belegen; Arbeitswochen unter 48 korrigieren (Schritt 3).</li>' +
-      '<li><b>Preisbausteine</b> aus dem PCF bzw. Mengengerüst mit Planmengen je Jahr anlegen; Abruf und Optionen kennzeichnen (Schritt 4).</li>' +
+      '<li><b>Kopfdaten und Laufzeit</b> erfassen, Preisregel und Zielmarge der Gesellschaft setzen (' + schritt('projekt') + ').</li>' +
+      '<li><b>Übergaben</b> aus Prozesszeitentool und Lagerplaner übernehmen; jede Änderung vorher ansehen, Übersteuerungen begründen (' + schritt('uebernahme') + ').</li>' +
+      '<li><b>Kalender und Lohn</b> prüfen: Feiertage des Bundeslands, Tarif je Lohngruppe im Startjahr, Steigerungen (' + schritt('kalender') + ').</li>' +
+      '<li><b>Schichtmodelle</b> im Wochenraster belegen; Arbeitswochen unter 48 korrigieren (' + schritt('schicht') + ').</li>' +
+      '<li><b>Preisbausteine</b> aus dem PCF bzw. Mengengerüst mit Planmengen je Jahr anlegen; Abruf und Optionen kennzeichnen (' + schritt('preise') + ').</li>' +
       '<li><b>Ressourcen</b> erfassen: Personal, Overhead, Investitionen, Betrieb, Flächen, Fremdleistungen, Sonderprozesse, Implementierung (Schritte 5–12).</li>' +
-      '<li><b>Zuschläge</b>: Standardsätze der Gesellschaft übernehmen, Abweichungen je Kostenblock begründen (Schritt 13).</li>' +
-      '<li><b>Verteilen</b>, bis keine Kostenposition mehr rot ist; Fixanteile bewusst setzen (Schritt 14).</li>' +
-      '<li><b>Preisblatt</b> prüfen: Preise, fix/variabel, Preis-Mengen-Kurve; Preise von Hand begründen (Schritt 15).</li>' +
-      '<li><b>Prüfungen</b> abarbeiten: Rot sperrt die Freigabe, Gelb ist zu prüfen; Freigabestufe beachten (Schritt 16).</li>' +
+      '<li><b>Zuschläge</b>: Standardsätze der Gesellschaft übernehmen, Abweichungen je Kostenblock begründen (' + schritt('zuschlaege') + ').</li>' +
+      '<li><b>Verteilen</b>, bis keine Kostenposition mehr rot ist; Fixanteile bewusst setzen (' + schritt('verteilung') + ').</li>' +
+      '<li><b>Preisblatt</b> prüfen: Preise, fix/variabel, Preis-Mengen-Kurve; Preise von Hand begründen (' + schritt('preisblatt') + ').</li>' +
+      '<li><b>Prüfungen</b> abarbeiten: Rot sperrt die Freigabe, Gelb ist zu prüfen; Freigabestufe beachten (' + schritt('pruefung') + ').</li>' +
       '<li><b>Speichern</b> als Datei und nach dem 4-Augen-Prinzip zur Freigabe geben.</li></ol></div>';
     return h;
   };

@@ -73,7 +73,7 @@ Der vollständige Referenzfall steht als Beispiel in `test/fall-a.js`, Abwandlun
 Sonderprozesse, Implementierungsteam, fünf Schichtmodelle und Angebotswährung in `test/fall-b.js`, Teiljahre in `test/fall-d.js`.
 Ein Kundenprojekt (P2, anonymisiert, einmalig aus der Mappe übernommen) steht in `test/daten/fall-c-projekt.json`.
 
-**Schema:** `src/schema.js` schreibt die Projektakte fest: alle 211 Felder mit Typ, Pflicht, Wertebereich, Auswahlwerten,
+**Schema:** `src/schema.js` schreibt die Projektakte fest: alle 233 Felder mit Typ, Pflicht, Wertebereich, Auswahlwerten,
 Verweisen und Erklärung. Die Feldreferenz [PROJEKTAKTE.md](PROJEKTAKTE.md) entsteht daraus (`node tools/schema-doku.js`); ein
 Test prüft, dass sie aktuell ist.
 - `pruefe(P)` meldet Fehler: falscher Typ, fehlende Pflichtfelder, unbekannte Auswahlwerte, doppelte Kennungen und Verweise ins
@@ -420,10 +420,34 @@ Wochen jedes Schichtmodells mit seinen eigenen Betriebstagen. `rechne(P, { excel
   - Die Beispielübergabe in `test/daten/` erzeugt `tools/pzt-uebergabe/erzeuge.js` aus dem Beispielmodell des Abdeckungsplaners.
   - Im Prozessplaner speichert der Knopf „JSON für die Kalkulation“ (Register *9 Abdeckung › Übergabe*) die Übergabe als Datei
     `…-uebergabe.json` (`PZUEB.json`, Pull Request #96 im Prozessplaner, noch nicht gemergt). Vorn stehen `"format": "pzt-uebergabe"`
-    und `"formatVersion": 1`, danach die Übergabe unverändert; `uebernimm` liest die Datei so, wie sie ist. Die Kennung prüft es
-    noch nicht.
+    und `"formatVersion": 1`, danach die Übergabe unverändert; `uebernimm` liest die Datei so, wie sie ist. `erkenne(x)` erkennt
+    sie an der Kennung (ältere Dateien ohne Kennung am Aufbau).
 - **Lagerplaner → Kalkulation:** Flächen je Bereich (Miete), Regale, Fördertechnik und Ausstattung als Investitionen (BOM mit
   Preis, Menge, Jahr), Flurförderzeuge (Investition oder Leasing).
+
+  **Umgesetzt** (Dezember 2026): Im Lagerplaner speichert „JSON für die Kalkulation“ (Register *6 Stückliste & CAPEX*, auch im Menü Export)
+  die Datei `…-lp-uebergabe.json` mit `"format": "lp-uebergabe"`, `"formatVersion": 1` (`src/js/10b-kalk-uebergabe.js` im
+  Lagerplaner, Branch `claude/unified-costing-pricing-tool-iic5yg`). `uebernimmLager(P, U, o)` liest sie:
+  - Halle → Monatsposition Miete: Menge = m², Preis je Monat = Miete je m² und Monat. Nennt der Lagerplaner keine Miete, pflegt
+    die Kalkulation den Preis.
+  - Stückliste → je Zeile eine Investition mit Menge und Stückpreis; Montage, Rückbau, Preissteigerung bis zur Realisierung und
+    Projektnebenkosten als eigene Investitionen (pauschal). Die Summe ist der CAPEX des Lagerplaners. Neue Investitionen schreiben
+    über die ganze Laufzeit ab, mit Zinsen.
+  - Flurförderzeuge mit Anzahl: Kauf → Investition (Kategorie „FFZ & Fahrzeuge“), Miete oder Leasing → Leasingposition unter
+    Betrieb. Führend ist die Anzahl; Kaufpreis und Leasingrate pflegt die Kalkulation (der Lagerplaner kennt sie nicht).
+  - Name, Kategorie, Abschreibung, Restwert, Zinsen, Inflation und Vorlauf gehören der Kalkulation und bleiben.
+  - Hinweise: fehlende Preise, eine kürzere Leasinglaufzeit als das Angebot, eine andere Laufzeit im Lagerplaner, neue Kosten
+    ohne Verteilung. Wechselt die Beschaffung (Kauf ↔ Leasing), zieht der Eintrag in die andere Liste.
+  - Die Beispielübergabe `test/daten/lp-uebergabe-beispiel.json` erzeugt `tools/lp-uebergabe/erzeuge.js` aus dem mittelgroßen
+    Testprojekt des Lagerplaners; `test/lager-test.js` prüft Übernahme und Abgleich (50 Prüfungen).
+
+  **Abgleich (beide Werkzeuge).** Je übernommenem Eintrag hält `abgleich.werte` fest, was das Werkzeug für seine führenden
+  Felder zuletzt geliefert hat (Prozesszeitentool: Brutto- und Netto-FTE, Einsatzstunden, Schichtzuschlag; Lagerplaner: Menge,
+  Stückpreis, Preis je Monat). Weicht der Wert in der Kalkulation davon ab, ist er **übersteuert**; die Begründung steht in
+  `uebersteuert[Feld]`. Eine neue Übernahme überschreibt ihn nicht: Er bleibt, und liefert das Werkzeug inzwischen etwas
+  anderes, meldet sie einen **Konflikt** (Wert der Kalkulation, zuletzt und jetzt geliefert, Begründung). Einzelne Werte nimmt
+  `o.uebernehmen = ['Kennung.Feld']`, alle `o.uebersteuerung = 'uebernehmen'`. `uebersteuerungen(P)` listet alle übersteuerten
+  Werte. Wann aus welcher Datei übernommen wurde, steht unter `quellen`. Bestehende Einträge verknüpft `o.zuordnung`.
 - **PCF → Kalkulation:** Katalog der Preisbausteine und Bezugsmengen (Einheitenstamm nach VDA). Ein Preisbaustein trägt die
   PCF-Kennung, damit Preise je Prozess über Projekte vergleichbar werden.
 - **Excel-Mappen → Kalkulation:** kein Import (Nr. 15, geändert am 10.12.2026). Kalkulationen aus V5.01, V5.02, V6.0 und V6.1
@@ -541,7 +565,8 @@ die Regel für den Kostenausweis im Kundenformat.
    Prüfung der Simulation (Abschnitt 8) kamen Kipppunkte, Tornado, Vertragsmechanik, Ereignisse und Korrelation dazu; ein Urteil
    zum Risikosatz gibt es erst mit Spannen aus der Nachkalkulation.
 2. Erledigt in Calc-complete (Dezember 2026): Übernahme der Brutto-FTE, Abdeckungsstunden und Schichtzuschläge je Funktion, Bereich
-   und Jahr aus dem Prozesszeitentool (Abschnitt 7). Den Knopf zum Speichern der Übergabe als JSON
+   und Jahr aus dem Prozesszeitentool (Abschnitt 7); Übernahme aus dem Lagerplaner (Halle, Stückliste, Flurförderzeuge) und
+   Abgleich mit Übersteuerung für beide Werkzeuge, in der Oberfläche als Schritt *2 Übernahme & Abgleich* (Stufe 3). Den Knopf zum Speichern der Übergabe als JSON
    bringt Pull Request #96 im Prozessplaner. Offen: später die Kunden-Arbeitstage übernehmen. Mit Brutto-FTE aus dem Prozesszeitentool braucht die Kostenrechnung die Kunden-Arbeitstage nur noch
    in der Grobkalkulation.
 3. Erledigt (Dezember 2026): Referenzfälle B und D; Kern um Sonderprozesse, Implementierungsteam mit Selbstkosten, OtO-Werte,

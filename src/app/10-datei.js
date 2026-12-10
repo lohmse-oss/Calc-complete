@@ -39,14 +39,17 @@
     if (r.fehler.length) frage('Geöffnet, mit Fehlern', '<p>Die Kalkulation ist geöffnet. Diese Angaben verletzen das Schema; Rechnen ist gesperrt, bis sie korrigiert sind:</p>' + liste(r.fehler));
     else melde('Geöffnet: ' + name + (r.migriert.length ? ' (Format aktualisiert ' + r.migriert.join(', ') + ')' : ''));
   }
+  // Eine Übergabe des Prozesszeitentools oder des Lagerplaners öffnet den Dialog der Übernahme (09b-uebernahme.js) statt die Kalkulation zu ersetzen
   function oeffneDatei(file) {
-    verwerfenOk().then(function (weiter) {
-      if (!weiter) return;
-      var fr = new FileReader();
-      fr.onload = function () { oeffneText(String(fr.result), file.name); };
-      fr.onerror = function () { frage('Datei lässt sich nicht lesen', '<p>' + esc(file.name) + '</p>'); };
-      fr.readAsText(file);
-    });
+    var fr = new FileReader();
+    fr.onload = function () {
+      var text = String(fr.result), d = null;
+      try { d = JSON.parse(text); } catch (e) { /* meldet SC.lies */ }
+      if (d && UE.erkenne(d)) { uebergabe(d, file.name); return; }
+      verwerfenOk().then(function (weiter) { if (weiter) oeffneText(text, file.name); });
+    };
+    fr.onerror = function () { frage('Datei lässt sich nicht lesen', '<p>' + esc(file.name) + '</p>'); };
+    fr.readAsText(file);
   }
 
   // Leere Kalkulation: Laufzeit drei Jahre ab dem nächsten Jahr, Kalender mit üblichen Werten, Sätze noch leer

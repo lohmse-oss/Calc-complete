@@ -1,7 +1,7 @@
   /* Rahmen: Arbeitsschritte (Seitenleiste), Kopfzeile, Kennzahlenleiste, Fußzeile, Suche, Menüs und die gemeinsamen Ereignisse.
    * Gemeinsames Design der drei Werkzeuge: docs/OBERFLAECHE.md im Prozessplaner. */
   var GRUPPEN = [
-    { id: 'rahmen', titel: 'Rahmen', zweck: 'Laufzeit, Kalender, Lohn und Schichtmodelle: die Grundlagen jeder Kostenrechnung' },
+    { id: 'rahmen', titel: 'Rahmen', zweck: 'Laufzeit, Übergaben der Planungswerkzeuge, Kalender, Lohn und Schichtmodelle: die Grundlagen jeder Kostenrechnung' },
     { id: 'leistung', titel: 'Leistung', zweck: 'Was abgerechnet wird: Preisbausteine mit Mengen je Jahr' },
     { id: 'ressourcen', titel: 'Ressourcen', zweck: 'Was die Leistung kostet: Personal, Investitionen, Betrieb, Flächen, Fremdleistungen' },
     { id: 'preisbildung', titel: 'Preisbildung', zweck: 'Wie aus Kosten Preise werden: Zuschläge, Verteilung, Preisblatt' },
@@ -10,6 +10,7 @@
   // Register (Arbeitsschritte), durchgehend nummeriert. hilfe steht über den Kennzahlen.
   var REG = [
     { id: 'projekt', g: 'rahmen', titel: 'Projekt & Zeitraum', kurz: 'Kopfdaten, Laufzeit, Preisregel, Zielmarge', hilfe: 'Kopfdaten und Laufzeit festlegen. SOP und Ende bestimmen die Projektjahre; Teiljahre werden nach Monaten gerechnet. Die Preisregel gilt für alle Preisbausteine, sofern ein Baustein keine eigene hat.' },
+    { id: 'uebernahme', g: 'rahmen', titel: 'Übernahme & Abgleich', kurz: 'Prozesszeitentool, Lagerplaner, Herkunft, Übersteuerungen', hilfe: 'Übergaben aus dem Prozesszeitentool (Personal) und dem Lagerplaner (Halle, Stückliste, Flurförderzeuge) laden. Vor dem Übernehmen zeigt ein Dialog jede Änderung. Werte, die in der Kalkulation abweichen, sind übersteuert: Sie bleiben bei einer neuen Übernahme und brauchen eine Begründung.' },
     { id: 'kalender', g: 'rahmen', titel: 'Kalender & Lohn', kurz: 'Abwesenheiten, Inflation, Tarif, Lohnnebenkosten', hilfe: 'Feiertage, Urlaub und Krankheit bestimmen die produktiven Stunden und die Soziallöhne. Der Tarif je Lohngruppe gilt im Startjahr und steigt mit der Lohnsteigerung.' },
     { id: 'schicht', g: 'rahmen', titel: 'Schichtmodelle', kurz: 'Wochenraster, Leistungsstunden, Zuschlag', hilfe: 'Belegte Stunden im Wochenraster anklicken oder mit gedrückter Maustaste ziehen. Daraus folgen Leistungsstunden, Bruttofaktor (Grobkalkulation) und der gewichtete Schichtzuschlag.' },
     { id: 'preise', g: 'leistung', titel: 'Preisbausteine & Mengen', kurz: 'Abrechnungsart, Mengen je Jahr, Status', hilfe: 'Jeder Preisbaustein ist ein Kostenträger. Planmengen je Jahr eintragen; leere Jahre gelten wie das Vorjahr. Abruf, unverbindliche Mengen und Optionen stehen nicht im Laufzeitumsatz.' },
@@ -28,6 +29,8 @@
   ];
   REG.forEach(function (r, i) { r.n = i + 1; });
   var REG_BY = {}; REG.forEach(function (r) { REG_BY[r.id] = r; });
+  // Verweis auf einen Arbeitsschritt im Text („Schritt 13“); die Nummer folgt der Reihenfolge oben
+  function schritt(id) { return 'Schritt ' + REG_BY[id].n; }
   REG_BY.start = { id: 'start', titel: 'Start', hilfe: 'Neue Kalkulation anlegen, eine Datei öffnen oder das Beispiel laden. Der Arbeitsablauf führt von oben nach unten durch die Schritte.' };
   REG_BY.ueber = { id: 'ueber', titel: 'Über', hilfe: 'Version, Rechenkern und Hinweise zur Nutzung.' };
   var ANSICHTEN = {};   // id → function () → html (in den Teildateien 04–09 belegt)
@@ -203,6 +206,7 @@
     var el = e.target;
     if (el.id === 'jahr-sel') { S.jahr = el.value === 'lz' ? 'lz' : +el.value; zeichne(); return; }
     if (el.id === 'file-open') { if (el.files && el.files[0]) oeffneDatei(el.files[0]); el.value = ''; return; }
+    if (el.id === 'file-ue') { if (el.files && el.files[0]) ladeUebergabeDatei(el.files[0]); el.value = ''; return; }
     if (!el.hasAttribute('data-p') || !S.P) return;
     var r = liesEingabe(el);
     if (r.fehler) { el.classList.add('fehl'); melde(r.fehler); return; }

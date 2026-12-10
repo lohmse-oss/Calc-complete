@@ -40,6 +40,17 @@
     SATZFELDER[f] = SATZ({ gewinn: 'Gewinn', risiko: 'Risiko', hv: 'Umlage Hauptverwaltung', bu: 'Umlage Business Unit', nl: 'Umlage Niederlassung', verhandlung: 'Verhandlungsaufschlag' }[f] + ', Anteil im Hundert');
   });
 
+  // Übernahme aus Prozesszeitentool und Lagerplaner (src/uebernahme.js): Stand der letzten Lieferung und Übersteuerungen
+  var ABGLEICH = function () {
+    return objekt('Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme', {
+      werte: je('gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert', { art: 'text', name: 'Feld' }, JW('Wert, eine Zahl oder je Jahr'))
+    });
+  };
+  var UEBERSTEUERT = function () { return je('Begründung je übersteuertem Feld', { art: 'text', name: 'Feld' }, T('Begründung')); };
+  var QUELLSTAND = function (w) {
+    return objekt('Letzte Übernahme aus dem ' + w, { uebernommen: T('Zeitpunkt der Übernahme'), datei: T('Dateiname'), erstellt: T('Zeitpunkt, zu dem das Werkzeug die Datei erstellt hat'), preisstand: T('Preisstand der Stückliste') });
+  };
+
   var SATZBLOCK = mit({}, SATZFELDER); SATZBLOCK.begruendung = T('Begründung der Abweichung vom Standard (Satzmatrix)');
 
   var SCHEMA = objekt('Projektakte der Kalkulation', {
@@ -47,6 +58,7 @@
       name: T('Bezeichnung des Projekts'), kunde: T('Kunde'), standort: T('Standort'), nummer: T('Angebots- oder Projektnummer'),
       bearbeiter: T('Bearbeiter der Kalkulation')
     }),
+    quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { prozesszeitentool: QUELLSTAND('Prozesszeitentool'), lagerplaner: QUELLSTAND('Lagerplaner') }),
     zeitraum: objekt('Laufzeit des Angebots', {
       sop: feld('datum', 'Start der Produktion (Start of Production)', { pflicht: true }),
       eop: feld('datum', 'Ende der Laufzeit (End of Production)', { pflicht: true }),
@@ -97,7 +109,8 @@
       dienstleister: T('Dienstleister', { nur: NUR_FREMD }),
       los: LOS(), bereiche: liste('Bereiche aus dem Prozesszeitentool', T('Bereich')),
       pzt: T('Zeilen-Kennung im Prozesszeitentool (Übernahme)'), quelleFte: T('Herkunft der FTE (Übernahme)'),
-      funktionPzt: T('Bezeichnung im Prozesszeitentool'), schichtmodellName: T('Schichtmodell im Prozesszeitentool'), land: T('Land der Zeile im Prozesszeitentool')
+      funktionPzt: T('Bezeichnung im Prozesszeitentool'), schichtmodellName: T('Schichtmodell im Prozesszeitentool'), land: T('Land der Zeile im Prozesszeitentool'),
+      abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT()
     }), { raum: 'kostenposition' }),
     overhead: liste('Overhead (indirektes Personal, Standortteam)', objekt('Funktion', {
       id: T('Kennung (Namensraum der Kostenpositionen)', { pflicht: true }), name: T('Bezeichnung'),
@@ -111,14 +124,16 @@
       id: T('Kennung (Namensraum der Kostenpositionen)', { pflicht: true }), name: T('Bezeichnung'), kategorie: T('Kategorie'),
       preis: SATZ('Stückpreis'), menge: SATZ('Menge'), vonJahr: feld('ganz', 'erstes Jahr der Abschreibung'), bisJahr: feld('ganz', 'letztes Jahr der Abschreibung'),
       einsatzBisJahr: feld('ganz', 'Einsatz bis zu diesem Jahr (sonst bis zum Ende der Abschreibung)'), restwert: SATZ('Restwert am Ende'),
-      zinsen: feld('bool', 'kalkulatorische Zinsen rechnen'), los: LOS()
+      zinsen: feld('bool', 'kalkulatorische Zinsen rechnen'), los: LOS(),
+      lp: T('Kennung im Lagerplaner (Übernahme)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT()
     }), { raum: 'kostenposition' }),
     positionen: liste('Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse', objekt('Position', {
       id: T('Kennung (Namensraum der Kostenpositionen)', { pflicht: true }), name: T('Bezeichnung'),
       block: feld('wahl', 'Kostenblock', { werte: K.POS_BLOECKE, pflicht: true }),
       art: feld('wahl', 'Art bei OPEX (Leasing zählt in den OtO-Wert „Leasing p. a.“)', { werte: K.OPEX_ARTEN, nur: { feld: 'block', werte: ['opex'], stufe: 'fehler' } }),
       preisMonat: SATZ('Preis je Monat'), menge: JW('Menge, ein Wert oder je Jahr'), inflation: feld('bool', 'Preis steigt mit der Inflation'),
-      vorlaufMonate: SATZ('Monate vor SOP in der Projektierungsphase (höchstens die Monate des Blocks)'), los: LOS()
+      vorlaufMonate: SATZ('Monate vor SOP in der Projektierungsphase (höchstens die Monate des Blocks)'), los: LOS(),
+      lp: T('Kennung im Lagerplaner (Übernahme)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT()
     }), { raum: 'kostenposition' }),
     implementierung: objekt('Projektierungsphase und Implementierung', {
       monate: SATZ('Projektierungsmonate vor SOP'),

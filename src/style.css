@@ -357,3 +357,24 @@ dialog#dlg::backdrop { background: rgba(15,20,50,.45); }
   .main { margin-left: 0; height: auto; } .shell { display: block; overflow: visible; } main { overflow: visible; padding: 0; }
   body { background: #fff; } .card { box-shadow: none; break-inside: avoid; } .tw { overflow: visible; border: 0; }
 }
+
+/* Übernahme & Abgleich (Stufe 3) */
+.chip.lp { background: #e0f0f2; color: #0b5260; }
+.chip.ueber { background: #fdecd3; color: var(--abw-ink); }
+.amber { color: var(--warn); }
+button.lnk { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--blue2); cursor: pointer; text-align: left; }
+button.lnk:hover { text-decoration: underline; }
+input.zelle.fehl-leer { border-color: #d9a04a; background: #fffaf0; }
+.abgleich { margin-top: 16px; }
+.abgleich h3 { font-size: 13px; margin: 0 0 8px; color: var(--ink-brand); }
+dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
+.ue-dlg .dlg-k { max-height: 74vh; overflow: auto; }
+.ue-dlg h4 { margin: 16px 0 6px; font-size: 13px; color: var(--ink-brand); }
+.ue-sum { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
+.ue-dlg select { height: 28px; border: 1px solid #c9cce0; border-radius: 6px; background: #fff; padding: 0 6px; max-width: 100%; }
+.ue-dlg .tw { max-height: 36vh; overflow: auto; }
+.ue-aend { padding-left: 0; }
+.ue-aend li { list-style: none; display: flex; gap: 8px; margin: 0 0 4px; }
+.ue-art { flex: none; width: 74px; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; padding-top: 2px; }
+.ue-aend li.neu .ue-art { color: var(--ok); }
+.ue-aend li.weg .ue-art { color: var(--err); }

@@ -1,0 +1,139 @@
+/* Übernahme aus dem Lagerplaner und Abgleich mit Übersteuerung (src/uebernahme.js, beide Werkzeuge).
+   Die Übergabe in test/daten/lp-uebergabe-beispiel.json stammt aus dem mittelgroßen Testprojekt des Lagerplaners
+   (tools/lp-uebergabe/erzeuge.js). Aufruf: node test/lager-test.js */
+const K = require('../src/kalk-kern.js');
+const UE = require('../src/uebernahme.js');
+const SC = require('../src/schema.js');
+const { g, projekt } = require('./fall-a.js');
+const U0 = require('./daten/lp-uebergabe-beispiel.json');
+const PZT = require('./daten/pzt-uebergabe-beispiel.json');
+let fails = 0, n = 0;
+const ok = (bed, label) => { n++; if (!bed) { fails++; console.log('FEHLER', label); } };
+const near = (ist, soll, label, tol) => ok(typeof ist === 'number' && Math.abs(ist - soll) <= (tol === undefined ? 1e-6 : tol), label + ' (ist ' + ist + ', soll ' + soll + ')');
+const copy = (x) => JSON.parse(JSON.stringify(x));
+const finde = (P, id) => (P.capex || []).concat(P.positionen || []).find((x) => x.id === id);
+const schemaOk = (P, label) => { const r = SC.pruefe(P); ok(r.fehler.length === 0 && r.hinweise.length === 0, label + ': Schema ohne Befund ' + r.fehler.concat(r.hinweise).join('; ')); };
+
+// ───── Erste Übernahme in Referenzfall A ─────
+const P0 = projekt(), vorher = JSON.stringify(P0);
+const A = UE.uebernimmLager(P0, U0, { zuordnung: { halle: 'mi-halle' }, zeit: '2026-12-10T09:00:00.000Z', datei: 'lager.json' });
+const N = A.projekt;
+ok(JSON.stringify(P0) === vorher, 'Projekt bleibt unverändert');
+schemaOk(N, 'nach der Übernahme');
+const halle = finde(N, 'mi-halle');
+ok(halle.lp === 'halle' && halle.menge === 4320 && halle.preisMonat === 5.5 && halle.block === 'miete' && halle.name === 'Halle', 'Fläche: bestehende Halle verknüpft, Menge = m², Preis = Miete je m²');
+ok(halle.inflation === true, 'Fläche: Inflation aus der Kalkulation bleibt');
+ok(A.zuordnung.find((z) => z.lp === 'halle').neu === false, 'Zuordnung meldet die Verknüpfung');
+const capexLp = N.capex.filter((c) => c.lp);
+near(capexLp.reduce((s, c) => s + c.preis * c.menge, 0), U0.summeInvestition, 'Investitionen aus dem Lagerplaner = CAPEX laut Stückliste', 0.05);
+ok(capexLp.length === U0.investitionen.length, 'Jede Investition der Stückliste angelegt');
+const frame = finde(N, 'lp-bom-frame');
+ok(frame.vonJahr === 2028 && frame.bisJahr === 2030 && frame.zinsen === true && frame.kategorie === 'Regale & Lagertechnik', 'Neue Investition: Abschreibung über die Laufzeit, mit Zinsen, Kategorie');
+ok(frame.abgleich.werte.menge === frame.menge && frame.abgleich.werte.preis === 48, 'Abgleich hält die gelieferten Werte fest');
+const schub = finde(N, 'lp-ffz-schubmast');
+ok(schub && schub.block === 'opex' && schub.art === 'leasing' && schub.menge === 2 && schub.preisMonat === undefined, 'FFZ mit Leasing: Leasingposition, Anzahl als Menge, ohne Preis');
+ok(!finde(N, 'lp-ffz-hochhub'), 'FFZ ohne Anzahl nicht angelegt');
+ok(A.hinweise.some((h) => /Schubmaststapler: Leasingrate je Fahrzeug und Monat fehlt/.test(h)), 'Hinweis: Leasingrate fehlt');
+ok(A.hinweise.some((h) => /Lagerplaner plant mit 2027-04-01 bis 2032-03-31/.test(h)), 'Hinweis: andere Laufzeit im Lagerplaner');
+ok(A.hinweise.some((h) => /neue Kostenpositionen aus dem Lagerplaner ohne Verteilung/.test(h)), 'Hinweis: neue Positionen ohne Verteilung');
+ok(A.hinweise.some((h) => /^Lagerplaner: Anzahl der Flurförderzeuge „Hochhubwagen“ fehlt/.test(h)), 'Hinweise des Lagerplaners durchgereicht');
+ok(N.quellen.lagerplaner.uebernommen === '2026-12-10T09:00:00.000Z' && N.quellen.lagerplaner.datei === 'lager.json' && N.quellen.lagerplaner.preisstand === '2026-11', 'Stand der Übernahme vermerkt');
+ok(A.konflikte.length === 0 && UE.uebersteuerungen(N).length === 0, 'Erste Übernahme: keine Konflikte, nichts übersteuert');
+const R = K.rechne(N);
+ok(!R.gesperrt, 'Kern rechnet nach der Übernahme');
+ok(R.ueberleitung.zeilen.some((z) => z.art === 'nicht-verteilt' && z.ampel === 'rot'), 'Neue Kosten ohne Verteilung sind rot in der Überleitung');
+
+// ───── Zweite Übernahme ohne Änderung: nichts passiert ─────
+const B = UE.uebernimmLager(N, U0, { zuordnung: { halle: 'mi-halle' }, zeit: '2026-12-10T09:00:00.000Z', datei: 'lager.json' });
+ok(B.aenderungen.length === 0 && B.konflikte.length === 0, 'Gleiche Übergabe erneut: keine Änderung');
+const B2 = UE.uebernimmLager(N, U0, { zuordnung: { halle: 'mi-halle' }, zeit: '2026-12-11T10:00:00.000Z', datei: 'lager.json' });
+ok(B2.aenderungen.length === 1 && B2.aenderungen[0].pfad === 'quellen.lagerplaner.uebernommen', 'Später erneut: nur der Stand der Übernahme ändert sich');
+
+// ───── Übersteuern, dann neu übernehmen ─────
+const N2 = copy(N);
+finde(N2, 'lp-bom-frame').preis = 50; finde(N2, 'lp-bom-frame').uebersteuert = { preis: 'Rahmenvertrag 2027' };
+finde(N2, 'lp-bom-frame').name = 'Regalrahmen'; finde(N2, 'lp-bom-frame').restwert = 500; finde(N2, 'lp-bom-frame').bisJahr = 2029;
+finde(N2, 'lp-ffz-schubmast').preisMonat = 650;
+const U2 = copy(U0);
+const ue = UE.uebersteuerungen(N2);
+ok(ue.length === 1 && ue[0].id === 'lp-bom-frame' && ue[0].feld === 'preis' && ue[0].wert === 50 && ue[0].geliefert === 48 && ue[0].begruendung === 'Rahmenvertrag 2027' && ue[0].quelle === 'lagerplaner', 'Übersteuerung erkannt (Preis der Kalkulation ist nicht übersteuert)');
+const C = UE.uebernimmLager(N2, U2, { zuordnung: { halle: 'mi-halle' } });
+let fr = finde(C.projekt, 'lp-bom-frame');
+ok(fr.preis === 50 && fr.uebersteuert.preis === 'Rahmenvertrag 2027' && C.konflikte.length === 0, 'Werkzeug unverändert: Übersteuerung bleibt ohne Konflikt');
+ok(fr.name === 'Regalrahmen' && fr.restwert === 500 && fr.bisJahr === 2029, 'Felder der Kalkulation bleiben (Name, Restwert, Abschreibung)');
+ok(finde(C.projekt, 'lp-ffz-schubmast').preisMonat === 650, 'Leasingrate der Kalkulation bleibt');
+U2.investitionen.find((x) => x.id === 'bom-frame').preis = 52;
+U2.investitionen.find((x) => x.id === 'bom-frame').menge = 180;
+const D = UE.uebernimmLager(N2, U2, { zuordnung: { halle: 'mi-halle' } });
+fr = finde(D.projekt, 'lp-bom-frame');
+ok(fr.preis === 50 && fr.menge === 180, 'Neue Lieferung: übersteuerter Preis bleibt, Menge folgt dem Lagerplaner');
+ok(D.konflikte.length === 1 && D.konflikte[0].feld === 'preis' && D.konflikte[0].kalkulation === 50 && D.konflikte[0].vorher === 48 && D.konflikte[0].jetzt === 52 && D.konflikte[0].begruendung === 'Rahmenvertrag 2027', 'Konflikt gemeldet: Kalkulation, vorher, jetzt, Begründung');
+ok(fr.abgleich.werte.preis === 52 && UE.uebersteuerungen(D.projekt)[0].geliefert === 52, 'Abgleich merkt sich die neue Lieferung');
+ok(D.hinweise.some((h) => /Regalrahmen: preis ist übersteuert und bleibt/.test(h)), 'Konflikt auch als Hinweis');
+const E1 = UE.uebernimmLager(N2, U2, { zuordnung: { halle: 'mi-halle' }, uebernehmen: ['lp-bom-frame.preis'] });
+fr = finde(E1.projekt, 'lp-bom-frame');
+ok(fr.preis === 52 && !fr.uebersteuert && E1.konflikte.length === 0, 'Einzeln übernommen: Wert des Werkzeugs, Begründung entfällt');
+const E2 = UE.uebernimmLager(N2, U2, { zuordnung: { halle: 'mi-halle' }, uebersteuerung: 'uebernehmen' });
+ok(finde(E2.projekt, 'lp-bom-frame').preis === 52 && UE.uebersteuerungen(E2.projekt).length === 0, 'Alle übernommen: keine Übersteuerung mehr');
+schemaOk(D.projekt, 'mit Übersteuerung');
+
+// ───── Miete ohne Angabe im Lagerplaner gehört der Kalkulation ─────
+const U3 = copy(U0); U3.flaechen[0].mieteM2Monat = 0;
+const F = UE.uebernimmLager(projekt(), U3);
+const h3 = finde(F.projekt, 'lp-halle');
+ok(h3 && h3.menge === 4320 && h3.preisMonat === undefined && F.hinweise.some((h) => /Halle: Miete je m² und Monat fehlt/.test(h)), 'Ohne Miete: neue Fläche ohne Preis, Hinweis');
+h3.preisMonat = 6.2;
+const F2 = UE.uebernimmLager(F.projekt, U3);
+ok(finde(F2.projekt, 'lp-halle').preisMonat === 6.2 && F2.konflikte.length === 0 && UE.uebersteuerungen(F2.projekt).length === 0, 'Miete der Kalkulation bleibt und gilt nicht als übersteuert');
+
+// ───── Entfernen und Wechsel der Beschaffung ─────
+const U4 = copy(U0);
+U4.investitionen = U4.investitionen.filter((x) => x.id !== 'bom-grating');
+U4.ffz.find((f) => f.typ === 'schubmast').beschaffung = 'kauf';
+U4.ffz.find((f) => f.typ === 'ameise').anzahl = 0;
+const N4 = copy(N); N4.verteilung['lp-bom-grating'] = { fix: 1, anteile: { pb3: 1 } };
+const G4 = UE.uebernimmLager(N4, U4, { zuordnung: { halle: 'mi-halle' } });
+ok(!finde(G4.projekt, 'lp-bom-grating') && !G4.projekt.verteilung['lp-bom-grating'] && G4.hinweise.some((h) => /Gitterroste.*nicht mehr aus dem Lagerplaner/.test(h)), 'Nicht mehr geliefert: entfernt samt Verteilung');
+ok(!finde(G4.projekt, 'lp-ffz-ameise'), 'Anzahl 0: entfernt');
+const sm = G4.projekt.capex.find((c) => c.lp === 'ffz-schubmast');
+ok(sm && sm.menge === 2 && sm.kategorie === 'FFZ & Fahrzeuge' && !G4.projekt.positionen.some((p) => p.lp === 'ffz-schubmast'), 'Kauf statt Leasing: als Investition neu angelegt');
+ok(G4.hinweise.some((h) => /Schubmaststapler: Beschaffung geändert/.test(h)) && G4.hinweise.some((h) => /Schubmaststapler: Kaufpreis je Fahrzeug fehlt/.test(h)), 'Hinweise zum Wechsel und zum fehlenden Kaufpreis');
+const ohneLp = N4.capex.filter((c) => !c.lp).map((c) => c.id).join();
+ok(G4.projekt.capex.filter((c) => !c.lp).map((c) => c.id).join() === ohneLp, 'Einträge ohne Verknüpfung bleiben unberührt');
+schemaOk(G4.projekt, 'nach Entfernen und Wechsel');
+
+// ───── Prozesszeitentool: derselbe Abgleich ─────
+function projektPzt() {
+  const P = projekt();
+  P.zeitraum = { sop: '2027-01-01', eop: '2029-12-31' }; P.kalender.feiertage = 12;
+  P.lohn.tarif = { 6: { 2027: g('FTE_PROD!E28') }, 7: { 2027: g('FTE_PROD!E29') } };
+  P.personal = []; P.capex.forEach((c) => { c.vonJahr = 2027; c.bisJahr = 2029; });
+  Object.keys(P.verteilung).forEach((id) => { if (!P.capex.concat(P.positionen).some((x) => x.id === id)) delete P.verteilung[id]; });
+  return P;
+}
+const LG = { lohngruppen: { f1: 7, f2: 6, f3: 6 } };
+const T1 = UE.uebernimm(projektPzt(), PZT, LG).projekt;
+const f3 = T1.personal.find((f) => f.pzt === 'f3|24/7');
+ok(f3.abgleich && f3.abgleich.werte.fteBrutto[2028] === f3.fteBrutto[2028], 'PZT: Abgleich hält die Brutto-FTE fest');
+const T2 = copy(T1); const f3b = T2.personal.find((f) => f.pzt === 'f3|24/7');
+f3b.fteBrutto[2028] = 6; f3b.uebersteuert = { fteBrutto: 'Springer für Inventur' };
+ok(UE.uebersteuerungen(T2).some((u) => u.id === f3b.id && u.feld === 'fteBrutto' && u.quelle === 'prozesszeitentool'), 'PZT: übersteuerte Brutto-FTE erkannt');
+const T3 = UE.uebernimm(T2, PZT, LG);
+ok(T3.projekt.personal.find((f) => f.id === f3b.id).fteBrutto[2028] === 6 && T3.konflikte.length === 0, 'PZT: Lieferung unverändert, Übersteuerung bleibt');
+const PZT2 = copy(PZT); PZT2.zeilen.find((z) => z.id === 'f3|24/7').fteBrutto[2028] = 5.6;
+const T4 = UE.uebernimm(T2, PZT2, LG);
+ok(T4.projekt.personal.find((f) => f.id === f3b.id).fteBrutto[2028] === 6 && T4.konflikte.length === 1 && T4.konflikte[0].feld === 'fteBrutto', 'PZT: neue Lieferung, Konflikt gemeldet, Übersteuerung bleibt');
+const T5 = UE.uebernimm(T2, PZT2, Object.assign({ uebersteuerung: 'uebernehmen' }, LG));
+ok(T5.projekt.personal.find((f) => f.id === f3b.id).fteBrutto[2028] === 5.6 && !T5.projekt.personal.find((f) => f.id === f3b.id).uebersteuert, 'PZT: alle übernommen');
+const f1 = T1.personal.find((f) => f.pzt === 'f1|MO-FR 2'), T6 = copy(T1); T6.personal.find((f) => f.id === f1.id).lg = 6; T6.personal.find((f) => f.id === f1.id).name = 'Staplerfahrer Früh';
+const T7 = UE.uebernimm(T6, PZT2, LG).projekt.personal.find((f) => f.id === f1.id);
+ok(T7.lg === 6 && T7.name === 'Staplerfahrer Früh' && UE.uebersteuerungen(T6).length === 0, 'PZT: Lohngruppe und Name gehören der Kalkulation');
+schemaOk(T4.projekt, 'PZT mit Übersteuerung');
+
+// ───── Datei erkennen ─────
+ok(UE.erkenne(U0) === 'lagerplaner' && UE.erkenne(Object.assign({ format: 'pzt-uebergabe', formatVersion: 1 }, PZT)) === 'prozesszeitentool' && UE.erkenne(PZT) === 'prozesszeitentool', 'Übergaben erkannt');
+ok(UE.erkenne(SC.datei(projekt())) === null && UE.erkenne(null) === null, 'Projektakte ist keine Übergabe');
+ok(UE.uebernimmLager(projekt(), {}).hinweise[0] === 'Keine Übergabe des Lagerplaners (flaechen, investitionen, ffz fehlen)', 'leere Übergabe');
+
+console.log(fails ? fails + ' von ' + n + ' Prüfungen fehlgeschlagen' : 'Übernahme aus dem Lagerplaner und Abgleich: alle ' + n + ' Prüfungen bestanden');
+process.exit(fails ? 1 : 0);

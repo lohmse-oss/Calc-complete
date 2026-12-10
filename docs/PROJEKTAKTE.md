@@ -38,6 +38,24 @@ Kopfdaten des Angebots (Anzeige, Dateiname, Summary).
 | `kopf.nummer` | Text |  |  | Angebots- oder Projektnummer |
 | `kopf.bearbeiter` | Text |  |  | Bearbeiter der Kalkulation |
 
+### `quellen`
+
+Stand der Übernahmen aus den Planungswerkzeugen.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `quellen` | Objekt |  |  | Stand der Übernahmen aus den Planungswerkzeugen |
+| `quellen.prozesszeitentool` | Objekt |  |  | Letzte Übernahme aus dem Prozesszeitentool |
+| `quellen.prozesszeitentool.uebernommen` | Text |  |  | Zeitpunkt der Übernahme |
+| `quellen.prozesszeitentool.datei` | Text |  |  | Dateiname |
+| `quellen.prozesszeitentool.erstellt` | Text |  |  | Zeitpunkt, zu dem das Werkzeug die Datei erstellt hat |
+| `quellen.prozesszeitentool.preisstand` | Text |  |  | Preisstand der Stückliste |
+| `quellen.lagerplaner` | Objekt |  |  | Letzte Übernahme aus dem Lagerplaner |
+| `quellen.lagerplaner.uebernommen` | Text |  |  | Zeitpunkt der Übernahme |
+| `quellen.lagerplaner.datei` | Text |  |  | Dateiname |
+| `quellen.lagerplaner.erstellt` | Text |  |  | Zeitpunkt, zu dem das Werkzeug die Datei erstellt hat |
+| `quellen.lagerplaner.preisstand` | Text |  |  | Preisstand der Stückliste |
+
 ### `zeitraum`
 
 Laufzeit des Angebots.
@@ -166,6 +184,9 @@ Direktes Personal: Eigenpersonal mit Lohnkette oder Fremdpersonal mit Stundensat
 | `personal[].funktionPzt` | Text |  |  | Bezeichnung im Prozesszeitentool |
 | `personal[].schichtmodellName` | Text |  |  | Schichtmodell im Prozesszeitentool |
 | `personal[].land` | Text |  |  | Land der Zeile im Prozesszeitentool |
+| `personal[].abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
+| `personal[].abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |
+| `personal[].uebersteuert` | je Feld |  |  | Begründung je übersteuertem Feld |
 
 ### `overhead`
 
@@ -211,6 +232,10 @@ Investitionen.
 | `capex[].restwert` | Zahl ≥ 0 |  |  | Restwert am Ende |
 | `capex[].zinsen` | ja/nein |  |  | kalkulatorische Zinsen rechnen |
 | `capex[].los` | Text |  | `lose` | Los oder Bereich (Kennung aus `lose`) |
+| `capex[].lp` | Text |  |  | Kennung im Lagerplaner (Übernahme) |
+| `capex[].abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
+| `capex[].abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |
+| `capex[].uebersteuert` | je Feld |  |  | Begründung je übersteuertem Feld |
 
 ### `positionen`
 
@@ -228,6 +253,10 @@ Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse.
 | `positionen[].inflation` | ja/nein |  |  | Preis steigt mit der Inflation |
 | `positionen[].vorlaufMonate` | Zahl ≥ 0 |  |  | Monate vor SOP in der Projektierungsphase (höchstens die Monate des Blocks) |
 | `positionen[].los` | Text |  | `lose` | Los oder Bereich (Kennung aus `lose`) |
+| `positionen[].lp` | Text |  |  | Kennung im Lagerplaner (Übernahme) |
+| `positionen[].abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
+| `positionen[].abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |
+| `positionen[].uebersteuert` | je Feld |  |  | Begründung je übersteuertem Feld |
 
 ### `implementierung`
 

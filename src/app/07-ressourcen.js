@@ -1,4 +1,4 @@
-  /* Schritte 5–12: Kostenpositionen als Liste mit Detailbereich (Personal, Overhead, Investitionen, Monatspositionen, Implementierung). */
+  /* Kostenpositionen als Liste mit Detailbereich (Personal, Overhead, Investitionen, Monatspositionen, Implementierung). */
   function jahrSicht() { var js = jahre(); return S.jahr === 'lz' ? js[0] : +S.jahr; }
   function kostenText(x) { if (!x) return '–'; return euro(S.jahr === 'lz' ? summe(jahre().map(function (j) { return x.kosten[j]; })) : x.kosten[+S.jahr]); }
   function kostenKopf() { return 'Kosten ' + (S.jahr === 'lz' ? 'Laufzeit' : S.jahr); }
@@ -7,10 +7,6 @@
   function detailKopf(name, view, wegAct, i, extra) {
     return '<div class="card-kopf"><h3>' + esc(name) + ' · Detail</h3><div class="aktionen">' + (extra || '') +
       '<button type="button" class="btn klein weg" data-act="' + wegAct + '" data-i="' + i + '">Löschen</button><button type="button" class="ib" data-act="zu" data-view="' + view + '" aria-label="Detail schließen">✕</button></div></div>';
-  }
-  function herkunftChip(f) {
-    if (f.pzt || f.quelleFte === 'prozesszeitentool' || (f.fteBrutto !== undefined && f.fteBrutto !== null)) return '<span class="chip pzt" title="aus dem Prozesszeitentool übernommen">PZT</span>';
-    return '<span class="chip hand">manuell</span>';
   }
   function loeschen(liste, i, view, text) {
     var x = S.P[liste][i];
@@ -55,7 +51,7 @@
       verlauf(b.concat('stunden'), 'Einsatzstunden je Jahr', 'zahl', { einheit: 'h', erkl: 'aus der Abdeckungsrechnung; leer: aus FTE geschätzt' });
     h += verlauf(b.concat('fteNetto'), 'FTE netto je Tag', 'zahl') + verlauf(b.concat('fteBrutto'), 'Brutto-FTE (Abdeckungsrechnung)', 'zahl', { erkl: 'mit Planung aus dem Prozesszeitentool; leer: Bruttofaktor aus dem Schichtmodell (Grobkalkulation)' });
     if (!fremd) h += verlauf(b.concat('schichtzuschlag'), 'Gewichteter Schichtzuschlag', 'pct', { erkl: 'leer: aus dem Schichtmodell' });
-    h += '</div>';
+    h += '</div>' + abgleichBox('personal', i);
     if (r) {
       h += '<h3 style="margin-top:14px">Verlauf</h3><div class="kacheln">' + js.map(function (j) {
         var z = r.jahre[j];
@@ -124,22 +120,22 @@
     var h = ansichtKopf(REG_BY.capex, 'Abschreibung monatlich über die Jahre der Nutzung, dazu Zinsen und Wartung, abzüglich Restwert.', '<button type="button" class="btn" data-act="cx-neu">+ Investition</button>');
     h += '<div class="card"><h3>Kapital</h3><div class="felder eng">' + feld('kapital.zins', 'Kalkulatorischer Zins', 'pct') + feld('kapital.wartung', 'Wartung vom Anschaffungswert je Jahr', 'pct') +
       feld('kapital.gwgGrenze', 'GWG-Grenze (Stückpreis)', 'euro', { platzhalter: '1.000', dez: 0 }) + '</div></div>';
-    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Investition</th><th>Kategorie</th><th class="z">Stückpreis</th><th class="z">Menge</th><th class="z">Wert</th><th>Abschreibung</th><th class="z">Restwert</th><th class="c">Zinsen</th><th class="z">' + kostenKopf() + '</th></tr></thead><tbody>';
+    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Investition</th><th>Kategorie</th><th class="z">Stückpreis</th><th class="z">Menge</th><th class="z">Wert</th><th>Abschreibung</th><th class="z">Restwert</th><th class="c">Zinsen</th><th class="z">' + kostenKopf() + '</th><th>Herkunft</th></tr></thead><tbody>';
     liste.forEach(function (c) {
       var r = rVon('capex', c.id);
       h += wahlZeile('capex', c.id, sel, '<td class="name">' + esc(c.name || c.id) + (c.preis <= gwg ? '<span class="sub">GWG</span>' : '') + '</td><td>' + esc(c.kategorie || '–') + '</td><td class="z">' + euro(c.preis) + '</td><td class="z">' + zahl(c.menge === undefined ? 1 : c.menge) + '</td>' +
-        '<td class="z">' + euro((c.preis || 0) * (c.menge === undefined ? 1 : c.menge)) + '</td><td>' + esc((c.vonJahr || '?') + '–' + (c.bisJahr || '?')) + '</td><td class="z">' + euro(c.restwert || 0) + '</td><td class="c">' + (c.zinsen ? '✓' : '') + '</td><td class="z">' + kostenText(r) + '</td>');
+        '<td class="z">' + euro((c.preis || 0) * (c.menge === undefined ? 1 : c.menge)) + '</td><td>' + esc((c.vonJahr || '?') + '–' + (c.bisJahr || '?')) + '</td><td class="z">' + euro(c.restwert || 0) + '</td><td class="c">' + (c.zinsen ? '✓' : '') + '</td><td class="z">' + kostenText(r) + '</td><td>' + herkunftChip(c) + '</td>');
     });
-    if (!liste.length) h += '<tr><td colspan="9" class="leer-text">Noch keine Investition.</td></tr>';
-    h += '</tbody>' + (R && liste.length ? '<tfoot><tr><td colspan="4">Summe</td><td class="z">' + euro(summe(liste.map(function (c) { return (c.preis || 0) * (c.menge === undefined ? 1 : c.menge); }))) + '</td><td colspan="3"></td><td class="z">' + euro(summeKosten(R.capex)) + '</td></tr></tfoot>' : '') + '</table></div></div>';
+    if (!liste.length) h += '<tr><td colspan="10" class="leer-text">Noch keine Investition.</td></tr>';
+    h += '</tbody>' + (R && liste.length ? '<tfoot><tr><td colspan="4">Summe</td><td class="z">' + euro(summe(liste.map(function (c) { return (c.preis || 0) * (c.menge === undefined ? 1 : c.menge); }))) + '</td><td colspan="3"></td><td class="z">' + euro(summeKosten(R.capex)) + '</td><td></td></tr></tfoot>' : '') + '</table></div></div>';
     var i = liste.findIndex(function (c) { return c.id === sel; });
     if (i >= 0) {
       var c = liste[i], b = ['capex', i], r = rVon('capex', c.id), jo = js.map(function (j) { return [j, String(j)]; });
-      h += '<div class="card detail">' + detailKopf(c.name || c.id, 'capex', 'cx-weg', i) + '<div class="felder">' + feld(b.concat('name'), 'Bezeichnung', 'text') + feld(b.concat('kategorie'), 'Kategorie', 'text', { platzhalter: 'z. B. FFZ & Fahrzeuge' }) +
+      h += '<div class="card detail">' + detailKopf(c.name || c.id, 'capex', 'cx-weg', i, herkunftChip(c)) + '<div class="felder">' + feld(b.concat('name'), 'Bezeichnung', 'text') + feld(b.concat('kategorie'), 'Kategorie', 'text', { platzhalter: 'z. B. FFZ & Fahrzeuge' }) +
         feld(b.concat('preis'), 'Stückpreis', 'euro', { dez: 2 }) + feld(b.concat('menge'), 'Menge', 'zahl', { platzhalter: '1' }) +
         feld(b.concat('vonJahr'), 'Abschreibung ab', 'wahl', { werte: jo, leer: 'wählen', nach: 'jahrZahl' }) + feld(b.concat('bisJahr'), 'Abschreibung bis', 'wahl', { werte: jo, leer: 'wählen', nach: 'jahrZahl' }) +
         feld(b.concat('einsatzBisJahr'), 'Einsatz bis (Wartung)', 'wahl', { werte: jo, leer: 'Ende der Laufzeit', nach: 'jahrZahl' }) + feld(b.concat('restwert'), 'Restwert am Ende', 'euro', { dez: 0 }) +
-        feld(b.concat('zinsen'), 'Zinsen', 'bool', { text: 'kalkulatorische Zinsen rechnen' }) + feld(b.concat('los'), 'Los oder Bereich', 'text') + '</div>';
+        feld(b.concat('zinsen'), 'Zinsen', 'bool', { text: 'kalkulatorische Zinsen rechnen' }) + feld(b.concat('los'), 'Los oder Bereich', 'text') + '</div>' + abgleichBox('capex', i);
       if (r) h += '<h3 style="margin-top:14px">Zeitstrahl</h3><div class="tw"><table class="tb"><thead><tr><th>Jahr</th><th class="z">Abschreibung</th><th class="z">Wartung</th><th class="z">Zinsen</th><th class="z">Restwert</th><th class="z">Kosten</th></tr></thead><tbody>' +
         js.map(function (j) { var z = r.jahre[j]; return '<tr><td>' + j + '</td><td class="z">' + euro(z.afa) + '</td><td class="z">' + euro(z.wartung) + '</td><td class="z">' + euro(z.zinsen) + '</td><td class="z">' + (z.restwert ? '− ' + euro(z.restwert) : euro(0)) + '</td><td class="z">' + euro(r.kosten[j]) + '</td></tr>'; }).join('') +
         '</tbody></table></div><p class="hinweis">Kosten = Abschreibung + Wartung + Zinsen − Restwert (anteilig je Monat der Abschreibung). Wert ' + euro(r.wert) + ' über ' + zahl(r.monate, 1) + ' Monate.</p>';
@@ -161,25 +157,25 @@
     var opex = block === 'opex', vorlauf = block === 'opex' || block === 'miete';
     var h = ansichtKopf(REG_BY[block], { opex: 'Leasing und Verbräuche als Preis je Monat × Menge.', miete: 'Flächen als Preis je Monat × Menge, z. B. m² × Mietpreis.', fremd: 'Leistungen Dritter als Preis je Monat.', sopro: 'Sonderprozesse als Preis je Monat mit eigenen Sätzen.' }[block],
       '<button type="button" class="btn" data-act="pos-neu" data-block="' + block + '">+ Position</button>');
-    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Position</th>' + (opex ? '<th>Art</th>' : '') + '<th class="z">Preis je Monat</th><th class="z">Menge ' + (jv || '') + '</th><th class="c">Inflation</th>' + (vorlauf ? '<th class="z">Vorlauf</th>' : '') + '<th class="z">' + kostenKopf() + '</th></tr></thead><tbody>';
+    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Position</th>' + (opex ? '<th>Art</th>' : '') + '<th class="z">Preis je Monat</th><th class="z">Menge ' + (jv || '') + '</th><th class="c">Inflation</th>' + (vorlauf ? '<th class="z">Vorlauf</th>' : '') + '<th class="z">' + kostenKopf() + '</th><th>Herkunft</th></tr></thead><tbody>';
     liste.forEach(function (o) {
       var x = o.x, r = rVon('positionen', x.id);
       h += wahlZeile(block, x.id, sel, '<td class="name">' + esc(x.name || x.id) + '</td>' + (opex ? '<td>' + esc(TEXTE.opexArt[x.art] || '–') + '</td>' : '') + '<td class="z">' + euro(x.preisMonat, 2) + '</td><td class="z">' + (r ? zahl(r.ressource[jv], 2).replace(/,00$/, '') : '–') + '</td>' +
-        '<td class="c">' + (x.inflation ? '✓' : '') + '</td>' + (vorlauf ? '<td class="z">' + (x.vorlaufMonate !== undefined ? zahl(x.vorlaufMonate, 1) + ' Mon.' : '<span class="dim">Standard</span>') + '</td>' : '') + '<td class="z">' + kostenText(r) + '</td>');
+        '<td class="c">' + (x.inflation ? '✓' : '') + '</td>' + (vorlauf ? '<td class="z">' + (x.vorlaufMonate !== undefined ? zahl(x.vorlaufMonate, 1) + ' Mon.' : '<span class="dim">Standard</span>') + '</td>' : '') + '<td class="z">' + kostenText(r) + '</td><td>' + herkunftChip(x) + '</td>');
     });
-    if (!liste.length) h += '<tr><td colspan="' + (5 + (opex ? 1 : 0) + (vorlauf ? 1 : 0)) + '" class="leer-text">Noch keine Position.</td></tr>';
+    if (!liste.length) h += '<tr><td colspan="' + (6 + (opex ? 1 : 0) + (vorlauf ? 1 : 0)) + '" class="leer-text">Noch keine Position.</td></tr>';
     var rs = R ? R.positionen.filter(function (x) { return x.block === block; }) : [];
-    h += '</tbody>' + (R && liste.length ? '<tfoot><tr><td colspan="' + (4 + (opex ? 1 : 0) + (vorlauf ? 1 : 0)) + '">Summe</td><td class="z">' + euro(summeKosten(rs)) + '</td></tr></tfoot>' : '') + '</table></div>' +
-      (vorlauf ? '<p class="hinweis">Vorlauf: Monate vor SOP in der Projektierungsphase; „Standard“ sind die Monate aus Schritt 12.</p>' : '') + '</div>';
+    h += '</tbody>' + (R && liste.length ? '<tfoot><tr><td colspan="' + (4 + (opex ? 1 : 0) + (vorlauf ? 1 : 0)) + '">Summe</td><td class="z">' + euro(summeKosten(rs)) + '</td><td></td></tr></tfoot>' : '') + '</table></div>' +
+      (vorlauf ? '<p class="hinweis">Vorlauf: Monate vor SOP in der Projektierungsphase; „Standard“ sind die Monate aus ' + schritt('impl') + '.</p>' : '') + '</div>';
     var o = liste.filter(function (y) { return y.x.id === sel; })[0];
     if (o) {
       var x = o.x, b = ['positionen', o.i], r = rVon('positionen', x.id);
-      h += '<div class="card detail">' + detailKopf(x.name || x.id, block, 'pos-weg', o.i) + '<div class="felder">' + feld(b.concat('name'), 'Bezeichnung', 'text') +
+      h += '<div class="card detail">' + detailKopf(x.name || x.id, block, 'pos-weg', o.i, herkunftChip(x)) + '<div class="felder">' + feld(b.concat('name'), 'Bezeichnung', 'text') +
         (opex ? feld(b.concat('art'), 'Art', 'wahl', { werte: werteVon(TEXTE.opexArt, K.OPEX_ARTEN), leer: 'ohne' }) : '') +
         feld(b.concat('block'), 'Kostenblock', 'wahl', { werte: werteVon(TEXTE.block, K.POS_BLOECKE), leer: false, nach: 'blockWechsel' }) +
         feld(b.concat('preisMonat'), 'Preis je Monat', 'euro', { dez: 2 }) + feld(b.concat('inflation'), 'Inflation', 'bool', { text: 'Preis steigt mit der Inflation' }) +
         (vorlauf ? feld(b.concat('vorlaufMonate'), 'Vorlauf vor SOP', 'zahl', { einheit: 'Mon.', platzhalter: 'Standard' }) : '') + feld(b.concat('los'), 'Los oder Bereich', 'text') +
-        verlauf(b.concat('menge'), 'Menge', 'zahl', { standard: 1, erkl: 'leer im Startjahr: 1' }) + '</div>' +
+        verlauf(b.concat('menge'), 'Menge', 'zahl', { standard: 1, erkl: 'leer im Startjahr: 1' }) + '</div>' + abgleichBox('positionen', o.i) +
         (r ? '<div class="kacheln" style="margin-top:12px">' + jahre().map(function (j) { return kachel(String(j), euro(r.kosten[j]), zahl(r.ressource[j], 2).replace(/,00$/, '') + ' × ' + zahl(S.R.monate[j], 1) + ' Mon.', j === jv); }).join('') + '</div>' +
           '<p class="hinweis">Kosten = Preis je Monat' + (x.inflation ? ' (ab dem zweiten Jahr mit Inflation)' : '') + ' × Menge × Monate im Jahr.</p>' : '') + '</div>';
     }
@@ -206,7 +202,7 @@
       feld('implementierung.umlage', 'Kosten fallen an', 'wahl', { werte: werteVon(TEXTE.umlage, ['jahr1', 'laufzeit']), leer: 'im ersten Jahr (Standard)' }) +
       feld('implementierung.verrechnung', 'Verrechnung', 'wahl', { werte: werteVon(TEXTE.verrechnung, K.VERRECHNUNG), leer: 'Einmalpreis (Standard)' }) +
       (I.verrechnung === 'keine' ? feld('implementierung.begruendung', 'Begründung (Pflicht)', 'text', { breit: true }) : '') + '</div>' +
-      '<p class="hinweis">' + ({ umlage: 'Umlage: Die Implementierung muss in Schritt 14 auf die laufenden Preise verteilt werden; bei vorzeitiger Kündigung fehlt der noch nicht verdiente Rest.', keine: 'Keine Verrechnung senkt die Marge; die Überleitung zeigt den Betrag gelb (mit Begründung) oder rot.' }[I.verrechnung] || 'Einmalpreis: Der Kern legt dafür einen eigenen Preisbaustein „Implementierung (Einmalpreis)“ an.') + '</p></div>';
+      '<p class="hinweis">' + ({ umlage: 'Umlage: Die Implementierung muss in ' + schritt('verteilung') + ' auf die laufenden Preise verteilt werden; bei vorzeitiger Kündigung fehlt der noch nicht verdiente Rest.', keine: 'Keine Verrechnung senkt die Marge; die Überleitung zeigt den Betrag gelb (mit Begründung) oder rot.' }[I.verrechnung] || 'Einmalpreis: Der Kern legt dafür einen eigenen Preisbaustein „Implementierung (Einmalpreis)“ an.') + '</p></div>';
     h += '<div class="card"><h3>Kosten der Implementierung</h3>' + (imp ? '<div class="tw"><table class="tb"><thead><tr><th>Posten</th><th class="z">Grundlage</th><th class="z">Kosten</th></tr></thead><tbody>' +
       imp.posten.map(function (x) { return '<tr><td>' + esc(x.name || '–') + '<span class="sub">' + esc(x.block ? TEXTE.block[x.block] : TEXTE.team[x.team] || 'Team') + '</span></td><td class="z">' + (x.block ? zahl(x.monate, 1) + ' Mon.' : zahl(x.mannwochen, 1) + ' MW × ' + zahl(x.wochenstunden, 1) + ' h × ' + euro(x.stundensatz, 2)) + '</td><td class="z">' + euro(x.kosten) + '</td></tr>'; }).join('') +
       '</tbody><tfoot><tr><td colspan="2">Summe' + (I.umlage === 'laufzeit' ? ' (anteilig über die Laufzeit)' : ' (im ersten Jahr)') + '</td><td class="z">' + euro(summe(imp.posten.map(function (x) { return x.kosten; }))) + '</td></tr></tfoot></table></div>'

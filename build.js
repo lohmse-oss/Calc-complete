@@ -35,6 +35,8 @@ function baue() {
     '/*__STYLE__*/': rd('src/style.css'),
     '/*__KERN__*/': safe(rd('src/kalk-kern.js')),
     '/*__SCHEMA__*/': safe(rd('src/schema.js')),
+    '/*__VARIANTEN__*/': safe(rd('src/varianten.js')),
+    '/*__UEBERNAHME__*/': safe(rd('src/uebernahme.js')),
     '/*__BEISPIEL__*/': safe(JSON.stringify(beispiel())),
     '/*__APP__*/': safe(appTeile().map((f) => rd('src/app/' + f)).join('\n'))
   };

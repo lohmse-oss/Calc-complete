@@ -1,4 +1,4 @@
-  /* Schritt 4: Preisbausteine & Mengen. Tabelle mit Mengen je Jahr, Detail mit allen Feldern des Bausteins. */
+  /* Preisbausteine & Mengen. Tabelle mit Mengen je Jahr, Detail mit allen Feldern des Bausteins. */
   function ktVon(id) { return ok() ? S.R.kostentraeger.filter(function (p) { return p.id === id; })[0] : null; }
   function wahlZeile(view, id, sel, zellen, cls) {
     return '<tr class="wahl' + (sel === id ? ' sel' : '') + (cls ? ' ' + cls : '') + '" data-act="sel" data-view="' + view + '" data-id="' + esc(id) + '" data-toggle tabindex="0" aria-selected="' + (sel === id) + '">' + zellen + '</tr>';
@@ -23,12 +23,12 @@
     });
     // automatisch angelegter Einmalpreis der Implementierung
     if (R) R.kostentraeger.filter(function (p) { return p.auto; }).forEach(function (p) {
-      h += '<tr><td class="name">' + esc(p.name) + '<span class="sub">automatisch aus Schritt 12</span></td><td>einmalig</td><td>Planmenge</td>' + (zeigJahre ? js.map(function (j) { return '<td class="z">' + zahl(p.mengen[j]) + '</td>'; }).join('') : '<td></td>') +
+      h += '<tr><td class="name">' + esc(p.name) + '<span class="sub">automatisch aus ' + schritt('impl') + '</span></td><td>einmalig</td><td>Planmenge</td>' + (zeigJahre ? js.map(function (j) { return '<td class="z">' + zahl(p.mengen[j]) + '</td>'; }).join('') : '<td></td>') +
         '<td class="z">' + euro(p.preis, 2) + '</td><td class="z">' + euro(p.umsatz) + '</td></tr>';
     });
     if (!liste.length) h += '<tr><td colspan="' + (5 + (zeigJahre ? js.length : 1)) + '" class="leer-text">Noch kein Preisbaustein. Bausteine kommen aus dem PCF-Katalog bzw. dem Mengengerüst des Kunden.</td></tr>';
     h += '</tbody>' + (R ? '<tfoot><tr><td colspan="' + (3 + (zeigJahre ? js.length : 1)) + '">Laufzeitumsatz (Preis × Planmenge)</td><td></td><td class="z">' + euro(R.laufzeitumsatz.angebot) + '</td></tr></tfoot>' : '') + '</table></div>' +
-      '<p class="hinweis">Zeile wählen für alle Felder des Bausteins. Ohne Merkmal ist der Preis kalkuliert: aus Kosten, Zuschlägen und Verteilung (Schritt 14).</p></div>';
+      '<p class="hinweis">Zeile wählen für alle Felder des Bausteins. Ohne Merkmal ist der Preis kalkuliert: aus Kosten, Zuschlägen und Verteilung (' + schritt('verteilung') + ').</p></div>';
     var i = liste.findIndex(function (p) { return p.id === sel; });
     if (i >= 0) h += pbDetail(i);
     return h;

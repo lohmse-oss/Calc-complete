@@ -1,11 +1,14 @@
 /* Oberflächentest: dist/kalkulationstool.html im Browser (Playwright, Chromium).
  *   npm run build && npm run test:ui
  * Prüft: keine Fehler in der Konsole, alle Ansichten zeichnen, Kennzahlen = Rechenkern, Ändern und Rückgängig,
- * Prüfungen reagieren, Speichern und Öffnen ergeben dieselbe Projektakte, Entwurf überlebt das Neuladen, CSV-Export. */
+ * Prüfungen reagieren, Speichern und Öffnen ergeben dieselbe Projektakte, Entwurf überlebt das Neuladen, CSV-Export,
+ * Übernahme aus Lagerplaner und Prozesszeitentool mit Dialog, Abgleich, Übersteuerung und Konflikt (Stufe 3). */
 const path = require('path'), fs = require('fs'), assert = require('assert');
 let chromium;
 try { ({ chromium } = require('playwright')); } catch (e) { console.log('Playwright fehlt: Oberflächentest übersprungen (npm i -D playwright)'); process.exit(0); }
-const K = require('../src/kalk-kern.js'), S = require('../src/schema.js'), { beispiel, baue } = require('../build.js');
+const K = require('../src/kalk-kern.js'), S = require('../src/schema.js'), UE = require('../src/uebernahme.js'), { beispiel, baue } = require('../build.js');
+const LPU = require('./daten/lp-uebergabe-beispiel.json'), PZTU = require('./daten/pzt-uebergabe-beispiel.json');
+const json = (name, x) => ({ name: name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(x)) });
 const DATEI = path.join(__dirname, '..', 'dist', 'kalkulationstool.html'), URL = 'file://' + DATEI;
 
 let n = 0;
@@ -42,7 +45,7 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   ok(!s.dirty, 'Beispiel unverändert');
 
   // Alle Ansichten zeichnen ohne Fehler
-  const views = ['start', 'projekt', 'kalender', 'schicht', 'preise', 'personal', 'overhead', 'capex', 'opex', 'miete', 'fremd', 'sopro', 'impl', 'zuschlaege', 'verteilung', 'preisblatt', 'pruefung', 'ueber'];
+  const views = ['start', 'projekt', 'kalender', 'schicht', 'preise', 'personal', 'overhead', 'capex', 'opex', 'miete', 'fremd', 'sopro', 'impl', 'zuschlaege', 'verteilung', 'preisblatt', 'pruefung', 'ueber', 'uebernahme'];
   for (const v of views) {
     await geh(v);
     const t = await pg.textContent('#main');
@@ -117,6 +120,83 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   ok(await pg.evaluate(() => document.querySelector('#dlg').open), 'Ungültige Datei: Dialog');
   ok((await pg.textContent('#dlg')).includes('keine Projektakte'), 'Dialog nennt den Grund');
   await pg.keyboard.press('Escape');
+
+  // ───── Übernahme aus dem Lagerplaner (Stufe 3) ─────
+  const P0 = await pg.evaluate(() => JSON.stringify(window.KALK_TEST.S.P));
+  await geh('uebernahme');
+  ok((await pg.textContent('#main')).includes('Noch nichts übernommen'), 'Übernahme: noch nichts verknüpft');
+  const u0 = (await st()).undo;
+  await pg.setInputFiles('#file-ue', json('lager-lp-uebergabe.json', LPU)); await pg.waitForTimeout(150);
+  let dlg = await pg.textContent('#dlg');
+  ok(await pg.evaluate(() => document.querySelector('#dlg').open && document.querySelector('#dlg').classList.contains('breit')), 'Übergabe öffnet den Dialog');
+  ok(dlg.includes('Übernahme aus dem Lagerplaner') && dlg.includes('Preisstand 2026-11'), 'Dialog nennt Quelle und Preisstand');
+  ok(await pg.$eval('#dlg [data-ue-z="halle"]', (e) => e.value) === 'mi-halle', 'Halle: Vorschlag nach Namen ist die bestehende Halle');
+  ok(dlg.includes('Halle (Flächen & Miete) verknüpft mit dem Lagerplaner') && dlg.includes('Halle · Menge: 1 → 4.320'), 'Änderungsliste nennt Verknüpfung und neue Menge');
+  ok(dlg.includes('Schubmaststapler: Leasingrate je Fahrzeug und Monat fehlt'), 'Hinweise des Abgleichs im Dialog');
+  await pg.selectOption('#dlg [data-ue-z="halle"]', ''); await pg.waitForTimeout(60);
+  ok((await pg.textContent('#dlg')).includes('Halle (Flächen & Miete): 4.320 × 5,50 €'), 'Ohne Zuordnung: Halle als neue Position');
+  await pg.selectOption('#dlg [data-ue-z="halle"]', 'mi-halle'); await pg.waitForTimeout(60);
+  await pg.click('#dlg button[value="ok"]'); await pg.waitForTimeout(150);
+  s = await st();
+  const soll = UE.uebernimmLager(JSON.parse(P0), LPU, { zuordnung: { halle: 'mi-halle' }, datei: 'lager-lp-uebergabe.json', zeit: 'x' }).projekt;
+  const ist = await pg.evaluate(() => JSON.parse(JSON.stringify(window.KALK_TEST.S.P)));
+  ok(/^\d{4}-\d\d-\d\dT/.test(ist.quellen.lagerplaner.uebernommen), 'Zeitpunkt der Übernahme vermerkt');
+  ist.quellen.lagerplaner.uebernommen = soll.quellen.lagerplaner.uebernommen;
+  assert.deepStrictEqual(ist, soll); n++;
+  ok(s.view === 'uebernahme' && s.undo === u0 + 1 && s.dirty, 'Übernommen wie der Kern, als eine rückgängig machbare Änderung');
+  ok(s.pruef.some((t) => t === 'gelb opex Position Schubmaststapler: Preis je Monat fehlt (aus dem Lagerplaner ohne Preis)'), 'Fehlende Leasingrate ist gelb bei Betrieb & Leasing');
+  ok(s.pruef.some((t) => /^info uebernahme Übernahme aus dem Lagerplaner vom .*lager-lp-uebergabe\.json.*Preisstand 2026-11/.test(t)), 'Stand der Übernahme in den Prüfungen');
+  ok(s.pruef.some((t) => /^rot verteilung /.test(t)), 'Neue Kosten ohne Verteilung sind rot');
+  const tUe = await pg.textContent('#main');
+  ok(tUe.includes('Verknüpfte Einträge') && (await pg.$$('#main .chip.lp')).length === soll.capex.concat(soll.positionen).filter((x) => x.lp).length, 'Ansicht listet alle verknüpften Einträge mit Herkunft');
+  await pg.keyboard.press('Control+z'); await pg.waitForTimeout(100);
+  ok(await pg.evaluate(() => JSON.stringify(window.KALK_TEST.S.P)) === P0, 'Rückgängig nimmt die ganze Übernahme zurück');
+  await pg.keyboard.press('Control+y'); await pg.waitForTimeout(100);
+
+  // Übersteuern im Detail: Chip, gelb ohne Begründung, Begründung im Abgleich
+  const iFrame = await pg.evaluate(() => window.KALK_TEST.S.P.capex.findIndex((c) => c.id === 'lp-bom-frame'));
+  await geh('capex'); await pg.click('#main tr.wahl[data-id="lp-bom-frame"]'); await pg.waitForTimeout(80);
+  ok((await pg.textContent('#main .detail')).includes('Abgleich mit dem Lagerplaner'), 'Detail zeigt den Abgleich');
+  await tippe('[data-p="capex.' + iFrame + '.preis"]', '50');
+  s = await st();
+  ok(s.pruef.some((t) => /^gelb capex Übersteuert ohne Begründung: .*Stückpreis 50,00 € statt 48,00 € aus dem Lagerplaner/.test(t)), 'Übersteuert ohne Begründung ist gelb');
+  ok((await pg.textContent('#main tr.wahl[data-id="lp-bom-frame"]')).includes('übersteuert'), 'Chip „übersteuert“ in der Liste');
+  await tippe('[data-p="capex.' + iFrame + '.uebersteuert.preis"]', 'Rahmenvertrag 2027');
+  ok(!(await st()).pruef.some((t) => /Übersteuert ohne Begründung/.test(t)), 'Mit Begründung nicht mehr gelb');
+
+  // Neue Lieferung mit anderem Preis: Konflikt, der übersteuerte Wert bleibt
+  const LP2 = JSON.parse(JSON.stringify(LPU)); LP2.investitionen.find((x) => x.id === 'bom-frame').preis = 52;
+  await pg.setInputFiles('#file-ue', json('lager-2.json', LP2)); await pg.waitForTimeout(150);
+  dlg = await pg.textContent('#dlg');
+  ok((await pg.$$('#dlg [data-ue-k]')).length === 1 && dlg.includes('Rahmenvertrag 2027') && dlg.includes('52,00 €'), 'Konflikt mit Begründung und neuem Wert');
+  ok(!(await pg.$('#dlg [data-ue-z]')), 'Bereits verknüpft: keine Zuordnung mehr nötig');
+  await pg.click('#dlg button[value="ok"]'); await pg.waitForTimeout(150);
+  let fr = await pg.evaluate((i) => window.KALK_TEST.S.P.capex[i], iFrame);
+  ok(fr.preis === 50 && fr.abgleich.werte.preis === 52 && fr.uebersteuert.preis === 'Rahmenvertrag 2027', 'Ohne Haken bleibt der Wert der Kalkulation');
+  await geh('uebernahme');
+  ok((await pg.textContent('#main')).includes('Übersteuerungen'), 'Übersicht der Übersteuerungen');
+  await pg.click('#main [data-act="ue-zurueck"]'); await pg.waitForTimeout(100);
+  fr = await pg.evaluate((i) => window.KALK_TEST.S.P.capex[i], iFrame);
+  ok(fr.preis === 52 && !fr.uebersteuert && !(await pg.textContent('#main')).includes('Übersteuerungen'), '„Wert des Werkzeugs“ nimmt die Lieferung');
+
+  // Gleiche Lieferung noch einmal: keine Änderung, Abbrechen ändert nichts
+  const u1 = (await st()).undo;
+  await pg.setInputFiles('#file-ue', json('lager-2.json', LP2)); await pg.waitForTimeout(150);
+  ok((await pg.textContent('#dlg')).includes('Keine Änderung') && (await pg.textContent('#dlg button[value="ok"]')) === 'Stand vermerken', 'Gleiche Übergabe: keine Änderung');
+  await pg.keyboard.press('Escape'); await pg.waitForTimeout(80);
+  ok((await st()).undo === u1, 'Abbrechen ändert nichts');
+
+  // Prozesszeitentool über „Öffnen“: erkannt, Lohngruppen neuer Funktionen im Dialog
+  const PZ = await pg.evaluate(() => JSON.stringify(window.KALK_TEST.S.P));
+  await pg.setInputFiles('#file-open', json('pzt-uebergabe.json', PZTU)); await pg.waitForTimeout(150);
+  dlg = await pg.textContent('#dlg');
+  ok(dlg.includes('Übernahme aus dem Prozesszeitentool') && /Lohngruppe fehlt/.test(dlg), 'Übergabe des Prozesszeitentools über Öffnen erkannt, ersetzt die Kalkulation nicht');
+  const lgSel = await pg.$$('#dlg [data-ue-lg]');
+  ok(await pg.$eval('#dlg [data-ue-z="f1|MO-FR 2"]', (e) => e.value) === 'p-stapler' && lgSel.length === 2, 'Staplerfahrer zur Funktion Stapler vorgeschlagen; Lohngruppe je neuer Funktion wählbar');
+  for (let k = 0; k < lgSel.length; k++) { await pg.selectOption('#dlg [data-ue-lg] >> nth=' + k, '6'); await pg.waitForTimeout(40); }
+  ok(!/Lohngruppe fehlt/.test(await pg.textContent('#dlg')), 'Mit Lohngruppen kein Hinweis mehr');
+  await pg.click('#dlg button[value="abbrechen"]'); await pg.waitForTimeout(80);
+  ok(await pg.evaluate(() => JSON.stringify(window.KALK_TEST.S.P)) === PZ, 'Abbrechen: Kalkulation unverändert');
 
   // Entwurf überlebt das Neuladen
   await geh('kalender');

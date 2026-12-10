@@ -1,4 +1,4 @@
-  /* Schritte 1–3: Projekt & Zeitraum, Kalender & Lohn, Schichtmodelle */
+  /* Projekt & Zeitraum, Kalender & Lohn, Schichtmodelle */
   ANSICHTEN.projekt = function () {
     var P = S.P, R = ok() ? S.R : null, pf = P.preisformel || {}, regel = P.preisregel || 'festpreis';
     var h = ansichtKopf(REG_BY.projekt, 'Kopfdaten, Laufzeit und die Regeln, nach denen Preise gebildet und freigegeben werden.');

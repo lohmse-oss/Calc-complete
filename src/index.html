@@ -35,17 +35,20 @@
     </div>
   </details>
   <details class="dd" id="dd-datei">
-    <summary class="hb" aria-haspopup="menu" title="Datei: Neu, Öffnen, Speichern, Beispiel">Datei ▾</summary>
+    <summary class="hb" aria-haspopup="menu" title="Datei: Neu, Öffnen, Speichern, Übergabe übernehmen, Beispiel">Datei ▾</summary>
     <div class="dd-menu" role="menu">
       <button type="button" role="menuitem" data-act="neu"><b>Neu</b><span>leere Kalkulation</span></button>
       <button type="button" role="menuitem" data-act="oeffnen"><b>Öffnen …</b><span>Kalkulation aus Datei (.calc.json)</span></button>
       <button type="button" role="menuitem" data-act="save"><b>Speichern …</b><span>Kalkulation als Datei herunterladen</span></button>
+      <hr class="dd-sep">
+      <button type="button" role="menuitem" data-act="ue-laden"><b>Übergabe übernehmen …</b><span>aus Prozesszeitentool oder Lagerplaner (.json)</span></button>
       <hr class="dd-sep">
       <button type="button" role="menuitem" data-act="beispiel"><b>Beispiel öffnen</b><span>Referenzfall A: Lager mit drei Preisbausteinen</span></button>
     </div>
   </details>
   <button class="hb ico" data-act="hilfe" id="btn-hilfe" type="button" aria-label="Hilfe" title="Hilfe und Bedienung"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></button>
   <input type="file" id="file-open" accept=".json,application/json" hidden aria-label="Kalkulation (.calc.json) zum Öffnen auswählen">
+  <input type="file" id="file-ue" accept=".json,application/json" hidden aria-label="Übergabe des Prozesszeitentools oder des Lagerplaners auswählen">
 </header>
 <div class="sb-backdrop" id="sb-backdrop" hidden></div>
 <div class="shell" id="shell">
@@ -57,9 +60,11 @@
 </div>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
-<!-- Rechenkern (src/kalk-kern.js) und Schema der Projektakte (src/schema.js) -->
+<!-- Rechenkern (src/kalk-kern.js), Schema der Projektakte (src/schema.js), Varianten (src/varianten.js), Übernahme und Abgleich (src/uebernahme.js) -->
 <script>/*__KERN__*/</script>
 <script>/*__SCHEMA__*/</script>
+<script>/*__VARIANTEN__*/</script>
+<script>/*__UEBERNAHME__*/</script>
 <script>window.KALK_BEISPIEL = /*__BEISPIEL__*/;</script>
 <script>window.KALK_VERSION = '/*__VERSION__*/';</script>
 <!-- Oberfläche (src/app/*.js) -->

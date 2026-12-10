@@ -1,4 +1,4 @@
-  /* Schritt 16: Prüfungen mit Ampel (Schema, Kern, Überleitung, Regeln der Oberfläche), Qualitätsstatus und Freigabe. */
+  /* Prüfungen mit Ampel (Schema, Kern, Überleitung, Regeln der Oberfläche), Qualitätsstatus und Freigabe. */
   function regVon(t) {
     var m = /^positionen\[(\d+)\]/.exec(t), mp = /^Position (.+?):/.exec(t);
     if (m && S.P.positionen && S.P.positionen[+m[1]]) return S.P.positionen[+m[1]].block;
@@ -42,6 +42,9 @@
       var f = R.ueberleitung.freigabe;
       if (f.stufe === 'vertriebsleitung' || f.stufe === 'geschaeftsfuehrung') add('gelb', 'Freigabe durch die ' + FREIGABE[f.stufe] + ': ' + f.grund, 'pruefung', 'Freigabe');
     }
+    // Abgleich mit den Werkzeugen (09b-uebernahme.js)
+    S.ueber = UE.uebersteuerungen(P);
+    ueberPruefungen(add);
     // Regeln der Oberfläche (Checkliste CU+LL als Prüfung)
     if (!hatEingaben()) return out;
     if (!(P.preise || []).length) add('gelb', 'Noch kein Preisbaustein: Ohne Preise gibt es keinen Laufzeitumsatz', 'preise', 'Regel');

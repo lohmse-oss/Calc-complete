@@ -10,7 +10,7 @@ Vereinheitlichtes Kalkulations- und Angebotstool für die Kontraktlogistik. Es l
 Ziel: Preisbestimmung aus einer durchgängigen Kette Menge → Prozesse → Ressourcen → Kosten → Preis, mit Szenarien und
 Monte-Carlo-Simulation.
 
-## Stand: Stufe 2 (Oberfläche)
+## Stand: Stufe 3 (Übernahme und Abgleich)
 
 | Ergebnis | Datei |
 |---|---|
@@ -24,16 +24,18 @@ Monte-Carlo-Simulation.
 | Risiko bei festem Angebot mit Gleitklausel, Mengenbändern und Mindestmengen; Kipppunkte, Tornado, Ereignisrisiken, symmetrische Spannen; 70 Prüfungen | `src/risiko.js`, `test/risiko-test.js` |
 | Monte-Carlo auf derselben Bewertung: Ereignisse, Korrelation, Preissicht, Preisuntergrenze, Einfluss je Parameter; Urteil zum Risikosatz nur mit Spannen aus der Nachkalkulation | `src/monte-carlo.js` |
 | Übernahme aus dem Prozesszeitentool: Brutto-FTE, Abdeckungsstunden, Schichtzuschlag, Vorschlag für die Verteilung; 38 Prüfungen | `src/uebernahme.js`, `test/uebernahme-test.js`, `tools/pzt-uebergabe/` |
+| Übernahme aus dem Lagerplaner (Halle mit Miete, Stückliste, Flurförderzeuge) und Abgleich für beide Werkzeuge: übersteuerte Werte bleiben, Konflikte werden gemeldet; 50 Prüfungen | `src/uebernahme.js`, `test/lager-test.js`, `tools/lp-uebergabe/`, Beispiel `test/daten/lp-uebergabe-beispiel.json` |
 | Fremdpersonal, CBD-Tabelle mit Kundenformat und Open Book, Kosten bei anderen Mengen, Varianten, Stände, Richtwerte, Monte-Carlo; 99 Prüfungen | `test/erweiterungen-test.js` |
-| Schema der Projektakte: 211 Felder mit Typ, Verweisen und Erklärung, Prüfung beim Laden, Dateihülle mit Formatversion; 75 Prüfungen | `src/schema.js`, `test/schema-test.js`, Feldreferenz `docs/PROJEKTAKTE.md` (`node tools/schema-doku.js`) |
-| Oberfläche: eine HTML-Datei, offline im Browser; 16 Schritte von Projekt bis Freigabe, Satzmatrix, Wasserfall, Verteilung, Preisblatt mit Preis-Mengen-Kurve, Prüfungen mit Ampel, Speichern als `.calc.json`, CSV-Export; Oberflächentest mit 64 Prüfungen | `dist/kalkulationstool.html` (gebaut aus `src/index.html`, `src/style.css`, `src/app/`, `build.js`), `test/ui-test.js` |
+| Schema der Projektakte: 233 Felder mit Typ, Verweisen und Erklärung, Prüfung beim Laden, Dateihülle mit Formatversion; 75 Prüfungen | `src/schema.js`, `test/schema-test.js`, Feldreferenz `docs/PROJEKTAKTE.md` (`node tools/schema-doku.js`) |
+| Oberfläche: eine HTML-Datei, offline im Browser; 17 Schritte von Projekt bis Freigabe, Übernahme mit Dialog, Herkunft und Abgleich, Satzmatrix, Wasserfall, Verteilung, Preisblatt mit Preis-Mengen-Kurve, Prüfungen mit Ampel, Speichern als `.calc.json`, CSV-Export; Oberflächentest mit 95 Prüfungen | `dist/kalkulationstool.html` (gebaut aus `src/index.html`, `src/style.css`, `src/app/`, `build.js`), `test/ui-test.js` |
 | Erzeugung der Sollwerte aus der Excel-Mappe (LibreOffice) | `tools/referenzfall/` |
 | Konzept Rechenkern: Datenmodell, Rechenregeln, Preisbaustein-Modell, Befunde der V6.1, Schnittstellen, Szenarien | `docs/KONZEPT-RECHENKERN.md` |
 | Bedienkonzept | `docs/KONZEPT-UX.md` |
 | Entscheidungen für den Umbau des Kerns (Stand 10.12.2026) | `docs/ENTSCHEIDUNGEN.md` |
 
 **Oberfläche:** `dist/kalkulationstool.html` im Browser öffnen (Doppelklick genügt), dann „Beispiel öffnen“ oder „Neue
-Kalkulation“. Gespeichert wird als Datei; bis dahin hält der Browser einen Entwurf.
+Kalkulation“. Gespeichert wird als Datei; bis dahin hält der Browser einen Entwurf. Übergaben der Planungswerkzeuge lädt
+*Datei › Übergabe übernehmen …* (zum Ausprobieren: `test/daten/lp-uebergabe-beispiel.json`, `test/daten/pzt-uebergabe-beispiel.json`).
 
 ```bash
 npm test           # Rechenkern, Schema, Referenzfälle
@@ -66,6 +68,9 @@ const sim = MC.simuliere(projekt, null, { n: 1000, sicherheit: 0.9 });   // null
 
 const UE = require('./src/uebernahme.js');                // U = Datei „JSON für die Kalkulation“ aus dem Prozesszeitentool
 const { projekt: neu, aenderungen, hinweise } = UE.uebernimm(projekt, U, { lohngruppen: { f1: 7 } });
+const L = UE.uebernimmLager(projekt, LP, { zuordnung: { halle: 'mi-halle' } });   // LP = „JSON für die Kalkulation“ aus dem Lagerplaner
+// L.konflikte: übersteuerte Werte, die das Werkzeug jetzt anders liefert; UE.uebersteuerungen(projekt) listet alle
+UE.erkenne(datei);                                        // 'prozesszeitentool' | 'lagerplaner' | null
 
 const SCH = require('./src/schema.js');
 const text = JSON.stringify(SCH.datei(projekt, { titel: 'Angebot' }));   // speichern mit Hülle und Formatversion

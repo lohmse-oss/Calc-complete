@@ -1,0 +1,187 @@
+{
+ "format": "lp-uebergabe",
+ "formatVersion": 1,
+ "werkzeug": "lagerplaner",
+ "erstellt": "2026-12-10T08:00:00.000Z",
+ "projekt": {
+  "name": "Mittelgroßes Warehouse",
+  "kunde": "Musterkunde",
+  "sop": "2027-04-01",
+  "eop": "2032-03-31"
+ },
+ "flaechen": [
+  {
+   "id": "halle",
+   "name": "Halle",
+   "m2": 4320,
+   "mieteM2Monat": 5.5,
+   "laenge": 90,
+   "breite": 48,
+   "lagerflaeche": 3871,
+   "aufteilung": {
+    "regal": 1386,
+    "block": 981,
+    "leergut": 21,
+    "zonen": 1296,
+    "sonstige": 187
+   }
+  }
+ ],
+ "investitionen": [
+  {
+   "id": "bom-frame",
+   "name": "Rahmen (Ständerpaar)",
+   "spezifikation": "1.300 mm tief · 100 mm Profil · 9,89 m Höhe",
+   "menge": 168,
+   "einheit": "St.",
+   "preis": 48,
+   "kategorie": "Regale & Lagertechnik"
+  },
+  {
+   "id": "bom-beamPair",
+   "name": "Traversenpaare",
+   "spezifikation": "2.700 mm · Fachlast 1.050 kg · 120 mm Profil",
+   "menge": 1128,
+   "einheit": "Paar",
+   "preis": 26,
+   "kategorie": "Regale & Lagertechnik"
+  },
+  {
+   "id": "bom-grating",
+   "name": "Gitterroste (Tunnelabdeckung)",
+   "spezifikation": "je Tunnelfeld 2.700 mm",
+   "menge": 6,
+   "einheit": "St.",
+   "preis": 95,
+   "kategorie": "Regale & Lagertechnik"
+  },
+  {
+   "id": "bom-protector",
+   "name": "Anfahrschutz",
+   "spezifikation": "Enden verbleibender Regalsegmente und aktive Tunnelfelder",
+   "menge": 18,
+   "einheit": "St.",
+   "preis": 85,
+   "kategorie": "Regale & Lagertechnik"
+  },
+  {
+   "id": "bom-pushThrough",
+   "name": "Durchschubsicherungen",
+   "spezifikation": "je Fach (Palettenrückhalter), Rücken-an-Rücken-Reihen",
+   "menge": 1128,
+   "einheit": "St.",
+   "preis": 12,
+   "kategorie": "Regale & Lagertechnik"
+  },
+  {
+   "id": "bom-marking",
+   "name": "Bodenmarkierung (Gangachsen)",
+   "spezifikation": "Markierungsfarbe, 100 mm breit",
+   "menge": 438,
+   "einheit": "m",
+   "preis": 4,
+   "kategorie": "Regale & Lagertechnik"
+  },
+  {
+   "id": "bom-markingRack",
+   "name": "Markierungsmaterial Regale",
+   "spezifikation": "Standlinienmarkierung je Rahmenlinie, 100 mm",
+   "menge": 168,
+   "einheit": "St.",
+   "preis": 6,
+   "kategorie": "Regale & Lagertechnik"
+  },
+  {
+   "id": "bom-acceptance",
+   "name": "Regalprüfung Erstabnahme",
+   "spezifikation": "Abnahmeprüfung vor Erstbefüllung je Reihe (DIN 15635), inkl. Prüfprotokoll",
+   "menge": 6,
+   "einheit": "Reihe",
+   "preis": 120,
+   "kategorie": "Regale & Lagertechnik"
+  },
+  {
+   "id": "montage",
+   "name": "Montage- und Ingenieur-Pauschale (18,0 %)",
+   "spezifikation": "",
+   "menge": 1,
+   "einheit": "pauschal",
+   "preis": 10171.44,
+   "kategorie": "Regale & Lagertechnik"
+  },
+  {
+   "id": "preissteigerung",
+   "name": "Preissteigerung bis Realisierung (2 Jahre, 3,0 % p. a.)",
+   "spezifikation": "",
+   "menge": 1,
+   "einheit": "pauschal",
+   "preis": 4060.78,
+   "kategorie": "Regale & Lagertechnik"
+  },
+  {
+   "id": "projektnebenkosten",
+   "name": "Projektnebenkosten (10,0 %)",
+   "spezifikation": "",
+   "menge": 1,
+   "einheit": "pauschal",
+   "preis": 7074.02,
+   "kategorie": "Regale & Lagertechnik"
+  }
+ ],
+ "summeInvestition": 77814.24,
+ "ffz": [
+  {
+   "id": "ffz-schubmast",
+   "typ": "schubmast",
+   "name": "Schubmaststapler",
+   "anzahl": 2,
+   "beschaffung": "leasing",
+   "bereiche": [
+    "Regallager"
+   ],
+   "laufzeitMonate": 48
+  },
+  {
+   "id": "ffz-front",
+   "typ": "front",
+   "name": "Frontstapler",
+   "anzahl": 2,
+   "beschaffung": "leasing",
+   "bereiche": [
+    "Blocklager / Leergut",
+    "WE/WA & Vorzone"
+   ],
+   "laufzeitMonate": 48
+  },
+  {
+   "id": "ffz-hochhub",
+   "typ": "hochhub",
+   "name": "Hochhubwagen",
+   "anzahl": 0,
+   "beschaffung": "leasing",
+   "bereiche": [
+    "Blocklager / Leergut"
+   ],
+   "laufzeitMonate": 48
+  },
+  {
+   "id": "ffz-ameise",
+   "typ": "ameise",
+   "name": "Mitgänger-FFZ (Schnellläufer)",
+   "anzahl": 4,
+   "beschaffung": "leasing",
+   "bereiche": [
+    "WE/WA & Vorzone"
+   ],
+   "laufzeitMonate": 48
+  }
+ ],
+ "preisstand": {
+  "datum": "2026-11",
+  "quelle": "Angebot Regalhersteller Q4/2026",
+  "unsicherheit": 15
+ },
+ "hinweise": [
+  "Anzahl der Flurförderzeuge „Hochhubwagen“ fehlt (Register FFZ)"
+ ]
+}

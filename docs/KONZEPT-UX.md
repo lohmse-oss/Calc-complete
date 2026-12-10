@@ -154,8 +154,10 @@ die V6.1 gibt es nicht (ENTSCHEIDUNGEN.md, Nr. 15); Freigabe und Ablage laufen �
 Stand Dezember 2026: Stufe 1 ist umgesetzt (Kern, Schema der Projektakte, Referenzfälle A–D, Risikorechnung und Übernahme
 aus dem Prozesszeitentool). Offen sind nur noch Werte, siehe KONZEPT-RECHENKERN.md, Abschnitt 10.
 
-Stufe 2 ist umgesetzt als eine HTML-Datei, die offline im Browser läuft (`dist/kalkulationstool.html`, Abschnitt 6). Der nächste
-Schritt ist die Prüfung mit zwei, drei Kalkulatoren an Referenzfall A und einem eigenen Projekt.
+Stufe 2 ist umgesetzt als eine HTML-Datei, die offline im Browser läuft (`dist/kalkulationstool.html`, Abschnitt 6). Stufe 3
+ist umgesetzt: Übergaben aus Prozesszeitentool und Lagerplaner als Datei, Dialog mit allen Änderungen, Herkunft und Abgleich
+(Abschnitt 7). Der nächste Schritt ist die Prüfung mit zwei, drei Kalkulatoren an Referenzfall A und einem eigenen Projekt,
+mit echten Übergaben beider Werkzeuge.
 
 ## 6 Umsetzung Stufe 2
 
@@ -165,15 +167,18 @@ Schritt ist die Prüfung mit zwei, drei Kalkulatoren an Referenzfall A und einem
 gemeinsamen Rahmen der Werkzeuge (`docs/OBERFLAECHE.md` im Prozessplaner): Kopfzeile mit Speichern als einziger Primäraktion,
 Navigation links, Kennzahlenleiste rechts (einklappbar), Fußzeile mit Qualitätsstatus. Kein Dunkelmodus.
 
-**Arbeitsablauf in 16 Schritten**, links nummeriert und in fünf Gruppen:
+**Arbeitsablauf in 17 Schritten** (seit Stufe 3 mit *2 Übernahme & Abgleich*), links nummeriert und in fünf Gruppen:
 
 | Gruppe | Schritte | Ansicht |
 |---|---|---|
-| Rahmen | 1 Projekt & Zeitraum · 2 Kalender & Lohn · 3 Schichtmodelle | Kopfdaten, Laufzeit, Preisregel, Zielmarge; Feiertage und Inflation je Jahr, Tarif je Lohngruppe; Schichtraster 7 × 24 zum Malen |
-| Leistung | 4 Preisbausteine & Mengen | Mengen je Jahr, Status, Bezug, Bänder, Mindestmengen; automatischer Einmalpreis der Implementierung |
-| Ressourcen | 5 Personal · 6 Overhead · 7 Investitionen · 8 Betrieb & Leasing · 9 Flächen & Miete · 10 Fremdleistungen · 11 Sonderprozesse · 12 Implementierung | Liste mit Kosten je Jahr, Detail mit Lohnkette, Zeitstrahl und Rechenweg; Herkunft (PZT oder manuell) als Merkmal |
-| Preisbildung | 13 Zuschläge · 14 Verteilung · 15 Preisblatt | Satzmatrix mit Standard und Abweichung samt Begründung, Wasserfall der Preisbildung; Verteilung je Kostenposition mit Lücke; Preisblatt mit Rechenweg, Kostenarten und Preis-Mengen-Kurve |
-| Abgabe | 16 Prüfungen & Freigabe | Ampel aus Schema, Kern, Überleitung und Regeln der Checkliste; Freigabestufe; Überleitung und EBITA je Jahr |
+| Rahmen | 1 Projekt & Zeitraum · 2 Übernahme & Abgleich · 3 Kalender & Lohn · 4 Schichtmodelle | Kopfdaten, Laufzeit, Preisregel, Zielmarge; Übergaben der Planungswerkzeuge (Abschnitt 7); Feiertage und Inflation je Jahr, Tarif je Lohngruppe; Schichtraster 7 × 24 zum Malen |
+| Leistung | 5 Preisbausteine & Mengen | Mengen je Jahr, Status, Bezug, Bänder, Mindestmengen; automatischer Einmalpreis der Implementierung |
+| Ressourcen | 6 Personal · 7 Overhead · 8 Investitionen · 9 Betrieb & Leasing · 10 Flächen & Miete · 11 Fremdleistungen · 12 Sonderprozesse · 13 Implementierung | Liste mit Kosten je Jahr, Detail mit Lohnkette, Zeitstrahl und Rechenweg; Herkunft (PZT, Lagerplaner oder manuell) und „übersteuert“ als Merkmal |
+| Preisbildung | 14 Zuschläge · 15 Verteilung · 16 Preisblatt | Satzmatrix mit Standard und Abweichung samt Begründung, Wasserfall der Preisbildung; Verteilung je Kostenposition mit Lücke; Preisblatt mit Rechenweg, Kostenarten und Preis-Mengen-Kurve |
+| Abgabe | 17 Prüfungen & Freigabe | Ampel aus Schema, Kern, Überleitung und Regeln der Checkliste; Freigabestufe; Überleitung und EBITA je Jahr |
+
+Verweise auf Schritte im Text („siehe Schritt 15“) folgen der Reihenfolge der Register (`schritt(id)` in `src/app/03-rahmen.js`),
+damit ein neuer Schritt keine Nummern im Text verschiebt.
 
 **Bedienung.** Jede Eingabe schreibt sofort in die Projektakte, der Kern rechnet neu (unter 1 ms), Kennzahlen und Prüfungen
 folgen. Leere Jahre gelten wie das Vorjahr (Platzhalter zeigt den geltenden Wert), Abweichungen sind orange markiert.
@@ -189,11 +194,49 @@ Gelb ist zu prüfen (Hinweise des Schemas und Kerns, Satzabweichung ohne Begrün
 Freigabe durch Vertriebsleitung oder Geschäftsführung), „Zur Kenntnis“ sammelt Hinweise ohne Handlungsbedarf. Jede Prüfung
 springt zum Schritt, in dem sie behoben wird.
 
-**Noch nicht in Stufe 2:** Übernahme aus dem Prozesszeitentool über die Oberfläche (Kern vorhanden, Stufe 3), Risiko,
-Szenarien und Verhandlung (Kern vorhanden, Stufe 4), Varianten und Stände, Management-Summary und OtO, Kundenformat,
-Vier-Augen-Bestätigung der Freigabe.
+**Noch nicht umgesetzt:** Risiko, Szenarien und Verhandlung (Kern vorhanden, Stufe 4), Varianten und Stände,
+Management-Summary und OtO, Kundenformat, Vier-Augen-Bestätigung der Freigabe.
 
 **Test.** `npm run test:ui` öffnet die gebaute Datei in Chromium (Playwright) und prüft unter anderem: keine Fehler in der
 Konsole, alle Ansichten zeichnen, Laufzeitumsatz gleich dem Kern (auch nach einer Änderung), Rückgängig und Wiederholen,
 Prüfungen reagieren auf Begründung und Verteilung, Speichern und Öffnen ergeben dieselbe Projektakte, Entwurf nach dem
 Neuladen, CSV-Export, kein seitliches Scrollen bei 1280, 1024 und 390 px.
+
+## 7 Umsetzung Stufe 3: Übernahme und Abgleich
+
+**Weg der Daten.** Prozesszeitentool und Lagerplaner speichern je eine Übergabe als Datei („JSON für die Kalkulation“). Die
+Kalkulation lädt sie über *Datei › Übergabe übernehmen …*, den Knopf in Schritt 2 oder durch Ziehen auf das Fenster. Sie
+erkennt die Datei an der Kennung (`pzt-uebergabe`, `lp-uebergabe`); auch *Öffnen* ersetzt dann nicht die Kalkulation, sondern
+übernimmt. Ohne offene Kalkulation legt sie eine neue an, mit der Laufzeit aus der Übergabe. Rechenregeln der Übernahme:
+KONZEPT-RECHENKERN.md, Abschnitt 7.
+
+**Dialog vor dem Übernehmen.** Nichts ändert sich still. Der Dialog zeigt:
+- Kopf: Datei, Erstellungszeit, Preisstand und Projekt der Übergabe; Zähler für neue, geänderte und entfernte Einträge, Verknüpfungen
+  und Konflikte.
+- *Neue Einträge zuordnen:* je neuem Eintrag „neu anlegen“ oder ein bestehender Eintrag ohne Verknüpfung derselben Art (bei
+  Positionen desselben Kostenblocks). Gleiche oder ähnliche Namen sind vorgeschlagen und markiert. Beim Prozesszeitentool
+  die Lohngruppe je neuer Funktion.
+- *Konflikte:* übersteuerte Werte, die das Werkzeug inzwischen anders liefert, mit Wert der Kalkulation, zuletzt und jetzt
+  geliefertem Wert und Begründung. Ohne Haken bleibt der Wert der Kalkulation; der Haken (einzeln oder für alle) nimmt den des
+  Werkzeugs.
+- *Änderungen an der Kalkulation:* jede geänderte Eingabe lesbar („Halle · Menge: 1 → 4.320“), ohne die Verwaltungsfelder des
+  Abgleichs; *Hinweise* der Übernahme (fehlende Preise, andere Laufzeit, neue Kosten ohne Verteilung).
+
+Jede Auswahl rechnet die Vorschau neu. *Übernehmen* schreibt das Ergebnis als eine Änderung (Strg+Z nimmt die ganze Übernahme
+zurück); ist nichts zu ändern, vermerkt der Knopf nur den Stand.
+
+**Schritt 2 Übernahme & Abgleich.** Je Werkzeug: was es liefert, wann aus welcher Datei übernommen wurde (beim Lagerplaner
+auch Erstellung und Preisstand), wie viele Einträge verknüpft und wie viele übersteuert sind, was die Kalkulation selbst
+pflegt. Darunter alle Übersteuerungen mit Begründung zum Eintragen und „Wert des Werkzeugs“, dann alle verknüpften Einträge mit
+führenden Werten und Sprung zum Eintrag.
+
+**Herkunft am Eintrag.** In Personal, Investitionen und den Monatspositionen trägt jede Zeile einen Chip *PZT*, *Lagerplaner*
+oder *manuell*, dazu *übersteuert*. Das Detail eines verknüpften Eintrags zeigt den Abgleich: je führendem Feld Wert der
+Kalkulation, geliefert, Stand, Begründung und „Wert des Werkzeugs“.
+
+**Prüfungen.** Gelb: übersteuert ohne Begründung (im Schritt des Eintrags), Investition oder Position aus dem Lagerplaner ohne
+Preis. Zur Kenntnis: Stand jeder Übernahme mit Datei und Preisstand. Neue Kosten ohne Verteilung sind wie bisher rot.
+
+**Test.** `npm run test:ui` lädt die Beispielübergaben: Vorschlag der Zuordnung, Ergebnis gleich `uebernimmLager` im Kern,
+Rückgängig, Übersteuern mit Chip und gelber Prüfung, Begründung, Konflikt bei neuer Lieferung, „Wert des Werkzeugs“, gleiche
+Übergabe ohne Änderung, Übergabe des Prozesszeitentools über *Öffnen* mit Lohngruppen (95 Prüfungen insgesamt).
