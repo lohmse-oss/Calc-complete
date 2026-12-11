@@ -217,6 +217,7 @@ function seiteHilfen() {
     await pg.click('#dd-datei summary'); await pg.click('#dd-datei [data-act="neu"]'); await pg.waitForTimeout(100);
     if (await pg.evaluate(() => document.querySelector('#dlg').open)) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(100); }
     ok(await pg.evaluate(() => window.KALK_TEST.S.undo.length === 0 && window.KALK_TEST.S.redo.length === 0), 'Neu leert den Verlauf');
+    ok(await pg.evaluate(() => JSON.stringify(window.KALK_TEST.S.P.anlauf) === JSON.stringify(window.PZKALK.ANLAUF_VORGABE)), 'Neu: Anlauf mit der Vorgabe 80 % in 3 Monaten (K3)');
   }
 
   // ── 6 Ablauf ohne Beispiel: leere Kalkulation bis Preisanlage ──
@@ -341,11 +342,14 @@ function seiteHilfen() {
     let axePfad = null; try { axePfad = require.resolve('axe-core/axe.min.js'); } catch (e) { hinweise.push('axe-core nicht installiert: Prüfung der Barrierefreiheit übersprungen'); }
     if (axePfad) {
       await pg.addScriptTag({ content: fs.readFileSync(axePfad, 'utf8') });
+      // Ohne Übergänge: axe sähe sonst die Meldung (#toast) halb eingeblendet mit Mischfarbe; sichtbar wird sie mitgeprüft
+      await pg.emulateMedia({ reducedMotion: 'reduce' });
       for (const v of VIEWS) {
         await pg.evaluate((v) => E2E.geh(v), v); await pg.waitForTimeout(80);
-        const vs = await pg.evaluate(async () => (await axe.run(document, { resultTypes: ['violations'], exclude: [['#toast']] })).violations.filter((x) => x.impact === 'serious' || x.impact === 'critical').map((x) => x.id + ' (' + x.nodes.length + ': ' + x.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(', ') + ')'));
+        const vs = await pg.evaluate(async () => (await axe.run(document, { resultTypes: ['violations'] })).violations.filter((x) => x.impact === 'serious' || x.impact === 'critical').map((x) => x.id + ' (' + x.nodes.length + ': ' + x.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(', ') + ')'));
         ok(!vs.length, 'Barrierefreiheit ' + v + ': ' + vs.join(', '));
       }
+      await pg.emulateMedia({ reducedMotion: 'no-preference' });
     }
   }
 
@@ -503,6 +507,66 @@ function seiteHilfen() {
     ok(await pg.getAttribute('#' + await pg.evaluate(() => document.activeElement.id), 'aria-checked') !== null, 'U8: Zelle meldet ihren Zustand (aria-checked)');
     await pg.evaluate(() => E2E.taste('z')); await pg.evaluate(() => E2E.taste('z'));
     ok(JSON.stringify(await bel()) === B0, 'U8: Rückgängig stellt das Raster wieder her');
+  }
+
+  // ── 11 Risikosatz aus der Simulation (K1, ENTSCHEIDUNGEN Nr. 31) ──
+  {
+    await pg.click('#dd-datei summary'); await pg.click('#dd-datei [data-act="beispiel"]'); await pg.waitForTimeout(150);
+    if (await pg.evaluate(() => document.querySelector('#dlg').open)) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(150); }
+    await pg.evaluate(seiteHilfen);
+    await pg.evaluate(() => E2E.geh('risiko'));
+    const r0 = await pg.evaluate(() => window.KALK_TEST.S.P.saetze.standard.risiko);
+    await pg.click('[data-act="mc-rechnen"]'); await pg.click('[data-act="rk-kalibrieren"]');   // beide gleichzeitig im Hintergrund
+    await pg.waitForSelector('.rk-vs', { timeout: 60000 }); await pg.waitForFunction(() => !!window.KALK_TEST.S.mc, null, { timeout: 60000 });
+    ok(true, 'K1: Simulation und Vorschlag laufen gleichzeitig, beide Ergebnisse kommen an');
+    const vText = await pg.textContent('.rk-vs');
+    ok(/Vorschlag: [\d,]+ % Standard-Risikosatz/.test(vText) && /bestätigt/.test(vText), 'K1: Vorschlag angezeigt (' + vText.slice(0, 90) + ')');
+    const kern = await pg.evaluate(() => { const P = window.KALK_TEST.S.P, k = window.PZKALKMC.kalibriereRisikosatz(P, { n: 2000, seed: 4711 }); return k.satz; });
+    const u0 = await pg.evaluate(() => window.KALK_TEST.S.undo.length);
+    await pg.click('[data-act="rk-uebernehmen"]'); await pg.evaluate(() => E2E.warte());
+    const st = await pg.evaluate(() => ({ r: window.KALK_TEST.S.P.saetze.standard.risiko, v: window.KALK_TEST.S.P.risiko.vorschlag, u: window.KALK_TEST.S.undo.length }));
+    ok(st.r === kern && st.v.satz === kern && st.v.uebernommen === true && st.u === u0 + 1, 'K1: Übernehmen setzt den Satz wie der Kern im Hauptfaden (' + st.r + ') in einem Schritt');
+    const main = await pg.textContent('#main');
+    ok(!main.includes('seit der letzten Simulation geändert') && /im Angebot gedeckt/.test(main), 'K1: Simulation passt ohne neues Rechnen zum übernommenen Satz');
+    ok(!(await pg.$('[data-act="rk-uebernehmen"]')), 'K1: nach dem Übernehmen kein zweites Übernehmen');
+    await pg.evaluate(() => { window.KALK_TEST.aendere((P) => { P.risiko.vorschlag.begruendung = 'Vermerk'; }, 'Vermerk'); return E2E.warte(); });
+    ok(!(await pg.textContent('#main')).includes('seit der letzten Simulation geändert'), 'K1: ein Vermerk am Vorschlag macht die Simulation nicht ungültig');
+    await pg.evaluate(() => E2E.taste('z'));
+    await pg.evaluate(() => E2E.taste('z'));
+    ok(await pg.evaluate(() => window.KALK_TEST.S.P.saetze.standard.risiko) === r0 && !(await pg.evaluate(() => (window.KALK_TEST.S.P.risiko || {}).vorschlag)), 'K1: Rückgängig stellt Satz und Vermerk zurück');
+    await pg.evaluate(() => E2E.taste('y'));
+    await pg.evaluate(async () => { await E2E.geh('zuschlaege'); const el = document.querySelector('#main input[data-p="saetze.standard.risiko"]'); await E2E.setze(el, { wert: '2' }); });
+    const warn = () => pg.evaluate(() => (window.KALK_TEST.S.pruef || []).filter((c) => /Vorschlag der Simulation/.test(c.text)).map((c) => c.ampel));
+    ok((await warn()).join() === 'gelb', 'K1: abweichender Satz ohne Begründung ist gelb');
+    await pg.evaluate(() => E2E.geh('risiko'));
+    await pg.evaluate(async () => { const el = document.querySelector('#main input[data-p="risiko.vorschlag.begruendung"]'); await E2E.setze(el, { wert: 'Kunde trägt das Mengenrisiko' }); });
+    ok(!(await warn()).length, 'K1: mit Begründung kein Hinweis');
+  }
+
+  // ── 12 Anlaufkurve (K3, ENTSCHEIDUNGEN Nr. 33) ──
+  {
+    await pg.click('#dd-datei summary'); await pg.click('#dd-datei [data-act="beispiel"]'); await pg.waitForTimeout(150);
+    if (await pg.evaluate(() => document.querySelector('#dlg').open)) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(150); }
+    await pg.evaluate(seiteHilfen);
+    const info = () => pg.evaluate(() => (window.KALK_TEST.S.pruef || []).filter((c) => /^Kein Anlauf angesetzt/.test(c.text)).map((c) => c.ampel + ':' + c.reg));
+    await pg.evaluate(() => E2E.geh('projekt'));
+    ok(!(await pg.evaluate(() => window.KALK_TEST.S.P.anlauf)) && (await info()).join() === 'info:projekt', 'K3: ältere Akte ohne Anlauf, Hinweis als Info');
+    const lz0 = await pg.evaluate(() => window.KALK_TEST.S.R.laufzeitumsatz.angebot), u0 = await pg.evaluate(() => window.KALK_TEST.S.undo.length);
+    await pg.click('[data-act="anlauf-vorgabe"]'); await pg.evaluate(() => E2E.warte());
+    const a1 = await pg.evaluate(() => ({ a: window.KALK_TEST.S.P.anlauf, R: window.KALK_TEST.S.R.anlauf, lz: window.KALK_TEST.S.R.laufzeitumsatz.angebot, u: window.KALK_TEST.S.undo.length }));
+    ok(a1.a.leistungsgrad === 0.8 && a1.a.monate === 3 && a1.R.aktiv && a1.lz > lz0 && a1.u === u0 + 1, 'K3: Vorgabe ansetzen in einem Schritt, Preise steigen (' + Math.round(a1.lz - lz0) + ' €)');
+    ok(!(await info()).length, 'K3: mit Anlauf kein Hinweis');
+    const karte = await pg.textContent('#anlauf-karte');
+    ok(/Mehrkosten des Anlaufs/.test(karte) && /Mehrbedarf \d{4}/.test(karte) && /FTE \d{4}/.test(karte) && /davon [\d,]+ Anlauf/.test(karte), 'K3: Karte zeigt Mehrkosten und FTE (' + karte.replace(/\s+/g, ' ').slice(0, 140) + ')');
+    await pg.evaluate(async () => { await E2E.setze(document.querySelector('#main input[data-p="anlauf.leistungsgrad"]'), { wert: '90' }); });
+    const f90 = await pg.evaluate(() => window.KALK_TEST.S.R.anlauf.faktor[window.KALK_TEST.S.R.jahre[0]]);
+    ok(f90 > 1 && f90 < a1.R.faktor[Object.keys(a1.R.faktor)[0]], 'K3: höherer Leistungsgrad, kleinerer Mehrbedarf');
+    await pg.evaluate(async () => { await E2E.setze(document.querySelector('#main input[data-p="anlauf.leistungsgrad"]'), { wert: '0' }); });
+    const abg = await pg.evaluate(() => ({ g: window.KALK_TEST.S.P.anlauf.leistungsgrad, fehl: document.querySelector('#main input[data-p="anlauf.leistungsgrad"]').classList.contains('fehl') }));
+    ok(abg.g === 0.9 && abg.fehl, 'K3: Leistungsgrad 0 weist das Feld ab, der Wert bleibt (' + JSON.stringify(abg) + ')');
+    ok(await pg.evaluate(() => { const P = JSON.parse(JSON.stringify(window.KALK_TEST.S.P)); P.anlauf.leistungsgrad = 0; return window.PZKALK.pruefe(P).fehler.some((t) => /^Anlauf: Leistungsgrad/.test(t)); }), 'K3: Kern sperrt Leistungsgrad 0 aus einer Datei');
+    await pg.evaluate(() => E2E.taste('z')); await pg.evaluate(() => E2E.taste('z'));
+    ok(!(await pg.evaluate(() => window.KALK_TEST.S.P.anlauf)) && await pg.evaluate(() => window.KALK_TEST.S.R.laufzeitumsatz.angebot) === lz0, 'K3: Rückgängig bis ohne Anlauf, Preise wie zuvor');
   }
 
   ok(!konsole.length, 'Keine Konsolenfehler: ' + konsole.slice(0, 5).join(' | '));

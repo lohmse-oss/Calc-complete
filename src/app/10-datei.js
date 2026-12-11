@@ -68,6 +68,7 @@
       zeitraum: { sop: j + '-01-01', eop: (j + 2) + '-12-31' },
       kalender: { urlaub: 30, krankheit: 10, freistellung: 0, stundenTag: 8, azSchicht: 8, kundenAT: 250, inflation: 0.02 },
       saetze: { standard: {} },
+      anlauf: { leistungsgrad: K.ANLAUF_VORGABE.leistungsgrad, monate: K.ANLAUF_VORGABE.monate },
       preise: [], personal: [], overhead: [], capex: [], positionen: []
     };
   }

@@ -215,9 +215,13 @@
     angebot: objekt('Angebotswährung für die OtO-Werte', {
       waehrung: T('Währung (ISO-Code, z. B. USD)'), kurs: Z('Wechselkurs, Einheiten der Währung je €', { groesser: 0 })
     }),
+    anlauf: objekt('Anlaufkurve des direkten Personals (ENTSCHEIDUNGEN Nr. 33): Leistungsgrad steigt ab SOP linear auf 100 %; ohne Angabe kein Anlauf, neue Kalkulationen setzen 80 % in 3 Monaten', {
+      leistungsgrad: ANTEIL('Leistungsgrad zu Beginn, z. B. 0,8', { groesser: 0 }),
+      monate: Z('Monate bis 100 %; 0 = kein Anlauf', { min: 0, max: 60 })
+    }),
     risiko: objekt('Risiko: Spannen, Ereignisse und Korrelationen für Kipppunkte, Tornado und Monte-Carlo (src/risiko.js)', {
       parameter: liste('Spannen, die den Vorschlag ersetzen (gleiche Kennung) oder ergänzen', objekt('Spanne', {
-        id: T('Parameter: `menge.alle`, `menge.pb.<Preisbaustein>`, `tarif`, `personal`, `krankheit`, `inflation`, `block.<Kostenblock>`, `capex`, `fremdsatz`', { pflicht: true }),
+        id: T('Parameter: `menge.alle`, `menge.pb.<Preisbaustein>`, `tarif`, `personal`, `krankheit`, `inflation`, `block.<Kostenblock>`, `capex`, `fremdsatz`, `anlauf`', { pflicht: true }),
         lo: Z('untere Grenze: Faktor (1 = Plan), Prozentpunkte als Anteil (Tarif, Inflation) oder Tage (Krankheit)', { pflicht: true }),
         hi: Z('obere Grenze, gleiche Einheit', { pflicht: true }),
         modus: Z('häufigster Wert, ohne Angabe der Planwert'),
@@ -240,6 +244,17 @@
           { nur: { feld: 'wirkung', werte: ['menge'], stufe: 'fehler' } }),
         begruendung: T('Begründung und Quelle der Schätzung')
       }), { raum: 'ereignisse' }),
+      vorschlag: objekt('Risikosatz-Vorschlag der Simulation (ENTSCHEIDUNGEN Nr. 31): übernommen oder mit Begründung abgewichen', {
+        satz: SATZ('vorgeschlagener Standard-Risikosatz (Anteil im Hundert)', { pflicht: true }),
+        bisher: SATZ('Standard-Risikosatz, mit dem die Simulation begann'),
+        betrag: Z('nötiger Risikobetrag bei der Sicherheit in €'),
+        sicherheit: ANTEIL('Sicherheit, mit der das geplante EBITA gehalten wird'),
+        laeufe: feld('ganz', 'Läufe je Simulation'), seed: feld('ganz', 'Startwert'),
+        grundlage: feld('wahl', 'Herkunft der Spannen', { werte: ['annahmen', 'nachkalkulation'] }),
+        datum: feld('datum', 'Datum des Vorschlags'),
+        uebernommen: feld('bool', 'Satz übernommen'),
+        begruendung: T('Begründung, wenn der Standard-Risikosatz vom Vorschlag abweicht')
+      }),
       korrelationen: liste('Rangkorrelationen zwischen Parametern; ohne Angabe Tarif und Inflation mit 0,5', objekt('Korrelation', {
         a: T('Parameter (Kennung wie in `parameter`)', { pflicht: true }), b: T('Parameter', { pflicht: true }),
         rho: Z('Rangkorrelation', { min: -1, max: 1, pflicht: true })

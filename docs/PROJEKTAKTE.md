@@ -451,6 +451,16 @@ Angebotswährung für die OtO-Werte.
 | `angebot.waehrung` | Text |  |  | Währung (ISO-Code, z. B. USD) |
 | `angebot.kurs` | Zahl > 0 |  |  | Wechselkurs, Einheiten der Währung je € |
 
+### `anlauf`
+
+Anlaufkurve des direkten Personals (ENTSCHEIDUNGEN Nr. 33): Leistungsgrad steigt ab SOP linear auf 100 %; ohne Angabe kein Anlauf, neue Kalkulationen setzen 80 % in 3 Monaten.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `anlauf` | Objekt |  |  | Anlaufkurve des direkten Personals (ENTSCHEIDUNGEN Nr. 33): Leistungsgrad steigt ab SOP linear auf 100 %; ohne Angabe kein Anlauf, neue Kalkulationen setzen 80 % in 3 Monaten |
+| `anlauf.leistungsgrad` | Zahl 0–1 |  |  | Leistungsgrad zu Beginn, z. B. 0,8 |
+| `anlauf.monate` | Zahl 0–60 |  |  | Monate bis 100 %; 0 = kein Anlauf |
+
 ### `risiko`
 
 Risiko: Spannen, Ereignisse und Korrelationen für Kipppunkte, Tornado und Monte-Carlo (src/risiko.js).
@@ -459,7 +469,7 @@ Risiko: Spannen, Ereignisse und Korrelationen für Kipppunkte, Tornado und Monte
 |---|---|---|---|---|
 | `risiko` | Objekt |  |  | Risiko: Spannen, Ereignisse und Korrelationen für Kipppunkte, Tornado und Monte-Carlo (src/risiko.js) |
 | `risiko.parameter` | Liste |  |  | Spannen, die den Vorschlag ersetzen (gleiche Kennung) oder ergänzen |
-| `risiko.parameter[].id` | Text | ja |  | Parameter: `menge.alle`, `menge.pb.<Preisbaustein>`, `tarif`, `personal`, `krankheit`, `inflation`, `block.<Kostenblock>`, `capex`, `fremdsatz` |
+| `risiko.parameter[].id` | Text | ja |  | Parameter: `menge.alle`, `menge.pb.<Preisbaustein>`, `tarif`, `personal`, `krankheit`, `inflation`, `block.<Kostenblock>`, `capex`, `fremdsatz`, `anlauf` |
 | `risiko.parameter[].lo` | Zahl | ja |  | untere Grenze: Faktor (1 = Plan), Prozentpunkte als Anteil (Tarif, Inflation) oder Tage (Krankheit) |
 | `risiko.parameter[].hi` | Zahl | ja |  | obere Grenze, gleiche Einheit |
 | `risiko.parameter[].modus` | Zahl |  |  | häufigster Wert, ohne Angabe der Planwert |
@@ -479,6 +489,17 @@ Risiko: Spannen, Ereignisse und Korrelationen für Kipppunkte, Tornado und Monte
 | `risiko.ereignisse[].bisJahr` | ganze Zahl |  |  | letztes betroffenes Jahr; ohne Angabe das Ende der Laufzeit, bei Kosten das erste betroffene Jahr |
 | `risiko.ereignisse[].preise` | Liste |  |  | betroffene Preisbausteine, ohne Angabe alle mit Planmenge (nur bei wirkung menge) |
 | `risiko.ereignisse[].begruendung` | Text |  |  | Begründung und Quelle der Schätzung |
+| `risiko.vorschlag` | Objekt |  |  | Risikosatz-Vorschlag der Simulation (ENTSCHEIDUNGEN Nr. 31): übernommen oder mit Begründung abgewichen |
+| `risiko.vorschlag.satz` | Zahl ≥ 0 | ja |  | vorgeschlagener Standard-Risikosatz (Anteil im Hundert) |
+| `risiko.vorschlag.bisher` | Zahl ≥ 0 |  |  | Standard-Risikosatz, mit dem die Simulation begann |
+| `risiko.vorschlag.betrag` | Zahl |  |  | nötiger Risikobetrag bei der Sicherheit in € |
+| `risiko.vorschlag.sicherheit` | Zahl 0–1 |  |  | Sicherheit, mit der das geplante EBITA gehalten wird |
+| `risiko.vorschlag.laeufe` | ganze Zahl |  |  | Läufe je Simulation |
+| `risiko.vorschlag.seed` | ganze Zahl |  |  | Startwert |
+| `risiko.vorschlag.grundlage` | Auswahl: annahmen, nachkalkulation |  |  | Herkunft der Spannen |
+| `risiko.vorschlag.datum` | Datum JJJJ-MM-TT |  |  | Datum des Vorschlags |
+| `risiko.vorschlag.uebernommen` | ja/nein |  |  | Satz übernommen |
+| `risiko.vorschlag.begruendung` | Text |  |  | Begründung, wenn der Standard-Risikosatz vom Vorschlag abweicht |
 | `risiko.korrelationen` | Liste |  |  | Rangkorrelationen zwischen Parametern; ohne Angabe Tarif und Inflation mit 0,5 |
 | `risiko.korrelationen[].a` | Text | ja |  | Parameter (Kennung wie in `parameter`) |
 | `risiko.korrelationen[].b` | Text | ja |  | Parameter |

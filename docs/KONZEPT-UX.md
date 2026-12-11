@@ -136,6 +136,9 @@ Vier Blöcke von oben nach unten (KONZEPT-RECHENKERN.md, Abschnitt 8):
      mit dem Zusatz „bei diesen Annahmen“ und ohne Ampel.
    - Mit Spannen aus der Nachkalkulation: Urteil zum Risikosatz und Übernahme als Begründung („Risiko 1 % deckt P70; für P90
      wären 2,4 % nötig.“).
+   - **Risikosatz vorschlagen** (Nr. 31): Ein Knopf rechnet den Satz, bei dem der Puffer reicht, im Hintergrund. Gezeigt werden
+     Runden, Grundlage und Wirkung. „Übernehmen“ setzt ihn in einem Schritt, „Beibehalten“ lässt den alten Satz. Weicht der Satz
+     vom vermerkten Vorschlag ab, verlangt das Begründungsfeld darunter einen Satz, sonst meldet die Prüfung Gelb.
 
 ### 3.8 Verhandlung
 
@@ -312,3 +315,9 @@ Mietnebenkosten aus dem Referenzsatz und Richtwerte sind gebaut, aber abgeschalt
 abgelehnt und durch eine zweite Person angenommen, Preisanlage mit Vermerk und CSV, Hinweis nach Änderung, Ausgang,
 Stammdaten mit eingeschaltetem Schalter (Menü, Dialog, Überschreiben, Mietnebenkosten), kein seitliches Scrollen bei 1.280,
 1.024 und 390 px in den neuen Ansichten (224 Prüfungen insgesamt).
+
+**Anlauf** (ENTSCHEIDUNGEN Nr. 33). Die Karte „Anlauf“ in „Projekt“ hat zwei Felder: Leistungsgrad zum Start und Dauer bis
+100 %. Darunter steht die Wirkung: Mehrkosten über die Laufzeit, Mehrbedarf im ersten Jahr in Prozent und in Monaten voller
+Besetzung sowie die FTE des ersten Jahres mit dem Anteil des Anlaufs. Eine ältere Akte ohne Anlauf zeigt stattdessen einen
+Hinweis und einen Knopf, der die Vorgabe in einem Schritt ansetzt. Die E2E-Prüfung (Abschnitt 12) deckt Vorgabe, Wirkung,
+Feldprüfung und Rückgängig ab.

@@ -219,8 +219,10 @@
           netto = ctx.excel ? num(jahresWert(f.fteNetto, j, i ? zeilen[ach.jahre[i - 1]].fteNetto : 0)) : num(wertJahr(ctx, f.fteNetto, j, 0, f.name + ' FTE'));
           brutto = netto * (1 + bf);
         }
+        var af = ctx.anlauf ? ctx.anlauf.faktor[j] : 1;
+        if (af !== 1) { brutto *= af; if (netto !== null) netto *= af; }
         var k = ag * kal[j].prodStunden * brutto * ach.monate[j] / 12;
-        zeilen[j] = { grundlohn: grund, sozialloehne: soz, praemien: praem, schichtzuschlag: sz, steuerfrei: sfSatz, svFrei: svFrei, svErsparnis: svFrei * svFreiSatz,
+        zeilen[j] = { anlaufFaktor: af, grundlohn: grund, sozialloehne: soz, praemien: praem, schichtzuschlag: sz, steuerfrei: sfSatz, svFrei: svFrei, svErsparnis: svFrei * svFreiSatz,
           produktivlohn: prod, agLohnStunde: ag, bruttofaktor: bf, fteNetto: netto, fteBrutto: brutto, kosten: k };
         kosten[j] = k; ressource[j] = brutto; stundensatz[j] = ag;
       });
@@ -246,13 +248,33 @@
         var fte = f.fteBrutto !== undefined && f.fteBrutto !== null ? f.fteBrutto : f.fteNetto;
         h = num(wertJahr(ctx, fte, j, 0, f.name + ' FTE')) * kal[j].prodStunden * ach.monate[j] / 12; geschaetzt = true;
       }
+      var af = ctx.anlauf ? ctx.anlauf.faktor[j] : 1; h *= af;
       var k = satz * (1 + z) * h;
-      zeilen[j] = { stundensatz: satz, zuschlag: z, stunden: h, kosten: k };
+      zeilen[j] = { anlaufFaktor: af, stundensatz: satz, zuschlag: z, stunden: h, kosten: k };
       kosten[j] = k; ressource[j] = h; stundensatz[j] = satz * (1 + z);
     });
     if (geschaetzt) ctx.fremdGeschaetzt.push(f.name);
     return { id: f.id, name: f.name, typ: 'fremdpersonal', block: 'fremdpersonal', saetze: f.saetze || null, herkunft: 'fremd', dienstleister: f.dienstleister || '',
       quelleStunden: geschaetzt ? 'fte' : 'prozesszeitentool', jahre: zeilen, kosten: kosten, ressource: ressource, stundensatz: stundensatz };
+  }
+
+  // Anlaufkurve (ENTSCHEIDUNGEN Nr. 33): Der Leistungsgrad des direkten Personals steigt ab SOP linear von P.anlauf.leistungsgrad auf 100 %
+  // in P.anlauf.monate Monaten. Geringerer Leistungsgrad heißt mehr FTE bzw. Einsatzstunden für dieselbe Menge (1 / Leistungsgrad).
+  // Jahresnäherung: Faktor je Projektjahr = 1 + Mehrbedarf in Monaten voller Besetzung ÷ Monate des Jahres, mit
+  // Mehrbedarf = ∫ (1 / L(t) − 1) dt = monate / (1 − g) · ln(L(t) / g) − t. Ohne P.anlauf (ältere Akten) und im Excel-Modus kein Anlauf;
+  // neue Kalkulationen setzen die Vorgabe ANLAUF_VORGABE.
+  var ANLAUF_VORGABE = { leistungsgrad: 0.8, monate: 3 };
+  function anlaufKurve(P, ach, ctx) {
+    var A = P.anlauf, out = { leistungsgrad: 1, monate: 0, aktiv: false, faktor: {}, mehrMonate: 0 };
+    ach.jahre.forEach(function (j) { out.faktor[j] = 1; });
+    if (ctx.excel || !A) return out;
+    var g = num(A.leistungsgrad, 1), d = num(A.monate, 0);
+    out.leistungsgrad = g; out.monate = d;
+    if (!(g > 0 && g < 1 && d > 0)) return out;
+    out.aktiv = true;
+    var F = function (t) { t = Math.min(Math.max(t, 0), d); return d / (1 - g) * Math.log((g + (1 - g) * t / d) / g) - t; }, t0 = 0;
+    ach.jahre.forEach(function (j) { var m = ach.monate[j], e = F(t0 + m) - F(t0); out.faktor[j] = m > 0 ? 1 + e / m : 1; out.mehrMonate += e; t0 += m; });
+    return out;
   }
 
   // Indirektes Personal (FTE_OH): Jahresgehalt × (1 + Zuschlag) × (1 + SV-AG), jährliche Steigerung
@@ -421,6 +443,11 @@
     }
     if (!P || typeof P !== 'object') return { fehler: ['Keine Projektdaten'], hinweise: hinweise };
     var Z = P.zeitraum || {}, j0 = null;
+    if (P.anlauf) {
+      var An = P.anlauf; zahl(An.leistungsgrad, 'Anlauf Leistungsgrad'); zahl(An.monate, 'Anlauf Monate');
+      if (typeof An.leistungsgrad === 'number' && !(An.leistungsgrad > 0 && An.leistungsgrad <= 1)) fehler.push('Anlauf: Leistungsgrad zu Beginn muss über 0 und höchstens 100 % sein');
+      if (typeof An.monate === 'number' && An.monate < 0) fehler.push('Anlauf: Monate dürfen nicht negativ sein');
+    }
     if (!Z.sop || !Z.eop) fehler.push('Zeitraum: SOP und EOP fehlen');
     else {
       var a = datum(Z.sop), e = datum(Z.eop);
@@ -1172,6 +1199,7 @@
       schicht[m.id] = r; if (r.warnung) hinweise.push('Schichtmodell ' + m.name + ': ' + r.warnung);
     });
     if (!num(jahresWert(k.feiertage, ach.jahre[0], 0))) hinweise.push('Keine Feiertage hinterlegt: Bundesland/Land fehlt, die Anwesenheit ist zu hoch');
+    ctx.anlauf = anlaufKurve(P, ach, ctx);
     var pers = personal(P, ach, kal, schicht, ctx), oh = overhead(P, ach, ctx), cx = capex(P, ach, ctx), pos = positionen(P, ach, ctx), imp = implementierung(P, ach, ctx, kal, pers, hinweise);
     var alle = [].concat(pers, oh, cx, pos, imp);
 
@@ -1253,7 +1281,13 @@
     return { jahre: ach.jahre, monate: ach.monate, laufzeitMonate: ach.laufzeitMonate, kalender: kal, schicht: schicht, personal: pers, overhead: oh, capex: cx, positionen: pos, implementierung: imp,
       bloecke: bloecke, gv: gv, oto: oto, kostentraeger: KT.liste, laufzeitumsatz: KT.laufzeitumsatz, ueberleitung: KT.ueberleitung, cbd: KT.cbd, szenario: KT.szenario, verteilungSchluessel: KT.schluessel,
       saetzeAbweichungen: satzAbweichungen(P, ach, alle), regiesaetze: regiesaetze(P, ach, alle), option: ctx.excel || o.ohneOption ? null : optionszeitraum(P, ach, KT),
-      preise: preise, hinweise: hinweise, fehler: [], gesperrt: false };
+      anlauf: anlaufErgebnis(ctx.anlauf, pers, ach), preise: preise, hinweise: hinweise, fehler: [], gesperrt: false };
+  }
+  // Mehrkosten des Anlaufs: Kosten des direkten Personals × (1 − 1 / Faktor) je Jahr
+  function anlaufErgebnis(A, pers, ach) {
+    var mk = {}, s = 0;
+    ach.jahre.forEach(function (j) { var f = A.faktor[j], x = 0; if (f !== 1) pers.forEach(function (p) { x += p.kosten[j] * (1 - 1 / f); }); mk[j] = x; s += x; });
+    return { leistungsgrad: A.leistungsgrad, monate: A.monate, aktiv: A.aktiv, faktor: A.faktor, mehrMonate: A.mehrMonate, mehrkosten: mk, mehrkostenSumme: s };
   }
 
   // Optionszeitraum über EOP (Nr. 27): Verlängerung, die der Kunde ziehen kann; nicht im Laufzeitumsatz und nicht in der Freigabe.
@@ -1366,7 +1400,7 @@
     o = o || {}; return preisIndex(P, zeitachse(P.zeitraum.sop, P.zeitraum.eop, !!o.excel), regel, personalanteil, festanteil);
   }
 
-  var API = { rechne: rechne, pruefe: pruefe, saetze: saetze, satzArt: satzArt, wirkungSaetze: wirkungSaetze, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
+  var API = { ANLAUF_VORGABE: ANLAUF_VORGABE, rechne: rechne, pruefe: pruefe, saetze: saetze, satzArt: satzArt, wirkungSaetze: wirkungSaetze, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
     STELLEN_GRENZE: STELLEN_GRENZE, SV_GRENZE_STUNDE: SV_GRENZE_STUNDE, hoechstsatz3b: hoechstsatz3b, BLOECKE: BLOECKE, ARTEN: ARTEN, STATUS: STATUS, REGELN: REGELN, HERKUNFT: HERKUNFT, AUSWEIS: AUSWEIS, KOSTENARTEN: KOSTENARTEN,
     VERRECHNUNG: VERRECHNUNG, POS_BLOECKE: POS_BLOECKE, OPEX_ARTEN: OPEX_ARTEN, SATZ_FELDER: SATZ_FELDER, MARGEN: MARGEN };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALK = API;

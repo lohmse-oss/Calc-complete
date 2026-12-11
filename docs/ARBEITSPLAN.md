@@ -180,3 +180,5 @@ Ergebnis in [`WERTUNG-RECHENKERN.md`](WERTUNG-RECHENKERN.md). Geprüft wurden 13
 Alle Vorlagen wurden am 11.12.2026 entschieden: ENTSCHEIDUNGEN Nr. 31–36. Abweichend vom Vorschlag gilt im Anlauf 80 % → 100 % in 3 Monaten.
 
 Umsetzung Block 1 (U2 Abweichung an den Kennzahlen, U6 Jahreswerte ausfüllen/einfügen/fortschreiben, U8 Wochenraster per Tastatur): erledigt, siehe UX-BEFUND.md Abschnitt 5.
+
+Umsetzung Block 2 (K1 Risikosatz aus der Simulation, K3 Anlaufkurve): erledigt, siehe ENTSCHEIDUNGEN.md Nr. 31 und 33.

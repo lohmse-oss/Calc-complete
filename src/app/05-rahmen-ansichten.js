@@ -11,6 +11,7 @@
       feld('zeitraum.optionBis', 'Option bis (über das Ende hinaus)', 'datum', { erkl: 'Verlängerung, die der Kunde ziehen kann: getrennt bewertet, nicht im Laufzeitumsatz (Management-Summary)' }) + '</div>' +
       '<div class="feld breit" style="margin-top:10px"><span class="lbl">Projektjahre' + (R ? ' · ' + zahl(R.laufzeitMonate, 1) + ' Monate' : '') + '</span><div style="display:flex;gap:6px;flex-wrap:wrap">' + jahrText + '</div>' +
       '<span class="erkl">Erstes Jahr auf eine Nachkommastelle abgerundet, letztes aufgerundet (wie die Mappe).</span></div></div>';
+    h += anlaufKarte(P, R);
     h += '<div class="card"><h3>Preisregel</h3><div class="felder">' + feld('preisregel', 'Preisregel des Angebots', 'wahl', { werte: werteVon(TEXTE.regel, K.REGELN), leer: 'Festpreis (Standard)' }) +
       feld('nachkommastellen', 'Nachkommastellen der Preise', 'ganz', { platzhalter: 'automatisch', erkl: 'leer: unter ' + K.STELLEN_GRENZE + ' € vier Stellen, sonst zwei; je Preisbaustein übersteuerbar' });
     if (regel === 'gleitklausel' || regel === 'kunde' || (P.preise || []).some(function (p) { return p.preisregel === 'gleitklausel' || p.preisregel === 'kunde'; })) {
@@ -27,6 +28,29 @@
       feld('angebot.waehrung', 'Angebotswährung', 'text', { platzhalter: 'EUR' }) + feld('angebot.kurs', 'Kurs (Einheiten je €)', 'zahl', { platzhalter: '1' }) + '</div></div>';
     h += '</div>';
     return h;
+  };
+
+  // Anlaufkurve (ENTSCHEIDUNGEN Nr. 33): Leistungsgrad ab Start, linear auf 100 %; Wirkung als Mehrkosten und FTE im ersten Jahr
+  function anlaufKarte(P, R) {
+    var A = R && R.anlauf, h = '<div class="card" id="anlauf-karte"><h3>Anlauf</h3>';
+    if (!P.anlauf) {
+      return h + '<p class="hinweis">Diese Kalkulation rechnet ohne Anlauf (volle Leistung ab Start). Neue Kalkulationen beginnen mit ' +
+        pct(K.ANLAUF_VORGABE.leistungsgrad, 0) + ' → 100 % in ' + K.ANLAUF_VORGABE.monate + ' Monaten.</p>' +
+        '<button type="button" class="btn" data-act="anlauf-vorgabe">Anlauf ' + pct(K.ANLAUF_VORGABE.leistungsgrad, 0) + ' → 100 % in ' + K.ANLAUF_VORGABE.monate + ' Monaten ansetzen</button></div>';
+    }
+    h += '<div class="felder">' + feld('anlauf.leistungsgrad', 'Leistungsgrad zum Start', 'pct', { platzhalter: '100 %', erkl: 'steigt linear auf 100 %; 100 % heißt kein Anlauf' }) +
+      feld('anlauf.monate', 'Dauer bis 100 %', 'zahl', { einheit: 'Mon.', platzhalter: '0' }) + '</div>';
+    if (A && A.aktiv && R.jahre.length) {
+      var j0 = R.jahre[0], f0 = A.faktor[j0] || 1, fte = 0;
+      (R.personal || []).forEach(function (p) { var z = p.herkunft === 'fremd' ? null : (p.jahre || {})[j0]; if (z) fte += typeof z.fteBrutto === 'number' ? z.fteBrutto : (z.fteNetto || 0); });
+      h += '<div class="felder eng" style="margin-top:10px">' + anzeige('Mehrkosten des Anlaufs', euro(A.mehrkostenSumme), { erkl: 'direktes Personal, über die Laufzeit' }) +
+        anzeige('Mehrbedarf ' + j0, '+' + pct(f0 - 1, 1), { erkl: zahl(A.mehrMonate, 2) + ' Monate volle Besetzung' }) +
+        (fte ? anzeige('FTE ' + j0, zahl(fte, 2), { erkl: 'davon ' + zahl(fte - fte / f0, 2) + ' Anlauf' }) : '') + '</div>';
+    }
+    return h + '</div>';
+  }
+  AKTIONEN['anlauf-vorgabe'] = function () {
+    aendere(function (P) { P.anlauf = { leistungsgrad: K.ANLAUF_VORGABE.leistungsgrad, monate: K.ANLAUF_VORGABE.monate }; }, 'Anlauf angesetzt');
   };
 
   ANSICHTEN.kalender = function () {

@@ -46,7 +46,8 @@
     'block.miete': { label: 'Mietpreise', gruppe: 'Sachkosten', art: 'faktor', spanne: 0.075 },
     'block.opex': { label: 'Betriebskosten (Leasing, Energie)', gruppe: 'Sachkosten', art: 'faktor', spanne: 0.15 },
     capex: { label: 'Investitionspreise', gruppe: 'Sachkosten', art: 'faktor', spanne: 0.1 },
-    fremdsatz: { label: 'Stundensatz Fremdpersonal', gruppe: 'Personal', art: 'faktor', spanne: 0.05 }
+    fremdsatz: { label: 'Stundensatz Fremdpersonal', gruppe: 'Personal', art: 'faktor', spanne: 0.05 },
+    anlauf: { label: 'Dauer des Anlaufs', gruppe: 'Personal', art: 'faktor', spanne: 0.5 }
   };
   function mengenBausteine(P) {
     return (P.preise || []).filter(function (p) { return MENGEN_ARTEN.indexOf(p.art || 'stueck') >= 0 && (p.status || 'plan') === 'plan' && !p.option; });
@@ -78,6 +79,7 @@
     if (bl.opex) add('block.opex');
     if ((P.capex || []).length) add('capex');
     if ((P.personal || []).some(function (f) { return f.herkunft === 'fremd'; })) add('fremdsatz');
+    if (P.anlauf && P.anlauf.leistungsgrad > 0 && P.anlauf.leistungsgrad < 1 && P.anlauf.monate > 0 && (P.personal || []).length) add('anlauf');
     return out;
   }
   function schief(p) {
@@ -178,6 +180,7 @@
       (c.personal || []).forEach(function (f) { ['fteBrutto', 'fteNetto', 'stunden'].forEach(function (k) { if (f[k] !== undefined && f[k] !== null) f[k] = skaliere(f[k], v); }); });
     } else if (t[0] === 'block') (c.positionen || []).forEach(function (q) { if (q.block === t[1]) q.preisMonat = skaliere(q.preisMonat, v); });
     else if (p.id === 'capex') (c.capex || []).forEach(function (q) { q.preis = skaliere(q.preis, v); if (q.restwert !== undefined) q.restwert = skaliere(q.restwert, v); });
+    else if (p.id === 'anlauf') { if (c.anlauf && ok(c.anlauf.monate)) c.anlauf.monate = Math.max(0, c.anlauf.monate * v); }
     else if (p.id === 'fremdsatz') (c.personal || []).forEach(function (f) { if (f.herkunft === 'fremd') f.stundensatz = skaliere(f.stundensatz, v); });
   }
   // gibt zusätzliche Kosten zurück

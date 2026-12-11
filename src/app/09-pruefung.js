@@ -4,7 +4,7 @@
     if (m && S.P.positionen && S.P.positionen[+m[1]]) return S.P.positionen[+m[1]].block;
     if (mp) { var x = (S.P.positionen || []).filter(function (p) { return (p.name || p.id) === mp[1]; })[0]; if (x) return x.block; }
     var regeln = [
-      [/^(zeitraum|kopf|preisregel|preisformel|angebot|zielmarge|risikoschwelle|stammdatenStand)\b|^(Zeitraum|Angebot|Preisregel)|Angebotswährung|^Optionszeitraum/, 'projekt'],
+      [/^(zeitraum|kopf|preisregel|preisformel|angebot|anlauf|zielmarge|risikoschwelle|stammdatenStand)\b|^(Zeitraum|Angebot|Preisregel|Anlauf)|Angebotswährung|^Optionszeitraum/, 'projekt'],
       [/^(risiko)\b|^Risiko|^Spanne/, 'risiko'],
       [/^(varianten)\b/, 'varianten'],
       [/^(staende|ergebnis)\b|^Stand /, 'staende'],
@@ -55,6 +55,15 @@
     if (typeof P.zielmarge !== 'number') add('gelb', 'Zielmarge der Gesellschaft fehlt: Die Freigabe kann Preise unter der Kalkulation nicht einstufen', 'projekt', 'Regel');
     var st = (P.saetze || {}).standard || {};
     if (!K.SATZ_FELDER.some(function (f) { return st[f]; })) add('gelb', 'Standardsätze der Gesellschaft fehlen: Gewinn, Risiko und Umlagen sind 0', 'zuschlaege', 'Regel');
+    // Anlauf (Nr. 33): ältere Kalkulationen ohne P.anlauf rechnen mit voller Leistung ab Start
+    if (!P.anlauf && (P.personal || []).length) add('info', 'Kein Anlauf angesetzt: volle Leistung ab Start. Vorgabe für neue Kalkulationen ' + pct(K.ANLAUF_VORGABE.leistungsgrad, 0) + ' → 100 % in ' + K.ANLAUF_VORGABE.monate + ' Monaten', 'projekt', 'Regel');
+    // Risikosatz und Vorschlag der Simulation (Nr. 31): Abweichung nur mit Begründung
+    var vs = (P.risiko || {}).vorschlag;
+    if (vs && typeof vs.satz === 'number' && R && !R.gesperrt) {
+      var rAkt = K.saetze(P, 'standard', R.jahre[0]).risiko;
+      if (Math.abs(rAkt - vs.satz) >= 0.00005 && !(vs.begruendung && String(vs.begruendung).trim()))
+        add('gelb', 'Risikosatz ' + pct(rAkt, 2) + ' weicht vom Vorschlag der Simulation ab (' + pct(vs.satz, 2) + (vs.datum ? ', ' + datumDe(vs.datum) : '') + ') ohne Begründung', 'risiko', 'Regel');
+    }
     // Abweichende Sätze je Kostenblock und Kostenposition (Nr. 26): Begründung, Umlagen auf 0, Handling unter den Umlagen
     function satzText(o, art) {
       if (art !== 'individuell') return SATZ_ART_TEXT[art] + (art === 'handling' ? ' ' + pct(typeof o.handling === 'number' ? o.handling : NaN, 1) : '');

@@ -206,5 +206,36 @@ const cx = JSON.parse(JSON.stringify(PMx)), mm = {};
 MC.wende(cx, mm, px.find((p) => p.id === 'fremdsatz'), 1.1); MC.wende(cx, mm, px.find((p) => p.id === 'tarif'), 0.01); MC.wende(cx, mm, px[0], 0.9);
 ok(Math.abs(cx.personal[2].stundensatz - 34.65) < 1e-9 && Math.abs(cx.lohn.steigerungStandard - 0.035) < 1e-12 && mm.pb1 === 0.9 && mm.pb3 === 0.9, 'Parameter wirken auf die Projektkopie');
 
+// ── K3 Anlaufkurve (ENTSCHEIDUNGEN Nr. 33): Leistungsgrad linear von g auf 100 % in d Monaten ──
+{
+const mitAnlauf = (g, d) => { const P = projekt(); P.anlauf = { leistungsgrad: g, monate: d }; return P; };
+const Fa = (g, d, t) => { t = Math.min(Math.max(t, 0), d); return d / (1 - g) * Math.log((g + (1 - g) * t / d) / g) - t; };
+ok(S.anlauf && S.anlauf.aktiv === false && J.every((j) => S.anlauf.faktor[j] === 1) && S.anlauf.mehrkostenSumme === 0, 'Anlauf: ohne Angabe kein Anlauf (ältere Akten)');
+ok(K.ANLAUF_VORGABE.leistungsgrad === 0.8 && K.ANLAUF_VORGABE.monate === 3, 'Anlauf: Vorgabe 80 % in 3 Monaten');
+const RA = K.rechne(mitAnlauf(0.8, 3)), mA0 = RA.monate[2028];
+ok(!RA.gesperrt && RA.anlauf.aktiv, 'Anlauf: aktiv');
+near(RA.anlauf.faktor[2028], 1 + Fa(0.8, 3, 3) / mA0, 'Anlauf: Faktor im ersten Jahr = 1 + ∫(1/L − 1) ÷ Monate');
+near(RA.anlauf.mehrMonate, 3 / 0.2 * Math.log(1 / 0.8) - 3, 'Anlauf: Mehrbedarf 15 · ln 1,25 − 3 Monate');
+ok(RA.anlauf.faktor[2029] === 1 && RA.anlauf.faktor[2030] === 1, 'Anlauf: Folgejahre ohne Zuschlag');
+const eig = RA.personal.filter((p) => p.herkunft !== 'fremd'), eig0 = S.personal.filter((p) => p.herkunft !== 'fremd');
+ok(eig.length > 0 && eig.every((p, i) => Math.abs(p.kosten[2028] - eig0[i].kosten[2028] * RA.anlauf.faktor[2028]) < 1e-6 * Math.max(1, eig0[i].kosten[2028]) && Math.abs(p.kosten[2029] - eig0[i].kosten[2029]) < 1e-6),
+  'Anlauf: Personalkosten im ersten Jahr × Faktor, danach unverändert');
+near(RA.anlauf.mehrkostenSumme, summe(RA.personal.map((p) => p.kosten[2028])) - summe(S.personal.map((p) => p.kosten[2028])), 'Anlauf: Mehrkosten = Differenz der Personalkosten', 1e-6);
+ok(RA.laufzeitumsatz.angebot > S.laufzeitumsatz.angebot, 'Anlauf: Mehrkosten erhöhen die Preise');
+const RF2 = K.rechne((() => { const P = mitFremd(); P.anlauf = { leistungsgrad: 0.8, monate: 3 }; return P; })());
+near(RF2.personal.find((x) => x.id === 'f-leih').kosten[2028], 31.5 * 6000 * RF2.anlauf.faktor[2028], 'Anlauf: Fremdpersonal-Stunden × Faktor', 1e-6);
+ok(!K.rechne(mitAnlauf(1, 3)).anlauf.aktiv && !K.rechne(mitAnlauf(0.8, 0)).anlauf.aktiv, 'Anlauf: 100 % oder 0 Monate heißt kein Anlauf');
+ok(!K.rechne(mitAnlauf(0.8, 3), { excel: true }).anlauf.aktiv, 'Anlauf: im Excel-Modus aus (wie die Mappe)');
+const RL = K.rechne(mitAnlauf(0.6, 18));
+near(RL.anlauf.mehrMonate, Fa(0.6, 18, 18), 'Anlauf über ein Jahr hinaus: Mehrbedarf gesamt', 1e-9);
+ok(RL.anlauf.faktor[2028] > RL.anlauf.faktor[2029] && RL.anlauf.faktor[2029] > 1 && RL.anlauf.faktor[2030] === 1, 'Anlauf über ein Jahr hinaus: zweites Jahr anteilig');
+ok(K.pruefe(mitAnlauf(0, 3)).fehler.some((t) => /^Anlauf: Leistungsgrad/.test(t)) && K.pruefe(mitAnlauf(1.2, 3)).fehler.some((t) => /^Anlauf: Leistungsgrad/.test(t)) &&
+  K.pruefe(mitAnlauf(0.8, -1)).fehler.some((t) => /^Anlauf: Monate/.test(t)) && !K.pruefe(mitAnlauf(0.8, 3)).fehler.length, 'Anlauf: ungültige Werte gesperrt');
+const pva = MC.parameterVorschlag(mitAnlauf(0.8, 3)).find((p) => p.id === 'anlauf');
+ok(pva && !MC.parameterVorschlag(projekt()).some((p) => p.id === 'anlauf') && !MC.parameterVorschlag(mitAnlauf(1, 3)).some((p) => p.id === 'anlauf'), 'Anlauf: Risikoparameter nur bei aktivem Anlauf');
+const ca = mitAnlauf(0.8, 3); MC.wende(ca, {}, pva, 1.5);
+ok(ca.anlauf.monate === 4.5 && ca.anlauf.leistungsgrad === 0.8, 'Anlauf: Risikoparameter streckt die Dauer');
+}
+
 console.log(fails ? fails + ' von ' + n + ' Prüfungen fehlgeschlagen' : 'Erweiterungen: alle ' + n + ' Prüfungen bestanden');
 process.exit(fails ? 1 : 0);

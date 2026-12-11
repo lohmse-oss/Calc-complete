@@ -2,8 +2,14 @@
    * Varianten & Verhandlung (Hebel, Vergleich, Verhandlungsspielraum; src/varianten.js). Die Rechnungen laufen nur in ihrer Ansicht
    * und werden je Projektstand zwischengespeichert. */
   var RK_CACHE = { key: null };
+  // Schlüssel der Rechnung: Projektakte ohne den festgehaltenen Risikosatz-Vorschlag (Begründung und Vermerk ändern keine Zahl)
+  function rkSchluessel(P) {
+    if (!P.risiko || !P.risiko.vorschlag) return JSON.stringify(P);
+    var o = JSON.parse(JSON.stringify(P)); delete o.risiko.vorschlag; if (!Object.keys(o.risiko).length) delete o.risiko;
+    return JSON.stringify(o);
+  }
   function rkDaten() {
-    var key = JSON.stringify(S.P);
+    var key = rkSchluessel(S.P);
     if (RK_CACHE.key !== key) {
       var pr = RS.parameter(S.P), ev = RS.ereignisse(S.P), kp = null, to = null;
       if (!pr.fehler.length && !ev.fehler.length) { kp = RS.kipppunkte(S.P); to = RS.tornado(S.P); }
@@ -96,14 +102,14 @@
         anzeige('Risikobetrag aufgebraucht', pct(w.risikoAufgebraucht, 0)) + '</div>' +
         '<h3 style="margin-top:12px">Reicht der Risikosatz?</h3><div class="felder eng">' + anzeige('Risikosatz im Angebot', pct(rp.risikosatz, 2) + ' · ' + euro(rp.risikoBetrag)) +
         anzeige('nötig bei ' + pct(rp.sicherheit, 0) + ' Sicherheit', pct(rp.noetigerRisikosatz, 2)) + anzeige('nötiger Risikobetrag', rp.puffer === null ? '–' : euro(rp.puffer), { erkl: rp.pufferReicht === null ? '' : rp.pufferReicht ? 'im Angebot gedeckt' : 'im Angebot nicht gedeckt' }) +
-        anzeige('Urteil', rp.urteil ? esc(rp.urteil) : '<span class="dim">kein Urteil</span>', { erkl: esc((rp.gruende || []).join('; ')) }) + '</div>' +
+        anzeige('Urteil', rp.urteil ? esc(rp.urteil) : '<span class="dim">kein Urteil</span>', { erkl: esc((rp.gruende || []).join('; ')) }) + '</div>' + rkVorschlagHtml() +
         '<h3 style="margin-top:12px">Preisuntergrenze je Preisbaustein</h3><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th class="z">Preis</th><th class="z">Walkaway</th><th class="z">Preisuntergrenze</th><th class="z">Spielraum zum Walkaway</th></tr></thead><tbody>' +
         mc.preise.map(function (p) { var kt = ktVon(p.id); return '<tr><td class="name">' + esc(p.name) + '</td><td class="z">' + euroPreis(p.preis, kt) + '</td><td class="z">' + euroPreis(p.walkaway, kt) + '</td><td class="z">' + euroPreis(p.preisuntergrenze, kt) + '</td><td class="z' + (p.spielraum < 0 ? ' neg' : '') + '">' + euroPreis(p.spielraum, kt) + '</td></tr>'; }).join('') +
         '</tbody></table></div><p class="hinweis">Preisuntergrenze: Preis, der bei ' + pct(rp.sicherheit, 0) + ' der Läufe die Selbstkosten, Umlagen und die Zielmarge deckt. Negativer Spielraum: Schon der Walkaway liegt darunter.</p>' +
         '<h3 style="margin-top:12px">Einfluss auf das Ergebnis</h3><div class="tw"><table class="tb"><thead><tr><th>Parameter</th><th class="z">Rangkorrelation</th><th class="z">Anteil der Streuung</th></tr></thead><tbody>' +
         mc.einfluss.slice(0, 8).map(function (e) { return '<tr><td>' + esc(e.label) + '</td><td class="z">' + zahl(e.rho, 2) + '</td><td class="z">' + pct(e.anteil, 0) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
         (mc.hinweise.length ? '<ul class="hinweis">' + mc.hinweise.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '');
-    } else h += '<p class="hinweis">Zieht je Lauf alle Parameter aus ihren Spannen (Tarif und Inflation korreliert), lässt Ereignisse mit ihrer Wahrscheinlichkeit eintreten und bewertet das feste Angebot mit Gleitklausel, Mengenbändern und Mindestmengen.</p>';
+    } else h += rkVorschlagHtml() + '<p class="hinweis">Zieht je Lauf alle Parameter aus ihren Spannen (Tarif und Inflation korreliert), lässt Ereignisse mit ihrer Wahrscheinlichkeit eintreten und bewertet das feste Angebot mit Gleitklausel, Mengenbändern und Mindestmengen.</p>';
     h += '</div>';
     return h;
   };
@@ -129,10 +135,58 @@
     },
     'mc-rechnen': function (t) {
       t.disabled = true; t.textContent = 'rechnet …';
-      var key = JSON.stringify(S.P), o = { n: 2000, seed: 4711 };
+      var key = rkSchluessel(S.P), o = { n: 2000, seed: 4711 };
       mcRechne(S.P, o, function (r) { S.mc = { key: key, r: r }; zeichne(); });
+    },
+    'rk-kalibrieren': function (t) {
+      t.disabled = true; t.textContent = 'rechnet …';
+      var key = rkSchluessel(S.P);
+      mcRechne(S.P, { n: 2000, seed: 4711 }, function (k) { S.rkKal = { key: key, k: k }; zeichne(); }, 'kalibriere');
+    },
+    'rk-uebernehmen': function () {
+      var k = rkKalibrierung(); if (!k || typeof k.satz !== 'number') return;
+      aendere(function (P) {
+        P.saetze = P.saetze || {}; P.saetze.standard = P.saetze.standard || {}; P.saetze.standard.risiko = k.satz;
+        P.risiko = P.risiko || {}; P.risiko.vorschlag = vorschlagDaten(k, true);
+      }, 'Risikosatz aus der Simulation übernommen: ' + pct(k.bisher, 2) + ' → ' + pct(k.satz, 2));
+      // Die letzte Runde der Kalibrierung ist die Simulation beim übernommenen Satz
+      if (k.mc && k.konvergiert) { var key = rkSchluessel(S.P); S.mc = { key: key, r: k.mc }; S.rkKal = { key: key, k: k }; }
+    },
+    'rk-behalten': function () {
+      var k = rkKalibrierung(); if (!k || typeof k.satz !== 'number') return;
+      aendere(function (P) { P.risiko = P.risiko || {}; P.risiko.vorschlag = vorschlagDaten(k, false); }, 'Risikosatz-Vorschlag ' + pct(k.satz, 2) + ' festgehalten, Satz ' + pct(k.bisher, 2) + ' behalten');
     }
   });
+  function rkKalibrierung() { return S.rkKal && S.rkKal.key === rkSchluessel(S.P) ? S.rkKal.k : null; }
+  function vorschlagDaten(k, uebernommen) {
+    var rp = k.mc ? k.mc.risikopruefung : null, v = { satz: k.satz, bisher: k.bisher, datum: new Date().toISOString().slice(0, 10), uebernommen: uebernommen };
+    if (rp && typeof rp.puffer === 'number') v.betrag = Math.round(rp.puffer);
+    if (rp) { v.sicherheit = rp.sicherheit; v.grundlage = rp.grundlage; }
+    if (k.mc) { v.laeufe = k.mc.n; v.seed = k.mc.seed; }
+    return v;
+  }
+  // Vorschlag des Risikosatzes (Nr. 31): rechnen, übernehmen oder mit Begründung behalten
+  function rkVorschlagHtml() {
+    var k = rkKalibrierung(), vs = (S.P.risiko || {}).vorschlag, R = S.R, akt = R && !R.gesperrt ? K.saetze(S.P, 'standard', R.jahre[0]).risiko : null, h = '<h3 style="margin-top:12px">Risikosatz aus der Simulation</h3>';
+    if (k && typeof k.satz === 'number') {
+      var gleich = typeof akt === 'number' && Math.abs(akt - k.satz) < 0.00005;
+      h += '<div class="rk-vs"><p>Vorschlag: <b>' + pct(k.satz, 2) + '</b> Standard-Risikosatz' + (gleich ? ' (entspricht dem Angebot)' : ' statt ' + pct(k.bisher, 2)) +
+        (k.mc ? ' · Risikobetrag ' + euro(k.mc.risikopruefung.risikoBetrag) + ' deckt den nötigen Betrag ' + euro(k.mc.risikopruefung.puffer) + ' bei ' + pct(k.mc.risikopruefung.sicherheit, 0) + ' Sicherheit' : '') +
+        ' · ' + (k.konvergiert ? 'in ' + k.runden.length + ' Runde' + (k.runden.length === 1 ? '' : 'n') + ' bestätigt' : esc(k.grund || 'nicht bestätigt')) + '.</p>' +
+        (k.runden.length > 1 ? '<p class="hinweis">Der nötige Betrag steigt mit dem Satz (' + k.runden.map(function (x) { return pct(x.satz, 2); }).join(' → ') + '): höhere Preise, im festen Angebot etwas mehr Streuung.</p>' : '') +
+        (k.mc && k.mc.risikopruefung.grundlage !== 'nachkalkulation' ? '<p class="hinweis">Grundlage sind angenommene Spannen, nicht die Nachkalkulation: Der Vorschlag gilt „bei diesen Annahmen“.</p>' : '') +
+        (gleich ? '' : '<div class="aktionen"><button type="button" class="btn prim" data-act="rk-uebernehmen">Übernehmen</button><button type="button" class="btn" data-act="rk-behalten">Satz behalten und begründen</button></div>') + '</div>';
+    } else if (k) h += '<p class="hinweis">Kein Vorschlag: ' + esc(k.grund || '') + '</p>';
+    else h += '<p class="hinweis">Rechnet die Simulation beim jeweils vorgeschlagenen Satz erneut, bis der Satz den nötigen Risikobetrag deckt (meist 3–4 Runden, einige Sekunden). Höherer Satz heißt höhere Preise und damit im festen Angebot etwas mehr Streuung.</p>' +
+      '<div class="aktionen"><button type="button" class="btn" data-act="rk-kalibrieren">Risikosatz vorschlagen</button></div>';
+    if (vs) {
+      var weicht = typeof akt === 'number' && Math.abs(akt - vs.satz) >= 0.00005;
+      h += '<p class="hinweis">Festgehalten: Vorschlag ' + pct(vs.satz, 2) + (vs.datum ? ' vom ' + datumDe(vs.datum) : '') + (vs.uebernommen ? ', übernommen' : ', nicht übernommen') +
+        (weicht ? '. Der Standard-Risikosatz im Angebot ist ' + pct(akt, 2) + '.' : '.') + ' Nach Änderungen an der Kalkulation neu vorschlagen.</p>';
+      if (weicht || vs.begruendung) h += '<div class="felder">' + feld(['risiko', 'vorschlag', 'begruendung'], 'Begründung der Abweichung vom Vorschlag', 'text', { breit: true, platzhalter: weicht ? 'Begründung fehlt' : '' }) + '</div>';
+    }
+    return h;
+  }
   // Simulation im Hintergrund (Web Worker aus den eingebetteten Skripten von Kern, Risiko und Monte-Carlo): 2.000 Läufe dauern
   // je nach Projekt 1–5 s und sollen die Oberfläche nicht anhalten. Ohne Worker (alter Browser, Richtlinie) wie bisher im Hauptfaden.
   var MC_WORKER = null;
@@ -140,21 +194,29 @@
     if (MC_WORKER !== null) return MC_WORKER;
     try {
       var quelle = ['js-kern', 'js-risiko', 'js-mc'].map(function (id) { return document.getElementById(id).textContent; }).join('\n;\n') +
-        '\n;self.onmessage = function (e) { var r; try { r = self.PZKALKMC.simuliere(e.data.P, null, e.data.o); } catch (x) { r = { gesperrt: true, fehler: [String(x && x.message || x)] }; } self.postMessage({ nr: e.data.nr, r: r }); };';
+        '\n;self.onmessage = function (e) { var r; try { r = e.data.art === \'kalibriere\' ? self.PZKALKMC.kalibriereRisikosatz(e.data.P, e.data.o) : self.PZKALKMC.simuliere(e.data.P, null, e.data.o); } catch (x) { r = { gesperrt: true, fehler: [String(x && x.message || x)] }; } self.postMessage({ nr: e.data.nr, r: r }); };';
       MC_WORKER = new Worker(URL.createObjectURL(new Blob([quelle], { type: 'text/javascript' })));
     } catch (e) { MC_WORKER = false; }
     return MC_WORKER;
   }
   var MC_NR = 0;
-  function mcSofort(P, o, fertig) {
-    setTimeout(function () { var r; try { r = MC.simuliere(P, null, o); } catch (e) { r = { gesperrt: true, fehler: [e.message] }; } fertig(r); }, 20);
+  function mcSofort(P, o, fertig, art) {
+    setTimeout(function () { var r; try { r = art === 'kalibriere' ? MC.kalibriereRisikosatz(P, o) : MC.simuliere(P, null, o); } catch (e) { r = { gesperrt: true, fehler: [e.message] }; } fertig(r); }, 20);
   }
-  function mcRechne(P, o, fertig) {
+  // Aufträge warten je Nummer auf ihr Ergebnis; Simulation und Vorschlag können gleichzeitig laufen. Fällt der Worker aus, rechnen
+  // die offenen Aufträge im Hauptfaden.
+  var MC_WARTET = {};
+  function mcRechne(P, o, fertig, art) {
     var w = mcWorker(), nr = ++MC_NR, kopieP = JSON.parse(JSON.stringify(P));
-    if (!w) { mcSofort(kopieP, o, fertig); return; }
-    w.onmessage = function (e) { if (e.data && e.data.nr === nr) fertig(e.data.r); };
-    w.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); MC_WORKER = false; mcSofort(kopieP, o, fertig); };
-    w.postMessage({ nr: nr, P: kopieP, o: o });
+    if (!w) { mcSofort(kopieP, o, fertig, art); return; }
+    MC_WARTET[nr] = { P: kopieP, o: o, fertig: fertig, art: art };
+    w.onmessage = function (e) { var a = e.data && MC_WARTET[e.data.nr]; if (a) { delete MC_WARTET[e.data.nr]; a.fertig(e.data.r); } };
+    w.onerror = function (e) {
+      if (e && e.preventDefault) e.preventDefault(); MC_WORKER = false;
+      var offen = MC_WARTET; MC_WARTET = {};
+      Object.keys(offen).forEach(function (k) { var a = offen[k]; mcSofort(a.P, a.o, a.fertig, a.art); });
+    };
+    w.postMessage({ nr: nr, P: kopieP, o: o, art: art || 'simuliere' });
   }
 
   // Wirkung eines Ereignisses gewechselt: Faktor bzw. Betrag passt nicht mehr

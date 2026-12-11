@@ -224,7 +224,60 @@
       laeufe: { X: X, E: EX, Y: Y }, hinweise: hinweise };
   }
 
-  var API = { parameterVorschlag: RS.parameterVorschlag, simuliere: simuliere, wende: RS.wende, rng: rng, lhs: lhs, ausU: ausU, betaVerteilung: betaVerteilung, betaQuantil: betaQuantil,
+  // ───────────── Risikosatz aus der Simulation vorschlagen (ENTSCHEIDUNGEN Nr. 31) ─────────────
+  // Die Simulation nennt den nötigen Risikobetrag (puffer): so viel, dass das Ergebnis bei der gewählten Sicherheit das geplante
+  // EBITA hält. Gesucht ist der Standard-Risikosatz der Gesellschaft (saetze.standard.risiko), bei dem die Kalkulation genau diesen
+  // Betrag als Risiko enthält. Kostenblöcke und Positionen mit eigenem Risikosatz oder Handling behalten ihren Satz; ihr Risiko zählt mit.
+  // Halbierung auf 0 … Obergrenze (Gewinn + Risiko + Umlagen < 95 %), aufgerundet auf 0,01 %. Der Betrag bleibt bei höherem Satz
+  // nahezu gleich (die Streuung des Ergebnisses hängt kaum vom Preis ab); eine neue Simulation bestätigt ihn.
+  //   → { satz, bisher, betrag, ziel, satzLaufzeit, erreichbar, folgen, grund }
+  function risikosatzVorschlag(P, mc) {
+    var rp = mc && mc.risikopruefung;
+    if (!rp || typeof rp.puffer !== 'number') return { satz: null, grund: 'Keine Simulation mit nötigem Risikobetrag' };
+    var ziel = rp.puffer, j0 = null;
+    function mit(r) {
+      var Q = JSON.parse(JSON.stringify(P)); Q.saetze = Q.saetze || {}; Q.saetze.standard = Q.saetze.standard || {}; Q.saetze.standard.risiko = r;
+      var R = K.rechne(Q); if (R.gesperrt) return null;
+      var s = 0; j0 = R.jahre[0]; R.jahre.forEach(function (j) { K.BLOECKE.forEach(function (b) { s += R.bloecke[b][j].risiko; }); });
+      return { betrag: s, lzu: R.laufzeitumsatz.angebot };
+    }
+    var a = mit(0), st = (P.saetze || {}).standard || {}, rest = 1 - ['gewinn', 'hv', 'bu', 'nl'].reduce(function (x, f) { var v = st[f]; return x + (typeof v === 'number' ? v : 0); }, 0);
+    var hi = Math.max(0, Math.min(0.5, rest - 0.05)), b = a ? mit(hi) : null;
+    var bisher = K.saetze(P, 'standard', j0 || ((P.zeitraum || {}).sop ? +String(P.zeitraum.sop).slice(0, 4) : 0)).risiko;
+    if (!a || !b) return { satz: null, bisher: bisher, grund: 'Kalkulation gesperrt' };
+    if (b.betrag - a.betrag < 1) return { satz: null, bisher: bisher, grund: 'Kein Kostenblock folgt dem Standard-Risikosatz', folgen: false };
+    if (ziel <= a.betrag + 0.5) return { satz: 0, bisher: bisher, betrag: a.betrag, ziel: ziel, satzLaufzeit: a.lzu ? a.betrag / a.lzu : null, erreichbar: true, folgen: true,
+      grund: 'Die eigenen Risikosätze einzelner Kostenblöcke decken den Betrag schon' };
+    if (b.betrag < ziel) return { satz: hi, bisher: bisher, betrag: b.betrag, ziel: ziel, satzLaufzeit: b.lzu ? b.betrag / b.lzu : null, erreichbar: false, folgen: true,
+      grund: 'Auch ' + (hi * 100).toFixed(0) + ' % decken den nötigen Betrag nicht' };
+    var lo = 0, ob = hi;
+    for (var i = 0; i < 40 && ob - lo > 1e-7; i++) { var m = (lo + ob) / 2, x = mit(m); if (x && x.betrag >= ziel) ob = m; else lo = m; }
+    var satz = Math.ceil(ob * 1e4 - 1e-6) / 1e4, e = mit(satz);
+    return { satz: satz, bisher: bisher, betrag: e.betrag, ziel: ziel, satzLaufzeit: e.lzu ? e.betrag / e.lzu : null, erreichbar: true, folgen: true, grund: '' };
+  }
+
+  // Vorschlag bis zur Konvergenz: Simulation beim Satz, Vorschlag daraus, Satz setzen, erneut simulieren, bis der Vorschlag den Satz
+  // bestätigt (nicht höher und höchstens 0,01 % darunter, damit der Betrag gedeckt ist), höchstens o.runden (5) Runden. Höherer Satz → höhere Preise → im festen Angebot etwas größere Streuung;
+  // im Referenzfall A: 1,00 % → 3,19 % → 3,30 % → 3,31 %.
+  //   → { satz, bisher, konvergiert, runden: [{ satz, puffer, vorschlag }], mc (Simulation beim Satz), vorschlag, grund }
+  function kalibriereRisikosatz(P, o) {
+    o = o || {};
+    var Q = JSON.parse(JSON.stringify(P)), runden = [], maxR = Math.max(1, Math.min(8, o.runden || 5)), bisher = null;
+    function setze(r) { Q.saetze = Q.saetze || {}; Q.saetze.standard = Q.saetze.standard || {}; Q.saetze.standard.risiko = r; }
+    for (var i = 0; i < maxR; i++) {
+      var mc = simuliere(Q, null, o);
+      if (mc.gesperrt || !mc.gueltig) return { satz: null, bisher: bisher, konvergiert: false, runden: runden, grund: (mc.fehler || []).join('; ') || 'Simulation ohne gültige Läufe' };
+      var v = risikosatzVorschlag(Q, mc), akt = v.bisher;
+      if (i === 0) bisher = akt;
+      runden.push({ satz: akt, puffer: mc.risikopruefung.puffer, vorschlag: v.satz });
+      if (v.satz === null) return { satz: null, bisher: bisher, konvergiert: false, runden: runden, grund: v.grund };
+      if ((v.satz <= akt + 1e-9 && v.satz >= akt - 1e-4 - 1e-9) || v.erreichbar === false) return { satz: v.erreichbar === false ? v.satz : akt, bisher: bisher, konvergiert: v.erreichbar !== false, runden: runden, mc: mc, vorschlag: v, grund: v.grund };
+      setze(v.satz);
+    }
+    return { satz: v.satz, bisher: bisher, konvergiert: false, runden: runden, vorschlag: v, grund: 'Nach ' + maxR + ' Runden nicht konvergiert' };
+  }
+
+  var API = { risikosatzVorschlag: risikosatzVorschlag, kalibriereRisikosatz: kalibriereRisikosatz, parameterVorschlag: RS.parameterVorschlag, simuliere: simuliere, wende: RS.wende, rng: rng, lhs: lhs, ausU: ausU, betaVerteilung: betaVerteilung, betaQuantil: betaQuantil,
     quantil: quantil, statistik: statistik, spearman: spearman, korreliere: korreliere, normVerteilung: normVerteilung, normQuantil: normQuantil,
     KORRELATION_VORSCHLAG: KORRELATION_VORSCHLAG };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKMC = API;

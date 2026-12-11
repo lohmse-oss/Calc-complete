@@ -774,8 +774,10 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
           netto = ctx.excel ? num(jahresWert(f.fteNetto, j, i ? zeilen[ach.jahre[i - 1]].fteNetto : 0)) : num(wertJahr(ctx, f.fteNetto, j, 0, f.name + ' FTE'));
           brutto = netto * (1 + bf);
         }
+        var af = ctx.anlauf ? ctx.anlauf.faktor[j] : 1;
+        if (af !== 1) { brutto *= af; if (netto !== null) netto *= af; }
         var k = ag * kal[j].prodStunden * brutto * ach.monate[j] / 12;
-        zeilen[j] = { grundlohn: grund, sozialloehne: soz, praemien: praem, schichtzuschlag: sz, steuerfrei: sfSatz, svFrei: svFrei, svErsparnis: svFrei * svFreiSatz,
+        zeilen[j] = { anlaufFaktor: af, grundlohn: grund, sozialloehne: soz, praemien: praem, schichtzuschlag: sz, steuerfrei: sfSatz, svFrei: svFrei, svErsparnis: svFrei * svFreiSatz,
           produktivlohn: prod, agLohnStunde: ag, bruttofaktor: bf, fteNetto: netto, fteBrutto: brutto, kosten: k };
         kosten[j] = k; ressource[j] = brutto; stundensatz[j] = ag;
       });
@@ -801,13 +803,33 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
         var fte = f.fteBrutto !== undefined && f.fteBrutto !== null ? f.fteBrutto : f.fteNetto;
         h = num(wertJahr(ctx, fte, j, 0, f.name + ' FTE')) * kal[j].prodStunden * ach.monate[j] / 12; geschaetzt = true;
       }
+      var af = ctx.anlauf ? ctx.anlauf.faktor[j] : 1; h *= af;
       var k = satz * (1 + z) * h;
-      zeilen[j] = { stundensatz: satz, zuschlag: z, stunden: h, kosten: k };
+      zeilen[j] = { anlaufFaktor: af, stundensatz: satz, zuschlag: z, stunden: h, kosten: k };
       kosten[j] = k; ressource[j] = h; stundensatz[j] = satz * (1 + z);
     });
     if (geschaetzt) ctx.fremdGeschaetzt.push(f.name);
     return { id: f.id, name: f.name, typ: 'fremdpersonal', block: 'fremdpersonal', saetze: f.saetze || null, herkunft: 'fremd', dienstleister: f.dienstleister || '',
       quelleStunden: geschaetzt ? 'fte' : 'prozesszeitentool', jahre: zeilen, kosten: kosten, ressource: ressource, stundensatz: stundensatz };
+  }
+
+  // Anlaufkurve (ENTSCHEIDUNGEN Nr. 33): Der Leistungsgrad des direkten Personals steigt ab SOP linear von P.anlauf.leistungsgrad auf 100 %
+  // in P.anlauf.monate Monaten. Geringerer Leistungsgrad heißt mehr FTE bzw. Einsatzstunden für dieselbe Menge (1 / Leistungsgrad).
+  // Jahresnäherung: Faktor je Projektjahr = 1 + Mehrbedarf in Monaten voller Besetzung ÷ Monate des Jahres, mit
+  // Mehrbedarf = ∫ (1 / L(t) − 1) dt = monate / (1 − g) · ln(L(t) / g) − t. Ohne P.anlauf (ältere Akten) und im Excel-Modus kein Anlauf;
+  // neue Kalkulationen setzen die Vorgabe ANLAUF_VORGABE.
+  var ANLAUF_VORGABE = { leistungsgrad: 0.8, monate: 3 };
+  function anlaufKurve(P, ach, ctx) {
+    var A = P.anlauf, out = { leistungsgrad: 1, monate: 0, aktiv: false, faktor: {}, mehrMonate: 0 };
+    ach.jahre.forEach(function (j) { out.faktor[j] = 1; });
+    if (ctx.excel || !A) return out;
+    var g = num(A.leistungsgrad, 1), d = num(A.monate, 0);
+    out.leistungsgrad = g; out.monate = d;
+    if (!(g > 0 && g < 1 && d > 0)) return out;
+    out.aktiv = true;
+    var F = function (t) { t = Math.min(Math.max(t, 0), d); return d / (1 - g) * Math.log((g + (1 - g) * t / d) / g) - t; }, t0 = 0;
+    ach.jahre.forEach(function (j) { var m = ach.monate[j], e = F(t0 + m) - F(t0); out.faktor[j] = m > 0 ? 1 + e / m : 1; out.mehrMonate += e; t0 += m; });
+    return out;
   }
 
   // Indirektes Personal (FTE_OH): Jahresgehalt × (1 + Zuschlag) × (1 + SV-AG), jährliche Steigerung
@@ -976,6 +998,11 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     }
     if (!P || typeof P !== 'object') return { fehler: ['Keine Projektdaten'], hinweise: hinweise };
     var Z = P.zeitraum || {}, j0 = null;
+    if (P.anlauf) {
+      var An = P.anlauf; zahl(An.leistungsgrad, 'Anlauf Leistungsgrad'); zahl(An.monate, 'Anlauf Monate');
+      if (typeof An.leistungsgrad === 'number' && !(An.leistungsgrad > 0 && An.leistungsgrad <= 1)) fehler.push('Anlauf: Leistungsgrad zu Beginn muss über 0 und höchstens 100 % sein');
+      if (typeof An.monate === 'number' && An.monate < 0) fehler.push('Anlauf: Monate dürfen nicht negativ sein');
+    }
     if (!Z.sop || !Z.eop) fehler.push('Zeitraum: SOP und EOP fehlen');
     else {
       var a = datum(Z.sop), e = datum(Z.eop);
@@ -1727,6 +1754,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
       schicht[m.id] = r; if (r.warnung) hinweise.push('Schichtmodell ' + m.name + ': ' + r.warnung);
     });
     if (!num(jahresWert(k.feiertage, ach.jahre[0], 0))) hinweise.push('Keine Feiertage hinterlegt: Bundesland/Land fehlt, die Anwesenheit ist zu hoch');
+    ctx.anlauf = anlaufKurve(P, ach, ctx);
     var pers = personal(P, ach, kal, schicht, ctx), oh = overhead(P, ach, ctx), cx = capex(P, ach, ctx), pos = positionen(P, ach, ctx), imp = implementierung(P, ach, ctx, kal, pers, hinweise);
     var alle = [].concat(pers, oh, cx, pos, imp);
 
@@ -1808,7 +1836,13 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     return { jahre: ach.jahre, monate: ach.monate, laufzeitMonate: ach.laufzeitMonate, kalender: kal, schicht: schicht, personal: pers, overhead: oh, capex: cx, positionen: pos, implementierung: imp,
       bloecke: bloecke, gv: gv, oto: oto, kostentraeger: KT.liste, laufzeitumsatz: KT.laufzeitumsatz, ueberleitung: KT.ueberleitung, cbd: KT.cbd, szenario: KT.szenario, verteilungSchluessel: KT.schluessel,
       saetzeAbweichungen: satzAbweichungen(P, ach, alle), regiesaetze: regiesaetze(P, ach, alle), option: ctx.excel || o.ohneOption ? null : optionszeitraum(P, ach, KT),
-      preise: preise, hinweise: hinweise, fehler: [], gesperrt: false };
+      anlauf: anlaufErgebnis(ctx.anlauf, pers, ach), preise: preise, hinweise: hinweise, fehler: [], gesperrt: false };
+  }
+  // Mehrkosten des Anlaufs: Kosten des direkten Personals × (1 − 1 / Faktor) je Jahr
+  function anlaufErgebnis(A, pers, ach) {
+    var mk = {}, s = 0;
+    ach.jahre.forEach(function (j) { var f = A.faktor[j], x = 0; if (f !== 1) pers.forEach(function (p) { x += p.kosten[j] * (1 - 1 / f); }); mk[j] = x; s += x; });
+    return { leistungsgrad: A.leistungsgrad, monate: A.monate, aktiv: A.aktiv, faktor: A.faktor, mehrMonate: A.mehrMonate, mehrkosten: mk, mehrkostenSumme: s };
   }
 
   // Optionszeitraum über EOP (Nr. 27): Verlängerung, die der Kunde ziehen kann; nicht im Laufzeitumsatz und nicht in der Freigabe.
@@ -1921,7 +1955,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     o = o || {}; return preisIndex(P, zeitachse(P.zeitraum.sop, P.zeitraum.eop, !!o.excel), regel, personalanteil, festanteil);
   }
 
-  var API = { rechne: rechne, pruefe: pruefe, saetze: saetze, satzArt: satzArt, wirkungSaetze: wirkungSaetze, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
+  var API = { ANLAUF_VORGABE: ANLAUF_VORGABE, rechne: rechne, pruefe: pruefe, saetze: saetze, satzArt: satzArt, wirkungSaetze: wirkungSaetze, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
     STELLEN_GRENZE: STELLEN_GRENZE, SV_GRENZE_STUNDE: SV_GRENZE_STUNDE, hoechstsatz3b: hoechstsatz3b, BLOECKE: BLOECKE, ARTEN: ARTEN, STATUS: STATUS, REGELN: REGELN, HERKUNFT: HERKUNFT, AUSWEIS: AUSWEIS, KOSTENARTEN: KOSTENARTEN,
     VERRECHNUNG: VERRECHNUNG, POS_BLOECKE: POS_BLOECKE, OPEX_ARTEN: OPEX_ARTEN, SATZ_FELDER: SATZ_FELDER, MARGEN: MARGEN };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALK = API;
@@ -2144,9 +2178,13 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     angebot: objekt('Angebotswährung für die OtO-Werte', {
       waehrung: T('Währung (ISO-Code, z. B. USD)'), kurs: Z('Wechselkurs, Einheiten der Währung je €', { groesser: 0 })
     }),
+    anlauf: objekt('Anlaufkurve des direkten Personals (ENTSCHEIDUNGEN Nr. 33): Leistungsgrad steigt ab SOP linear auf 100 %; ohne Angabe kein Anlauf, neue Kalkulationen setzen 80 % in 3 Monaten', {
+      leistungsgrad: ANTEIL('Leistungsgrad zu Beginn, z. B. 0,8', { groesser: 0 }),
+      monate: Z('Monate bis 100 %; 0 = kein Anlauf', { min: 0, max: 60 })
+    }),
     risiko: objekt('Risiko: Spannen, Ereignisse und Korrelationen für Kipppunkte, Tornado und Monte-Carlo (src/risiko.js)', {
       parameter: liste('Spannen, die den Vorschlag ersetzen (gleiche Kennung) oder ergänzen', objekt('Spanne', {
-        id: T('Parameter: `menge.alle`, `menge.pb.<Preisbaustein>`, `tarif`, `personal`, `krankheit`, `inflation`, `block.<Kostenblock>`, `capex`, `fremdsatz`', { pflicht: true }),
+        id: T('Parameter: `menge.alle`, `menge.pb.<Preisbaustein>`, `tarif`, `personal`, `krankheit`, `inflation`, `block.<Kostenblock>`, `capex`, `fremdsatz`, `anlauf`', { pflicht: true }),
         lo: Z('untere Grenze: Faktor (1 = Plan), Prozentpunkte als Anteil (Tarif, Inflation) oder Tage (Krankheit)', { pflicht: true }),
         hi: Z('obere Grenze, gleiche Einheit', { pflicht: true }),
         modus: Z('häufigster Wert, ohne Angabe der Planwert'),
@@ -2169,6 +2207,17 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
           { nur: { feld: 'wirkung', werte: ['menge'], stufe: 'fehler' } }),
         begruendung: T('Begründung und Quelle der Schätzung')
       }), { raum: 'ereignisse' }),
+      vorschlag: objekt('Risikosatz-Vorschlag der Simulation (ENTSCHEIDUNGEN Nr. 31): übernommen oder mit Begründung abgewichen', {
+        satz: SATZ('vorgeschlagener Standard-Risikosatz (Anteil im Hundert)', { pflicht: true }),
+        bisher: SATZ('Standard-Risikosatz, mit dem die Simulation begann'),
+        betrag: Z('nötiger Risikobetrag bei der Sicherheit in €'),
+        sicherheit: ANTEIL('Sicherheit, mit der das geplante EBITA gehalten wird'),
+        laeufe: feld('ganz', 'Läufe je Simulation'), seed: feld('ganz', 'Startwert'),
+        grundlage: feld('wahl', 'Herkunft der Spannen', { werte: ['annahmen', 'nachkalkulation'] }),
+        datum: feld('datum', 'Datum des Vorschlags'),
+        uebernommen: feld('bool', 'Satz übernommen'),
+        begruendung: T('Begründung, wenn der Standard-Risikosatz vom Vorschlag abweicht')
+      }),
       korrelationen: liste('Rangkorrelationen zwischen Parametern; ohne Angabe Tarif und Inflation mit 0,5', objekt('Korrelation', {
         a: T('Parameter (Kennung wie in `parameter`)', { pflicht: true }), b: T('Parameter', { pflicht: true }),
         rho: Z('Rangkorrelation', { min: -1, max: 1, pflicht: true })
@@ -3120,7 +3169,8 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     'block.miete': { label: 'Mietpreise', gruppe: 'Sachkosten', art: 'faktor', spanne: 0.075 },
     'block.opex': { label: 'Betriebskosten (Leasing, Energie)', gruppe: 'Sachkosten', art: 'faktor', spanne: 0.15 },
     capex: { label: 'Investitionspreise', gruppe: 'Sachkosten', art: 'faktor', spanne: 0.1 },
-    fremdsatz: { label: 'Stundensatz Fremdpersonal', gruppe: 'Personal', art: 'faktor', spanne: 0.05 }
+    fremdsatz: { label: 'Stundensatz Fremdpersonal', gruppe: 'Personal', art: 'faktor', spanne: 0.05 },
+    anlauf: { label: 'Dauer des Anlaufs', gruppe: 'Personal', art: 'faktor', spanne: 0.5 }
   };
   function mengenBausteine(P) {
     return (P.preise || []).filter(function (p) { return MENGEN_ARTEN.indexOf(p.art || 'stueck') >= 0 && (p.status || 'plan') === 'plan' && !p.option; });
@@ -3152,6 +3202,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     if (bl.opex) add('block.opex');
     if ((P.capex || []).length) add('capex');
     if ((P.personal || []).some(function (f) { return f.herkunft === 'fremd'; })) add('fremdsatz');
+    if (P.anlauf && P.anlauf.leistungsgrad > 0 && P.anlauf.leistungsgrad < 1 && P.anlauf.monate > 0 && (P.personal || []).length) add('anlauf');
     return out;
   }
   function schief(p) {
@@ -3252,6 +3303,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
       (c.personal || []).forEach(function (f) { ['fteBrutto', 'fteNetto', 'stunden'].forEach(function (k) { if (f[k] !== undefined && f[k] !== null) f[k] = skaliere(f[k], v); }); });
     } else if (t[0] === 'block') (c.positionen || []).forEach(function (q) { if (q.block === t[1]) q.preisMonat = skaliere(q.preisMonat, v); });
     else if (p.id === 'capex') (c.capex || []).forEach(function (q) { q.preis = skaliere(q.preis, v); if (q.restwert !== undefined) q.restwert = skaliere(q.restwert, v); });
+    else if (p.id === 'anlauf') { if (c.anlauf && ok(c.anlauf.monate)) c.anlauf.monate = Math.max(0, c.anlauf.monate * v); }
     else if (p.id === 'fremdsatz') (c.personal || []).forEach(function (f) { if (f.herkunft === 'fremd') f.stundensatz = skaliere(f.stundensatz, v); });
   }
   // gibt zusätzliche Kosten zurück
@@ -3630,7 +3682,60 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
       laeufe: { X: X, E: EX, Y: Y }, hinweise: hinweise };
   }
 
-  var API = { parameterVorschlag: RS.parameterVorschlag, simuliere: simuliere, wende: RS.wende, rng: rng, lhs: lhs, ausU: ausU, betaVerteilung: betaVerteilung, betaQuantil: betaQuantil,
+  // ───────────── Risikosatz aus der Simulation vorschlagen (ENTSCHEIDUNGEN Nr. 31) ─────────────
+  // Die Simulation nennt den nötigen Risikobetrag (puffer): so viel, dass das Ergebnis bei der gewählten Sicherheit das geplante
+  // EBITA hält. Gesucht ist der Standard-Risikosatz der Gesellschaft (saetze.standard.risiko), bei dem die Kalkulation genau diesen
+  // Betrag als Risiko enthält. Kostenblöcke und Positionen mit eigenem Risikosatz oder Handling behalten ihren Satz; ihr Risiko zählt mit.
+  // Halbierung auf 0 … Obergrenze (Gewinn + Risiko + Umlagen < 95 %), aufgerundet auf 0,01 %. Der Betrag bleibt bei höherem Satz
+  // nahezu gleich (die Streuung des Ergebnisses hängt kaum vom Preis ab); eine neue Simulation bestätigt ihn.
+  //   → { satz, bisher, betrag, ziel, satzLaufzeit, erreichbar, folgen, grund }
+  function risikosatzVorschlag(P, mc) {
+    var rp = mc && mc.risikopruefung;
+    if (!rp || typeof rp.puffer !== 'number') return { satz: null, grund: 'Keine Simulation mit nötigem Risikobetrag' };
+    var ziel = rp.puffer, j0 = null;
+    function mit(r) {
+      var Q = JSON.parse(JSON.stringify(P)); Q.saetze = Q.saetze || {}; Q.saetze.standard = Q.saetze.standard || {}; Q.saetze.standard.risiko = r;
+      var R = K.rechne(Q); if (R.gesperrt) return null;
+      var s = 0; j0 = R.jahre[0]; R.jahre.forEach(function (j) { K.BLOECKE.forEach(function (b) { s += R.bloecke[b][j].risiko; }); });
+      return { betrag: s, lzu: R.laufzeitumsatz.angebot };
+    }
+    var a = mit(0), st = (P.saetze || {}).standard || {}, rest = 1 - ['gewinn', 'hv', 'bu', 'nl'].reduce(function (x, f) { var v = st[f]; return x + (typeof v === 'number' ? v : 0); }, 0);
+    var hi = Math.max(0, Math.min(0.5, rest - 0.05)), b = a ? mit(hi) : null;
+    var bisher = K.saetze(P, 'standard', j0 || ((P.zeitraum || {}).sop ? +String(P.zeitraum.sop).slice(0, 4) : 0)).risiko;
+    if (!a || !b) return { satz: null, bisher: bisher, grund: 'Kalkulation gesperrt' };
+    if (b.betrag - a.betrag < 1) return { satz: null, bisher: bisher, grund: 'Kein Kostenblock folgt dem Standard-Risikosatz', folgen: false };
+    if (ziel <= a.betrag + 0.5) return { satz: 0, bisher: bisher, betrag: a.betrag, ziel: ziel, satzLaufzeit: a.lzu ? a.betrag / a.lzu : null, erreichbar: true, folgen: true,
+      grund: 'Die eigenen Risikosätze einzelner Kostenblöcke decken den Betrag schon' };
+    if (b.betrag < ziel) return { satz: hi, bisher: bisher, betrag: b.betrag, ziel: ziel, satzLaufzeit: b.lzu ? b.betrag / b.lzu : null, erreichbar: false, folgen: true,
+      grund: 'Auch ' + (hi * 100).toFixed(0) + ' % decken den nötigen Betrag nicht' };
+    var lo = 0, ob = hi;
+    for (var i = 0; i < 40 && ob - lo > 1e-7; i++) { var m = (lo + ob) / 2, x = mit(m); if (x && x.betrag >= ziel) ob = m; else lo = m; }
+    var satz = Math.ceil(ob * 1e4 - 1e-6) / 1e4, e = mit(satz);
+    return { satz: satz, bisher: bisher, betrag: e.betrag, ziel: ziel, satzLaufzeit: e.lzu ? e.betrag / e.lzu : null, erreichbar: true, folgen: true, grund: '' };
+  }
+
+  // Vorschlag bis zur Konvergenz: Simulation beim Satz, Vorschlag daraus, Satz setzen, erneut simulieren, bis der Vorschlag den Satz
+  // bestätigt (nicht höher und höchstens 0,01 % darunter, damit der Betrag gedeckt ist), höchstens o.runden (5) Runden. Höherer Satz → höhere Preise → im festen Angebot etwas größere Streuung;
+  // im Referenzfall A: 1,00 % → 3,19 % → 3,30 % → 3,31 %.
+  //   → { satz, bisher, konvergiert, runden: [{ satz, puffer, vorschlag }], mc (Simulation beim Satz), vorschlag, grund }
+  function kalibriereRisikosatz(P, o) {
+    o = o || {};
+    var Q = JSON.parse(JSON.stringify(P)), runden = [], maxR = Math.max(1, Math.min(8, o.runden || 5)), bisher = null;
+    function setze(r) { Q.saetze = Q.saetze || {}; Q.saetze.standard = Q.saetze.standard || {}; Q.saetze.standard.risiko = r; }
+    for (var i = 0; i < maxR; i++) {
+      var mc = simuliere(Q, null, o);
+      if (mc.gesperrt || !mc.gueltig) return { satz: null, bisher: bisher, konvergiert: false, runden: runden, grund: (mc.fehler || []).join('; ') || 'Simulation ohne gültige Läufe' };
+      var v = risikosatzVorschlag(Q, mc), akt = v.bisher;
+      if (i === 0) bisher = akt;
+      runden.push({ satz: akt, puffer: mc.risikopruefung.puffer, vorschlag: v.satz });
+      if (v.satz === null) return { satz: null, bisher: bisher, konvergiert: false, runden: runden, grund: v.grund };
+      if ((v.satz <= akt + 1e-9 && v.satz >= akt - 1e-4 - 1e-9) || v.erreichbar === false) return { satz: v.erreichbar === false ? v.satz : akt, bisher: bisher, konvergiert: v.erreichbar !== false, runden: runden, mc: mc, vorschlag: v, grund: v.grund };
+      setze(v.satz);
+    }
+    return { satz: v.satz, bisher: bisher, konvergiert: false, runden: runden, vorschlag: v, grund: 'Nach ' + maxR + ' Runden nicht konvergiert' };
+  }
+
+  var API = { risikosatzVorschlag: risikosatzVorschlag, kalibriereRisikosatz: kalibriereRisikosatz, parameterVorschlag: RS.parameterVorschlag, simuliere: simuliere, wende: RS.wende, rng: rng, lhs: lhs, ausU: ausU, betaVerteilung: betaVerteilung, betaQuantil: betaQuantil,
     quantil: quantil, statistik: statistik, spearman: spearman, korreliere: korreliere, normVerteilung: normVerteilung, normQuantil: normQuantil,
     KORRELATION_VORSCHLAG: KORRELATION_VORSCHLAG };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKMC = API;
@@ -4809,6 +4914,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
       feld('zeitraum.optionBis', 'Option bis (über das Ende hinaus)', 'datum', { erkl: 'Verlängerung, die der Kunde ziehen kann: getrennt bewertet, nicht im Laufzeitumsatz (Management-Summary)' }) + '</div>' +
       '<div class="feld breit" style="margin-top:10px"><span class="lbl">Projektjahre' + (R ? ' · ' + zahl(R.laufzeitMonate, 1) + ' Monate' : '') + '</span><div style="display:flex;gap:6px;flex-wrap:wrap">' + jahrText + '</div>' +
       '<span class="erkl">Erstes Jahr auf eine Nachkommastelle abgerundet, letztes aufgerundet (wie die Mappe).</span></div></div>';
+    h += anlaufKarte(P, R);
     h += '<div class="card"><h3>Preisregel</h3><div class="felder">' + feld('preisregel', 'Preisregel des Angebots', 'wahl', { werte: werteVon(TEXTE.regel, K.REGELN), leer: 'Festpreis (Standard)' }) +
       feld('nachkommastellen', 'Nachkommastellen der Preise', 'ganz', { platzhalter: 'automatisch', erkl: 'leer: unter ' + K.STELLEN_GRENZE + ' € vier Stellen, sonst zwei; je Preisbaustein übersteuerbar' });
     if (regel === 'gleitklausel' || regel === 'kunde' || (P.preise || []).some(function (p) { return p.preisregel === 'gleitklausel' || p.preisregel === 'kunde'; })) {
@@ -4825,6 +4931,29 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
       feld('angebot.waehrung', 'Angebotswährung', 'text', { platzhalter: 'EUR' }) + feld('angebot.kurs', 'Kurs (Einheiten je €)', 'zahl', { platzhalter: '1' }) + '</div></div>';
     h += '</div>';
     return h;
+  };
+
+  // Anlaufkurve (ENTSCHEIDUNGEN Nr. 33): Leistungsgrad ab Start, linear auf 100 %; Wirkung als Mehrkosten und FTE im ersten Jahr
+  function anlaufKarte(P, R) {
+    var A = R && R.anlauf, h = '<div class="card" id="anlauf-karte"><h3>Anlauf</h3>';
+    if (!P.anlauf) {
+      return h + '<p class="hinweis">Diese Kalkulation rechnet ohne Anlauf (volle Leistung ab Start). Neue Kalkulationen beginnen mit ' +
+        pct(K.ANLAUF_VORGABE.leistungsgrad, 0) + ' → 100 % in ' + K.ANLAUF_VORGABE.monate + ' Monaten.</p>' +
+        '<button type="button" class="btn" data-act="anlauf-vorgabe">Anlauf ' + pct(K.ANLAUF_VORGABE.leistungsgrad, 0) + ' → 100 % in ' + K.ANLAUF_VORGABE.monate + ' Monaten ansetzen</button></div>';
+    }
+    h += '<div class="felder">' + feld('anlauf.leistungsgrad', 'Leistungsgrad zum Start', 'pct', { platzhalter: '100 %', erkl: 'steigt linear auf 100 %; 100 % heißt kein Anlauf' }) +
+      feld('anlauf.monate', 'Dauer bis 100 %', 'zahl', { einheit: 'Mon.', platzhalter: '0' }) + '</div>';
+    if (A && A.aktiv && R.jahre.length) {
+      var j0 = R.jahre[0], f0 = A.faktor[j0] || 1, fte = 0;
+      (R.personal || []).forEach(function (p) { var z = p.herkunft === 'fremd' ? null : (p.jahre || {})[j0]; if (z) fte += typeof z.fteBrutto === 'number' ? z.fteBrutto : (z.fteNetto || 0); });
+      h += '<div class="felder eng" style="margin-top:10px">' + anzeige('Mehrkosten des Anlaufs', euro(A.mehrkostenSumme), { erkl: 'direktes Personal, über die Laufzeit' }) +
+        anzeige('Mehrbedarf ' + j0, '+' + pct(f0 - 1, 1), { erkl: zahl(A.mehrMonate, 2) + ' Monate volle Besetzung' }) +
+        (fte ? anzeige('FTE ' + j0, zahl(fte, 2), { erkl: 'davon ' + zahl(fte - fte / f0, 2) + ' Anlauf' }) : '') + '</div>';
+    }
+    return h + '</div>';
+  }
+  AKTIONEN['anlauf-vorgabe'] = function () {
+    aendere(function (P) { P.anlauf = { leistungsgrad: K.ANLAUF_VORGABE.leistungsgrad, monate: K.ANLAUF_VORGABE.monate }; }, 'Anlauf angesetzt');
   };
 
   ANSICHTEN.kalender = function () {
@@ -5756,7 +5885,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     if (m && S.P.positionen && S.P.positionen[+m[1]]) return S.P.positionen[+m[1]].block;
     if (mp) { var x = (S.P.positionen || []).filter(function (p) { return (p.name || p.id) === mp[1]; })[0]; if (x) return x.block; }
     var regeln = [
-      [/^(zeitraum|kopf|preisregel|preisformel|angebot|zielmarge|risikoschwelle|stammdatenStand)\b|^(Zeitraum|Angebot|Preisregel)|Angebotswährung|^Optionszeitraum/, 'projekt'],
+      [/^(zeitraum|kopf|preisregel|preisformel|angebot|anlauf|zielmarge|risikoschwelle|stammdatenStand)\b|^(Zeitraum|Angebot|Preisregel|Anlauf)|Angebotswährung|^Optionszeitraum/, 'projekt'],
       [/^(risiko)\b|^Risiko|^Spanne/, 'risiko'],
       [/^(varianten)\b/, 'varianten'],
       [/^(staende|ergebnis)\b|^Stand /, 'staende'],
@@ -5807,6 +5936,15 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     if (typeof P.zielmarge !== 'number') add('gelb', 'Zielmarge der Gesellschaft fehlt: Die Freigabe kann Preise unter der Kalkulation nicht einstufen', 'projekt', 'Regel');
     var st = (P.saetze || {}).standard || {};
     if (!K.SATZ_FELDER.some(function (f) { return st[f]; })) add('gelb', 'Standardsätze der Gesellschaft fehlen: Gewinn, Risiko und Umlagen sind 0', 'zuschlaege', 'Regel');
+    // Anlauf (Nr. 33): ältere Kalkulationen ohne P.anlauf rechnen mit voller Leistung ab Start
+    if (!P.anlauf && (P.personal || []).length) add('info', 'Kein Anlauf angesetzt: volle Leistung ab Start. Vorgabe für neue Kalkulationen ' + pct(K.ANLAUF_VORGABE.leistungsgrad, 0) + ' → 100 % in ' + K.ANLAUF_VORGABE.monate + ' Monaten', 'projekt', 'Regel');
+    // Risikosatz und Vorschlag der Simulation (Nr. 31): Abweichung nur mit Begründung
+    var vs = (P.risiko || {}).vorschlag;
+    if (vs && typeof vs.satz === 'number' && R && !R.gesperrt) {
+      var rAkt = K.saetze(P, 'standard', R.jahre[0]).risiko;
+      if (Math.abs(rAkt - vs.satz) >= 0.00005 && !(vs.begruendung && String(vs.begruendung).trim()))
+        add('gelb', 'Risikosatz ' + pct(rAkt, 2) + ' weicht vom Vorschlag der Simulation ab (' + pct(vs.satz, 2) + (vs.datum ? ', ' + datumDe(vs.datum) : '') + ') ohne Begründung', 'risiko', 'Regel');
+    }
     // Abweichende Sätze je Kostenblock und Kostenposition (Nr. 26): Begründung, Umlagen auf 0, Handling unter den Umlagen
     function satzText(o, art) {
       if (art !== 'individuell') return SATZ_ART_TEXT[art] + (art === 'handling' ? ' ' + pct(typeof o.handling === 'number' ? o.handling : NaN, 1) : '');
@@ -6275,8 +6413,14 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
    * Varianten & Verhandlung (Hebel, Vergleich, Verhandlungsspielraum; src/varianten.js). Die Rechnungen laufen nur in ihrer Ansicht
    * und werden je Projektstand zwischengespeichert. */
   var RK_CACHE = { key: null };
+  // Schlüssel der Rechnung: Projektakte ohne den festgehaltenen Risikosatz-Vorschlag (Begründung und Vermerk ändern keine Zahl)
+  function rkSchluessel(P) {
+    if (!P.risiko || !P.risiko.vorschlag) return JSON.stringify(P);
+    var o = JSON.parse(JSON.stringify(P)); delete o.risiko.vorschlag; if (!Object.keys(o.risiko).length) delete o.risiko;
+    return JSON.stringify(o);
+  }
   function rkDaten() {
-    var key = JSON.stringify(S.P);
+    var key = rkSchluessel(S.P);
     if (RK_CACHE.key !== key) {
       var pr = RS.parameter(S.P), ev = RS.ereignisse(S.P), kp = null, to = null;
       if (!pr.fehler.length && !ev.fehler.length) { kp = RS.kipppunkte(S.P); to = RS.tornado(S.P); }
@@ -6369,14 +6513,14 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
         anzeige('Risikobetrag aufgebraucht', pct(w.risikoAufgebraucht, 0)) + '</div>' +
         '<h3 style="margin-top:12px">Reicht der Risikosatz?</h3><div class="felder eng">' + anzeige('Risikosatz im Angebot', pct(rp.risikosatz, 2) + ' · ' + euro(rp.risikoBetrag)) +
         anzeige('nötig bei ' + pct(rp.sicherheit, 0) + ' Sicherheit', pct(rp.noetigerRisikosatz, 2)) + anzeige('nötiger Risikobetrag', rp.puffer === null ? '–' : euro(rp.puffer), { erkl: rp.pufferReicht === null ? '' : rp.pufferReicht ? 'im Angebot gedeckt' : 'im Angebot nicht gedeckt' }) +
-        anzeige('Urteil', rp.urteil ? esc(rp.urteil) : '<span class="dim">kein Urteil</span>', { erkl: esc((rp.gruende || []).join('; ')) }) + '</div>' +
+        anzeige('Urteil', rp.urteil ? esc(rp.urteil) : '<span class="dim">kein Urteil</span>', { erkl: esc((rp.gruende || []).join('; ')) }) + '</div>' + rkVorschlagHtml() +
         '<h3 style="margin-top:12px">Preisuntergrenze je Preisbaustein</h3><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th class="z">Preis</th><th class="z">Walkaway</th><th class="z">Preisuntergrenze</th><th class="z">Spielraum zum Walkaway</th></tr></thead><tbody>' +
         mc.preise.map(function (p) { var kt = ktVon(p.id); return '<tr><td class="name">' + esc(p.name) + '</td><td class="z">' + euroPreis(p.preis, kt) + '</td><td class="z">' + euroPreis(p.walkaway, kt) + '</td><td class="z">' + euroPreis(p.preisuntergrenze, kt) + '</td><td class="z' + (p.spielraum < 0 ? ' neg' : '') + '">' + euroPreis(p.spielraum, kt) + '</td></tr>'; }).join('') +
         '</tbody></table></div><p class="hinweis">Preisuntergrenze: Preis, der bei ' + pct(rp.sicherheit, 0) + ' der Läufe die Selbstkosten, Umlagen und die Zielmarge deckt. Negativer Spielraum: Schon der Walkaway liegt darunter.</p>' +
         '<h3 style="margin-top:12px">Einfluss auf das Ergebnis</h3><div class="tw"><table class="tb"><thead><tr><th>Parameter</th><th class="z">Rangkorrelation</th><th class="z">Anteil der Streuung</th></tr></thead><tbody>' +
         mc.einfluss.slice(0, 8).map(function (e) { return '<tr><td>' + esc(e.label) + '</td><td class="z">' + zahl(e.rho, 2) + '</td><td class="z">' + pct(e.anteil, 0) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
         (mc.hinweise.length ? '<ul class="hinweis">' + mc.hinweise.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '');
-    } else h += '<p class="hinweis">Zieht je Lauf alle Parameter aus ihren Spannen (Tarif und Inflation korreliert), lässt Ereignisse mit ihrer Wahrscheinlichkeit eintreten und bewertet das feste Angebot mit Gleitklausel, Mengenbändern und Mindestmengen.</p>';
+    } else h += rkVorschlagHtml() + '<p class="hinweis">Zieht je Lauf alle Parameter aus ihren Spannen (Tarif und Inflation korreliert), lässt Ereignisse mit ihrer Wahrscheinlichkeit eintreten und bewertet das feste Angebot mit Gleitklausel, Mengenbändern und Mindestmengen.</p>';
     h += '</div>';
     return h;
   };
@@ -6402,10 +6546,58 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     },
     'mc-rechnen': function (t) {
       t.disabled = true; t.textContent = 'rechnet …';
-      var key = JSON.stringify(S.P), o = { n: 2000, seed: 4711 };
+      var key = rkSchluessel(S.P), o = { n: 2000, seed: 4711 };
       mcRechne(S.P, o, function (r) { S.mc = { key: key, r: r }; zeichne(); });
+    },
+    'rk-kalibrieren': function (t) {
+      t.disabled = true; t.textContent = 'rechnet …';
+      var key = rkSchluessel(S.P);
+      mcRechne(S.P, { n: 2000, seed: 4711 }, function (k) { S.rkKal = { key: key, k: k }; zeichne(); }, 'kalibriere');
+    },
+    'rk-uebernehmen': function () {
+      var k = rkKalibrierung(); if (!k || typeof k.satz !== 'number') return;
+      aendere(function (P) {
+        P.saetze = P.saetze || {}; P.saetze.standard = P.saetze.standard || {}; P.saetze.standard.risiko = k.satz;
+        P.risiko = P.risiko || {}; P.risiko.vorschlag = vorschlagDaten(k, true);
+      }, 'Risikosatz aus der Simulation übernommen: ' + pct(k.bisher, 2) + ' → ' + pct(k.satz, 2));
+      // Die letzte Runde der Kalibrierung ist die Simulation beim übernommenen Satz
+      if (k.mc && k.konvergiert) { var key = rkSchluessel(S.P); S.mc = { key: key, r: k.mc }; S.rkKal = { key: key, k: k }; }
+    },
+    'rk-behalten': function () {
+      var k = rkKalibrierung(); if (!k || typeof k.satz !== 'number') return;
+      aendere(function (P) { P.risiko = P.risiko || {}; P.risiko.vorschlag = vorschlagDaten(k, false); }, 'Risikosatz-Vorschlag ' + pct(k.satz, 2) + ' festgehalten, Satz ' + pct(k.bisher, 2) + ' behalten');
     }
   });
+  function rkKalibrierung() { return S.rkKal && S.rkKal.key === rkSchluessel(S.P) ? S.rkKal.k : null; }
+  function vorschlagDaten(k, uebernommen) {
+    var rp = k.mc ? k.mc.risikopruefung : null, v = { satz: k.satz, bisher: k.bisher, datum: new Date().toISOString().slice(0, 10), uebernommen: uebernommen };
+    if (rp && typeof rp.puffer === 'number') v.betrag = Math.round(rp.puffer);
+    if (rp) { v.sicherheit = rp.sicherheit; v.grundlage = rp.grundlage; }
+    if (k.mc) { v.laeufe = k.mc.n; v.seed = k.mc.seed; }
+    return v;
+  }
+  // Vorschlag des Risikosatzes (Nr. 31): rechnen, übernehmen oder mit Begründung behalten
+  function rkVorschlagHtml() {
+    var k = rkKalibrierung(), vs = (S.P.risiko || {}).vorschlag, R = S.R, akt = R && !R.gesperrt ? K.saetze(S.P, 'standard', R.jahre[0]).risiko : null, h = '<h3 style="margin-top:12px">Risikosatz aus der Simulation</h3>';
+    if (k && typeof k.satz === 'number') {
+      var gleich = typeof akt === 'number' && Math.abs(akt - k.satz) < 0.00005;
+      h += '<div class="rk-vs"><p>Vorschlag: <b>' + pct(k.satz, 2) + '</b> Standard-Risikosatz' + (gleich ? ' (entspricht dem Angebot)' : ' statt ' + pct(k.bisher, 2)) +
+        (k.mc ? ' · Risikobetrag ' + euro(k.mc.risikopruefung.risikoBetrag) + ' deckt den nötigen Betrag ' + euro(k.mc.risikopruefung.puffer) + ' bei ' + pct(k.mc.risikopruefung.sicherheit, 0) + ' Sicherheit' : '') +
+        ' · ' + (k.konvergiert ? 'in ' + k.runden.length + ' Runde' + (k.runden.length === 1 ? '' : 'n') + ' bestätigt' : esc(k.grund || 'nicht bestätigt')) + '.</p>' +
+        (k.runden.length > 1 ? '<p class="hinweis">Der nötige Betrag steigt mit dem Satz (' + k.runden.map(function (x) { return pct(x.satz, 2); }).join(' → ') + '): höhere Preise, im festen Angebot etwas mehr Streuung.</p>' : '') +
+        (k.mc && k.mc.risikopruefung.grundlage !== 'nachkalkulation' ? '<p class="hinweis">Grundlage sind angenommene Spannen, nicht die Nachkalkulation: Der Vorschlag gilt „bei diesen Annahmen“.</p>' : '') +
+        (gleich ? '' : '<div class="aktionen"><button type="button" class="btn prim" data-act="rk-uebernehmen">Übernehmen</button><button type="button" class="btn" data-act="rk-behalten">Satz behalten und begründen</button></div>') + '</div>';
+    } else if (k) h += '<p class="hinweis">Kein Vorschlag: ' + esc(k.grund || '') + '</p>';
+    else h += '<p class="hinweis">Rechnet die Simulation beim jeweils vorgeschlagenen Satz erneut, bis der Satz den nötigen Risikobetrag deckt (meist 3–4 Runden, einige Sekunden). Höherer Satz heißt höhere Preise und damit im festen Angebot etwas mehr Streuung.</p>' +
+      '<div class="aktionen"><button type="button" class="btn" data-act="rk-kalibrieren">Risikosatz vorschlagen</button></div>';
+    if (vs) {
+      var weicht = typeof akt === 'number' && Math.abs(akt - vs.satz) >= 0.00005;
+      h += '<p class="hinweis">Festgehalten: Vorschlag ' + pct(vs.satz, 2) + (vs.datum ? ' vom ' + datumDe(vs.datum) : '') + (vs.uebernommen ? ', übernommen' : ', nicht übernommen') +
+        (weicht ? '. Der Standard-Risikosatz im Angebot ist ' + pct(akt, 2) + '.' : '.') + ' Nach Änderungen an der Kalkulation neu vorschlagen.</p>';
+      if (weicht || vs.begruendung) h += '<div class="felder">' + feld(['risiko', 'vorschlag', 'begruendung'], 'Begründung der Abweichung vom Vorschlag', 'text', { breit: true, platzhalter: weicht ? 'Begründung fehlt' : '' }) + '</div>';
+    }
+    return h;
+  }
   // Simulation im Hintergrund (Web Worker aus den eingebetteten Skripten von Kern, Risiko und Monte-Carlo): 2.000 Läufe dauern
   // je nach Projekt 1–5 s und sollen die Oberfläche nicht anhalten. Ohne Worker (alter Browser, Richtlinie) wie bisher im Hauptfaden.
   var MC_WORKER = null;
@@ -6413,21 +6605,29 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     if (MC_WORKER !== null) return MC_WORKER;
     try {
       var quelle = ['js-kern', 'js-risiko', 'js-mc'].map(function (id) { return document.getElementById(id).textContent; }).join('\n;\n') +
-        '\n;self.onmessage = function (e) { var r; try { r = self.PZKALKMC.simuliere(e.data.P, null, e.data.o); } catch (x) { r = { gesperrt: true, fehler: [String(x && x.message || x)] }; } self.postMessage({ nr: e.data.nr, r: r }); };';
+        '\n;self.onmessage = function (e) { var r; try { r = e.data.art === \'kalibriere\' ? self.PZKALKMC.kalibriereRisikosatz(e.data.P, e.data.o) : self.PZKALKMC.simuliere(e.data.P, null, e.data.o); } catch (x) { r = { gesperrt: true, fehler: [String(x && x.message || x)] }; } self.postMessage({ nr: e.data.nr, r: r }); };';
       MC_WORKER = new Worker(URL.createObjectURL(new Blob([quelle], { type: 'text/javascript' })));
     } catch (e) { MC_WORKER = false; }
     return MC_WORKER;
   }
   var MC_NR = 0;
-  function mcSofort(P, o, fertig) {
-    setTimeout(function () { var r; try { r = MC.simuliere(P, null, o); } catch (e) { r = { gesperrt: true, fehler: [e.message] }; } fertig(r); }, 20);
+  function mcSofort(P, o, fertig, art) {
+    setTimeout(function () { var r; try { r = art === 'kalibriere' ? MC.kalibriereRisikosatz(P, o) : MC.simuliere(P, null, o); } catch (e) { r = { gesperrt: true, fehler: [e.message] }; } fertig(r); }, 20);
   }
-  function mcRechne(P, o, fertig) {
+  // Aufträge warten je Nummer auf ihr Ergebnis; Simulation und Vorschlag können gleichzeitig laufen. Fällt der Worker aus, rechnen
+  // die offenen Aufträge im Hauptfaden.
+  var MC_WARTET = {};
+  function mcRechne(P, o, fertig, art) {
     var w = mcWorker(), nr = ++MC_NR, kopieP = JSON.parse(JSON.stringify(P));
-    if (!w) { mcSofort(kopieP, o, fertig); return; }
-    w.onmessage = function (e) { if (e.data && e.data.nr === nr) fertig(e.data.r); };
-    w.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); MC_WORKER = false; mcSofort(kopieP, o, fertig); };
-    w.postMessage({ nr: nr, P: kopieP, o: o });
+    if (!w) { mcSofort(kopieP, o, fertig, art); return; }
+    MC_WARTET[nr] = { P: kopieP, o: o, fertig: fertig, art: art };
+    w.onmessage = function (e) { var a = e.data && MC_WARTET[e.data.nr]; if (a) { delete MC_WARTET[e.data.nr]; a.fertig(e.data.r); } };
+    w.onerror = function (e) {
+      if (e && e.preventDefault) e.preventDefault(); MC_WORKER = false;
+      var offen = MC_WARTET; MC_WARTET = {};
+      Object.keys(offen).forEach(function (k) { var a = offen[k]; mcSofort(a.P, a.o, a.fertig, a.art); });
+    };
+    w.postMessage({ nr: nr, P: kopieP, o: o, art: art || 'simuliere' });
   }
 
   // Wirkung eines Ereignisses gewechselt: Faktor bzw. Betrag passt nicht mehr
@@ -6876,6 +7076,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
       zeitraum: { sop: j + '-01-01', eop: (j + 2) + '-12-31' },
       kalender: { urlaub: 30, krankheit: 10, freistellung: 0, stundenTag: 8, azSchicht: 8, kundenAT: 250, inflation: 0.02 },
       saetze: { standard: {} },
+      anlauf: { leistungsgrad: K.ANLAUF_VORGABE.leistungsgrad, monate: K.ANLAUF_VORGABE.monate },
       preise: [], personal: [], overhead: [], capex: [], positionen: []
     };
   }

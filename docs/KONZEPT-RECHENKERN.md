@@ -371,6 +371,11 @@ Diese Objekte bauen die Praxisfälle heute von Hand um die Vorlage herum. Im Mod
 
 Rechenregeln der Umsetzung:
 
+- **Anlauf** (ENTSCHEIDUNGEN Nr. 33): Mit `anlauf: { leistungsgrad, monate }` steigt der Leistungsgrad ab SOP linear auf 100 %.
+  - FTE des eigenen Personals und Einsatzstunden des Fremdpersonals wachsen je Jahr um den Faktor 1 + ∫ (1/L − 1) dt ÷ Monate.
+  - `R.anlauf` zeigt Faktor, Mehrbedarf in Monaten und Mehrkosten je Jahr.
+  - Ohne Angabe und im Excel-Modus gibt es keinen Anlauf.
+
 - **Treiber:** Die Ressource einer Kostenposition (Brutto-FTE, FTE im Overhead, Stück bei Investitionen, Menge bei Monatspositionen)
   folgt dem Treibervolumen Σ Gewicht × Menge. Sie wird in ganzen Stufen gerundet (Standard: 1 bei Personal und Investitionen, stetig
   bei Monatspositionen) und fällt nie unter die Mindestbesetzung. Kostenfaktor = gestufte Ressource bei neuer Menge ÷ gestufte
@@ -594,6 +599,9 @@ in einer Angebotsrunde verständlicher und belastbarer als eine Wahrscheinlichke
   - Kennzahlen: Verteilung von Umsatz, Selbstkosten, Ergebnis und Marge; Wahrscheinlichkeit, die Zielmarge zu verfehlen;
     Verlustwahrscheinlichkeit; Wahrscheinlichkeit, dass der Risikozuschlag nicht reicht; Ergebnis bei gewählter Sicherheit (Vorgabe
     90 %) und der Puffer, den es dafür bräuchte, auch als Risikosatz.
+  - **Risikosatz-Vorschlag** (Nr. 31): `kalibriereRisikosatz(P, o)` sucht den Standard-Risikosatz, bei dem der Risikozuschlag
+    den Puffer deckt. Es rechnet iterativ, weil der Satz über die Preise auf die Streuung zurückwirkt. Der Kalkulator übernimmt
+    per Klick; der Vorschlag steht unter `risiko.vorschlag`, eine Abweichung braucht eine Begründung.
   - **Risikoprüfung** (Nr. 6): Ein Urteil („ausreichend“ oder „anpassen“) gibt es nur, wenn Zielmarge und Schwelle
     (`risikoschwelle`) gesetzt sind **und** jede verwendete Spanne aus der Nachkalkulation stammt. Sonst lautet die Grundlage
     „annahmen“: Das Ergebnis gilt „bei diesen Annahmen“, mit der Zahl der Vorschläge und Projektwerte als Begründung.

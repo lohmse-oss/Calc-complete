@@ -1,6 +1,6 @@
 # Entscheidungen Kalkulationstool
 
-Stand: 11.12.2026 (Nr. 6 ergänzt, Nr. 15 geändert, Nr. 20–22 neu, Nr. 23–25 aus den Vorlagen V1–V3 entschieden, Nr. 31–36 aus Wertung und UX-Befund) · gehört zu [KONZEPT-RECHENKERN.md](KONZEPT-RECHENKERN.md), Abschnitt 5 „Preisbaustein-Modell“
+Stand: 11.12.2026 (Nr. 6 ergänzt, Nr. 15 geändert, Nr. 20–22 neu, Nr. 23–25 aus den Vorlagen V1–V3 entschieden, Nr. 31–36 aus Wertung und UX-Befund, Nr. 31 und 33 umgesetzt) · gehört zu [KONZEPT-RECHENKERN.md](KONZEPT-RECHENKERN.md), Abschnitt 5 „Preisbaustein-Modell“
 
 Diese Datei hält fest, was vor dem Umbau des Rechenkerns entschieden wurde. Jeder Punkt nennt die Entscheidung, die verworfenen
 Optionen, den Beleg und die Folge für den Kern. Teil A legt den Aufbau des Kerns fest, Teil B das Preisblatt, Teil C Umfang und
@@ -490,6 +490,15 @@ Alle Punkte wurden einzeln vorgelegt und entschieden.
   - pauschaler Satz ohne Vorschlag (bisher)
   - Satz automatisch aus der Simulation, weil die Spannen bis zur Nachkalkulation Annahmen sind
 - **Folge:** Das Urteil „ausreichend/anpassen“ bleibt an Spannen aus der Nachkalkulation gebunden (Nr. 6).
+- **Umsetzung:**
+  - `kalibriereRisikosatz` in `src/monte-carlo.js` rechnet in bis zu fünf Runden, mit festem Startwert.
+    Jede Runde simuliert, sucht per Bisektion den Standard-Risikosatz und setzt ihn. Der Grund: Ein höherer Satz hebt die
+    Preise und damit die Streuung, ein Schritt allein reicht nicht.
+  - Der Satz wird auf 0,01 % aufgerundet. Fall A: 1,00 % → 3,19 → 3,30 → 3,31 %, danach reicht der Puffer.
+  - „Übernehmen“ setzt den Standard-Risikosatz und vermerkt den Vorschlag unter `risiko.vorschlag` (Satz, Sicherheit,
+    Läufe, Startwert, Grundlage, Datum), in einem Rückgängig-Schritt.
+  - Weicht der Satz später vom Vorschlag ab und fehlt eine Begründung, meldet die Prüfung Gelb.
+  - Der Vermerk selbst macht eine Simulation nicht ungültig.
 
 ### 32 Monatsprofile auf den Jahreswerten (W2, K2)
 
@@ -508,6 +517,19 @@ Alle Punkte wurden einzeln vorgelegt und entschieden.
 - **Entscheidung:** Der Leistungsgrad steigt ab Start linear. Die Vorgabe ist **80 % → 100 % in 3 Monaten**; sie ist je
   Projekt änderbar. Ein geringerer Leistungsgrad erhöht die FTE im Anlauf. Die Kurve wird Parameter im Risikomodul.
 - Zuerst kommt eine Jahresnäherung; mit Nr. 32 rechnet die Kurve je Monat.
+- **Umsetzung:**
+  - `anlauf: { leistungsgrad, monate }` in der Projektakte. Im Jahr mit Anlauf rechnet der Kern einen Faktor
+    1 + Mehrbedarf ÷ Monate des Jahres. Der Mehrbedarf in Monaten voller Besetzung ist ∫ (1/L(t) − 1) dt
+    = d/(1−g) · ln(L/g) − t.
+  - Bei 80 % in 3 Monaten sind das 0,35 Monate. Fall A: +2,9 % im ersten Jahr, 12.881 € Mehrkosten,
+    Laufzeitumsatz +16.123 €.
+  - Der Faktor wirkt auf die FTE des eigenen Personals (brutto und netto) und auf die Einsatzstunden des Fremdpersonals.
+    Ein Anlauf über das erste Jahr hinaus verteilt sich anteilig auf die Jahre.
+  - **Ältere Akten ohne `anlauf` rechnen ohne Anlauf**, damit sich gespeicherte Stände und Fälle nicht ändern. Die
+    Prüfung weist als Info darauf hin. Ein Klick in „Projekt“ setzt die Vorgabe an. Neue Kalkulationen beginnen mit
+    der Vorgabe.
+  - Im Excel-Modus gibt es keinen Anlauf.
+  - Der Risikoparameter „Dauer des Anlaufs“ (Faktor ±50 %) erscheint nur bei aktivem Anlauf.
 
 ### 34 Prozesszeiten in der Übergabe (W3, K4)
 

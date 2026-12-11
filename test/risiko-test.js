@@ -205,5 +205,35 @@ ok(/risiko\.parameter\[0\]\.hi: fehlt/.test(sf) && /Kennung „tarif“ gibt es 
   && /faktor: wirkt nur bei wirkung menge\/personal/.test(sf) && /preise: wirkt nur bei wirkung menge/.test(sf) && /Preisbaustein „pb9“ gibt es nicht/.test(sf)
   && /rho: 2 liegt über 1/.test(sf), 'Schema: Fehler im Abschnitt risiko');
 
+// ── 10 Risikosatz aus der Simulation (ENTSCHEIDUNGEN Nr. 31) ──
+{
+  const PV = fallA();
+  const kal = MC.kalibriereRisikosatz(PV, { n: 500, seed: 4711 });
+  ok(kal.konvergiert && kal.runden.length >= 2 && kal.runden.length <= 5, 'Kalibrierung konvergiert in 2–5 Runden (' + kal.runden.map((r) => r.satz).join(' → ') + ')');
+  ok(kal.bisher === PV.saetze.standard.risiko && kal.satz > kal.bisher, 'Vorschlag liegt über dem bisherigen Satz (' + kal.satz + ')');
+  ok(Math.abs(kal.satz * 1e4 - Math.round(kal.satz * 1e4)) < 1e-6, 'Vorschlag auf 0,01 % gerundet');
+  ok(kal.mc.risikopruefung.pufferReicht === true, 'beim vorgeschlagenen Satz deckt der Risikobetrag den nötigen Betrag');
+  const QV = JSON.parse(JSON.stringify(PV)); QV.saetze.standard.risiko = kal.satz;
+  const MQ = MC.simuliere(QV, null, { n: 500, seed: 4711 });
+  near(MQ.risikopruefung.puffer, kal.mc.risikopruefung.puffer, 'Simulation der letzten Runde = Simulation beim übernommenen Satz', 1e-6);
+  const QU = JSON.parse(JSON.stringify(QV)); QU.saetze.standard.risiko = kal.satz - 0.0002;
+  ok(MC.simuliere(QU, null, { n: 500, seed: 4711 }).risikopruefung.pufferReicht === false, '0,02 % darunter reicht der Betrag nicht (Vorschlag ist knapp)');
+  const k2 = MC.kalibriereRisikosatz(QV, { n: 500, seed: 4711 });
+  ok(k2.konvergiert && k2.runden.length === 1 && k2.satz === kal.satz, 'beim vorgeschlagenen Satz bestätigt die erste Runde');
+  const MV = MC.simuliere(PV, null, { n: 500, seed: 4711 }), v1 = MC.risikosatzVorschlag(PV, MV);
+  let sumR = 0; const RV = K.rechne(Object.assign(JSON.parse(JSON.stringify(PV)), { saetze: Object.assign({}, PV.saetze, { standard: Object.assign({}, PV.saetze.standard, { risiko: v1.satz }) }) }));
+  RV.jahre.forEach((j) => K.BLOECKE.forEach((b) => { sumR += RV.bloecke[b][j].risiko; }));
+  ok(sumR >= MV.risikopruefung.puffer && Math.abs(sumR - v1.betrag) < 1e-6, 'ein Schritt: Risikobetrag beim Vorschlag ≥ nötiger Betrag');
+  // alle Kostenblöcke mit eigenem Risikosatz: kein Vorschlag über den Standard möglich
+  const PE = fallA((P) => { K.BLOECKE.forEach((b) => { P.saetze[b] = Object.assign({}, P.saetze[b], { risiko: 0.02 }); }); });
+  const vE = MC.risikosatzVorschlag(PE, MC.simuliere(PE, null, { n: 200, seed: 1 }));
+  ok(vE.satz === null && vE.folgen === false, 'kein Block folgt dem Standard: kein Vorschlag (' + vE.grund + ')');
+  ok(MC.risikosatzVorschlag(PV, null).satz === null, 'ohne Simulation kein Vorschlag');
+  // Schema
+  const PS2 = fallA((P) => { P.risiko = { vorschlag: { satz: kal.satz, bisher: 0.01, betrag: 100000, sicherheit: 0.9, laeufe: 500, seed: 4711, grundlage: 'annahmen', datum: '2026-12-11', uebernommen: false, begruendung: 'Kunde trägt Mengenrisiko' } }; });
+  ok(S.pruefe(PS2).ok, 'Schema: Vorschlag mit Begründung gültig');
+  ok(/vorschlag\.satz: fehlt/.test(S.pruefe(fallA((P) => { P.risiko = { vorschlag: { bisher: 0.01 } }; })).fehler.join('\n')), 'Schema: Vorschlag ohne Satz ist ein Fehler');
+}
+
 console.log(fails ? fails + ' von ' + n + ' Prüfungen fehlgeschlagen' : 'Risiko: alle ' + n + ' Prüfungen bestanden');
 process.exit(fails ? 1 : 0);
