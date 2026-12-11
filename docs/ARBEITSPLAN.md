@@ -164,3 +164,15 @@ E2E-Test geprüft: Tabellenrollen, Überschriftenfolge, leere Spaltenköpfe, Tas
 
 Acht heuristische Befunde (H1–H8) und acht Vorschläge (U1–U8) mit Nutzen und Aufwand stehen zur Entscheidung. Empfohlen:
 U2, U6 und U8 sofort, dann U1/U4, U3, U7, zuletzt U5 (eine Kostenansicht statt sechs Ressourcenseiten).
+
+### Phase 5 – erledigt
+
+Ergebnis in [`WERTUNG-RECHENKERN.md`](WERTUNG-RECHENKERN.md). Geprüft wurden 13 Merkmale: 5 vorhanden, 4 teilweise,
+4 fehlen.
+
+- **Stärken:** Kostenträger, Risiko, Vertragsmechanik, Nachvollziehbarkeit.
+- **Excel-Erbe:** Jahr als Zeiteinheit, Ressourcen als Eingabe, Risiko als Pauschalsatz, Excel-Modus im Kern.
+- **Zur Entscheidung:**
+  - neun Vorschläge (K1–K9)
+  - vier Vorlagen (W1 Risikosatz, W2 Zeitauflösung, W3 Herkunft der Ressourcen, W4 Excel-Modus)
+  - ein Fahrplan in fünf Schritten
