@@ -147,7 +147,7 @@
   // ───── Start ─────
   (function start() {
     var leiste = null;
-    try { leiste = localStorage.getItem(LEISTE_KEY); } catch (e) { /* */ }
+    try { leiste = localStorage.getItem(LEISTE_KEY); var vg = localStorage.getItem(VGL_KEY); if (VGL_ARTEN.some(function (x) { return x[0] === vg; })) S.vgl = vg; } catch (e) { /* */ }
     if (leiste === 'zu' || (leiste === null && window.innerWidth < 1280)) $('#shell').classList.add('status-zu');
     var v = (location.hash || '').replace(/^#\/?/, '');
     S.view = REG_BY[v] ? v : 'start';

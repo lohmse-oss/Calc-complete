@@ -178,3 +178,5 @@ Ergebnis in [`WERTUNG-RECHENKERN.md`](WERTUNG-RECHENKERN.md). Geprüft wurden 13
   - ein Fahrplan in fünf Schritten
 
 Alle Vorlagen wurden am 11.12.2026 entschieden: ENTSCHEIDUNGEN Nr. 31–36. Abweichend vom Vorschlag gilt im Anlauf 80 % → 100 % in 3 Monaten.
+
+Umsetzung Block 1 (U2 Abweichung an den Kennzahlen, U6 Jahreswerte ausfüllen/einfügen/fortschreiben, U8 Wochenraster per Tastatur): erledigt, siehe UX-BEFUND.md Abschnitt 5.

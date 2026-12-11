@@ -96,13 +96,14 @@
     if (!ms.length) return h + '<div class="card"><p class="leer-text">Noch kein Schichtmodell. Mit Planung kommen die Modelle aus der Betriebsplanung des Prozesszeitentools.</p></div>';
     ms.forEach(function (m, i) {
       var k = R && R.schicht[m.id], genutzt = (P.personal || []).filter(function (f) { return f.schichtmodell === m.id; }).map(function (f) { return f.name; });
-      var raster = '<div class="raster" data-i="' + i + '" role="group" aria-label="Wochenraster ' + esc(m.name || m.id) + '"><span></span>';
+      var raster = '<div class="raster" data-i="' + i + '" role="group" aria-label="Wochenraster ' + esc(m.name || m.id) + ' (Pfeiltasten, Leertaste schaltet um, Umschalt+Pfeil markiert)"><span></span>';
       for (var t = 0; t < 24; t++) raster += '<span class="rh">' + (t % 3 === 0 ? t : '') + '</span>';
       for (var d = 0; d < 7; d++) {
         raster += '<span class="rt">' + TAGE[d] + '</span>';
         for (var s = 0; s < 24; s++) {
           var v = m.belegung && m.belegung[d] ? +m.belegung[d][s] || 0 : 0, z = zonen && zonen[d] ? zonen[d][s] : null;
-          raster += '<span class="rc' + (v >= 1 ? ' an' : v > 0 ? ' teil' : '') + '" data-d="' + d + '" data-s="' + s + '" style="--zone:' + (z ? zf.farbe[z] : '#f1f2f7') + '" title="' + TAGE[d] + ' ' + s + '–' + (s + 1) + ' Uhr' + (z ? ' · Zone ' + esc(z) : '') + (v ? ' · belegt' + (v < 1 ? ' ' + zahl(v * 100, 0) + ' %' : '') : '') + '"></span>';
+          var rf = S.rasterFokus && S.rasterFokus.i === i ? S.rasterFokus : { d: 0, s: 0 }, txt = TAGE[d] + ' ' + s + '–' + (s + 1) + ' Uhr' + (z ? ' · Zone ' + esc(z) : '');
+          raster += '<span class="rc' + (v >= 1 ? ' an' : v > 0 ? ' teil' : '') + '" id="rc-' + i + '-' + d + '-' + s + '" role="checkbox" aria-checked="' + (v >= 1 ? 'true' : v > 0 ? 'mixed' : 'false') + '" aria-label="' + txt + '" tabindex="' + (rf.d === d && rf.s === s ? 0 : -1) + '" data-d="' + d + '" data-s="' + s + '" style="--zone:' + (z ? zf.farbe[z] : '#f1f2f7') + '" title="' + txt + (v ? ' · belegt' + (v < 1 ? ' ' + zahl(v * 100, 0) + ' %' : '') : '') + '"></span>';
         }
       }
       raster += '</div>';
@@ -157,5 +158,40 @@
       var b = P.schichtmodelle[m.i].belegung;
       Object.keys(m.zellen).forEach(function (k) { var x = k.split(','); b[+x[0]][+x[1]] = m.wert; });
     }, 'Wochenraster geändert');
+  });
+  // Raster mit der Tastatur (U8): Pfeile bewegen, Pos1/Ende springen im Tag, Leertaste schaltet um, Umschalt+Pfeil markiert ein Rechteck,
+  // das die Leertaste als Ganzes belegt (sind alle markierten Stunden belegt, werden sie frei). Ein Schritt im Verlauf je Leertaste.
+  var rasterAnker = null;
+  function rasterZelle(i, d, s) { return document.getElementById('rc-' + i + '-' + d + '-' + s); }
+  function rasterOhneMarke(i) { $$('.raster[data-i="' + i + '"] .rc.mark').forEach(function (c) { c.classList.remove('mark'); }); }
+  function rasterMarkierung(i, a, b) {
+    var d0 = Math.min(a.d, b.d), d1 = Math.max(a.d, b.d), s0 = Math.min(a.s, b.s), s1 = Math.max(a.s, b.s), z = [];
+    for (var d = d0; d <= d1; d++) for (var s = s0; s <= s1; s++) z.push([d, s]);
+    rasterOhneMarke(i);
+    z.forEach(function (x) { var c = rasterZelle(i, x[0], x[1]); if (c) c.classList.add('mark'); });
+    return z;
+  }
+  document.addEventListener('keydown', function (e) {
+    var c = e.target.closest && e.target.closest('.raster .rc'); if (!c || e.ctrlKey || e.metaKey || e.altKey) return;
+    var i = +c.parentNode.getAttribute('data-i'), d = +c.getAttribute('data-d'), s = +c.getAttribute('data-s'), nd = d, ns = s;
+    if (e.key === 'ArrowLeft') ns = Math.max(0, s - 1); else if (e.key === 'ArrowRight') ns = Math.min(23, s + 1);
+    else if (e.key === 'ArrowUp') nd = Math.max(0, d - 1); else if (e.key === 'ArrowDown') nd = Math.min(6, d + 1);
+    else if (e.key === 'Home') ns = 0; else if (e.key === 'End') ns = 23;
+    else if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      var z = rasterAnker && rasterAnker.i === i ? rasterMarkierung(i, rasterAnker, { d: d, s: s }) : [[d, s]];
+      var alleAn = z.every(function (x) { var y = rasterZelle(i, x[0], x[1]); return y && y.classList.contains('an'); }), wert = alleAn ? 0 : 1;
+      S.rasterFokus = { i: i, d: d, s: s }; rasterAnker = null;
+      aendere(function (P) { var b = P.schichtmodelle[i].belegung; z.forEach(function (x) { b[x[0]][x[1]] = wert; }); },
+        'Wochenraster: ' + (z.length === 1 ? TAGE[d] + ' ' + s + '–' + (s + 1) + ' Uhr' : z.length + ' Stunden') + (wert ? ' belegt' : ' frei'));
+      return;
+    } else if (e.key === 'Escape') { rasterAnker = null; rasterOhneMarke(i); return; }
+    else return;
+    e.preventDefault();
+    if (e.shiftKey) { if (!rasterAnker || rasterAnker.i !== i) rasterAnker = { i: i, d: d, s: s }; }
+    else rasterAnker = null;
+    var n = rasterZelle(i, nd, ns); if (!n) return;
+    c.tabIndex = -1; n.tabIndex = 0; n.focus(); S.rasterFokus = { i: i, d: nd, s: ns };
+    if (rasterAnker) rasterMarkierung(i, rasterAnker, { d: nd, s: ns }); else rasterOhneMarke(i);
   });
   function male(c) { malen.zellen[c.getAttribute('data-d') + ',' + c.getAttribute('data-s')] = true; c.classList.toggle('an', malen.wert === 1); c.classList.remove('teil'); }

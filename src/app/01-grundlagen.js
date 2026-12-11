@@ -8,7 +8,7 @@
   // (docs/OFFENE-PUNKTE.md). Nur der Oberflächentest schaltet sie über window.KALK_TEST.stammdaten ein.
   var FUNKTIONEN = { stammdaten: !!(window.KALK_TEST && window.KALK_TEST.stammdaten) };
   var VERSION = window.KALK_VERSION || '';
-  var ENTWURF_KEY = 'kalk-entwurf', LEISTE_KEY = 'kalk-kennzahlen';
+  var ENTWURF_KEY = 'kalk-entwurf', LEISTE_KEY = 'kalk-kennzahlen', VGL_KEY = 'kalk-vergleich';
 
   // ───── DOM ─────
   function $(s, r) { return (r || document).querySelector(s); }
@@ -59,7 +59,7 @@
     R: null, pr: null,       // Ergebnis des Kerns, Prüfung des Schemas
     pruef: [],               // Prüfungen mit Ampel (09-pruefung.js)
     view: 'start', jahr: 'lz', sel: {}, offen: {}, filter: {},
-    undo: [], redo: [], dirty: false, gespeichertUm: null, gespeichertP: null
+    undo: [], redo: [], dirty: false, gespeichertUm: null, gespeichertP: null, vgl: 'gespeichert', vglCache: null
   };
 
   // Pfade in der Projektakte: Liste von Schlüsseln, z. B. ['personal', 0, 'fteNetto', '2029']

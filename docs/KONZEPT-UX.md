@@ -202,6 +202,15 @@ ein Klick stellt den Stand nach diesem Schritt her, auch über mehrere Schritte.
 übernommener Eingabe, gehört Strg+Z dem Feld. „Nicht gespeichert“ verschwindet, wenn Rückgängig zum gespeicherten Stand
 zurückführt. Suche (Taste /) über Schritte und Zeilen; Jahresauswahl in der Kopfzeile für Kosten- und FTE-Spalten.
 
+**Reihen schneller füllen.** Unter einem Zahlenfeld einer Reihe (Jahreswerte, Sätze je Jahr, Verteilung) erscheint eine kleine
+Werkzeugleiste: „→ ausfüllen“ (Strg+R) übernimmt den Wert nach rechts, „↗ fortschreiben“ schreibt Jahreswerte mit einer Steigerung
+%/Jahr fort, Strg+V mit einem Excel-Bereich füllt ab dem Feld nach rechts und in die folgenden Reihen. Alt+↓ führt in die Leiste.
+Jede Hilfe ist ein Schritt im Verlauf. Das Wochenraster der Schichtmodelle lässt sich ganz mit der Tastatur bedienen (Pfeile,
+Leertaste, Umschalt+Pfeil für einen Bereich).
+
+**Abweichung an den Kennzahlen.** Die Kennzahlenleiste zeigt zu jeder Kennzahl die Abweichung zu einer wählbaren Basis
+(zuletzt gespeichert, letzter Stand, letzte freigegebene Runde). Ein Klick zeigt die geänderten Eingaben.
+
 **Datei.** Gespeichert wird die Projektakte mit Hülle und Formatversion als `.calc.json` (Strg+S). Öffnen per Menü oder
 Ziehen auf das Fenster; ungültige Dateien melden den Grund. Bis zum Speichern hält der Browser einen Entwurf, der das
 Neuladen übersteht. Export: Preisblatt und Kostenausweis (CBD) als CSV für Excel, Drucken der aktuellen Ansicht.

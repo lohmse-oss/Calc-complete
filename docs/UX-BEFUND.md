@@ -79,3 +79,17 @@ Empfohlene Reihenfolge: zuerst U2, U6 und U8 (schnell, wenig Risiko), dann U1 mi
 U5. U5 ist der größte Schritt weg von der Excel-Gliederung.
 
 Jeder umgesetzte Punkt bekommt Prüfungen im E2E-Test und eine Messung „vorher/nachher“ der Wege aus Abschnitt 3.
+
+## 5. Umsetzung
+
+### Block 1 (11.12.2026): U2, U6, U8
+
+| Nr. | Umgesetzt | vorher → nachher |
+|---|---|---|
+| U2 | Kennzahlenleiste zeigt die Abweichung zur gewählten Basis (▲/▼ mit Betrag bzw. Prozentpunkten): zuletzt gespeichert/geöffnet, letzter eingefrorener Stand, letzte gültig freigegebene Runde oder aus. Die Wahl bleibt im Browser gespeichert. Ein Klick auf „n Kennzahlen geändert“ öffnet Kennzahlen und geänderte Eingaben gegenüber der Basis. | Wirkung einer Änderung: Werte vorher merken und vergleichen → steht an jeder Kennzahl |
+| U6 | Werkzeugleiste unter jedem Zahlenfeld einer Reihe: **→ ausfüllen** (auch Strg+R), **↗ fortschreiben** mit Steigerung %/Jahr (Jahreswerte), **Einfügen eines Excel-Bereichs** (Strg+V, Spalten nach rechts, Zeilen in die folgenden Reihen). Jede Hilfe ist ein Rückgängig-Schritt; ein fehlerhafter Wert im Bereich bricht das Einfügen ganz ab. In Verlaufszeilen („leer = wie Vorjahr“) leert Ausfüllen die späteren Jahre, in den Sätzen je Jahr setzt es sie. | Satz für 5 Jahre: 5 Eingaben → 1 Eingabe + Strg+R; Block 5 Jahre × 4 Sätze aus Excel: 20 Eingaben → 1 × Strg+V |
+| U8 | Wochenraster: eine Zelle in der Tab-Folge, Pfeile, Pos1/Ende, Leertaste schaltet um, Umschalt+Pfeil markiert ein Rechteck, das die Leertaste als Ganzes belegt oder freigibt. Zellen melden ihren Zustand (`role="checkbox"`, `aria-checked`). | nur Maus → vollständig per Tastatur |
+
+Tests: E2E Abschnitt 10 (Abweichung in Richtung und Betrag gegen den Kern, Dialog, Basen ohne Stand und „aus“; Ausfüllen,
+Fortschreiben, Einfügen über zwei Reihen, fehlerhafter Bereich, je ein Rückgängig-Schritt; Raster per Tastatur mit Bereich und
+Rückgängig).

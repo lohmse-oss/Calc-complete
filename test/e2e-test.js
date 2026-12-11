@@ -343,7 +343,7 @@ function seiteHilfen() {
       await pg.addScriptTag({ content: fs.readFileSync(axePfad, 'utf8') });
       for (const v of VIEWS) {
         await pg.evaluate((v) => E2E.geh(v), v); await pg.waitForTimeout(80);
-        const vs = await pg.evaluate(async () => (await axe.run(document, { resultTypes: ['violations'], exclude: [['#toast']] })).violations.filter((x) => x.impact === 'serious' || x.impact === 'critical').map((x) => x.id + ' (' + x.nodes.length + ')'));
+        const vs = await pg.evaluate(async () => (await axe.run(document, { resultTypes: ['violations'], exclude: [['#toast']] })).violations.filter((x) => x.impact === 'serious' || x.impact === 'critical').map((x) => x.id + ' (' + x.nodes.length + ': ' + x.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(', ') + ')'));
         ok(!vs.length, 'Barrierefreiheit ' + v + ': ' + vs.join(', '));
       }
     }
@@ -421,6 +421,88 @@ function seiteHilfen() {
     s = await st();
     ok(await akte() === E0 && s.dirty && s.undo === 0, 'Entwurf nach Neuladen: Akte gleich, ungespeichert, Verlauf leer (' + JSON.stringify(s) + ')');
     ok(await pg.evaluate(() => document.querySelector('#dd-verlauf').hidden), 'Ohne Verlauf keine Verlaufsliste');
+  }
+
+  // ── 10 UX-Block 1: Abweichung an den Kennzahlen (U2), Jahreswerte (U6), Wochenraster per Tastatur (U8) ──
+  {
+    const akte = () => pg.evaluate(() => E2E.akte());
+    const S_ = (f) => pg.evaluate(f);
+    const geh = async (v) => { await pg.evaluate((v) => E2E.geh(v), v); };
+    const hole = (p) => pg.evaluate((p) => { let o = window.KALK_TEST.S.P; for (const k of p.split('.')) o = o == null ? o : o[k]; return o === undefined ? null : o; }, p);
+    await pg.click('#dd-datei summary'); await pg.click('#dd-datei [data-act="beispiel"]'); await pg.waitForTimeout(150);
+    if (await pg.evaluate(() => document.querySelector('#dlg').open)) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(150); }
+    await pg.evaluate(seiteHilfen);
+    // U2: gespeichert = unverändert; Satz ändern → Abweichung an Angebot und Marge; Dialog listet die Eingabe; Basis „Stand“ ohne Stand
+    await pg.selectOption('#ks-basis', 'gespeichert'); await pg.evaluate(() => E2E.warte());
+    ok((await pg.textContent('.ks-vgl-st')).includes('unverändert'), 'U2: nach dem Öffnen unverändert');
+    ok(!(await pg.$$('.ks-cell .d')).length, 'U2: ohne Änderung keine Abweichung');
+    await geh('zuschlaege');
+    await pg.evaluate(async () => { const el = document.querySelector('#main input[data-p="saetze.standard.gewinn"]'); await E2E.setze(el, { wert: '9' }); });
+    const d = await pg.$$eval('.ks-cell .d', (a) => a.map((x) => x.textContent));
+    ok(d.length >= 3 && d.every((x) => /^[▲▼]/.test(x)), 'U2: Abweichung an den Kennzahlen (' + d.join(', ') + ')');
+    const k = await S_(() => { const R = window.PZKALK.rechne(window.KALK_TEST.S.P), B = window.PZKALK.rechne(JSON.parse(window.KALK_TEST.S.gespeichertP)); return [R.laufzeitumsatz.angebot - B.laufzeitumsatz.angebot]; });
+    const dA = await pg.$eval('.ks-cell[data-go="preisblatt"] .d', (x) => x.textContent);
+    ok(k[0] > 0 && dA.startsWith('▲'), 'U2: Richtung der Abweichung stimmt mit dem Kern (' + dA + ', ' + Math.round(k[0]) + ' €)');
+    await pg.click('[data-act="vgl-zeigen"]'); await pg.waitForTimeout(120);
+    const dlg = await pg.textContent('#dlg');
+    ok(dlg.includes('saetze.standard.gewinn') && dlg.includes('Geänderte Eingaben (1)'), 'U2: Dialog nennt die geänderte Eingabe');
+    await pg.click('#dlg button.prim'); await pg.waitForTimeout(80);
+    await pg.selectOption('#ks-basis', 'stand'); await pg.evaluate(() => E2E.warte());
+    ok((await pg.textContent('.ks-vgl-st')).includes('Noch kein Stand') && !(await pg.$$('.ks-cell .d')).length, 'U2: Basis „letzter Stand“ ohne Stand: Hinweis, keine Abweichung');
+    await pg.selectOption('#ks-basis', 'aus'); await pg.evaluate(() => E2E.warte());
+    ok(!(await pg.$('.ks-vgl-st')) && !(await pg.$$('.ks-cell .d')).length, 'U2: Basis „aus“');
+    ok(await pg.evaluate(() => localStorage.getItem('kalk-vergleich')) === 'aus', 'U2: Wahl der Basis bleibt gespeichert');
+    await pg.selectOption('#ks-basis', 'gespeichert'); await pg.evaluate(() => E2E.warte());
+
+    // U6: nach rechts ausfüllen (Verlaufszeile leert spätere Jahre; Sätze je Jahr setzen sie), fortschreiben, Bereich einfügen
+    await geh('kalender');
+    const inp = await pg.$$('#main .verlauf input'), vl = await inp[0].getAttribute('data-vl');
+    const js = await pg.evaluate(() => [...document.querySelectorAll('#main .verlauf')[0].querySelectorAll('input')].map((x) => x.getAttribute('data-p').split('.').pop())), nV = js.length;
+    let A0 = await akte(), u0 = await S_(() => window.KALK_TEST.S.undo.length);
+    await inp[0].click(); await inp[0].fill('31');
+    ok(await pg.isVisible('#jw-tools'), 'U6: Werkzeugleiste am Jahresfeld');
+    await pg.keyboard.press('Control+r'); await pg.evaluate(() => E2E.warte());
+    let m = await hole(vl);
+    ok(m && m[js[0]] === 31 && Object.keys(m).length === 1, 'U6: Strg+R in der Verlaufszeile: Startjahr 31, spätere Jahre folgen (' + JSON.stringify(m) + ')');
+    ok(await S_(() => window.KALK_TEST.S.undo.length) === u0 + 1, 'U6: Ausfüllen ist ein Schritt');
+    await pg.click('#jw-tools [data-jw="steig"]'); await pg.fill('#jw-tools .jw-steig input', '10'); await pg.keyboard.press('Enter'); await pg.evaluate(() => E2E.warte());
+    m = await hole(vl);
+    ok(m && nV > 1 && Math.abs(m[js[1]] - 34.1) < 1e-9 && (nV < 3 || Math.abs(m[js[2]] - 37.51) < 1e-9), 'U6: Fortschreiben mit 10 %/Jahr (' + JSON.stringify(m) + ')');
+    const el0 = (await pg.$$('#main .verlauf input'))[0]; await el0.focus();
+    const u1 = await S_(() => window.KALK_TEST.S.undo.length);
+    await pg.evaluate(() => { const el = document.activeElement, dt = new DataTransfer(); dt.setData('text/plain', '30\t29\t28\t27\t26\n1,5\t2\n'); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); });
+    await pg.evaluate(() => E2E.warte());
+    m = await hole(vl); const vl2 = await pg.evaluate(() => document.querySelectorAll('#main .verlauf')[1].querySelector('input').getAttribute('data-vl')), m2 = await hole(vl2);
+    ok(m[js[0]] === 30 && (nV < 2 || m[js[1]] === 29) && m2 && Math.abs(m2[js[0]] - 0.015) < 1e-12, 'U6: Excel-Bereich über zwei Zeilen eingefügt (' + JSON.stringify(m) + ' / ' + JSON.stringify(m2) + ')');
+    ok(await S_(() => window.KALK_TEST.S.undo.length) === u1 + 1, 'U6: Einfügen ist ein Schritt');
+    const A1 = await akte();
+    await pg.evaluate(() => { const el = document.querySelectorAll('#main .verlauf input')[0], dt = new DataTransfer(); el.focus(); dt.setData('text/plain', '30\tabc'); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); });
+    await pg.evaluate(() => E2E.warte());
+    ok(await akte() === A1, 'U6: fehlerhafter Bereich wird nicht eingefügt');
+    for (let i = 0; i < 3; i++) await pg.evaluate(() => E2E.taste('z'));
+    ok(await akte() === A0, 'U6: drei Rückgängig führen zum Ausgang zurück');
+    await geh('zuschlaege'); await pg.click('[data-act="satz-jahre"][data-b="personal"]'); await pg.evaluate(() => E2E.warte());
+    const si = await pg.$('.satz-jahre input[data-p^="saetze.personal.gewinn"]'); await si.click(); await si.fill('7'); await pg.keyboard.press('Control+r'); await pg.evaluate(() => E2E.warte());
+    const g = await hole('saetze.personal.gewinn');
+    ok(g && Object.keys(g).length === nV && Object.values(g).every((x) => x === 0.07), 'U6: Sätze je Jahr: alle späteren Jahre gesetzt (' + JSON.stringify(g) + ')');
+    await pg.evaluate(() => E2E.taste('z'));
+
+    // U8: Wochenraster per Tastatur
+    await geh('schicht');
+    ok(await pg.$$eval('.raster[data-i="0"] .rc[tabindex="0"]', (a) => a.length) === 1, 'U8: eine Zelle je Raster in der Tab-Reihenfolge');
+    const bel = () => hole('schichtmodelle.0.belegung');
+    const B0 = JSON.stringify(await bel());
+    await pg.focus('#rc-0-0-0'); const v0 = (await bel())[0][0];
+    await pg.keyboard.press('Space'); await pg.evaluate(() => E2E.warte());
+    ok((await bel())[0][0] === (v0 >= 1 ? 0 : 1) && await pg.evaluate(() => document.activeElement.id) === 'rc-0-0-0', 'U8: Leertaste schaltet um, Fokus bleibt');
+    await pg.keyboard.press('ArrowRight'); await pg.keyboard.press('Shift+ArrowRight'); await pg.keyboard.press('Shift+ArrowDown');
+    ok(await pg.$$eval('.raster[data-i="0"] .rc.mark', (a) => a.length) === 4, 'U8: Umschalt+Pfeil markiert 2 × 2 Stunden');
+    await pg.keyboard.press('Space'); await pg.evaluate(() => E2E.warte());
+    const b1 = await bel(), z = [[0, 1], [0, 2], [1, 1], [1, 2]].map(([d, s]) => b1[d][s]);
+    ok(z.every((x) => x === z[0]), 'U8: Bereich einheitlich belegt (' + z.join(',') + ')');
+    ok(await pg.getAttribute('#' + await pg.evaluate(() => document.activeElement.id), 'aria-checked') !== null, 'U8: Zelle meldet ihren Zustand (aria-checked)');
+    await pg.evaluate(() => E2E.taste('z')); await pg.evaluate(() => E2E.taste('z'));
+    ok(JSON.stringify(await bel()) === B0, 'U8: Rückgängig stellt das Raster wieder her');
   }
 
   ok(!konsole.length, 'Keine Konsolenfehler: ' + konsole.slice(0, 5).join(' | '));

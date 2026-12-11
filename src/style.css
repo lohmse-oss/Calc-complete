@@ -462,3 +462,26 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
 @media (max-width: 1365px) { header.top .saved { display: none; } }
 /* Zeilen von Wasserfall und Tornado: nur für Hilfstechnik (role=row), das Raster bleibt am Elternelement */
 .zr { display: contents; }
+
+/* Abweichung zu einer Basis (U2) */
+.ks-vgl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11px; color: var(--muted); padding: 0 2px; }
+.ks-vgl label { text-transform: uppercase; letter-spacing: .04em; }
+.ks-vgl select { font-size: 12px; padding: 2px 4px; max-width: 120px; }
+.ks-vgl-st { border: 0; background: none; padding: 2px 0; font-size: 11px; color: var(--blue2); text-decoration: underline; cursor: pointer; text-align: left; }
+.ks-vgl-st:disabled { color: var(--muted); text-decoration: none; cursor: default; }
+.ks-cell .d { font-size: 11px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+
+/* Werkzeugleiste am Zahlenfeld (U6) */
+.jw-tools { position: fixed; z-index: 60; display: flex; align-items: center; gap: 4px; padding: 3px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow-sm); font-size: 12px; }
+.jw-tools[hidden] { display: none; }
+.jw-tools button { border: 1px solid var(--line); background: var(--card); border-radius: 4px; padding: 2px 8px; font-size: 12px; cursor: pointer; color: var(--text); white-space: nowrap; }
+.jw-tools button:hover { background: var(--soft); }
+.jw-tools .jw-steig { display: inline-flex; gap: 4px; }
+.jw-tools .jw-steig[hidden] { display: none; }
+.jw-tools .jw-steig input { width: 64px; font-size: 12px; padding: 2px 4px; }
+.jw-tools .jw-hint { color: var(--muted); padding: 0 4px; white-space: nowrap; }
+@media print { .jw-tools { display: none !important; } }
+
+/* Wochenraster per Tastatur (U8) */
+.raster .rc:focus-visible { outline: 2px solid var(--blue2); outline-offset: 0; z-index: 1; }
+.raster .rc.mark { box-shadow: inset 0 0 0 2px var(--blue2); }
