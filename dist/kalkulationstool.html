@@ -101,10 +101,10 @@ aside#status { width: var(--kpi-w); flex: 0 0 var(--kpi-w); display: flex; flex-
 .reg-hilfe { background: var(--card); border: 1px solid var(--edge); border-left: 3px solid var(--c-info); border-radius: 8px; padding: 8px 10px; font-size: 12px; color: var(--muted); line-height: 1.5; }
 .reg-hilfe b { display: block; color: var(--text); font-size: 12px; margin-bottom: 2px; }
 .st-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
-.st-title { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.st-title { margin: 0; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .st-tg { width: 28px; height: 28px; padding: 0; display: inline-grid; place-items: center; border: 1px solid var(--line); background: var(--card); border-radius: 6px; font-size: 15px; line-height: 1; cursor: pointer; }
 .st-body { display: flex; flex-direction: column; gap: 6px; }
-h4.ks-group { margin: 8px 0 0; padding: 0 2px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+h3.ks-group { margin: 8px 0 0; padding: 0 2px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .ks-pair { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--edge); border-radius: var(--rc); background: var(--card); box-shadow: var(--shadow-sm); overflow: hidden; }
 .ks-pair.ks-full { grid-template-columns: 1fr; }
 .ks-cell { display: flex; flex-direction: column; gap: 2px; padding: 7px 10px; min-width: 0; cursor: pointer; }
@@ -466,6 +466,8 @@ table.vt thead tr > :last-child { background: inherit; }
 /* Ungespeichert am Speichern-Knopf; der Textvermerk entfällt unter 1.366 px zugunsten von Titel und Verlauf */
 header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; margin-left: 2px; vertical-align: middle; }
 @media (max-width: 1365px) { header.top .saved { display: none; } }
+/* Zeilen von Wasserfall und Tornado: nur für Hilfstechnik (role=row), das Raster bleibt am Elternelement */
+.zr { display: contents; }
 </style>
 </head>
 <body>
@@ -521,7 +523,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
   <main id="main" tabindex="-1"></main>
   <aside id="status" aria-label="Kennzahlen"></aside>
 </div>
-<footer id="app-footer"><span class="fs-rel">Kalkulationstool · Version 0.3.0</span><button type="button" id="fs-amp" class="fs-amp amp-neutral" data-go="pruefung" aria-label="Qualitätsstatus, öffnet die Prüfungen"></button></footer>
+<footer id="app-footer"><span class="fs-rel">Kalkulationstool · Version 0.3.0</span><button type="button" id="fs-amp" class="fs-amp amp-neutral" data-go="pruefung" title="Qualitätsstatus: öffnet die Prüfungen"></button></footer>
 </div>
 </div>
 <dialog id="dlg"></dialog>
@@ -4184,6 +4186,13 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     main.setAttribute('data-view', S.view);
     main.scrollTop = gleich ? scroll : 0;
     if (NACH_ZEICHNEN[S.view]) NACH_ZEICHNEN[S.view]();
+    // Tabellen, die seitlich scrollen und nichts Fokussierbares enthalten, mit der Tastatur erreichbar machen (WCAG 2.1.1)
+    $$('#main .tw').forEach(function (tw) {
+      if (tw.scrollWidth > tw.clientWidth + 1 && !tw.querySelector('input, button, select, a[href], [tabindex]')) {
+        var k = tw.closest('.card'), t = k && k.querySelector('h3');
+        tw.tabIndex = 0; tw.setAttribute('role', 'region'); tw.setAttribute('aria-label', (t ? t.textContent : 'Tabelle') + ' (seitlich scrollbar)');
+      }
+    });
     if (fk) {
       var el = main.querySelector('[data-p="' + fk.replace(/"/g, '\\"') + '"]') || document.getElementById(fk);
       if (el && el !== document.activeElement) { el.focus({ preventScroll: true }); if (sel && typeof el.setSelectionRange === 'function' && el.type === 'text') try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { /* */ } }
@@ -4286,23 +4295,23 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
   function zeichneKennzahlen() {
     var a = $('#status'), r = REG_BY[S.view] || REG_BY.start, zu = $('#shell').classList.contains('status-zu');
     var h = '<div class="reg-hilfe"><b>' + esc(r.n ? r.n + ' ' + r.titel : r.titel) + '</b>' + esc(r.hilfe || '') + '</div>';
-    h += '<div class="st-head"><span class="st-title">Kennzahlen</span><button type="button" class="st-tg" data-act="leiste" aria-expanded="' + (!zu) + '" aria-label="Kennzahlenleiste ' + (zu ? 'ausklappen' : 'einklappen') + '" title="Kennzahlenleiste ' + (zu ? 'ausklappen' : 'einklappen') + '">' + (zu ? '‹' : '›') + '</button></div>';
+    h += '<div class="st-head"><h2 class="st-title">Kennzahlen</h2><button type="button" class="st-tg" data-act="leiste" aria-expanded="' + (!zu) + '" aria-label="Kennzahlenleiste ' + (zu ? 'ausklappen' : 'einklappen') + '" title="Kennzahlenleiste ' + (zu ? 'ausklappen' : 'einklappen') + '">' + (zu ? '‹' : '›') + '</button></div>';
     var k = S.P && hatEingaben() ? kennzahlen() : null;
     if (!k) {
       var g = S.R && S.R.gesperrt;
-      h += '<div class="st-body ks-empty">' + (g ? '<h4 class="ks-group">Rechnung gesperrt</h4>' + paar(zelle('Fehler', '<span class="red">' + S.R.fehler.length + '</span>', { s: 'siehe Prüfungen' })) : '') +
-        '<h4 class="ks-group">Angebot</h4>' + paar(zelle('Angebot', '–'), zelle('Walkaway', '–')) + '<h4 class="ks-group">Marge</h4>' + paar(zelle('EBITA', '–'), zelle('Zielmarge', '–')) + '</div>';
+      h += '<div class="st-body ks-empty">' + (g ? '<h3 class="ks-group">Rechnung gesperrt</h3>' + paar(zelle('Fehler', '<span class="red">' + S.R.fehler.length + '</span>', { s: 'siehe Prüfungen' })) : '') +
+        '<h3 class="ks-group">Angebot</h3>' + paar(zelle('Angebot', '–'), zelle('Walkaway', '–')) + '<h3 class="ks-group">Marge</h3>' + paar(zelle('EBITA', '–'), zelle('Zielmarge', '–')) + '</div>';
       a.innerHTML = h; return;
     }
     var farbeM = k.marge === null ? '' : (k.marge < 0 ? 'red' : (istZahl(k.ziel) ? (k.marge >= k.ziel ? 'green' : 'amber') : ''));
     h += '<div class="st-body">';
-    h += '<h4 class="ks-group">Angebot</h4>' + paar(zelle('Angebot', euroK(k.angebot), { go: 'preisblatt', s: 'Laufzeit · ' + euroK(k.pa) + ' p. a.', titel: 'Laufzeitumsatz: Preise × Planmengen ' + euro(k.angebot) }),
+    h += '<h3 class="ks-group">Angebot</h3>' + paar(zelle('Angebot', euroK(k.angebot), { go: 'preisblatt', s: 'Laufzeit · ' + euroK(k.pa) + ' p. a.', titel: 'Laufzeitumsatz: Preise × Planmengen ' + euro(k.angebot) }),
       zelle('Walkaway', euroK(k.walkaway), { go: 'zuschlaege', s: 'Spanne ' + euroK(k.spanne), titel: 'Umsatz ohne Verhandlungsaufschlag ' + euro(k.walkaway) }));
-    h += '<h4 class="ks-group">Marge</h4>' + paar(zelle('EBITA', pct(k.marge), { farbe: farbeM, go: 'zuschlaege', s: euroK(k.ebita), titel: 'EBITA vom Laufzeitumsatz (mit Verhandlungsaufschlag)' }),
+    h += '<h3 class="ks-group">Marge</h3>' + paar(zelle('EBITA', pct(k.marge), { farbe: farbeM, go: 'zuschlaege', s: euroK(k.ebita), titel: 'EBITA vom Laufzeitumsatz (mit Verhandlungsaufschlag)' }),
       zelle('Walkaway', pct(k.margeW), { go: 'zuschlaege', s: 'EBITA ohne Verhandlung' }));
     h += paar(zelle('Zielmarge', istZahl(k.ziel) ? pct(k.ziel) : '–', { farbe: istZahl(k.ziel) ? '' : 'amber', go: 'projekt', s: istZahl(k.ziel) ? (k.marge >= k.ziel ? 'gehalten' : 'unterschritten um ' + pct(k.ziel - k.marge)) : 'nicht gesetzt' }),
       zelle('Freigabe', esc(FREIGABE[k.freigabe.stufe] || k.freigabe.stufe), { farbe: k.freigabe.stufe === 'gesperrt' ? 'red' : (k.freigabe.stufe === 'regulaer' ? 'green' : 'amber'), go: 'pruefung', s: esc(k.freigabe.grund), titel: k.freigabe.grund }));
-    h += '<h4 class="ks-group">Kosten · ' + (S.jahr === 'lz' ? 'Laufzeit' : S.jahr) + '</h4>' + paar(zelle('Selbstkosten', euroK(S.jahr === 'lz' ? k.kosten : kostenJahr(+S.jahr)), { go: 'zuschlaege' }),
+    h += '<h3 class="ks-group">Kosten · ' + (S.jahr === 'lz' ? 'Laufzeit' : S.jahr) + '</h3>' + paar(zelle('Selbstkosten', euroK(S.jahr === 'lz' ? k.kosten : kostenJahr(+S.jahr)), { go: 'zuschlaege' }),
       zelle('FTE brutto', zahl(k.fteB, 2), { go: 'personal', s: k.jahrFte + ' · netto ' + zahl(k.fteN, 2) }));
     h += paar(zelle('AG-Lohn Ø', k.ag === null ? '–' : euro(k.ag, 2) + '/h', { go: 'personal', s: 'direktes Personal ' + k.jahrFte + ', nach FTE gewichtet' }),
       zelle('Nicht in Preisen', k.luecke > 0.5 ? euroK(k.luecke) : '0 €', { farbe: k.luecke > 0.5 ? 'red' : '', go: 'verteilung', s: k.rot ? k.rot + ' rote Zeile' + (k.rot === 1 ? '' : 'n') : 'alles verteilt', titel: 'Umsatz, der in keinem Preis steckt (rote Zeilen der Überleitung)' }));
@@ -4608,7 +4617,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     var tarif = L.tarif || {}, lgs = Object.keys(tarif).sort(function (a, b) { return (+a || 0) - (+b || 0) || (a < b ? -1 : 1); });
     var nutzer = function (lg) { return (P.personal || []).filter(function (f) { return f.herkunft !== 'fremd' && String(f.lg) === String(lg); }).map(function (f) { return f.name || f.id; }); };
     h += '<div class="cards"><div class="card"><div class="card-kopf"><h3>Tarif je Lohngruppe' + (j0 ? ' · Startjahr ' + j0 : '') + '</h3><div class="aktionen"><input class="zelle" id="neu-lg" style="width:90px" placeholder="LG" aria-label="neue Lohngruppe"><button type="button" class="btn klein" data-act="lg-neu">+ Lohngruppe</button></div></div>' +
-      (lgs.length ? '<div class="tw"><table class="tb"><thead><tr><th>LG</th><th class="z">Tarif ' + (j0 || '') + ' €/h</th><th class="z">Steigerung</th><th>genutzt von</th><th></th></tr></thead><tbody>' +
+      (lgs.length ? '<div class="tw"><table class="tb"><thead><tr><th>LG</th><th class="z">Tarif ' + (j0 || '') + ' €/h</th><th class="z">Steigerung</th><th>genutzt von</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
         lgs.map(function (lg) {
           var st = (L.steigerung || {})[lg], stv = typeof st === 'object' && st ? jw(st, js[1], null) : st;
           // Tarif je Jahr (z. B. aus der Projektakte): die Zelle ändert nur das Startjahr, spätere Tarife bleiben und gelten in ihrem Jahr
@@ -4659,7 +4668,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     if (!ms.length) return h + '<div class="card"><p class="leer-text">Noch kein Schichtmodell. Mit Planung kommen die Modelle aus der Betriebsplanung des Prozesszeitentools.</p></div>';
     ms.forEach(function (m, i) {
       var k = R && R.schicht[m.id], genutzt = (P.personal || []).filter(function (f) { return f.schichtmodell === m.id; }).map(function (f) { return f.name; });
-      var raster = '<div class="raster" data-i="' + i + '" role="grid" aria-label="Wochenraster ' + esc(m.name || m.id) + '"><span></span>';
+      var raster = '<div class="raster" data-i="' + i + '" role="group" aria-label="Wochenraster ' + esc(m.name || m.id) + '"><span></span>';
       for (var t = 0; t < 24; t++) raster += '<span class="rh">' + (t % 3 === 0 ? t : '') + '</span>';
       for (var d = 0; d < 7; d++) {
         raster += '<span class="rt">' + TAGE[d] + '</span>';
@@ -4781,7 +4790,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
       feld(b.concat('option'), 'Option', 'bool', { text: 'nicht im Laufzeitumsatz' }) + feld(b.concat('los'), 'Los oder Bereich', 'text') + '</div>';
     // Mengenbänder
     var bd = p.baender || [], bp = kt && kt.baender || [];
-    h += '<h3 style="margin-top:14px">Mengenbänder</h3>' + (bd.length ? '<div class="tw"><table class="tb"><thead><tr><th class="z">von (Anteil Planmenge)</th><th class="z">bis</th><th class="z">Bandpreis</th><th class="z">Selbstkosten/Einheit</th><th></th></tr></thead><tbody>' +
+    h += '<h3 style="margin-top:14px">Mengenbänder</h3>' + (bd.length ? '<div class="tw"><table class="tb"><thead><tr><th class="z">von (Anteil Planmenge)</th><th class="z">bis</th><th class="z">Bandpreis</th><th class="z">Selbstkosten/Einheit</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
       bd.map(function (x, k) { var r = bp[k] || {}; return '<tr><td class="z">' + eingabe(b.concat('baender', k, 'von'), 'pct', { klasse: 'zelle', label: 'Band ' + (k + 1) + ' von' }) + '</td><td class="z">' + eingabe(b.concat('baender', k, 'bis'), 'pct', { klasse: 'zelle', label: 'Band ' + (k + 1) + ' bis' }) + '</td>' +
         '<td class="z">' + euroPreis(r.preis, kt) + '</td><td class="z">' + euroPreis(r.selbstkostenJeEinheit, kt) + '</td><td class="c"><button type="button" class="ib weg" data-act="band-weg" data-i="' + i + '" data-k="' + k + '" aria-label="Band löschen">✕</button></td></tr>'; }).join('') +
       '</tbody></table></div>' : '<p class="hinweis">Keine Bänder: ein Preis für jede Menge.</p>') + '<button type="button" class="btn klein" style="margin-top:8px" data-act="band-neu" data-i="' + i + '">+ Band</button>';
@@ -5024,7 +5033,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
       (imp.zinsenSumme > 0 ? '<tr><td colspan="2">Zinsen der Vorfinanzierung (über die Laufzeit)</td><td class="z">' + euro(imp.zinsenSumme) + '</td></tr>' : '') + '</tfoot></table></div>'
       : '<p class="leer-text">Keine Kosten: Projektierungsmonate und Teams fehlen.</p>') + '</div></div>';
     h += '<div class="card"><div class="card-kopf"><h3>Implementierungsteams</h3><div class="aktionen"><button type="button" class="btn klein" data-act="team-neu">+ Teammitglied</button></div></div>' +
-      (team.length ? '<div class="tw"><table class="tb"><thead><tr><th>Bezeichnung</th><th>Team</th><th>Funktion (Selbstkosten je Stunde)</th><th class="z">Mann-Wochen</th><th class="z">Wochenstunden</th><th class="z">Stundensatz</th><th></th></tr></thead><tbody>' +
+      (team.length ? '<div class="tw"><table class="tb"><thead><tr><th>Bezeichnung</th><th>Team</th><th>Funktion (Selbstkosten je Stunde)</th><th class="z">Mann-Wochen</th><th class="z">Wochenstunden</th><th class="z">Stundensatz</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
         team.map(function (t, k) {
           var b = ['implementierung', 'team', k];
           return '<tr><td>' + eingabe(b.concat('name'), 'text', { klasse: 'zelle', label: 'Bezeichnung' }) + '</td><td>' + eingabe(b.concat('team'), 'wahl', { klasse: 'zelle', werte: werteVon(TEXTE.team, ['standort', 'anlauf']), leer: 'automatisch', label: 'Team' }) + '</td>' +
@@ -5201,8 +5210,8 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     if (Math.abs(diff) >= 1) stufen.push({ l: (diff < 0 ? '− ' : '+ ') + 'Überleitung', a: Math.min(t.mitV, lzu), w: Math.abs(diff), s: 'siehe Prüfungen' });
     stufen.push({ l: '= Laufzeitumsatz (Preis × Menge)', a: 0, w: lzu, sum: true, s: 'EBITA ' + pct(U.marge) });
     h += '<div class="card"><h3>Preisbildung über die Laufzeit</h3><div class="wf" role="table" aria-label="Wasserfall der Preisbildung">' + stufen.map(function (x) {
-      return '<div class="wl' + (x.sum ? ' sum' : '') + '" role="rowheader">' + esc(x.l) + '</div><div class="wb" role="cell"><i class="' + (x.sum ? 'sum' : '') + '" style="left:' + (x.a / max * 100).toFixed(3) + '%;width:' + Math.max(x.w / max * 100, 0.3).toFixed(3) + '%" tabindex="0" data-tip="' + esc(euro(x.w) + '|' + x.l.replace(/^[=+−] /, '') + (x.sum ? '' : '|' + pct(x.w / t.mitV) + ' vom Angebot')) + '"></i></div>' +
-        '<div class="wv' + (x.sum ? ' sum' : '') + '" role="cell">' + euro(x.w) + (x.s ? '<small>' + esc(x.s) + '</small>' : '') + '</div>';
+      return '<div class="zr" role="row"><div class="wl' + (x.sum ? ' sum' : '') + '" role="rowheader">' + esc(x.l) + '</div><div class="wb" role="cell"><i class="' + (x.sum ? 'sum' : '') + '" style="left:' + (x.a / max * 100).toFixed(3) + '%;width:' + Math.max(x.w / max * 100, 0.3).toFixed(3) + '%" tabindex="0" data-tip="' + esc(euro(x.w) + '|' + x.l.replace(/^[=+−] /, '') + (x.sum ? '' : '|' + pct(x.w / t.mitV) + ' vom Angebot')) + '"></i></div>' +
+        '<div class="wv' + (x.sum ? ' sum' : '') + '" role="cell">' + euro(x.w) + (x.s ? '<small>' + esc(x.s) + '</small>' : '') + '</div></div>';
     }).join('') + '</div><p class="hinweis">EBITA = Umsatz − Selbstkosten ohne kalkulatorische Zinsen − Risiko − Umlagen. Maßgeblich ist der Laufzeitumsatz aus gerundeten Preisen × Planmengen.' +
       (t.zinsen ? ' Die kalkulatorischen Zinsen (' + euro(t.zinsen) + ') stecken in den Selbstkosten und damit in den Preisen, sind aber keine Aufwendungen und zählen nicht gegen das EBITA.' : '') + '</p></div>';
     // Abrufstunden zu Vollkosten (Nr. 24)
@@ -5252,7 +5261,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     }
     if (!pbs.length) return h + '<div class="card"><p class="leer-text">Zuerst Preisbausteine anlegen (' + schritt('preise') + ').</p></div>';
     h += '<div class="card">' + vtSammelLeiste(kp) + '<div class="tw"><table class="tb vt"><thead><tr><th>Kostenposition</th><th class="z">Kosten Laufzeit</th><th class="z" title="Fixanteil der Kosten: bleibt bei anderer Menge">Fix</th>' +
-      pbs.map(function (p) { return '<th class="z pb" title="' + esc(p.name || p.id) + '">' + esc(kuerze(p.name || p.id, 40)) + '</th>'; }).join('') + '<th class="z">Summe</th><th></th></tr></thead><tbody>';
+      pbs.map(function (p) { return '<th class="z pb" title="' + esc(p.name || p.id) + '">' + esc(kuerze(p.name || p.id, 40)) + '</th>'; }).join('') + '<th class="z">Summe</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>';
     var zeilen = 0;
     VT_GRUPPEN.forEach(function (g) {
       var xs = kp.filter(function (x) { return x.block === g[0]; });
@@ -5605,7 +5614,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     h += '</div>';
     if (R) {
       var U = R.ueberleitung;
-      h += '<div class="card"><h3>Überleitung</h3><div class="tw"><table class="tb"><thead><tr><th></th><th>Position</th><th class="z">Betrag</th><th>Begründung</th></tr></thead><tbody>' +
+      h += '<div class="card"><h3>Überleitung</h3><div class="tw"><table class="tb"><thead><tr><th><span class="sr-only">Status</span></th><th>Position</th><th class="z">Betrag</th><th>Begründung</th></tr></thead><tbody>' +
         '<tr><td></td><td class="name">Kalkulierter Umsatz (alle Kosten mit Zuschlägen)</td><td class="z">' + euro(U.kalkuliert) + '</td><td></td></tr>' +
         U.zeilen.map(function (z) { return '<tr><td class="c"><span class="dot ' + z.ampel + '"></span></td><td>' + esc(z.text) + '</td><td class="z' + (z.betrag < 0 ? ' neg' : '') + '">' + (z.art === 'abruf' ? '–' : (z.betrag > 0 ? '+ ' : '') + euro(z.betrag)) + '</td><td>' + esc(z.begruendung === 'automatisch' ? '' : z.begruendung || '') + '</td></tr>'; }).join('') +
         '</tbody><tfoot><tr><td></td><td>Laufzeitumsatz (Preis × Planmenge)</td><td class="z">' + euro(U.laufzeitumsatz) + '</td><td></td></tr>' +
@@ -5675,7 +5684,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     var st = (S.P.quellen || {})[q];
     var h = '<div class="abgleich"><h3>Abgleich mit ' + esc(QUELLEN[q].dem) + '</h3>';
     if (!w) return h + '<p class="hinweis">Ohne festgehaltene Werte (frühere Übernahme): Die nächste Übernahme setzt die führenden Felder auf die Werte des Werkzeugs.</p></div>';
-    h += '<div class="tw"><table class="tb"><thead><tr><th>Feld</th><th class="z">Kalkulation</th><th class="z">Geliefert</th><th>Stand</th><th>Begründung</th><th></th></tr></thead><tbody>' +
+    h += '<div class="tw"><table class="tb"><thead><tr><th>Feld</th><th class="z">Kalkulation</th><th class="z">Geliefert</th><th>Stand</th><th>Begründung</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
       felder.map(function (f) {
         var u = ue.filter(function (y) { return y.feld === f; })[0];
         return '<tr><td>' + esc(FELD_TEXT[f] || f) + '</td><td class="z">' + esc(feldWert(f, x[f])) + '</td><td class="z">' + esc(feldWert(f, w[f])) + '</td>' +
@@ -5726,7 +5735,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     }).join('') + '</div>';
 
     if (ue.length) {
-      h += '<div class="card"><h3>Übersteuerungen</h3><div class="tw"><table class="tb"><thead><tr><th>Eintrag</th><th>Feld</th><th class="z">Kalkulation</th><th class="z">Geliefert</th><th>Begründung</th><th></th></tr></thead><tbody>' +
+      h += '<div class="card"><h3>Übersteuerungen</h3><div class="tw"><table class="tb"><thead><tr><th>Eintrag</th><th>Feld</th><th class="z">Kalkulation</th><th class="z">Geliefert</th><th>Begründung</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
         ue.map(function (u) {
           var up = ueberPfad(u), i = up.i, reg = up.reg;
           return '<tr><td class="name"><button type="button" class="lnk" data-go="' + esc(reg) + '" data-sel="' + esc(u.id) + '">' + esc(u.name) + '</button><span class="sub">' + esc(QUELLEN[u.quelle].titel) + ' · ' + esc(REG_BY[reg] ? REG_BY[reg].titel : reg) + '</span></td>' +
@@ -6034,10 +6043,10 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     return '<div class="tor" role="table" aria-label="Tornado: Ergebnis an den Enden der Spannen">' + Z.map(function (z) {
       var a = Math.min(z.ergebnisLo, z.ergebnisHi), e = Math.max(z.ergebnisLo, z.ergebnisHi), loLinks = z.ergebnisLo <= z.ergebnisHi;
       var tip = z.label + '|' + (z.typ === 'ereignis' ? 'bei Eintritt ' + euro(z.ergebnisHi) + ' (Wahrscheinlichkeit ' + pct(z.wahrscheinlichkeit, 0) + ')' : 'untere Grenze ' + rkWert(z.art, z.lo) + ': ' + euro(z.ergebnisLo) + '|obere Grenze ' + rkWert(z.art, z.hi) + ': ' + euro(z.ergebnisHi));
-      return '<div class="tor-l" role="rowheader">' + esc(z.label) + '</div><div class="tor-b" role="cell"><i class="basis" style="left:' + x(b) + '%"></i>' +
+      return '<div class="zr" role="row"><div class="tor-l" role="rowheader">' + esc(z.label) + '</div><div class="tor-b" role="cell"><i class="basis" style="left:' + x(b) + '%"></i>' +
         '<i class="seg ' + (loLinks ? 's1' : 's2') + '" style="left:' + x(a) + '%;width:' + Math.max(0.4, (Math.min(b, e) - a) / w * 100).toFixed(2) + '%" tabindex="0" data-tip="' + esc(tip) + '"></i>' +
         (e > b ? '<i class="seg ' + (loLinks ? 's2' : 's1') + '" style="left:' + x(Math.max(a, b)) + '%;width:' + Math.max(0.4, (e - Math.max(a, b)) / w * 100).toFixed(2) + '%" tabindex="0" data-tip="' + esc(tip) + '"></i>' : '') +
-        '</div><div class="tor-v" role="cell">' + euroK(z.ergebnisLo) + ' / ' + euroK(z.ergebnisHi) + '</div>';
+        '</div><div class="tor-v" role="cell">' + euroK(z.ergebnisLo) + ' / ' + euroK(z.ergebnisHi) + '</div></div>';
     }).join('') + '</div><div class="legende"><span><i class="s1"></i>untere Grenze der Spanne</span><span><i class="s2"></i>obere Grenze (Ereignis: bei Eintritt)</span><span><i class="basis"></i>Ergebnis im Plan ' + euroK(b) + '</span></div>';
   }
   function rkSpanneIndex(id) { var L = (S.P.risiko && S.P.risiko.parameter) || []; for (var i = 0; i < L.length; i++) if (L[i].id === id) return i; return -1; }
@@ -6061,7 +6070,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     }
     // Spannen
     var L = (P.risiko && P.risiko.parameter) || [];
-    h += '<div class="card"><div class="card-kopf"><h3>Spannen</h3></div><div class="tw"><table class="tb"><thead><tr><th>Parameter</th><th>Herkunft</th><th class="z">untere Grenze</th><th class="z">obere Grenze</th><th>Begründung</th><th></th></tr></thead><tbody>' +
+    h += '<div class="card"><div class="card-kopf"><h3>Spannen</h3></div><div class="tw"><table class="tb"><thead><tr><th>Parameter</th><th>Herkunft</th><th class="z">untere Grenze</th><th class="z">obere Grenze</th><th>Begründung</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
       D.pr.params.map(function (p) {
         var i = rkSpanneIndex(p.id), b = ['risiko', 'parameter', i], art = p.art, typ = art === 'wert' ? 'zahl' : 'pct';
         var her = p.quelle === 'nachkalkulation' ? 'Nachkalkulation' + (p.stand ? ' ' + p.stand : '') : p.quelle === 'projekt' ? 'im Projekt' : 'Vorschlag';
@@ -6076,7 +6085,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     // Ereignisse
     var E = (P.risiko && P.risiko.ereignisse) || [];
     h += '<div class="card"><div class="card-kopf"><h3>Ereignisse</h3><div class="aktionen"><button type="button" class="btn klein" data-act="ev-neu">+ Ereignis</button></div></div>' +
-      (E.length ? '<div class="tw"><table class="tb"><thead><tr><th>Ereignis</th><th class="z">Wahrscheinlichkeit</th><th>Wirkung</th><th class="z">Faktor / Betrag je Jahr</th><th class="z">ab</th><th class="z">bis</th><th>Begründung</th><th></th></tr></thead><tbody>' +
+      (E.length ? '<div class="tw"><table class="tb"><thead><tr><th>Ereignis</th><th class="z">Wahrscheinlichkeit</th><th>Wirkung</th><th class="z">Faktor / Betrag je Jahr</th><th class="z">ab</th><th class="z">bis</th><th>Begründung</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
         E.map(function (e, k) {
           var b = ['risiko', 'ereignisse', k];
           return '<tr><td>' + eingabe(b.concat('name'), 'text', { klasse: 'zelle', label: 'Ereignis ' + (k + 1) + ' Bezeichnung' }) + '</td><td class="z">' + eingabe(b.concat('wahrscheinlichkeit'), 'pct', { klasse: 'zelle', label: 'Wahrscheinlichkeit' }) + '</td>' +
@@ -6285,7 +6294,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     h += '<div class="card"><h3>' + esc(titel() || 'Kalkulation') + '</h3><div class="felder eng">' + anzeige('Kunde', esc(k.kunde || '–')) + anzeige('Standort', esc(k.standort || '–')) +
       anzeige('Laufzeit', datumDe(P.zeitraum.sop) + ' bis ' + datumDe(P.zeitraum.eop), { erkl: zahl(R.laufzeitMonate, 1) + ' Monate' }) + anzeige('Preisregel', esc(TEXTE.regel[P.preisregel || 'festpreis'])) +
       anzeige('Freigabe', esc(FREIGABE[f.stufe] || f.stufe), { erkl: esc(f.grund) }) + anzeige('Stammdaten', esc(P.stammdatenStand || '–')) + '</div></div>';
-    h += '<div class="card"><h3>OtO-Werte p. a.' + (O.waehrung && O.waehrung !== 'EUR' ? ' (' + esc(O.waehrung) + ', Kurs ' + zahl(O.kurs, 4) + ')' : '') + '</h3><div class="tw"><table class="tb"><thead><tr><th></th><th class="z">Angebot</th><th class="z">Walkaway</th></tr></thead><tbody>' +
+    h += '<div class="card"><h3>OtO-Werte p. a.' + (O.waehrung && O.waehrung !== 'EUR' ? ' (' + esc(O.waehrung) + ', Kurs ' + zahl(O.kurs, 4) + ')' : '') + '</h3><div class="tw"><table class="tb"><thead><tr><th><span class="sr-only">Kennzahl</span></th><th class="z">Angebot</th><th class="z">Walkaway</th></tr></thead><tbody>' +
       '<tr><td>Umsatz p. a.</td><td class="z">' + waehrungsWert(O.angebot.umsatz) + '</td><td class="z">' + waehrungsWert(O.walkaway.umsatz) + '</td></tr>' +
       '<tr><td>Gross Profit p. a.</td><td class="z">' + waehrungsWert(O.angebot.grossProfit) + '</td><td class="z">' + waehrungsWert(O.walkaway.grossProfit) + '</td></tr>' +
       '<tr><td>EBITA p. a.</td><td class="z">' + waehrungsWert(O.angebot.ebita) + '</td><td class="z">' + waehrungsWert(O.walkaway.ebita) + '</td></tr>' +
@@ -6327,7 +6336,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
       (ok() ? '<p class="hinweis">Freigabestufe heute: <b>' + esc(FREIGABE[S.R.ueberleitung.freigabe.stufe]) + '</b> – ' + esc(S.R.ueberleitung.freigabe.grund) + '.</p>' : '<p class="hinweis red">Gesperrt: Eine Kalkulation mit Fehlern lässt sich nicht einfrieren.</p>') + '</div>';
     if (!L.length) h += '<div class="card"><h3>Stände</h3><p class="leer-text">Noch kein Stand eingefroren.</p></div>';
     else {
-      h += '<div class="card"><h3>Stände</h3><div class="tw"><table class="tb"><thead><tr><th>Stand</th><th>Bearbeiter</th><th class="z">Laufzeitumsatz</th><th class="z">Marge</th><th>Freigabe</th><th>Prüfung</th><th></th></tr></thead><tbody>' +
+      h += '<div class="card"><h3>Stände</h3><div class="tw"><table class="tb"><thead><tr><th>Stand</th><th>Bearbeiter</th><th class="z">Laufzeitumsatz</th><th class="z">Marge</th><th>Freigabe</th><th>Prüfung</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
         L.map(function (s, i) {
           var pr = standPruefung(s), gueltig = V.freigabeGueltig(s), fg = s.freigabe;
           return '<tr><td class="name" style="white-space:nowrap">' + esc(s.titel || s.id) + '<span class="sub">' + datumDe(s.datum) + (s.stammdaten ? ' · Stammdaten ' + esc(s.stammdaten) : '') + '</span></td><td>' + esc(s.bearbeiter || '–') + '</td>' +

@@ -156,3 +156,11 @@ Dazu Prototyp-Schlüssel als Kennung, zwei Abweichungen zwischen Schema und Kern
 Neuer Fuzz-Test in `npm test`; 10.000 Läufe ohne Verletzung einer Invariante. Vier Umbauvorschläge zur Struktur stehen dort
 zur Entscheidung.
 
+
+### Phase 4 – Befund erledigt, Umsetzung wartet auf Entscheidung
+
+Ergebnis in [`UX-BEFUND.md`](UX-BEFUND.md). Alle schweren und kritischen Verstöße aus axe-core sind behoben und werden im
+E2E-Test geprüft: Tabellenrollen, Überschriftenfolge, leere Spaltenköpfe, Tastaturzugang zu breiten Tabellen.
+
+Acht heuristische Befunde (H1–H8) und acht Vorschläge (U1–U8) mit Nutzen und Aufwand stehen zur Entscheidung. Empfohlen:
+U2, U6 und U8 sofort, dann U1/U4, U3, U7, zuletzt U5 (eine Kostenansicht statt sechs Ressourcenseiten).

@@ -56,7 +56,7 @@
       feld(b.concat('option'), 'Option', 'bool', { text: 'nicht im Laufzeitumsatz' }) + feld(b.concat('los'), 'Los oder Bereich', 'text') + '</div>';
     // Mengenbänder
     var bd = p.baender || [], bp = kt && kt.baender || [];
-    h += '<h3 style="margin-top:14px">Mengenbänder</h3>' + (bd.length ? '<div class="tw"><table class="tb"><thead><tr><th class="z">von (Anteil Planmenge)</th><th class="z">bis</th><th class="z">Bandpreis</th><th class="z">Selbstkosten/Einheit</th><th></th></tr></thead><tbody>' +
+    h += '<h3 style="margin-top:14px">Mengenbänder</h3>' + (bd.length ? '<div class="tw"><table class="tb"><thead><tr><th class="z">von (Anteil Planmenge)</th><th class="z">bis</th><th class="z">Bandpreis</th><th class="z">Selbstkosten/Einheit</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
       bd.map(function (x, k) { var r = bp[k] || {}; return '<tr><td class="z">' + eingabe(b.concat('baender', k, 'von'), 'pct', { klasse: 'zelle', label: 'Band ' + (k + 1) + ' von' }) + '</td><td class="z">' + eingabe(b.concat('baender', k, 'bis'), 'pct', { klasse: 'zelle', label: 'Band ' + (k + 1) + ' bis' }) + '</td>' +
         '<td class="z">' + euroPreis(r.preis, kt) + '</td><td class="z">' + euroPreis(r.selbstkostenJeEinheit, kt) + '</td><td class="c"><button type="button" class="ib weg" data-act="band-weg" data-i="' + i + '" data-k="' + k + '" aria-label="Band löschen">✕</button></td></tr>'; }).join('') +
       '</tbody></table></div>' : '<p class="hinweis">Keine Bänder: ein Preis für jede Menge.</p>') + '<button type="button" class="btn klein" style="margin-top:8px" data-act="band-neu" data-i="' + i + '">+ Band</button>';

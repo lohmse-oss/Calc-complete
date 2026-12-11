@@ -56,7 +56,7 @@
     var st = (S.P.quellen || {})[q];
     var h = '<div class="abgleich"><h3>Abgleich mit ' + esc(QUELLEN[q].dem) + '</h3>';
     if (!w) return h + '<p class="hinweis">Ohne festgehaltene Werte (frühere Übernahme): Die nächste Übernahme setzt die führenden Felder auf die Werte des Werkzeugs.</p></div>';
-    h += '<div class="tw"><table class="tb"><thead><tr><th>Feld</th><th class="z">Kalkulation</th><th class="z">Geliefert</th><th>Stand</th><th>Begründung</th><th></th></tr></thead><tbody>' +
+    h += '<div class="tw"><table class="tb"><thead><tr><th>Feld</th><th class="z">Kalkulation</th><th class="z">Geliefert</th><th>Stand</th><th>Begründung</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
       felder.map(function (f) {
         var u = ue.filter(function (y) { return y.feld === f; })[0];
         return '<tr><td>' + esc(FELD_TEXT[f] || f) + '</td><td class="z">' + esc(feldWert(f, x[f])) + '</td><td class="z">' + esc(feldWert(f, w[f])) + '</td>' +
@@ -107,7 +107,7 @@
     }).join('') + '</div>';
 
     if (ue.length) {
-      h += '<div class="card"><h3>Übersteuerungen</h3><div class="tw"><table class="tb"><thead><tr><th>Eintrag</th><th>Feld</th><th class="z">Kalkulation</th><th class="z">Geliefert</th><th>Begründung</th><th></th></tr></thead><tbody>' +
+      h += '<div class="card"><h3>Übersteuerungen</h3><div class="tw"><table class="tb"><thead><tr><th>Eintrag</th><th>Feld</th><th class="z">Kalkulation</th><th class="z">Geliefert</th><th>Begründung</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
         ue.map(function (u) {
           var up = ueberPfad(u), i = up.i, reg = up.reg;
           return '<tr><td class="name"><button type="button" class="lnk" data-go="' + esc(reg) + '" data-sel="' + esc(u.id) + '">' + esc(u.name) + '</button><span class="sub">' + esc(QUELLEN[u.quelle].titel) + ' · ' + esc(REG_BY[reg] ? REG_BY[reg].titel : reg) + '</span></td>' +

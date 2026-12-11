@@ -162,8 +162,8 @@
     if (Math.abs(diff) >= 1) stufen.push({ l: (diff < 0 ? '− ' : '+ ') + 'Überleitung', a: Math.min(t.mitV, lzu), w: Math.abs(diff), s: 'siehe Prüfungen' });
     stufen.push({ l: '= Laufzeitumsatz (Preis × Menge)', a: 0, w: lzu, sum: true, s: 'EBITA ' + pct(U.marge) });
     h += '<div class="card"><h3>Preisbildung über die Laufzeit</h3><div class="wf" role="table" aria-label="Wasserfall der Preisbildung">' + stufen.map(function (x) {
-      return '<div class="wl' + (x.sum ? ' sum' : '') + '" role="rowheader">' + esc(x.l) + '</div><div class="wb" role="cell"><i class="' + (x.sum ? 'sum' : '') + '" style="left:' + (x.a / max * 100).toFixed(3) + '%;width:' + Math.max(x.w / max * 100, 0.3).toFixed(3) + '%" tabindex="0" data-tip="' + esc(euro(x.w) + '|' + x.l.replace(/^[=+−] /, '') + (x.sum ? '' : '|' + pct(x.w / t.mitV) + ' vom Angebot')) + '"></i></div>' +
-        '<div class="wv' + (x.sum ? ' sum' : '') + '" role="cell">' + euro(x.w) + (x.s ? '<small>' + esc(x.s) + '</small>' : '') + '</div>';
+      return '<div class="zr" role="row"><div class="wl' + (x.sum ? ' sum' : '') + '" role="rowheader">' + esc(x.l) + '</div><div class="wb" role="cell"><i class="' + (x.sum ? 'sum' : '') + '" style="left:' + (x.a / max * 100).toFixed(3) + '%;width:' + Math.max(x.w / max * 100, 0.3).toFixed(3) + '%" tabindex="0" data-tip="' + esc(euro(x.w) + '|' + x.l.replace(/^[=+−] /, '') + (x.sum ? '' : '|' + pct(x.w / t.mitV) + ' vom Angebot')) + '"></i></div>' +
+        '<div class="wv' + (x.sum ? ' sum' : '') + '" role="cell">' + euro(x.w) + (x.s ? '<small>' + esc(x.s) + '</small>' : '') + '</div></div>';
     }).join('') + '</div><p class="hinweis">EBITA = Umsatz − Selbstkosten ohne kalkulatorische Zinsen − Risiko − Umlagen. Maßgeblich ist der Laufzeitumsatz aus gerundeten Preisen × Planmengen.' +
       (t.zinsen ? ' Die kalkulatorischen Zinsen (' + euro(t.zinsen) + ') stecken in den Selbstkosten und damit in den Preisen, sind aber keine Aufwendungen und zählen nicht gegen das EBITA.' : '') + '</p></div>';
     // Abrufstunden zu Vollkosten (Nr. 24)
@@ -213,7 +213,7 @@
     }
     if (!pbs.length) return h + '<div class="card"><p class="leer-text">Zuerst Preisbausteine anlegen (' + schritt('preise') + ').</p></div>';
     h += '<div class="card">' + vtSammelLeiste(kp) + '<div class="tw"><table class="tb vt"><thead><tr><th>Kostenposition</th><th class="z">Kosten Laufzeit</th><th class="z" title="Fixanteil der Kosten: bleibt bei anderer Menge">Fix</th>' +
-      pbs.map(function (p) { return '<th class="z pb" title="' + esc(p.name || p.id) + '">' + esc(kuerze(p.name || p.id, 40)) + '</th>'; }).join('') + '<th class="z">Summe</th><th></th></tr></thead><tbody>';
+      pbs.map(function (p) { return '<th class="z pb" title="' + esc(p.name || p.id) + '">' + esc(kuerze(p.name || p.id, 40)) + '</th>'; }).join('') + '<th class="z">Summe</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>';
     var zeilen = 0;
     VT_GRUPPEN.forEach(function (g) {
       var xs = kp.filter(function (x) { return x.block === g[0]; });

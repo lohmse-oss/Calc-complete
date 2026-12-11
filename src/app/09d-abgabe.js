@@ -14,7 +14,7 @@
     h += '<div class="card"><h3>' + esc(titel() || 'Kalkulation') + '</h3><div class="felder eng">' + anzeige('Kunde', esc(k.kunde || '–')) + anzeige('Standort', esc(k.standort || '–')) +
       anzeige('Laufzeit', datumDe(P.zeitraum.sop) + ' bis ' + datumDe(P.zeitraum.eop), { erkl: zahl(R.laufzeitMonate, 1) + ' Monate' }) + anzeige('Preisregel', esc(TEXTE.regel[P.preisregel || 'festpreis'])) +
       anzeige('Freigabe', esc(FREIGABE[f.stufe] || f.stufe), { erkl: esc(f.grund) }) + anzeige('Stammdaten', esc(P.stammdatenStand || '–')) + '</div></div>';
-    h += '<div class="card"><h3>OtO-Werte p. a.' + (O.waehrung && O.waehrung !== 'EUR' ? ' (' + esc(O.waehrung) + ', Kurs ' + zahl(O.kurs, 4) + ')' : '') + '</h3><div class="tw"><table class="tb"><thead><tr><th></th><th class="z">Angebot</th><th class="z">Walkaway</th></tr></thead><tbody>' +
+    h += '<div class="card"><h3>OtO-Werte p. a.' + (O.waehrung && O.waehrung !== 'EUR' ? ' (' + esc(O.waehrung) + ', Kurs ' + zahl(O.kurs, 4) + ')' : '') + '</h3><div class="tw"><table class="tb"><thead><tr><th><span class="sr-only">Kennzahl</span></th><th class="z">Angebot</th><th class="z">Walkaway</th></tr></thead><tbody>' +
       '<tr><td>Umsatz p. a.</td><td class="z">' + waehrungsWert(O.angebot.umsatz) + '</td><td class="z">' + waehrungsWert(O.walkaway.umsatz) + '</td></tr>' +
       '<tr><td>Gross Profit p. a.</td><td class="z">' + waehrungsWert(O.angebot.grossProfit) + '</td><td class="z">' + waehrungsWert(O.walkaway.grossProfit) + '</td></tr>' +
       '<tr><td>EBITA p. a.</td><td class="z">' + waehrungsWert(O.angebot.ebita) + '</td><td class="z">' + waehrungsWert(O.walkaway.ebita) + '</td></tr>' +
@@ -56,7 +56,7 @@
       (ok() ? '<p class="hinweis">Freigabestufe heute: <b>' + esc(FREIGABE[S.R.ueberleitung.freigabe.stufe]) + '</b> – ' + esc(S.R.ueberleitung.freigabe.grund) + '.</p>' : '<p class="hinweis red">Gesperrt: Eine Kalkulation mit Fehlern lässt sich nicht einfrieren.</p>') + '</div>';
     if (!L.length) h += '<div class="card"><h3>Stände</h3><p class="leer-text">Noch kein Stand eingefroren.</p></div>';
     else {
-      h += '<div class="card"><h3>Stände</h3><div class="tw"><table class="tb"><thead><tr><th>Stand</th><th>Bearbeiter</th><th class="z">Laufzeitumsatz</th><th class="z">Marge</th><th>Freigabe</th><th>Prüfung</th><th></th></tr></thead><tbody>' +
+      h += '<div class="card"><h3>Stände</h3><div class="tw"><table class="tb"><thead><tr><th>Stand</th><th>Bearbeiter</th><th class="z">Laufzeitumsatz</th><th class="z">Marge</th><th>Freigabe</th><th>Prüfung</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
         L.map(function (s, i) {
           var pr = standPruefung(s), gueltig = V.freigabeGueltig(s), fg = s.freigabe;
           return '<tr><td class="name" style="white-space:nowrap">' + esc(s.titel || s.id) + '<span class="sub">' + datumDe(s.datum) + (s.stammdaten ? ' · Stammdaten ' + esc(s.stammdaten) : '') + '</span></td><td>' + esc(s.bearbeiter || '–') + '</td>' +

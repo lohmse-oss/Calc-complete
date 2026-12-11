@@ -32,10 +32,10 @@
     return '<div class="tor" role="table" aria-label="Tornado: Ergebnis an den Enden der Spannen">' + Z.map(function (z) {
       var a = Math.min(z.ergebnisLo, z.ergebnisHi), e = Math.max(z.ergebnisLo, z.ergebnisHi), loLinks = z.ergebnisLo <= z.ergebnisHi;
       var tip = z.label + '|' + (z.typ === 'ereignis' ? 'bei Eintritt ' + euro(z.ergebnisHi) + ' (Wahrscheinlichkeit ' + pct(z.wahrscheinlichkeit, 0) + ')' : 'untere Grenze ' + rkWert(z.art, z.lo) + ': ' + euro(z.ergebnisLo) + '|obere Grenze ' + rkWert(z.art, z.hi) + ': ' + euro(z.ergebnisHi));
-      return '<div class="tor-l" role="rowheader">' + esc(z.label) + '</div><div class="tor-b" role="cell"><i class="basis" style="left:' + x(b) + '%"></i>' +
+      return '<div class="zr" role="row"><div class="tor-l" role="rowheader">' + esc(z.label) + '</div><div class="tor-b" role="cell"><i class="basis" style="left:' + x(b) + '%"></i>' +
         '<i class="seg ' + (loLinks ? 's1' : 's2') + '" style="left:' + x(a) + '%;width:' + Math.max(0.4, (Math.min(b, e) - a) / w * 100).toFixed(2) + '%" tabindex="0" data-tip="' + esc(tip) + '"></i>' +
         (e > b ? '<i class="seg ' + (loLinks ? 's2' : 's1') + '" style="left:' + x(Math.max(a, b)) + '%;width:' + Math.max(0.4, (e - Math.max(a, b)) / w * 100).toFixed(2) + '%" tabindex="0" data-tip="' + esc(tip) + '"></i>' : '') +
-        '</div><div class="tor-v" role="cell">' + euroK(z.ergebnisLo) + ' / ' + euroK(z.ergebnisHi) + '</div>';
+        '</div><div class="tor-v" role="cell">' + euroK(z.ergebnisLo) + ' / ' + euroK(z.ergebnisHi) + '</div></div>';
     }).join('') + '</div><div class="legende"><span><i class="s1"></i>untere Grenze der Spanne</span><span><i class="s2"></i>obere Grenze (Ereignis: bei Eintritt)</span><span><i class="basis"></i>Ergebnis im Plan ' + euroK(b) + '</span></div>';
   }
   function rkSpanneIndex(id) { var L = (S.P.risiko && S.P.risiko.parameter) || []; for (var i = 0; i < L.length; i++) if (L[i].id === id) return i; return -1; }
@@ -59,7 +59,7 @@
     }
     // Spannen
     var L = (P.risiko && P.risiko.parameter) || [];
-    h += '<div class="card"><div class="card-kopf"><h3>Spannen</h3></div><div class="tw"><table class="tb"><thead><tr><th>Parameter</th><th>Herkunft</th><th class="z">untere Grenze</th><th class="z">obere Grenze</th><th>Begründung</th><th></th></tr></thead><tbody>' +
+    h += '<div class="card"><div class="card-kopf"><h3>Spannen</h3></div><div class="tw"><table class="tb"><thead><tr><th>Parameter</th><th>Herkunft</th><th class="z">untere Grenze</th><th class="z">obere Grenze</th><th>Begründung</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
       D.pr.params.map(function (p) {
         var i = rkSpanneIndex(p.id), b = ['risiko', 'parameter', i], art = p.art, typ = art === 'wert' ? 'zahl' : 'pct';
         var her = p.quelle === 'nachkalkulation' ? 'Nachkalkulation' + (p.stand ? ' ' + p.stand : '') : p.quelle === 'projekt' ? 'im Projekt' : 'Vorschlag';
@@ -74,7 +74,7 @@
     // Ereignisse
     var E = (P.risiko && P.risiko.ereignisse) || [];
     h += '<div class="card"><div class="card-kopf"><h3>Ereignisse</h3><div class="aktionen"><button type="button" class="btn klein" data-act="ev-neu">+ Ereignis</button></div></div>' +
-      (E.length ? '<div class="tw"><table class="tb"><thead><tr><th>Ereignis</th><th class="z">Wahrscheinlichkeit</th><th>Wirkung</th><th class="z">Faktor / Betrag je Jahr</th><th class="z">ab</th><th class="z">bis</th><th>Begründung</th><th></th></tr></thead><tbody>' +
+      (E.length ? '<div class="tw"><table class="tb"><thead><tr><th>Ereignis</th><th class="z">Wahrscheinlichkeit</th><th>Wirkung</th><th class="z">Faktor / Betrag je Jahr</th><th class="z">ab</th><th class="z">bis</th><th>Begründung</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
         E.map(function (e, k) {
           var b = ['risiko', 'ereignisse', k];
           return '<tr><td>' + eingabe(b.concat('name'), 'text', { klasse: 'zelle', label: 'Ereignis ' + (k + 1) + ' Bezeichnung' }) + '</td><td class="z">' + eingabe(b.concat('wahrscheinlichkeit'), 'pct', { klasse: 'zelle', label: 'Wahrscheinlichkeit' }) + '</td>' +

@@ -336,6 +336,19 @@ function seiteHilfen() {
     ok(await pg.evaluate(() => !/rechnet …/.test(document.querySelector('#main').textContent)), 'Monte-Carlo: Ergebnis angezeigt');
   }
 
+  // ── 8c Barrierefreiheit (axe-core, wenn installiert: npm i --no-save axe-core): keine ernsten oder kritischen Verstöße ──
+  {
+    let axePfad = null; try { axePfad = require.resolve('axe-core/axe.min.js'); } catch (e) { hinweise.push('axe-core nicht installiert: Prüfung der Barrierefreiheit übersprungen'); }
+    if (axePfad) {
+      await pg.addScriptTag({ content: fs.readFileSync(axePfad, 'utf8') });
+      for (const v of VIEWS) {
+        await pg.evaluate((v) => E2E.geh(v), v); await pg.waitForTimeout(80);
+        const vs = await pg.evaluate(async () => (await axe.run(document, { resultTypes: ['violations'], exclude: [['#toast']] })).violations.filter((x) => x.impact === 'serious' || x.impact === 'critical').map((x) => x.id + ' (' + x.nodes.length + ')'));
+        ok(!vs.length, 'Barrierefreiheit ' + v + ': ' + vs.join(', '));
+      }
+    }
+  }
+
   // ── 9 Verlauf: Liste mit Sprung, Meldung mit Werten, Sonderfälle ──
   {
     const akte = () => pg.evaluate(() => E2E.akte());

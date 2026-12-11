@@ -1,0 +1,81 @@
+# UX-Befund und Vorschläge (Phase 4)
+
+Stand 11.12.2026. Grundlage: heuristische Prüfung nach Nielsen an allen 23 Ansichten (Bildschirmfotos bei 1.440 px, leere
+Kalkulation und Beispielfall), axe-core in jeder Ansicht, Tastaturbedienung, E2E-Messungen aus Phase 1.
+Leitbild: **schneller zum belastbaren Preis, weniger Formular, mehr Führung**, kein Nachbau der Excel-Mappe.
+
+## 1. Barrierefreiheit (axe-core) – behoben
+
+Vor der Korrektur meldete axe-core in mehreren Ansichten schwere oder kritische Verstöße (Liste unten). Alle sind behoben. Seitdem
+prüft `npm run test:e2e` jede Ansicht, sofern axe-core installiert ist (Abschnitt 8c).
+
+| Verstoß | Ort | Behebung |
+|---|---|---|
+| Tabellenrolle ohne Zeilen (`role="table"` mit direkten Zellen) | Wasserfall, Tornado | Zeilen in `div.zr role="row"` gefasst (`display: contents`, Aussehen unverändert) |
+| `aria-label` an einem Element ohne Rolle | Fußzeile Ampel | `title` statt `aria-label` |
+| Rasterzellen ohne Gruppe | Wochenraster | `role="group"` mit Beschriftung |
+| Überschriftenfolge springt (h1 → h4) | Statusleiste | `h2`/`h3` mit gleichem Aussehen |
+| leere Spaltenköpfe | 11 Tabellen (Aktion, Status, Kennzahl) | unsichtbarer Text für Vorleser |
+| seitlich scrollende Tabelle nicht per Tastatur erreichbar | breite Tabellen ohne Eingabefelder | Tabelle wird fokussierbar (`role="region"` mit Namen), sobald sie überläuft |
+
+Offen bleibt nur ein Messartefakt: Der Toast blendet aus, und in diesem Moment ist sein Kontrast zu gering. Der Test
+nimmt ihn deshalb aus.
+
+## 2. Heuristische Befunde
+
+| Nr. | Befund | Heuristik | Gewicht |
+|---|---|---|---|
+| H1 | Die Gliederung spiegelt die Excel-Mappe: 22 Schritte, davon sechs fast gleiche Ressourcenseiten (Personal, Overhead, Capex, Opex, Miete, Fremd) mit Liste und Detail. Wer eine Kostenart sucht, muss vorher wissen, auf welchem Blatt sie liegt. | Übereinstimmung mit der realen Welt, Wiedererkennen | hoch |
+| H2 | Die Startseite verdoppelt mit Kacheln die Navigation. Sie zeigt nicht, was bis zur Abgabe noch fehlt. Diese Information liegt verstreut in Prüfungen, Abgleich und Freigabestufe. | Sichtbarkeit des Systemstatus | hoch |
+| H3 | Die Wirkung einer Eingabe auf Preis und Marge sieht man am Feld nur in den Zuschlägen. Sonst muss man die Kennzahlenleiste vor und nach der Änderung vergleichen. Die Leiste zeigt keine Abweichung zum gespeicherten Stand oder zur letzten Runde. | Sichtbarkeit, Kontrolle | hoch |
+| H4 | Prüfungen erscheinen nur in einer eigenen Ansicht und in der Ampel. Am betroffenen Feld fehlt ein Hinweis; „Gehe zu“ springt in die Ansicht, aber nicht zum Feld. | Fehler erkennen und beheben | mittel |
+| H5 | Jahreswerte werden Zelle für Zelle eingegeben (Kalender, Zuschläge, Verteilung: bis 56 Felder je Ansicht). Es fehlen „nach rechts ausfüllen“ und das Einfügen eines Excel-Bereichs. | Effizienz | mittel |
+| H6 | Eine neue Kalkulation beginnt als leeres Formular. Die Übernahme aus Prozesszeitentool und Lagerplaner ist der eigentliche Weg zu Mengen und Ressourcen. Sie steht zwar als Schritt 2 in der Navigation, wird beim Anlegen aber nicht angeboten. Eine Grobkalkulation in wenigen Minuten, etwa für ein frühes Kundengespräch, ist nicht vorgesehen. | Flexibilität, Führung | hoch |
+| H7 | Das Wochenraster der Schichten lässt sich nur mit der Maus bedienen: Ziehen über Zellen, ohne Pfeiltasten. | Barrierefreiheit | niedrig |
+| H8 | Die Kopfzeile ist bei 1.280–1.440 px eng. In Phase 2 wurde sie entlastet; Suche, Datei, Verlauf und Kennzahlen konkurrieren aber weiter um den Platz. | Ästhetik, Minimalismus | niedrig |
+
+Was gut funktioniert und bleiben soll:
+- Kennzahlenleiste mit Ampel
+- Verlauf mit Sprung an den Ort
+- Satzmatrix mit Schnellwahl und Wirkung
+- Abgleich mit Übersteuerung
+- Risiko mit Kipppunkten
+- Stände und Vergleich
+- Druckansicht
+- Arbeit ohne Server
+
+## 3. Messwerte
+
+| Messung | Wert | Ziel |
+|---|---|---|
+| Zeichnen je Ansicht (Beispielfall) | ≤ 25 ms, Risiko 73–118 ms | < 150 ms ✓ |
+| Monte-Carlo 2.000 Läufe | 1,1–5,3 s im Hintergrund, Oberfläche bleibt bedienbar (längste Pause 17 ms) | bedienbar ✓ |
+| Seitliches Scrollen bei 1.024/1.440 px | keines | keines ✓ |
+| Seitliches Scrollen bei 390 px | Satzmatrix, Verteilung, Kipppunkte | bewusst |
+| Eingabefelder gesamt | 510, davon über 100 Jahreswerte | – |
+| Weg „Satz ändern, Wirkung sehen“ | 1 Ansicht, Wirkung am Feld | ✓ |
+| Weg „neue Kalkulation bis erster Preis“ ohne Übernahme | mindestens 6 Ansichten (Projekt, Kalender, Schicht, Leistungen & Preise, eine Ressource, Verteilung) | kürzer, siehe U1/U7 |
+| Weg „Angebot freigeben“ | Prüfung → Stände → Freigabe, 3 Ansichten | ✓ |
+
+Aufgabenzeiten mit echten Kalkulatoren stehen noch aus. Die Wege oben sind gezählt, nicht gestoppt.
+
+## 4. Vorschläge zur Entscheidung
+
+Aufwand: S bis 1 Tag, M 2–4 Tage, L 1–2 Wochen. Alle Vorschläge ändern nur die Oberfläche. Der Kern bleibt unberührt,
+außer bei U7.
+
+| Nr. | Vorschlag | löst | Nutzen | Aufwand | Empfehlung |
+|---|---|---|---|---|---|
+| **U1** | **Startseite als Arbeitsliste bis zur Abgabe:** Statt Kacheln eine Liste „was fehlt noch“, gebildet aus Prüfungen, Abgleich, offenen Annahmen, Risiko-Urteil und Freigabestufe. Jeder Punkt springt an das Feld. Fortschritt je Gruppe auch in der Navigation (Punkte statt Haken). | H2, H4 | hoch | M | **ja** |
+| **U2** | **Abweichung an den Kennzahlen:** Die Kennzahlenleiste zeigt neben Preis, Marge und EBITA die Veränderung zum gespeicherten Stand, wahlweise zum letzten eingefrorenen Stand oder zur letzten Angebotsrunde, mit Pfeil und Betrag. Ein Klick öffnet den Vergleich. | H3 | hoch | S | **ja** |
+| **U3** | **Wirkung am Feld für jede Zahl:** Beim Fokus auf ein Zahlenfeld erscheint eine Vorschau „+1 % → Preis +x €, Marge −y Pp“. Die Elastizität ergibt sich aus einer Durchrechnung je Feld (1–2 ms). Bei der Eingabe gibt es eine Live-Vorschau vor dem Bestätigen. | H3 | hoch | M | **ja** |
+| **U4** | **Prüfungen am Ort:** Feld mit rotem oder gelbem Rand und Hinweistext. „Gehe zu“ setzt den Fokus auf das Feld. Wo möglich, gibt es „beheben“ (z. B. Verteilung auf 100 % ergänzen). | H4 | mittel | M | ja, mit U1 |
+| **U5** | **Eine Kostenansicht statt sechs Ressourcenseiten:** eine Tabelle aller Kostenpositionen. Sie lässt sich nach Art, Kostenblock und Leistung filtern und gruppieren, zeigt Summen je Gruppe und öffnet das Detail seitlich. Die bisherigen Seiten bleiben als gefilterte Sicht erhalten, und die Navigation schrumpft von 22 auf etwa 15 Schritte. | H1 | hoch | L | ja, nach U1–U3 |
+| **U6** | **Jahreswerte schneller:** „→ ausfüllen“ je Zeile; Einfügen eines Excel-Bereichs (Tabulator/Zeilen) ab der Fokuszelle; Wert mit Steigerung %/Jahr fortschreiben. Das Einfügen zählt als ein Rückgängig-Schritt. | H5 | mittel | S | **ja** |
+| **U7** | **Schnellstart:** Ein Assistent führt zu drei Wegen: (a) Übernahme der Übergabedateien (empfohlen), (b) Grobkalkulation aus Fläche, Mengen und Richtwerten, (c) leere Kalkulation. Für (b) braucht es Richtwerte aus den Stammdaten; diese sind technisch vorgesehen, aber abgeschaltet (OFFENE-PUNKTE). | H6 | hoch | M, (b) erst mit Stammdaten | (a) und (c) jetzt, (b) später |
+| **U8** | **Wochenraster per Tastatur:** Pfeiltasten bewegen, Leertaste schaltet um, Umschalt+Pfeil markiert einen Bereich. | H7 | niedrig | S | ja |
+
+Empfohlene Reihenfolge: zuerst U2, U6 und U8 (schnell, wenig Risiko), dann U1 mit U4, danach U3 und U7 (a/c), zuletzt
+U5. U5 ist der größte Schritt weg von der Excel-Gliederung.
+
+Jeder umgesetzte Punkt bekommt Prüfungen im E2E-Test und eine Messung „vorher/nachher“ der Wege aus Abschnitt 3.

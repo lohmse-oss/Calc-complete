@@ -60,6 +60,13 @@
     main.setAttribute('data-view', S.view);
     main.scrollTop = gleich ? scroll : 0;
     if (NACH_ZEICHNEN[S.view]) NACH_ZEICHNEN[S.view]();
+    // Tabellen, die seitlich scrollen und nichts Fokussierbares enthalten, mit der Tastatur erreichbar machen (WCAG 2.1.1)
+    $$('#main .tw').forEach(function (tw) {
+      if (tw.scrollWidth > tw.clientWidth + 1 && !tw.querySelector('input, button, select, a[href], [tabindex]')) {
+        var k = tw.closest('.card'), t = k && k.querySelector('h3');
+        tw.tabIndex = 0; tw.setAttribute('role', 'region'); tw.setAttribute('aria-label', (t ? t.textContent : 'Tabelle') + ' (seitlich scrollbar)');
+      }
+    });
     if (fk) {
       var el = main.querySelector('[data-p="' + fk.replace(/"/g, '\\"') + '"]') || document.getElementById(fk);
       if (el && el !== document.activeElement) { el.focus({ preventScroll: true }); if (sel && typeof el.setSelectionRange === 'function' && el.type === 'text') try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { /* */ } }
@@ -162,23 +169,23 @@
   function zeichneKennzahlen() {
     var a = $('#status'), r = REG_BY[S.view] || REG_BY.start, zu = $('#shell').classList.contains('status-zu');
     var h = '<div class="reg-hilfe"><b>' + esc(r.n ? r.n + ' ' + r.titel : r.titel) + '</b>' + esc(r.hilfe || '') + '</div>';
-    h += '<div class="st-head"><span class="st-title">Kennzahlen</span><button type="button" class="st-tg" data-act="leiste" aria-expanded="' + (!zu) + '" aria-label="Kennzahlenleiste ' + (zu ? 'ausklappen' : 'einklappen') + '" title="Kennzahlenleiste ' + (zu ? 'ausklappen' : 'einklappen') + '">' + (zu ? '‹' : '›') + '</button></div>';
+    h += '<div class="st-head"><h2 class="st-title">Kennzahlen</h2><button type="button" class="st-tg" data-act="leiste" aria-expanded="' + (!zu) + '" aria-label="Kennzahlenleiste ' + (zu ? 'ausklappen' : 'einklappen') + '" title="Kennzahlenleiste ' + (zu ? 'ausklappen' : 'einklappen') + '">' + (zu ? '‹' : '›') + '</button></div>';
     var k = S.P && hatEingaben() ? kennzahlen() : null;
     if (!k) {
       var g = S.R && S.R.gesperrt;
-      h += '<div class="st-body ks-empty">' + (g ? '<h4 class="ks-group">Rechnung gesperrt</h4>' + paar(zelle('Fehler', '<span class="red">' + S.R.fehler.length + '</span>', { s: 'siehe Prüfungen' })) : '') +
-        '<h4 class="ks-group">Angebot</h4>' + paar(zelle('Angebot', '–'), zelle('Walkaway', '–')) + '<h4 class="ks-group">Marge</h4>' + paar(zelle('EBITA', '–'), zelle('Zielmarge', '–')) + '</div>';
+      h += '<div class="st-body ks-empty">' + (g ? '<h3 class="ks-group">Rechnung gesperrt</h3>' + paar(zelle('Fehler', '<span class="red">' + S.R.fehler.length + '</span>', { s: 'siehe Prüfungen' })) : '') +
+        '<h3 class="ks-group">Angebot</h3>' + paar(zelle('Angebot', '–'), zelle('Walkaway', '–')) + '<h3 class="ks-group">Marge</h3>' + paar(zelle('EBITA', '–'), zelle('Zielmarge', '–')) + '</div>';
       a.innerHTML = h; return;
     }
     var farbeM = k.marge === null ? '' : (k.marge < 0 ? 'red' : (istZahl(k.ziel) ? (k.marge >= k.ziel ? 'green' : 'amber') : ''));
     h += '<div class="st-body">';
-    h += '<h4 class="ks-group">Angebot</h4>' + paar(zelle('Angebot', euroK(k.angebot), { go: 'preisblatt', s: 'Laufzeit · ' + euroK(k.pa) + ' p. a.', titel: 'Laufzeitumsatz: Preise × Planmengen ' + euro(k.angebot) }),
+    h += '<h3 class="ks-group">Angebot</h3>' + paar(zelle('Angebot', euroK(k.angebot), { go: 'preisblatt', s: 'Laufzeit · ' + euroK(k.pa) + ' p. a.', titel: 'Laufzeitumsatz: Preise × Planmengen ' + euro(k.angebot) }),
       zelle('Walkaway', euroK(k.walkaway), { go: 'zuschlaege', s: 'Spanne ' + euroK(k.spanne), titel: 'Umsatz ohne Verhandlungsaufschlag ' + euro(k.walkaway) }));
-    h += '<h4 class="ks-group">Marge</h4>' + paar(zelle('EBITA', pct(k.marge), { farbe: farbeM, go: 'zuschlaege', s: euroK(k.ebita), titel: 'EBITA vom Laufzeitumsatz (mit Verhandlungsaufschlag)' }),
+    h += '<h3 class="ks-group">Marge</h3>' + paar(zelle('EBITA', pct(k.marge), { farbe: farbeM, go: 'zuschlaege', s: euroK(k.ebita), titel: 'EBITA vom Laufzeitumsatz (mit Verhandlungsaufschlag)' }),
       zelle('Walkaway', pct(k.margeW), { go: 'zuschlaege', s: 'EBITA ohne Verhandlung' }));
     h += paar(zelle('Zielmarge', istZahl(k.ziel) ? pct(k.ziel) : '–', { farbe: istZahl(k.ziel) ? '' : 'amber', go: 'projekt', s: istZahl(k.ziel) ? (k.marge >= k.ziel ? 'gehalten' : 'unterschritten um ' + pct(k.ziel - k.marge)) : 'nicht gesetzt' }),
       zelle('Freigabe', esc(FREIGABE[k.freigabe.stufe] || k.freigabe.stufe), { farbe: k.freigabe.stufe === 'gesperrt' ? 'red' : (k.freigabe.stufe === 'regulaer' ? 'green' : 'amber'), go: 'pruefung', s: esc(k.freigabe.grund), titel: k.freigabe.grund }));
-    h += '<h4 class="ks-group">Kosten · ' + (S.jahr === 'lz' ? 'Laufzeit' : S.jahr) + '</h4>' + paar(zelle('Selbstkosten', euroK(S.jahr === 'lz' ? k.kosten : kostenJahr(+S.jahr)), { go: 'zuschlaege' }),
+    h += '<h3 class="ks-group">Kosten · ' + (S.jahr === 'lz' ? 'Laufzeit' : S.jahr) + '</h3>' + paar(zelle('Selbstkosten', euroK(S.jahr === 'lz' ? k.kosten : kostenJahr(+S.jahr)), { go: 'zuschlaege' }),
       zelle('FTE brutto', zahl(k.fteB, 2), { go: 'personal', s: k.jahrFte + ' · netto ' + zahl(k.fteN, 2) }));
     h += paar(zelle('AG-Lohn Ø', k.ag === null ? '–' : euro(k.ag, 2) + '/h', { go: 'personal', s: 'direktes Personal ' + k.jahrFte + ', nach FTE gewichtet' }),
       zelle('Nicht in Preisen', k.luecke > 0.5 ? euroK(k.luecke) : '0 €', { farbe: k.luecke > 0.5 ? 'red' : '', go: 'verteilung', s: k.rot ? k.rot + ' rote Zeile' + (k.rot === 1 ? '' : 'n') : 'alles verteilt', titel: 'Umsatz, der in keinem Preis steckt (rote Zeilen der Überleitung)' }));

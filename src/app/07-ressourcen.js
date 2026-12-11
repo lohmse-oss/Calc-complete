@@ -213,7 +213,7 @@
       (imp.zinsenSumme > 0 ? '<tr><td colspan="2">Zinsen der Vorfinanzierung (über die Laufzeit)</td><td class="z">' + euro(imp.zinsenSumme) + '</td></tr>' : '') + '</tfoot></table></div>'
       : '<p class="leer-text">Keine Kosten: Projektierungsmonate und Teams fehlen.</p>') + '</div></div>';
     h += '<div class="card"><div class="card-kopf"><h3>Implementierungsteams</h3><div class="aktionen"><button type="button" class="btn klein" data-act="team-neu">+ Teammitglied</button></div></div>' +
-      (team.length ? '<div class="tw"><table class="tb"><thead><tr><th>Bezeichnung</th><th>Team</th><th>Funktion (Selbstkosten je Stunde)</th><th class="z">Mann-Wochen</th><th class="z">Wochenstunden</th><th class="z">Stundensatz</th><th></th></tr></thead><tbody>' +
+      (team.length ? '<div class="tw"><table class="tb"><thead><tr><th>Bezeichnung</th><th>Team</th><th>Funktion (Selbstkosten je Stunde)</th><th class="z">Mann-Wochen</th><th class="z">Wochenstunden</th><th class="z">Stundensatz</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
         team.map(function (t, k) {
           var b = ['implementierung', 'team', k];
           return '<tr><td>' + eingabe(b.concat('name'), 'text', { klasse: 'zelle', label: 'Bezeichnung' }) + '</td><td>' + eingabe(b.concat('team'), 'wahl', { klasse: 'zelle', werte: werteVon(TEXTE.team, ['standort', 'anlauf']), leer: 'automatisch', label: 'Team' }) + '</td>' +

@@ -45,7 +45,7 @@
     var tarif = L.tarif || {}, lgs = Object.keys(tarif).sort(function (a, b) { return (+a || 0) - (+b || 0) || (a < b ? -1 : 1); });
     var nutzer = function (lg) { return (P.personal || []).filter(function (f) { return f.herkunft !== 'fremd' && String(f.lg) === String(lg); }).map(function (f) { return f.name || f.id; }); };
     h += '<div class="cards"><div class="card"><div class="card-kopf"><h3>Tarif je Lohngruppe' + (j0 ? ' · Startjahr ' + j0 : '') + '</h3><div class="aktionen"><input class="zelle" id="neu-lg" style="width:90px" placeholder="LG" aria-label="neue Lohngruppe"><button type="button" class="btn klein" data-act="lg-neu">+ Lohngruppe</button></div></div>' +
-      (lgs.length ? '<div class="tw"><table class="tb"><thead><tr><th>LG</th><th class="z">Tarif ' + (j0 || '') + ' €/h</th><th class="z">Steigerung</th><th>genutzt von</th><th></th></tr></thead><tbody>' +
+      (lgs.length ? '<div class="tw"><table class="tb"><thead><tr><th>LG</th><th class="z">Tarif ' + (j0 || '') + ' €/h</th><th class="z">Steigerung</th><th>genutzt von</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
         lgs.map(function (lg) {
           var st = (L.steigerung || {})[lg], stv = typeof st === 'object' && st ? jw(st, js[1], null) : st;
           // Tarif je Jahr (z. B. aus der Projektakte): die Zelle ändert nur das Startjahr, spätere Tarife bleiben und gelten in ihrem Jahr
@@ -96,7 +96,7 @@
     if (!ms.length) return h + '<div class="card"><p class="leer-text">Noch kein Schichtmodell. Mit Planung kommen die Modelle aus der Betriebsplanung des Prozesszeitentools.</p></div>';
     ms.forEach(function (m, i) {
       var k = R && R.schicht[m.id], genutzt = (P.personal || []).filter(function (f) { return f.schichtmodell === m.id; }).map(function (f) { return f.name; });
-      var raster = '<div class="raster" data-i="' + i + '" role="grid" aria-label="Wochenraster ' + esc(m.name || m.id) + '"><span></span>';
+      var raster = '<div class="raster" data-i="' + i + '" role="group" aria-label="Wochenraster ' + esc(m.name || m.id) + '"><span></span>';
       for (var t = 0; t < 24; t++) raster += '<span class="rh">' + (t % 3 === 0 ? t : '') + '</span>';
       for (var d = 0; d < 7; d++) {
         raster += '<span class="rt">' + TAGE[d] + '</span>';
