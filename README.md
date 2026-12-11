@@ -10,7 +10,7 @@ Vereinheitlichtes Kalkulations- und Angebotstool für die Kontraktlogistik. Es l
 Ziel: Preisbestimmung aus einer durchgängigen Kette Menge → Prozesse → Ressourcen → Kosten → Preis, mit Szenarien und
 Monte-Carlo-Simulation.
 
-## Stand: Stufe 3 (Übernahme und Abgleich)
+## Stand: Stufe 4 (Bewerten und Abgeben)
 
 | Ergebnis | Datei |
 |---|---|
@@ -23,15 +23,18 @@ Monte-Carlo-Simulation.
 | Varianten, eingefrorene Stände mit Prüfsumme, Export mit Vermerk „Entwurf“, Richtwerte | `src/varianten.js` |
 | Risiko bei festem Angebot mit Gleitklausel, Mengenbändern und Mindestmengen; Kipppunkte, Tornado, Ereignisrisiken, symmetrische Spannen; 71 Prüfungen | `src/risiko.js`, `test/risiko-test.js` |
 | Monte-Carlo auf derselben Bewertung: Ereignisse, Korrelation, Preissicht, Preisuntergrenze, Einfluss je Parameter; Urteil zum Risikosatz nur mit Spannen aus der Nachkalkulation | `src/monte-carlo.js` |
-| Übernahme aus dem Prozesszeitentool: Brutto-FTE, Abdeckungsstunden, Schichtzuschlag mit steuerfreiem Teil, Vorschlag für die Verteilung, Zuordnung der Preisbausteine; 48 Prüfungen | `src/uebernahme.js`, `test/uebernahme-test.js`, `tools/pzt-uebergabe/` |
+| Übernahme aus dem Prozesszeitentool: Brutto-FTE, Abdeckungsstunden, Schichtzuschlag mit steuerfreiem Teil, Vorschlag für die Verteilung, Zuordnung der Preisbausteine, Arbeitstage des Kunden; 56 Prüfungen | `src/uebernahme.js`, `test/uebernahme-test.js`, `tools/pzt-uebergabe/` |
 | Übernahme aus dem Lagerplaner (Halle mit Miete, Stückliste, Flurförderzeuge) und Abgleich für beide Werkzeuge: übersteuerte Werte bleiben (Jahreswerte je Jahr), Konflikte werden gemeldet; 60 Prüfungen | `src/uebernahme.js`, `test/lager-test.js`, `tools/lp-uebergabe/`, Beispiel `test/daten/lp-uebergabe-beispiel.json` |
 | Fremdpersonal, CBD-Tabelle mit Kundenformat und Open Book, Kosten bei anderen Mengen, Varianten, Stände, Richtwerte, Monte-Carlo; 100 Prüfungen | `test/erweiterungen-test.js` |
-| Schema der Projektakte: 283 Felder mit Typ, Verweisen und Erklärung, Prüfung beim Laden, Dateihülle mit Formatversion; 80 Prüfungen | `src/schema.js`, `test/schema-test.js`, Feldreferenz `docs/PROJEKTAKTE.md` (`node tools/schema-doku.js`) |
-| Oberfläche: eine HTML-Datei, offline im Browser; 17 Schritte von Projekt bis Freigabe, Übernahme mit Dialog, Herkunft und Abgleich, Satzmatrix mit Schnellwahl und Sätzen je Jahr, eigene Zuschläge je Kostenposition, Wasserfall, Verteilung, Preisblatt mit Preis-Mengen-Kurve, Prüfungen mit Ampel, Speichern als `.calc.json`, CSV-Export, Sammelverteilung; Oberflächentest mit 171 Prüfungen | `dist/kalkulationstool.html` (gebaut aus `src/index.html`, `src/style.css`, `src/app/`, `build.js`), `test/ui-test.js` |
+| Schema der Projektakte: 308 Felder mit Typ, Verweisen und Erklärung, Prüfung beim Laden, Dateihülle mit Formatversion; 80 Prüfungen | `src/schema.js`, `test/schema-test.js`, Feldreferenz `docs/PROJEKTAKTE.md` (`node tools/schema-doku.js`) |
+| Angebotsabgabe: FTE und Vollkosten-Stundensatz (OtO), Regiesatz der Flurförderzeuge, Optionszeitraum über das Vertragsende, Freigabe nach vier Augen mit Rolle, Ausgang des Angebots; 64 Prüfungen | `src/kalk-kern.js`, `src/varianten.js`, `test/abgabe-test.js` |
+| Stammdaten je Gesellschaft (Sätze, Lohn, Kalender, Mietnebenkosten, Spannen, Historie): Format, Prüfung, Anwenden mit Abweichungen, Vorlage, Richtwerte; **technisch vorgesehen, in der Oberfläche abgeschaltet**; 37 Prüfungen | `src/stammdaten.js`, `src/app/09e-stammdaten.js`, `test/stammdaten-test.js` |
+| Oberfläche: eine HTML-Datei, offline im Browser; 22 Schritte von Projekt bis Angebotsunterlage, Übernahme mit Dialog, Herkunft und Abgleich, Satzmatrix mit Schnellwahl und Sätzen je Jahr, eigene Zuschläge je Kostenposition, Wasserfall, Verteilung, Preisblatt mit Preis-Mengen-Kurve, Prüfungen mit Ampel, Speichern als `.calc.json`, CSV-Export, Sammelverteilung, Risiko mit Tornado und Simulation, Varianten mit Hebeln, Management-Summary, Stände mit Vier-Augen-Freigabe und Rundenvergleich, Preisanlage mit Vermerk und Kostenausweis; Oberflächentest mit 224 Prüfungen | `dist/kalkulationstool.html` (gebaut aus `src/index.html`, `src/style.css`, `src/app/`, `build.js`), `test/ui-test.js` |
 | Erzeugung der Sollwerte aus der Excel-Mappe (LibreOffice) | `tools/referenzfall/` |
 | Konzept Rechenkern: Datenmodell, Rechenregeln, Preisbaustein-Modell, Befunde der V6.1, Schnittstellen, Szenarien | `docs/KONZEPT-RECHENKERN.md` |
 | Bedienkonzept | `docs/KONZEPT-UX.md` |
-| Entscheidungen für den Umbau des Kerns, Nr. 1–26 (Stand 11.12.2026) | `docs/ENTSCHEIDUNGEN.md` |
+| Entscheidungen für den Umbau des Kerns, Nr. 1–30 (Stand 11.12.2026) | `docs/ENTSCHEIDUNGEN.md` |
+| Offene Punkte mit Zuständigkeit (Stammdaten, Werte, Pilot, Betrieb) | `docs/OFFENE-PUNKTE.md` |
 
 **Oberfläche:** `dist/kalkulationstool.html` im Browser öffnen (Doppelklick genügt), dann „Beispiel öffnen“ oder „Neue
 Kalkulation“. Gespeichert wird als Datei; bis dahin hält der Browser einen Entwurf. Übergaben der Planungswerkzeuge lädt
@@ -57,7 +60,9 @@ const V = require('./src/varianten.js');
 const v = V.variante(projekt, 'Zweischicht', (P) => { /* Projekt ändern */ });
 V.vergleiche(projekt, [v]);                               // Kennzahlen nebeneinander, geänderte Eingaben
 const stand = V.friere(projekt, { titel: 'Runde 1', bearbeiter: 'Vertrieb', stammdaten: '2026-11' });
-V.exportDaten(stand);                                     // Preisblatt-Daten mit Vermerk; V.exportDaten(projekt) → „Entwurf“
+const f = V.freigeben(stand, { durch: 'Zweite Person', rolle: 'kalkulation' });   // vier Augen; f.ok, f.fehler, f.stand
+V.exportDaten(f.stand);                                   // Preisblatt-Daten mit Vermerk; V.exportDaten(projekt) → „Entwurf“
+// R.option (projekt.zeitraum.optionBis), R.oto.fte / vollkostenStundensatz, R.regiesaetze: Nr. 27–30 in docs/ENTSCHEIDUNGEN.md
 
 const RI = require('./src/risiko.js');                    // Spannen, Ereignisse, Korrelationen: projekt.risiko
 RI.kipppunkte(projekt);                                   // je Parameter: ab welchem Wert Zielmarge verfehlt, ab wann Verlust

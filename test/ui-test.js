@@ -45,7 +45,7 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   ok(!s.dirty, 'Beispiel unverändert');
 
   // Alle Ansichten zeichnen ohne Fehler
-  const views = ['start', 'projekt', 'kalender', 'schicht', 'preise', 'personal', 'overhead', 'capex', 'opex', 'miete', 'fremd', 'sopro', 'impl', 'zuschlaege', 'verteilung', 'preisblatt', 'pruefung', 'ueber', 'uebernahme'];
+  const views = ['start', 'projekt', 'kalender', 'schicht', 'preise', 'personal', 'overhead', 'capex', 'opex', 'miete', 'fremd', 'sopro', 'impl', 'zuschlaege', 'verteilung', 'preisblatt', 'risiko', 'varianten', 'pruefung', 'summary', 'staende', 'angebot', 'ueber', 'uebernahme'];
   for (const v of views) {
     await geh(v);
     const t = await pg.textContent('#main');
@@ -366,11 +366,86 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   ok((await pg.textContent('#dlg')).includes('Übergabe ist leer') && (await pg.evaluate(() => window.KALK_TEST.S.P.personal.length)) === Pn.personal.length, 'Leere Übergabe: Meldung, verknüpfte Funktionen bleiben');
   await pg.keyboard.press('Escape'); await pg.waitForTimeout(80);
 
+  // Bewerten und Abgeben (Beispiel neu laden)
+  await pg.click('#dd-datei summary'); await pg.click('#dd-datei [data-act="beispiel"]'); await pg.waitForTimeout(150);
+  if (await pg.evaluate(() => document.querySelector('#dlg').open)) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(150); }
+  ok(Math.abs((await st()).angebot - R.laufzeitumsatz.angebot) < 0.005, 'Beispiel wieder geladen');
+  ok(!(await pg.$('#dd-datei [data-act="sd-laden"]')), 'Stammdaten sind abgeschaltet: kein Menüpunkt „Stammdaten laden“');
+  ok(await pg.evaluate(() => window.KALK_TEST.FUNKTIONEN.stammdaten === false), 'Schalter Stammdaten aus');
+  // Risiko: Monte-Carlo auf Knopfdruck
+  await geh('risiko');
+  ok((await pg.textContent('#main')).includes('Kipppunkte') && (await pg.$$('#main .tor .seg')).length >= 3, 'Risiko: Kipppunkte und Tornado');
+  await pg.click('#main [data-act="mc-rechnen"]'); await pg.waitForFunction(() => window.KALK_TEST.S.mc, null, { timeout: 60000 }); await pg.waitForTimeout(100);
+  ok(/Preisuntergrenze je Preisbaustein/.test(await pg.textContent('#main')) && (await pg.evaluate(() => !!(window.KALK_TEST.S.mc && window.KALK_TEST.S.mc.r))), 'Monte-Carlo gerechnet und angezeigt');
+  // Varianten: Hebel Mengen −10 %, sichern, Vergleich
+  await geh('varianten');
+  await tippe('#hb-menge', '-10');
+  ok(await pg.evaluate(() => Math.abs(window.KALK_TEST.S.hebel.menge - 0.9) < 1e-9), 'Hebel Mengen −10 % gesetzt');
+  await pg.click('#main [data-act="vr-sichern"]'); await pg.waitForTimeout(150);
+  const vs = await pg.evaluate(() => window.KALK_TEST.S.P.varianten);
+  ok(vs && vs.length === 1 && vs[0].hebel.menge === 0.9 && /Mengen −10/.test(vs[0].name), 'Variante mit Hebel gesichert: ' + (vs && vs[0].name));
+  ok((await pg.textContent('#main')).includes('Vergleich') && (await pg.$$('#main [data-act="vr-uebernehmen"]')).length === 1, 'Vergleich mit der Variante');
+  ok(Math.abs((await st()).angebot - R.laufzeitumsatz.angebot) < 0.005, 'Variante ändert den Arbeitsstand nicht');
+  // Optionszeitraum
+  await geh('projekt'); await pg.fill('#f-zeitraum-optionBis', '2032-12-31'); await pg.dispatchEvent('#f-zeitraum-optionBis', 'change'); await pg.waitForTimeout(150);
+  ok(await pg.evaluate(() => window.KALK_TEST.S.P.zeitraum.optionBis === '2032-12-31' && window.KALK_TEST.S.R.option && window.KALK_TEST.S.R.option.umsatz > 3e6), 'Optionszeitraum gerechnet');
+  ok(Math.abs((await st()).angebot - R.laufzeitumsatz.angebot) < 0.005, 'Option ändert den Laufzeitumsatz nicht');
+  await geh('summary');
+  const sm = await pg.textContent('#main');
+  ok(sm.includes('Optionszeitraum') && sm.includes('FTE') && sm.includes('Regiesätze') === sm.includes('Regiesätze'), 'Management-Summary mit Option und FTE');
+  // Einfrieren, Freigabe (vier Augen), Angebot
+  await geh('staende');
+  await pg.fill('#st-titel', 'Runde 1'); await pg.fill('#st-bearb', 'Anna Kalk');
+  await pg.click('#main [data-act="st-frieren"]'); await pg.waitForTimeout(150);
+  let stv = await pg.evaluate(() => window.KALK_TEST.S.P.staende);
+  ok(stv.length === 1 && stv[0].bearbeiter === 'Anna Kalk' && stv[0].stufe, 'Stand eingefroren mit Bearbeiter und Stufe');
+  ok((await pg.textContent('#main')).includes('Der Arbeitsstand entspricht „Runde 1“'), 'Arbeitsstand entspricht dem Stand');
+  await pg.click('#main [data-act="st-freigeben"]'); await pg.waitForTimeout(100);
+  await pg.fill('#fg-durch', ' anna  kalk '); await pg.click('#dlg button.prim'); await pg.waitForTimeout(150);
+  ok(/Freigabe nicht möglich/.test(await pg.textContent('#dlg')) && /Vier Augen: anna kalk hat den Stand bearbeitet/.test(await pg.textContent('#dlg')), 'Vier Augen: Bearbeiter kann nicht freigeben');
+  await pg.keyboard.press('Escape'); await pg.waitForTimeout(80);
+  ok(!(await pg.evaluate(() => window.KALK_TEST.S.P.staende[0].freigabe)), 'Keine Freigabe gespeichert');
+  await pg.click('#main [data-act="st-freigeben"]'); await pg.waitForTimeout(100);
+  await pg.fill('#fg-durch', 'Bernd Prüf'); await pg.click('#dlg button.prim'); await pg.waitForTimeout(150);
+  stv = await pg.evaluate(() => window.KALK_TEST.S.P.staende);
+  ok(stv[0].freigabe && stv[0].freigabe.durch === 'Bernd Prüf', 'Zweite Person gibt frei');
+  ok((await pg.textContent('#main')).includes('freigegeben'), 'Stand als freigegeben angezeigt');
+  ok(!(await st()).pruef.some((t) => /^rot/.test(t)), 'Keine rote Prüfung nach der Freigabe');
+  await geh('angebot');
+  const an = await pg.textContent('#main');
+  ok(an.includes('freigegeben von Bernd Prüf') && an.includes('16,41 €'), 'Preisanlage aus dem freigegebenen Stand mit Vermerk und Preisen');
+  const [dla] = await Promise.all([pg.waitForEvent('download'), pg.click('#main [data-act="csv-angebot"]')]);
+  ok(/\.csv$/.test(dla.suggestedFilename()), 'Preisanlage als CSV: ' + dla.suggestedFilename());
+  // Änderung nach der Freigabe: Hinweis
+  await geh('zuschlaege'); await tippe('[data-p="saetze.standard.gewinn"]', '7');
+  ok((await st()).pruef.some((t) => /^info .*freigegeben/i.test(t)), 'Hinweis: Arbeitsstand weicht vom freigegebenen Stand ab');
+  await geh('staende'); await pg.selectOption('#f-ergebnis-status', 'gewonnen'); await pg.waitForTimeout(120);
+  ok(await pg.evaluate(() => window.KALK_TEST.S.P.ergebnis.status === 'gewonnen'), 'Ausgang erfasst');
+
   // Schmales Fenster: nichts läuft seitlich heraus
   for (const w of [1280, 1024, 390]) {
-    await pg.setViewportSize({ width: w, height: 860 }); await geh('zuschlaege');
-    ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Kein seitliches Scrollen bei ' + w + ' px');
+    await pg.setViewportSize({ width: w, height: 860 });
+    for (const v of ['zuschlaege', 'risiko', 'varianten', 'staende', 'angebot', 'summary']) { await geh(v); await pg.waitForTimeout(60); const breit = await pg.evaluate(() => document.documentElement.scrollWidth > innerWidth ? [...document.querySelectorAll('#main *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).slice(0, 3).map((e) => e.tagName + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().right)).join(', ') + ' / ' + document.documentElement.scrollWidth : ''); ok(!breit, 'Kein seitliches Scrollen bei ' + w + ' px in ' + v + (breit ? ': ' + breit : '')); }
   }
+
+  // Stammdaten eingeschaltet (nur im Test): Menü, Dialog, Mietnebenkosten
+  const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 860 } }), pg2 = await ctx2.newPage();
+  pg2.on('pageerror', (e) => fehler.push('Stammdaten: ' + e.message));
+  await pg2.addInitScript(() => { window.KALK_TEST = { stammdaten: true }; localStorage.clear(); });
+  await pg2.goto(URL);
+  ok(!!(await pg2.$('#dd-datei [data-act="sd-laden"]')) && !!(await pg2.$('#dd-datei [data-act="sd-vorlage"]')), 'Schalter an: Menüpunkte Stammdaten');
+  await pg2.click('#main [data-act="beispiel"]'); await pg2.waitForTimeout(150);
+  const SDD = { format: 'calc-stammdaten', formatVersion: 1, gesellschaft: { id: 'g1', name: 'Gesellschaft 1' }, stand: '2027-01', zielmarge: 0.07, kalender: { krankheit: 14 },
+    mietnebenkosten: [{ name: 'Heizkosten', satz: 0.3 }, { name: 'Grundsteuer', satz: 0.25 }] };
+  await pg2.evaluate((t) => window.KALK_TEST.stammLaden(t, 'sd.json'), JSON.stringify(SDD)); await pg2.waitForTimeout(100);
+  ok(/Stammdaten anwenden/.test(await pg2.textContent('#dlg')) && /weichen im Projekt ab/.test(await pg2.textContent('#dlg')), 'Dialog Stammdaten anwenden mit Abweichungen');
+  await pg2.click('#dlg button:has-text("Alle überschreiben")'); await pg2.waitForTimeout(150);
+  ok(await pg2.evaluate(() => { const P = window.KALK_TEST.S.P; return P.zielmarge === 0.07 && P.kalender.krankheit === 14 && P.stammdatenStand === 'Gesellschaft 1 2027-01'; }), 'Stammdaten überschreiben Zielmarge und Krankheitstage, Stand vermerkt');
+  await pg2.evaluate(() => { location.hash = '#/miete'; window.dispatchEvent(new PopStateEvent('popstate')); }); await pg2.waitForTimeout(80);
+  ok((await pg2.textContent('#main')).includes('0,55 €/m² und Monat'), 'Mietnebenkosten aus dem Referenzsatz');
+  await pg2.fill('#sd-flaeche', '1000'); await pg2.click('#main [data-act="sd-nebenkosten"]'); await pg2.waitForTimeout(150);
+  ok(await pg2.evaluate(() => window.KALK_TEST.S.P.positionen.some((x) => /^mi-nebenkosten-/.test(x.id))), 'Mietnebenkosten als Position angelegt');
+  await ctx2.close();
 
   ok(!fehler.length, 'Keine Fehler in der Konsole: ' + fehler.join(' | '));
   await browser.close();

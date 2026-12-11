@@ -68,23 +68,28 @@
     zeitraum: objekt('Laufzeit des Angebots', {
       sop: feld('datum', 'Start der Produktion (Start of Production)', { pflicht: true }),
       eop: feld('datum', 'Ende der Laufzeit (End of Production)', { pflicht: true }),
-      vergabe: feld('datum', 'geplante Vergabe, nur Information')
+      vergabe: feld('datum', 'geplante Vergabe, nur Information'),
+      optionBis: feld('datum', 'Ende des Optionszeitraums über EOP: getrennt bewertet, nicht im Laufzeitumsatz (Nr. 27)')
     }, { pflicht: true }),
     kalender: objekt('Kalender und Inflation', {
       feiertage: JW('Feiertage auf Werktagen, ein Wert oder je Jahr (aus Land/Bundesland)'),
       urlaub: SATZ('Urlaubstage je Jahr'), freistellung: SATZ('Freistellungstage je Jahr'), krankheit: SATZ('Krankheitstage je Jahr'),
-      stundenTag: SATZ('Arbeitsstunden je Tag'), kundenAT: SATZ('Arbeitstage des Kunden je Jahr (Grobkalkulation)'),
+      stundenTag: SATZ('Arbeitsstunden je Tag'), kundenAT: SATZ('Arbeitstage des Kunden je Jahr: Mittel aus dem Prozesszeitentool, sonst von Hand'),
       azSchicht: SATZ('Arbeitszeit je Schicht in Stunden'), inflation: JW('Inflation, ein Satz oder je Jahr'),
       overhead: objekt('eigene Abwesenheiten des Overheads (FTE_OH); ohne Angabe wie beim direkten Personal', {
         urlaub: SATZ('Urlaubstage'), freistellung: SATZ('Freistellungstage'), krankheit: SATZ('Krankheitstage'), stundenTag: SATZ('Stunden je Tag')
-      })
+      }),
+      abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT()
     }),
     saetze: je('Zuschlagssätze: `standard` und je Kostenblock; ein fehlender Satz gilt wie der Standard',
       { werte: ['standard'].concat(K.BLOECKE) }, objekt('Sätze eines Kostenblocks', SATZBLOCK)),
     zielmarge: SATZ('Zielmarge (EBITA vor kalkulatorischen Zinsen, vom Umsatz) der Gesellschaft für die Freigabe'),
     abruf: objekt('Abrufstunden (Nr. 24)', {
       gemeinkosten: ANTEIL('Gemeinkostenzuschlag auf den Stundensatz; ohne Angabe Overhead ÷ direkte Personalkosten (Vollkosten)'),
-      begruendung: T('Begründung, wenn der Satz unter dem kalkulierten liegt')
+      begruendung: T('Begründung, wenn der Satz unter dem kalkulierten liegt'),
+      ffzAuslastung: ANTEIL('Auslastung der Geräte für den Regiesatz, ohne Angabe 40 % (V6.1 OPEX AI5)'),
+      ffzBetriebskosten: SATZ('Betriebskostenzuschlag auf den Regiesatz, ohne Angabe 20 % (V6.1 OPEX AJ5)'),
+      ffzSchichten: SATZ('Schichten je Tag für den Regiesatz, ohne Angabe 1 (V6.1 COCKPIT D22)')
     }),
     nachkommastellen: Z('Nachkommastellen der Preise (0–4); ohne Angabe automatisch: unter 10 € vier, sonst zwei', { min: 0, max: 4 }),
     risikoschwelle: ANTEIL('höchste Wahrscheinlichkeit, die Zielmarge zu verfehlen (Monte-Carlo); ein Urteil gibt es nur mit Spannen aus der Nachkalkulation'),
@@ -179,6 +184,7 @@
         id: T('Preisbaustein (Kennung)', { pflicht: true, verweis: 'preise' }), prozent: Z('Anteil am Preis des Bezugs'), aufschlag: Z('Aufschlag je Einheit')
       }),
       funktion: T('Funktion für den Stundensatz bei Abruf', { verweis: 'personal' }),
+      geraet: T('Gerät (Monatsposition oder Investition) für den Regiesatz bei Abruf', { verweis: 'kostenposition' }),
       baender: liste('Mengenbänder als Anteil der Planmenge', objekt('Band', { von: SATZ('Untergrenze', { pflicht: true }), bis: SATZ('Obergrenze', { pflicht: true }) }))
     }), { raum: 'preise' }),
     verteilung: je('Verteilung je Kostenposition (Kennung) auf die Preisbausteine; `implementierung` für die Implementierung',
@@ -238,14 +244,31 @@
     }),
     stammdatenStand: T('Stand der Stammdaten, mit dem gerechnet wird'),
     varianten: liste('Varianten als Änderung gegenüber der Basis (src/varianten.js)', objekt('Variante', {
-      name: T('Bezeichnung', { pflicht: true }), patch: feld('roh', 'Änderung gegenüber der Basis (Format wie src/delta.js im Prozessplaner)', { art: 'objekt' })
+      name: T('Bezeichnung', { pflicht: true }), patch: feld('roh', 'Änderung gegenüber der Basis (Format wie src/delta.js im Prozessplaner)', { art: 'objekt' }),
+      hebel: feld('roh', 'Hebel, aus denen die Variante entstand (Oberfläche: Mengen, Tarif, Inflation, Gewinn, Verhandlung, Personal, Miete)', { art: 'objekt' })
     })),
     staende: liste('Eingefrorene Stände (src/varianten.js)', objekt('Stand', {
       id: T('Kennung', { pflicht: true }), titel: T('Titel, z. B. Angebotsrunde'), datum: feld('datum', 'Datum des Einfrierens'),
       bearbeiter: T('Bearbeiter'), stammdaten: T('Stand der Stammdaten'), excel: feld('bool', 'im Excel-Modus gerechnet'),
       eingaben: feld('roh', 'Kopie der Eingaben', { art: 'objekt', pflicht: true }), pruefsumme: T('Prüfsumme der Eingaben', { pflicht: true }),
-      kennzahlen: feld('roh', 'Kennzahlen beim Einfrieren', { art: 'objekt' })
-    }), { raum: 'staende' })
+      kennzahlen: feld('roh', 'Kennzahlen beim Einfrieren', { art: 'objekt' }),
+      stufe: feld('wahl', 'Freigabestufe der Überleitung beim Einfrieren', { werte: ['gesperrt', 'regulaer', 'vertriebsleitung', 'geschaeftsfuehrung'] }),
+      grund: T('Grund der Freigabestufe'),
+      freigabe: objekt('Freigabe nach vier Augen (Nr. 28)', {
+        durch: T('freigebende Person (nicht der Bearbeiter)', { pflicht: true }),
+        rolle: feld('wahl', 'Rolle der freigebenden Person', { werte: ['kalkulation', 'vertriebsleitung', 'geschaeftsfuehrung'], pflicht: true }),
+        datum: feld('datum', 'Datum der Freigabe'), stufe: T('Stufe zum Zeitpunkt der Freigabe'),
+        pruefsumme: T('Prüfsumme des freigegebenen Stands', { pflicht: true }), kommentar: T('Kommentar')
+      })
+    }), { raum: 'staende' }),
+    ergebnis: objekt('Ausgang des Angebots für Richtwerte und Nachkalkulation (Nr. 29)', {
+      status: feld('wahl', 'Ausgang', { werte: ['offen', 'gewonnen', 'verloren', 'zurueckgezogen'] }),
+      datum: feld('datum', 'Datum der Entscheidung des Kunden'),
+      stand: T('abgegebener Stand (Kennung)', { verweis: 'staende' }),
+      wettbewerbspreis: Z('Laufzeitumsatz oder Preisniveau des Wettbewerbs, soweit bekannt (€)'),
+      wettbewerber: T('Wettbewerber, soweit bekannt'),
+      begruendung: T('Gründe des Kunden')
+    })
   });
 
   // ───────────── Prüfung ─────────────
@@ -361,7 +384,7 @@
     var funktionen = {};
     [['personal', P.personal], ['overhead', P.overhead]].forEach(function (l) { (Array.isArray(l[1]) ? l[1] : []).forEach(function (x) { if (istObj(x) && x.id) funktionen[x.id] = l[0]; }); });
     var NAMEN = { schichtmodelle: 'Schichtmodell', preise: 'Preisbaustein', lose: 'Los', funktion: 'Funktion in Personal oder Overhead',
-      personal: 'Funktion im Personal', kostenposition: 'Kostenposition' };
+      personal: 'Funktion im Personal', kostenposition: 'Kostenposition', staende: 'Stand' };
     verweise.forEach(function (w) {
       var ok;
       if (w.raum === 'funktion') ok = !!funktionen[w.id];

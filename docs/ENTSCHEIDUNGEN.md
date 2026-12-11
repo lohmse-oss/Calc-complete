@@ -424,7 +424,62 @@ Excel-Modus rechnet weiter wie die V6.1.
   zeigt sie in der Satzmatrix, im Detail der Kostenposition und in den Prüfungen. Excel-Modus: Standardsätze wie V6.1,
   Sätze je Position wirken auch dort.
 
+## H. Angebot abgeben (11.12.2026)
+
+Umsetzung der Liste „vollständiges Kalkulationstool für Angebote“. Werte je Gesellschaft (Stammdaten) sind technisch
+vorgesehen, aber noch abgeschaltet; was dafür fehlt, steht in `docs/OFFENE-PUNKTE.md`.
+
+### 27 Optionszeitraum über das Vertragsende
+
+- **Frage:** Kunden ziehen Verlängerungsoptionen. Wie bewertet die Kalkulation die Zeit nach EOP, ohne Laufzeitumsatz und
+  Freigabe zu verfälschen?
+- **Entscheidung:** `zeitraum.optionBis` (Datum nach EOP). Der Kern rechnet das Projekt bis dahin verlängert (Implementierung
+  im ersten Jahr, ohne Zinsen) und weist die Option getrennt aus (`R.option`):
+  - Preise: Preis des letzten Vertragsjahres, fortgeschrieben mit dem Index der Gleitklausel (bei Kundenformel mit deren Index),
+    gerundet auf die Nachkommastellen des Bausteins. Einmalpreise entfallen.
+  - Mengen: Jahreswerte aus dem Projekt, wenn angegeben; sonst die Monatsmenge des letzten Vertragsjahres.
+  - Kosten: Selbstkosten, Risiko und Umlagen der verlängerten Rechnung ohne Implementierung, anteilig je Optionsmonat.
+- **Folge:** Laufzeitumsatz, EBITA und Freigabe bleiben unverändert; die Option steht in Management-Summary und Preisanlage.
+  Die Prüfungen melden gelb, wenn die Marge der Option unter der Zielmarge liegt. Annahme für die Preise: Bestätigung
+  durch den Vertrieb (OFFENE-PUNKTE.md).
+
+### 28 Freigabe nach dem Vier-Augen-Prinzip
+
+- **Frage:** Wer gibt einen Angebotsstand frei, und wie wird das festgehalten?
+- **Entscheidung:** Freigegeben wird nur ein eingefrorener Stand (Prüfsumme), nie der Arbeitsstand. Die freigebende Person
+  ist nicht der Bearbeiter (Vergleich ohne Groß-/Kleinschreibung und Leerzeichen). Mindestrolle nach der Stufe der
+  Überleitung: regulär → Kalkulation, Vertriebsleitung → Vertriebsleitung, Geschäftsführung → Geschäftsführung;
+  „gesperrt“ gibt niemand frei. Die Freigabe speichert Person, Rolle, Datum, Stufe, Prüfsumme und Kommentar
+  (`staende[].freigabe`). Sie wird ungültig, sobald die eingefrorenen Eingaben verändert werden; freigeben lässt sich nur ein
+  Stand, den der Kern mit denselben Kennzahlen nachrechnet. Weicht der Arbeitsstand später vom freigegebenen Stand ab,
+  melden die Prüfungen das als Hinweis.
+- **Folge:** Die Preisanlage nennt im Vermerk Freigabe, Person und Rolle; ohne gültige Freigabe heißt sie „Entwurf“. Die
+  Rolle wird eingetragen, nicht geprüft (keine Anmeldung, die Datei liegt lokal); die Prüfung ist eine Sicherung gegen
+  Versehen, kein Zugriffsschutz (OFFENE-PUNKTE.md, Betrieb).
+
+### 29 Ausgang des Angebots
+
+- **Entscheidung:** `ergebnis` hält Ausgang (offen, gewonnen, verloren, zurückgezogen), Datum, abgegebenen Stand,
+  Preisniveau und Namen des Wettbewerbs und die Gründe des Kunden. Der Ausgang ist keine Eingabe der Rechnung (nicht in der
+  Prüfsumme, wie Varianten und Stände).
+- **Folge:** Grundlage für Richtwerte früherer Angebote (`stammdaten.historie`, aus `PZKALKSTAMM.historieEintrag`) und
+  die Nachkalkulation.
+
+### 30 FTE, Vollkosten-Stundensatz, Regiesatz der Geräte, Kunden-Arbeitstage
+
+- **FTE und Stundensatz (OtO):** `R.oto.fte` (direkt, indirekt, gesamt, Mittel der Laufzeit), `nettoStunden` (produktive
+  Stunden je FTE und Jahr), `vollkostenStundensatz` = Umsatz p. a. ÷ (FTE × Netto-Stunden), `umsatzJeFte`; geprüft gegen
+  MGMT und FTE_PROD der V6.1.
+- **Regiesatz der Flurförderzeuge** wie OPEX AI7/AJ7 der V6.1: Jahreskosten des Geräts ÷ Anzahl ÷ (Arbeitstage ×
+  Schichten × Stunden je Schicht × Auslastung), Vollkosten mit Betriebskostenzuschlag (`abruf.ffzAuslastung`,
+  `ffzBetriebskosten`, `ffzSchichten`). Ein Abrufbaustein kann ein Gerät nennen (`preise[].geraet`) und nimmt dann den
+  Regiesatz als Kosten je Stunde (Quelle „Regiesatz“).
+- **Arbeitstage des Kunden** kommen aus dem Prozesszeitentool (Mittel der Kalkulationsjahre), mit Abgleich und Übersteuerung
+  wie die übrigen übernommenen Werte; schwanken sie um mehr als einen halben Tag, folgt ein Hinweis.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
+
+Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.
 
 - Zielmarge (Mindest-EBITA, vor kalkulatorischen Zinsen) und Risikosatz je Gesellschaft: Stammdaten von Controlling.
 - Anteil der Unfallversicherung am SV-Satz (`lohn.uvAG`, Nr. 23) je Gesellschaft: Lohnbuchhaltung. Ohne Angabe gilt 0; dann

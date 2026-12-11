@@ -42,6 +42,9 @@ function baue() {
     '/*__SCHEMA__*/': safe(rd('src/schema.js')),
     '/*__VARIANTEN__*/': safe(rd('src/varianten.js')),
     '/*__UEBERNAHME__*/': safe(rd('src/uebernahme.js')),
+    '/*__RISIKO__*/': safe(rd('src/risiko.js')),
+    '/*__MC__*/': safe(rd('src/monte-carlo.js')),
+    '/*__STAMMDATEN__*/': safe(rd('src/stammdaten.js')),
     '/*__BEISPIEL__*/': safe(JSON.stringify(beispiel())),
     '/*__APP__*/': safe(appTeile().map((f) => rd('src/app/' + f)).join('\n'))
   };

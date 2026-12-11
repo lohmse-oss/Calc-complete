@@ -147,6 +147,7 @@
       S.dirty = !!e.dirty; entwurfSichern(); zeichne();
       melde('Entwurf aus dem Browser wiederhergestellt' + (S.dirty ? ' (nicht als Datei gespeichert)' : ''));
     } else zeichne();
-    if (window.KALK_TEST) { window.KALK_TEST.S = S; window.KALK_TEST.aendere = aendere; }
+    stammMenue();
+    if (window.KALK_TEST) { window.KALK_TEST.S = S; window.KALK_TEST.aendere = aendere; window.KALK_TEST.FUNKTIONEN = FUNKTIONEN; window.KALK_TEST.stammLaden = stammLaden; }
   })();
 })();

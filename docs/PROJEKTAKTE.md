@@ -66,6 +66,7 @@ Laufzeit des Angebots.
 | `zeitraum.sop` | Datum JJJJ-MM-TT | ja |  | Start der Produktion (Start of Production) |
 | `zeitraum.eop` | Datum JJJJ-MM-TT | ja |  | Ende der Laufzeit (End of Production) |
 | `zeitraum.vergabe` | Datum JJJJ-MM-TT |  |  | geplante Vergabe, nur Information |
+| `zeitraum.optionBis` | Datum JJJJ-MM-TT |  |  | Ende des Optionszeitraums über EOP: getrennt bewertet, nicht im Laufzeitumsatz (Nr. 27) |
 
 ### `kalender`
 
@@ -79,7 +80,7 @@ Kalender und Inflation.
 | `kalender.freistellung` | Zahl ≥ 0 |  |  | Freistellungstage je Jahr |
 | `kalender.krankheit` | Zahl ≥ 0 |  |  | Krankheitstage je Jahr |
 | `kalender.stundenTag` | Zahl ≥ 0 |  |  | Arbeitsstunden je Tag |
-| `kalender.kundenAT` | Zahl ≥ 0 |  |  | Arbeitstage des Kunden je Jahr (Grobkalkulation) |
+| `kalender.kundenAT` | Zahl ≥ 0 |  |  | Arbeitstage des Kunden je Jahr: Mittel aus dem Prozesszeitentool, sonst von Hand |
 | `kalender.azSchicht` | Zahl ≥ 0 |  |  | Arbeitszeit je Schicht in Stunden |
 | `kalender.inflation` | Zahl oder Zahl je Jahr |  |  | Inflation, ein Satz oder je Jahr |
 | `kalender.overhead` | Objekt |  |  | eigene Abwesenheiten des Overheads (FTE_OH); ohne Angabe wie beim direkten Personal |
@@ -87,6 +88,9 @@ Kalender und Inflation.
 | `kalender.overhead.freistellung` | Zahl ≥ 0 |  |  | Freistellungstage |
 | `kalender.overhead.krankheit` | Zahl ≥ 0 |  |  | Krankheitstage |
 | `kalender.overhead.stundenTag` | Zahl ≥ 0 |  |  | Stunden je Tag |
+| `kalender.abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
+| `kalender.abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |
+| `kalender.uebersteuert` | je Feld |  |  | Begründung je übersteuertem Feld |
 
 ### `saetze`
 
@@ -121,6 +125,9 @@ Abrufstunden (Nr. 24).
 | `abruf` | Objekt |  |  | Abrufstunden (Nr. 24) |
 | `abruf.gemeinkosten` | Zahl 0–1 |  |  | Gemeinkostenzuschlag auf den Stundensatz; ohne Angabe Overhead ÷ direkte Personalkosten (Vollkosten) |
 | `abruf.begruendung` | Text |  |  | Begründung, wenn der Satz unter dem kalkulierten liegt |
+| `abruf.ffzAuslastung` | Zahl 0–1 |  |  | Auslastung der Geräte für den Regiesatz, ohne Angabe 40 % (V6.1 OPEX AI5) |
+| `abruf.ffzBetriebskosten` | Zahl ≥ 0 |  |  | Betriebskostenzuschlag auf den Regiesatz, ohne Angabe 20 % (V6.1 OPEX AJ5) |
+| `abruf.ffzSchichten` | Zahl ≥ 0 |  |  | Schichten je Tag für den Regiesatz, ohne Angabe 1 (V6.1 COCKPIT D22) |
 
 ### `nachkommastellen`
 
@@ -378,6 +385,7 @@ Preisbausteine (Kostenträger).
 | `preise[].bezug.prozent` | Zahl |  |  | Anteil am Preis des Bezugs |
 | `preise[].bezug.aufschlag` | Zahl |  |  | Aufschlag je Einheit |
 | `preise[].funktion` | Text |  | `personal` | Funktion für den Stundensatz bei Abruf |
+| `preise[].geraet` | Text |  | `kostenposition` | Gerät (Monatsposition oder Investition) für den Regiesatz bei Abruf |
 | `preise[].baender` | Liste |  |  | Mengenbänder als Anteil der Planmenge |
 | `preise[].baender[].von` | Zahl ≥ 0 | ja |  | Untergrenze |
 | `preise[].baender[].bis` | Zahl ≥ 0 | ja |  | Obergrenze |
@@ -493,6 +501,7 @@ Varianten als Änderung gegenüber der Basis (src/varianten.js).
 | `varianten` | Liste |  |  | Varianten als Änderung gegenüber der Basis (src/varianten.js) |
 | `varianten[].name` | Text | ja |  | Bezeichnung |
 | `varianten[].patch` | Objekt (frei) |  |  | Änderung gegenüber der Basis (Format wie src/delta.js im Prozessplaner) |
+| `varianten[].hebel` | Objekt (frei) |  |  | Hebel, aus denen die Variante entstand (Oberfläche: Mengen, Tarif, Inflation, Gewinn, Verhandlung, Personal, Miete) |
 
 ### `staende`
 
@@ -510,6 +519,29 @@ Eingefrorene Stände (src/varianten.js).
 | `staende[].eingaben` | Objekt (frei) | ja |  | Kopie der Eingaben |
 | `staende[].pruefsumme` | Text | ja |  | Prüfsumme der Eingaben |
 | `staende[].kennzahlen` | Objekt (frei) |  |  | Kennzahlen beim Einfrieren |
+| `staende[].stufe` | Auswahl: gesperrt, regulaer, vertriebsleitung, geschaeftsfuehrung |  |  | Freigabestufe der Überleitung beim Einfrieren |
+| `staende[].grund` | Text |  |  | Grund der Freigabestufe |
+| `staende[].freigabe` | Objekt |  |  | Freigabe nach vier Augen (Nr. 28) |
+| `staende[].freigabe.durch` | Text | ja |  | freigebende Person (nicht der Bearbeiter) |
+| `staende[].freigabe.rolle` | Auswahl: kalkulation, vertriebsleitung, geschaeftsfuehrung | ja |  | Rolle der freigebenden Person |
+| `staende[].freigabe.datum` | Datum JJJJ-MM-TT |  |  | Datum der Freigabe |
+| `staende[].freigabe.stufe` | Text |  |  | Stufe zum Zeitpunkt der Freigabe |
+| `staende[].freigabe.pruefsumme` | Text | ja |  | Prüfsumme des freigegebenen Stands |
+| `staende[].freigabe.kommentar` | Text |  |  | Kommentar |
+
+### `ergebnis`
+
+Ausgang des Angebots für Richtwerte und Nachkalkulation (Nr. 29).
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `ergebnis` | Objekt |  |  | Ausgang des Angebots für Richtwerte und Nachkalkulation (Nr. 29) |
+| `ergebnis.status` | Auswahl: offen, gewonnen, verloren, zurueckgezogen |  |  | Ausgang |
+| `ergebnis.datum` | Datum JJJJ-MM-TT |  |  | Datum der Entscheidung des Kunden |
+| `ergebnis.stand` | Text |  | `staende` | abgegebener Stand (Kennung) |
+| `ergebnis.wettbewerbspreis` | Zahl |  |  | Laufzeitumsatz oder Preisniveau des Wettbewerbs, soweit bekannt (€) |
+| `ergebnis.wettbewerber` | Text |  |  | Wettbewerber, soweit bekannt |
+| `ergebnis.begruendung` | Text |  |  | Gründe des Kunden |
 
 Verweise: `kostenposition` = Kennung aus Personal, Overhead, Investitionen oder Monatspositionen (dazu `implementierung`);
 `funktion` = Personal oder Overhead; `lose` wird nur geprüft, wenn die Liste `lose` angelegt ist.

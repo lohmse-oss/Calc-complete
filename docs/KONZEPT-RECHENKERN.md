@@ -634,16 +634,23 @@ die Regel für den Kostenausweis im Kundenformat.
 2. Erledigt in Calc-complete (Dezember 2026): Übernahme der Brutto-FTE, Abdeckungsstunden und Schichtzuschläge je Funktion, Bereich
    und Jahr aus dem Prozesszeitentool (Abschnitt 7); Übernahme aus dem Lagerplaner (Halle, Stückliste, Flurförderzeuge) und
    Abgleich mit Übersteuerung für beide Werkzeuge, in der Oberfläche als Schritt *2 Übernahme & Abgleich* (Stufe 3). Den Knopf zum Speichern der Übergabe als JSON
-   bringt Pull Request #96 im Prozessplaner. Offen: später die Kunden-Arbeitstage übernehmen. Mit Brutto-FTE aus dem Prozesszeitentool braucht die Kostenrechnung die Kunden-Arbeitstage nur noch
+   bringt Pull Request #96 im Prozessplaner, dort auch die Kunden-Arbeitstage je Jahr; die Kalkulation übernimmt ihr Mittel mit
+   Abgleich (Nr. 30). Mit Brutto-FTE aus dem Prozesszeitentool braucht die Kostenrechnung die Kunden-Arbeitstage nur noch
    in der Grobkalkulation.
 3. Erledigt (Dezember 2026): Referenzfälle B und D; Kern um Sonderprozesse, Implementierungsteam mit Selbstkosten, OtO-Werte,
-   Angebotswährung und GWG ergänzt (R13–R15), Befunde B13–B15. Offen: Mietnebenkosten-Sätze, FFZ-Regiestundensatz,
-   Vollkosten-Stundensatz. Der Referenztest Kalkulation ↔ Preisblatt folgt später.
+   Angebotswährung und GWG ergänzt (R13–R15), Befunde B13–B15. FFZ-Regiesatz und Vollkosten-Stundensatz sind umgesetzt (Nr. 30),
+   die Mietnebenkosten-Sätze kommen mit den Stammdaten. Der Referenztest Kalkulation ↔ Preisblatt folgt später.
 4. Erledigt (Dezember 2026): Fall C aus P2 (Abschnitt 9), Befunde B16 und B17, Excel-Modus für die V6.0 (`excelVersion`). Einen
    Import aus Excel gibt es nach Nr. 15 nicht; der zuvor gebaute Import der V6.1 ist entfernt. Die Projektakte ist als Schema festgeschrieben (Abschnitt 3, `src/schema.js`, Muster:
    [`src/schema.js`](https://github.com/lohmse-oss/Prozessplaner/blob/main/src/schema.js) im Prozessplaner), mit Los/Bereich,
    Varianten, Ständen, Eigen-/Fremdpersonal und Dateihülle mit Formatversion.
-5. Betrieb klären: weiter eine Datei offline oder zentral (Stammdaten, Freigabe, Versionen).
+5. Betrieb klären: weiter eine Datei offline oder zentral (Stammdaten, Freigabe, Versionen); OFFENE-PUNKTE.md, Abschnitt 6.
 6. Erledigt (11.12.2026): Lohnkette mit Zuschlägen in der Abwesenheit, Abrufstunden zu Vollkosten, EBITA vor kalkulatorischen
    Zinsen (Nr. 23–25); Zuschläge wie im COCKPIT einzeln setzbar: Schnellwahl je Kostenblock, Sätze je Kostenposition und je Jahr,
    Kosten + Handling (Nr. 26, Abschnitt 5.1).
+7. Erledigt (11.12.2026): Angebot abgeben (Nr. 27–30): Optionszeitraum über das Vertragsende (`R.option`), Freigabe eines
+   eingefrorenen Stands nach vier Augen mit Rolle (`PZKALKV.freigeben`, `freigabeGueltig`), Ausgang des Angebots (`ergebnis`),
+   FTE und Vollkosten-Stundensatz (`R.oto.fte`, `nettoStunden`, `vollkostenStundensatz`, `umsatzJeFte`), Regiesatz der
+   Flurförderzeuge (`R.regiesaetze`, Quelle „Regiesatz“ für Abrufbausteine mit Gerät). Stammdaten je Gesellschaft sind als
+   Modul vorgesehen (`src/stammdaten.js`) und in der Oberfläche abgeschaltet; was fehlt, steht in
+   [OFFENE-PUNKTE.md](OFFENE-PUNKTE.md).

@@ -110,7 +110,7 @@
     e.abgleich = { werte: werte };
     if (e.uebersteuert && !Object.keys(e.uebersteuert).length) delete e.uebersteuert;
   }
-  // Alle übersteuerten Werte: [{ liste, id, name, feld, wert, geliefert, begruendung, quelle }]
+  // Alle übersteuerten Werte: [{ liste, id, name, feld, wert, geliefert, begruendung, quelle }]; der Kalender als Liste „kalender“
   var FUEHREND = { personal: ['fteBrutto', 'fteNetto', 'stunden', 'schichtzuschlag', 'schichtzuschlagSteuerfrei'], capex: ['menge', 'preis'], positionen: ['menge', 'preisMonat'] };
   function uebersteuerungen(P) {
     var out = [];
@@ -125,6 +125,9 @@
         });
       });
     });
+    var kal = P.kalender, wk = kal && kal.abgleich && kal.abgleich.werte;
+    if (wk && 'kundenAT' in wk && !gleich(kal.kundenAT, wk.kundenAT))
+      out.push({ liste: 'kalender', id: 'kalender', name: 'Kalender', feld: 'kundenAT', wert: copy(kal.kundenAT), geliefert: copy(wk.kundenAT), begruendung: (kal.uebersteuert || {}).kundenAT || '', quelle: QUELLE });
     return out;
   }
   function vermerke(N, quelle, o, extra) {
@@ -166,6 +169,18 @@
     var Z = N.zeitraum || {}, jahreP = Z.sop && Z.eop ? K.zeitachse(Z.sop, Z.eop).jahre : jahreU;
     var fehlen = jahreP.filter(function (y) { return jahreU.indexOf(y) < 0; });
     if (fehlen.length) hinweise.push('Prozesszeitentool liefert keine Werte für ' + fehlen.join(', ') + ': es gilt der Wert des Vorjahres');
+
+    // Arbeitstage des Kunden (Kalender der Planung): Mittel über die Jahre der Kalkulation, im Abgleich wie die führenden Felder
+    var AT = U.arbeitstage || {}, atJ = jahreP.filter(function (y) { return ok(AT[y]) && AT[y] > 0; });
+    if (!atJ.length) atJ = Object.keys(AT).map(Number).filter(function (y) { return ok(AT[y]) && AT[y] > 0; });
+    if (atJ.length) {
+      var atM = Math.round(atJ.reduce(function (a, y) { return a + AT[y]; }, 0) / atJ.length * 100) / 100, kal = N.kalender = N.kalender || {};
+      var e = { id: 'kalender', name: 'Kalender', kundenAT: kal.kundenAT, abgleich: kal.abgleich, uebersteuert: kal.uebersteuert };
+      abgleichen(e, { kundenAT: atM }, o, q);
+      ['kundenAT', 'abgleich', 'uebersteuert'].forEach(function (f) { if (e[f] === undefined) delete kal[f]; else kal[f] = e[f]; });
+      var spanne = atJ.map(function (y) { return AT[y]; });
+      if (Math.max.apply(null, spanne) - Math.min.apply(null, spanne) > 0.5) hinweise.push('Arbeitstage des Kunden schwanken je Jahr (' + atJ.map(function (y) { return y + ': ' + AT[y]; }).join(', ') + '); die Kalkulation rechnet mit dem Mittel ' + atM);
+    }
 
     // Preisbausteine des Prozesszeitentools den Preisbausteinen der Kalkulation zuordnen (Kennung, sonst Name)
     var pbMap = {}, pbNamen = {}, pbListe = [], pbWahl = o.preisbausteine || {}, pbNeu = [];

@@ -426,6 +426,11 @@
       if (isNaN(a.getTime()) || isNaN(e.getTime())) fehler.push('Zeitraum: Datum nicht lesbar (Format JJJJ-MM-TT)');
       else if (e < a) fehler.push('Zeitraum: Ende (' + Z.eop + ') liegt vor dem Start (' + Z.sop + ')');
       else j0 = a.getUTCFullYear();
+      if (Z.optionBis !== undefined && Z.optionBis !== null && Z.optionBis !== '') {
+        var ob = datum(Z.optionBis);
+        if (isNaN(ob.getTime())) fehler.push('Zeitraum: Option bis nicht lesbar (Format JJJJ-MM-TT)');
+        else if (!(ob > e)) fehler.push('Zeitraum: Option bis (' + Z.optionBis + ') muss nach dem Ende (' + Z.eop + ') liegen');
+      }
     }
     // Sätze (Nr. 26): Standard, je Kostenblock und je Kostenposition; jeder Satz eine Zahl oder je Jahr, Handling nicht im Standard
     var S = P.saetze || {}, jahreS = {};
@@ -473,7 +478,11 @@
     if (typeof L.uvAG === 'number' && typeof L.svAG === 'number' && L.uvAG > L.svAG) fehler.push('Lohn: Unfallversicherung größer als die Sozialversicherung des Arbeitgebers');
     Object.keys((P.schichtzonen || {}).steuerfrei || {}).forEach(function (z) { zahl(P.schichtzonen.steuerfrei[z], 'Schichtzonen steuerfrei ' + z); });
     var sms = {}; (P.schichtmodelle || []).forEach(function (m) { if (m && m.id) sms[m.id] = 1; });
-    var persIds = eindeutig(P.personal, 'Personal');
+    var persIds = eindeutig(P.personal, 'Personal'), geraetIds = {};
+    (P.positionen || []).forEach(function (x) { if (x && x.id && x.block === 'opex') geraetIds[x.id] = 1; });
+    (P.capex || []).forEach(function (x) { if (x && x.id) geraetIds[x.id] = 1; });
+    ['ffzAuslastung', 'ffzBetriebskosten', 'ffzSchichten'].forEach(function (f) { zahl(AB[f], 'Abruf ' + f); if (typeof AB[f] === 'number' && AB[f] < 0) fehler.push('Abruf ' + f + ': negativ'); });
+    if (typeof AB.ffzAuslastung === 'number' && (AB.ffzAuslastung === 0 || AB.ffzAuslastung > 1)) fehler.push('Abruf Auslastung der Flurförderzeuge: über 0 und höchstens 100 %');
     (P.personal || []).forEach(function (f) {
       var n = 'Personal ' + (f.name || f.id);
       zahl(f.zulage, n + ' Zulage'); zahl(f.fteNetto, n + ' FTE', true); zahl(f.fteBrutto, n + ' Brutto-FTE', true); zahl(f.schichtzuschlag, n + ' Schichtzuschlag', true); zahl(f.schichtzuschlagSteuerfrei, n + ' steuerfreier Schichtzuschlag', true);
@@ -547,7 +556,9 @@
         zahl(p.bezug.prozent, n + ' Bezug Prozent'); zahl(p.bezug.aufschlag, n + ' Bezug Aufschlag');
       }
       if (p.funktion && !persIds[p.funktion]) fehler.push(n + ': Funktion ' + p.funktion + ' fehlt im Personal');
-      if (p.status === 'abruf' && !p.funktion && !p.bezug && (p.preisVonHand === undefined || p.preisVonHand === null)) fehler.push(n + ': Abrufposition ohne Preisquelle (Funktion für den Stundensatz, Bezug oder Preis von Hand)');
+      if (p.geraet && !geraetIds[p.geraet]) fehler.push(n + ': Gerät ' + p.geraet + ' fehlt unter Betrieb & Leasing oder Investitionen');
+      if (p.geraet && p.funktion) fehler.push(n + ': entweder Funktion (Stundensatz Personal) oder Gerät (Regiesatz)');
+      if (p.status === 'abruf' && !p.funktion && !p.geraet && !p.bezug && (p.preisVonHand === undefined || p.preisVonHand === null)) fehler.push(n + ': Abrufposition ohne Preisquelle (Funktion für den Stundensatz, Gerät für den Regiesatz, Bezug oder Preis von Hand)');
       (Array.isArray(p.baender) ? p.baender : (p.baender ? [null] : [])).forEach(function (b, i) {
         if (!b || typeof b.von !== 'number' || typeof b.bis !== 'number' || b.von < 0 || b.bis < b.von) fehler.push(n + ': Band ' + (i + 1) + ' braucht von ≤ bis als Anteil der Planmenge');
       });
@@ -611,7 +622,7 @@
       p.mengenPlan = abrechnungsmengen(p, ctx, ach);
       p.imLaufzeitumsatz = p.status === 'plan' && p.aktiv && !p.option;
       p.getrennt = p.imLaufzeitumsatz ? null : (p.option ? 'option' : (!p.aktiv ? 'alternative' : p.status));
-      p.quelle = p.preisVonHand !== undefined && p.preisVonHand !== null ? 'hand' : (p.bezug ? 'bezug' : (p.status === 'abruf' && p.funktion ? 'stundensatz' : 'kalkulation'));
+      p.quelle = p.preisVonHand !== undefined && p.preisVonHand !== null ? 'hand' : (p.bezug ? 'bezug' : (p.status === 'abruf' && p.funktion ? 'stundensatz' : (p.status === 'abruf' && p.geraet ? 'regiesatz' : 'kalkulation')));
     });
     return { liste: liste, ids: ids, vt: vt };
   }
@@ -786,6 +797,29 @@
     return p;
   }
 
+  // Regiesatz eines Geräts (OPEX-Position oder Investition): Kosten je Jahr ÷ Anzahl ÷ Einsatzstunden × (1 + Betriebskosten).
+  // Einsatzstunden = Arbeitstage des Kunden × Schichten × Stunden je Tag × Auslastung (V6.1: COCKPIT D19, D22, D21; OPEX AI5, AJ5:
+  // Auslastung 40 %, Betriebskosten 20 %). Im Mittel der Laufzeit wie die Mappe, dazu je Jahr für die Preise.
+  function regieDaten(P, ach, alle, id) {
+    var x = byId(alle, id); if (!x) return null;
+    var AB = P.abruf || {}, k = P.kalender || {}, q = byId(P.positionen, id) || byId(P.capex, id) || {};
+    var ausl = num(AB.ffzAuslastung, 0.4), bk = num(AB.ffzBetriebskosten, 0.2), sch = num(AB.ffzSchichten, 1), at = num(k.kundenAT, 250), h = num(k.stundenTag, 8);
+    var stunden = at * sch * h * ausl, jahr = {}, kS = 0, aS = 0;
+    ach.jahre.forEach(function (j) {
+      var anz = q.block ? num(jahresWert(q.menge, j, 1), 1) : num(q.menge, 1), kj = ach.monate[j] ? x.kosten[j] * 12 / ach.monate[j] : 0;
+      var satz = anz && stunden ? kj / anz / stunden : 0;
+      jahr[j] = { anzahl: anz, kostenJahr: kj, kosten: satz, vollkosten: satz * (1 + bk) };
+      kS += x.kosten[j]; aS += anz;
+    });
+    var anzM = aS / ach.jahre.length, kStd = anzM && stunden ? kS / (ach.laufzeitMonate / 12) / anzM / stunden : 0;
+    return { id: id, name: x.name, x: x, auslastung: ausl, betriebskosten: bk, schichten: sch, stunden: stunden, anzahl: anzM, kostenStunde: kStd, vollkostenStunde: kStd * (1 + bk), jahr: jahr };
+  }
+  function regiesaetze(P, ach, alle) {
+    var ids = (P.positionen || []).filter(function (q) { return q.block === 'opex' && q.art === 'leasing'; }).map(function (q) { return q.id; });
+    (P.preise || []).forEach(function (p) { if (p.geraet && ids.indexOf(p.geraet) < 0) ids.push(p.geraet); });
+    return ids.map(function (id) { var r = regieDaten(P, ach, alle, id); if (r) delete r.x; return r; }).filter(Boolean);
+  }
+
   function kostentraeger(P, ctx, ach, alle, pers, cx, bloecke, hatImpl, hinweise) {
     var PB = preisbausteine(P, ctx, ach, hatImpl), liste = PB.liste, vt = PB.vt, jahre = ach.jahre, plan = {};
     liste.forEach(function (p) { plan[p.id] = p.mengenPlan; });
@@ -823,6 +857,7 @@
     liste.forEach(function (p) {
       // Abruf über den Stundensatz: reine Personalkosten, der Index folgt dem Lohn
       if (p.quelle === 'stundensatz') { p.personalanteil = 1; p.festanteil = 0; }
+      if (p.quelle === 'regiesatz') { p.personalanteil = 0; p.festanteil = 0; }
       var I = p.preisregel === 'gleitklausel' || p.preisregel === 'kunde' ? preisIndex(P, ach, p.preisregel, p.personalanteil, p.festanteil) : null, U = {}, W = {};
       p.index = I;
       if (p.quelle === 'kalkulation') {
@@ -835,6 +870,13 @@
         p.gemeinkosten = gkSatz;
         jahre.forEach(function (j) { w[j] = sw ? p.mengenPlan[j] : ach.monate[j]; var z = zuschlag(f ? f.stundensatz[j] * (1 + gkSatz) : 0, f ? saetzeX(P, f, j) : saetze(P, 'personal', j)); U[j] = z.umsatzMitV * w[j]; W[j] = z.umsatzOhneV * w[j]; });
         p.roh = preisReihe(p.preisregel, U, w, jahre, I); p.rohW = preisReihe(p.preisregel, W, w, jahre, I);
+      } else if (p.quelle === 'regiesatz') {
+        // Regiestunde eines Geräts (FFZ-Regiestundensatz wie OPEX Spalten AI/AJ der V6.1): Vollkosten je Einsatzstunde, darauf die
+        // Zuschläge im Hundert des Geräts
+        var rg = regieDaten(P, ach, alle, p.geraet), w2 = {}, sw2 = sum(jahre.map(function (j) { return p.mengenPlan[j]; }));
+        p.regiesatz = rg;
+        jahre.forEach(function (j) { w2[j] = sw2 ? p.mengenPlan[j] : ach.monate[j]; var z = zuschlag(rg ? rg.jahr[j].vollkosten : 0, rg ? saetzeX(P, rg.x, j) : saetze(P, 'opex', j)); U[j] = z.umsatzMitV * w2[j]; W[j] = z.umsatzOhneV * w2[j]; });
+        p.roh = preisReihe(p.preisregel, U, w2, jahre, I); p.rohW = preisReihe(p.preisregel, W, w2, jahre, I);
       } else if (p.quelle === 'hand') {
         p.roh = {}; jahre.forEach(function (j) { var h = wertJahr(ctx, p.preisVonHand, j, null); p.roh[j] = typeof h === 'number' ? h : null; });
         p.rohW = p.roh;
@@ -1171,6 +1213,20 @@
 
     var KT = kostentraeger(P, ctx, ach, alle, pers, cx, bloecke, imp.length > 0, hinweise);
     var oto = otoWerte(P, ach, gv, pos, ctx, hinweise);
+    // FTE und Vollkosten-Stundensatz wie MGMT Zeilen 15–24: Angebot p. a. ÷ (Gesamt-FTE × Netto-Stunden je FTE), beides im Mittel der
+    // Laufzeit nach Monaten gewichtet; Fremdpersonal zählt mit seinen Stunden ÷ Netto-Stunden
+    var fD = 0, fI = 0, hS = 0;
+    ach.jahre.forEach(function (j) {
+      var m = ach.monate[j], h = kal[j].prodStunden;
+      pers.forEach(function (x) { fD += (x.typ === 'fremdpersonal' ? (h ? x.ressource[j] / h : 0) : x.ressource[j]) * m; });
+      oh.forEach(function (x) { fI += x.ressource[j] * m; });
+      hS += h * m;
+    });
+    var lm = ach.laufzeitMonate || 1;
+    oto.fte = { direkt: fD / lm, indirekt: fI / lm, gesamt: (fD + fI) / lm };
+    oto.nettoStunden = hS / lm;
+    oto.umsatzJeFte = oto.fte.gesamt ? oto.angebot.umsatz / oto.fte.gesamt : null;
+    oto.vollkostenStundensatz = oto.fte.gesamt && oto.nettoStunden ? oto.angebot.umsatz / (oto.fte.gesamt * oto.nettoStunden) : null;
     if (!ctx.excel) {
       preise = KT.liste.map(function (p) { return { id: p.id, name: p.name, umsatz: p.umsatzKalkuliert, menge: p.menge, preis: p.preisKalkuliert, preisFix: p.preisFix, preisVariabel: p.preisVariabel }; });
       if (ctx.fremdGeschaetzt.length) hinweise.push('Einsatzstunden des Fremdpersonals aus FTE geschätzt: ' + ctx.fremdGeschaetzt.join(', ') + '. Mit Planung kommen die Abdeckungsstunden aus dem Prozesszeitentool');
@@ -1183,7 +1239,53 @@
     }
     return { jahre: ach.jahre, monate: ach.monate, laufzeitMonate: ach.laufzeitMonate, kalender: kal, schicht: schicht, personal: pers, overhead: oh, capex: cx, positionen: pos, implementierung: imp,
       bloecke: bloecke, gv: gv, oto: oto, kostentraeger: KT.liste, laufzeitumsatz: KT.laufzeitumsatz, ueberleitung: KT.ueberleitung, cbd: KT.cbd, szenario: KT.szenario, verteilungSchluessel: KT.schluessel,
-      saetzeAbweichungen: satzAbweichungen(P, ach, alle), preise: preise, hinweise: hinweise, fehler: [], gesperrt: false };
+      saetzeAbweichungen: satzAbweichungen(P, ach, alle), regiesaetze: regiesaetze(P, ach, alle), option: ctx.excel || o.ohneOption ? null : optionszeitraum(P, ach, KT),
+      preise: preise, hinweise: hinweise, fehler: [], gesperrt: false };
+  }
+
+  // Optionszeitraum über EOP (Nr. 27): Verlängerung, die der Kunde ziehen kann; nicht im Laufzeitumsatz und nicht in der Freigabe.
+  // Preise: Preis des letzten Vertragsjahres, fortgeschrieben mit dem Index der Gleitklausel (Kundenformel: deren Index) des
+  // Preisbausteins. Kosten, Risiko und Umlagen: aus einer Rechnung bis „Option bis“, ohne Implementierung; die Abschreibung bleibt in
+  // ihren Jahren. Mengen ohne Angabe für die Optionsjahre wie das letzte Vertragsjahr. Ein angebrochenes Jahr zählt anteilig.
+  function optionszeitraum(P, ach, KT) {
+    var bis = (P.zeitraum || {}).optionBis; if (!bis) return null;
+    var PX = JSON.parse(JSON.stringify(P));
+    PX.zeitraum.eop = bis; delete PX.zeitraum.optionBis;
+    PX.implementierung = PX.implementierung || {}; PX.implementierung.umlage = 'jahr1'; PX.implementierung.zinsen = false;
+    var RX = rechne(PX, { ohneOption: true });
+    if (RX.gesperrt) return { fehler: RX.fehler };
+    var jl = ach.jahre[ach.jahre.length - 1], jahre = [], anteil = {}, monate = {};
+    RX.jahre.forEach(function (j) {
+      var m = RX.monate[j] - (ach.monate[j] || 0);
+      if (j >= jl && m > 1e-9) { jahre.push(j); monate[j] = m; anteil[j] = RX.monate[j] ? m / RX.monate[j] : 0; }
+    });
+    var achX = { jahre: RX.jahre, monate: RX.monate }, idx = {};
+    var preise = [], jeJahr = {}, umsatz = 0, kosten = 0, risiko = 0, umlagen = 0;
+    jahre.forEach(function (j) { jeJahr[j] = { monate: monate[j], umsatz: 0, selbstkosten: 0, risiko: 0, umlagen: 0, ebita: 0, marge: null }; });
+    KT.liste.forEach(function (p) {
+      if (!p.imLaufzeitumsatz || p.art === 'einmal') return;
+      var basis = p.preise[jl];
+      if (typeof basis !== 'number') return;
+      var regel = p.preisregel === 'kunde' ? 'kunde' : 'gleitklausel', key = regel + '|' + p.personalanteil + '|' + p.festanteil;
+      var I = idx[key] = idx[key] || preisIndex(PX, achX, regel, p.personalanteil, p.festanteil), z = { id: p.id, name: p.name, einheit: p.einheit || '', basis: basis, preise: {}, mengen: {}, umsatz: 0 };
+      jahre.forEach(function (j) {
+        var pr = rundeStellen(basis * (I[jl] ? I[j] / I[jl] : 1), p.stellen), q = byId(P.preise, p.id) || {}, eigen = j > jl && q.mengen && typeof q.mengen === 'object' && typeof q.mengen[j] === 'number';
+        var m = p.art === 'einmal' ? 0 : (eigen ? q.mengen[j] : (ach.monate[jl] ? num(p.mengen[jl]) / ach.monate[jl] * monate[j] : 0));
+        z.preise[j] = pr; z.mengen[j] = m; z.umsatz += pr * m; jeJahr[j].umsatz += pr * m;
+      });
+      umsatz += z.umsatz; preise.push(z);
+    });
+    jahre.forEach(function (j) {
+      var J = jeJahr[j], mj = RX.ueberleitung.margeJahr[j], im = RX.bloecke.implementierung[j];
+      J.selbstkosten = (mj.selbstkosten - im.kosten) * anteil[j]; J.risiko = (mj.risiko - im.risiko) * anteil[j]; J.umlagen = (mj.umlagen - im.umlagen) * anteil[j];
+      J.ebita = J.umsatz - J.selbstkosten - J.risiko - J.umlagen; J.marge = J.umsatz ? J.ebita / J.umsatz : null;
+      kosten += J.selbstkosten; risiko += J.risiko; umlagen += J.umlagen;
+    });
+    var ebita = umsatz - kosten - risiko - umlagen, vj = RX.hinweise.filter(function (h) { return /wie Vorjahr übernommen/.test(h); });
+    return { bis: bis, jahre: jahre, monate: monate, jeJahr: jeJahr, preise: preise, umsatz: umsatz, selbstkosten: kosten, risiko: risiko, umlagen: umlagen,
+      ebita: ebita, marge: umsatz ? ebita / umsatz : null,
+      hinweise: ['Optionszeitraum bis ' + bis + ': Preise des letzten Vertragsjahres ' + jl + ', fortgeschrieben mit dem Index der Gleitklausel; Mengen ohne Angabe je Monat wie im letzten Vertragsjahr (Annahme Nr. 27)']
+        .concat(vj.length ? ['Optionszeitraum, wie Vorjahr übernommen (Jahreswerte angeben, wenn sie nicht gleich bleiben): ' + vj.map(function (h) { return h.replace(/:\s*wie Vorjahr übernommen.*$/, ''); }).join('; ')] : []) };
   }
 
   // Art einer Übersteuerung (Nr. 26): 'handling' (Kosten + x %), 'ohne' (alle Sätze 0), 'ohneMarge' (Gewinn, Risiko und Verhandlung 0,

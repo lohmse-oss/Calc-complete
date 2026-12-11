@@ -168,8 +168,9 @@ aus dem Prozesszeitentool). Offen sind nur noch Werte, siehe KONZEPT-RECHENKERN.
 
 Stufe 2 ist umgesetzt als eine HTML-Datei, die offline im Browser läuft (`dist/kalkulationstool.html`, Abschnitt 6). Stufe 3
 ist umgesetzt: Übergaben aus Prozesszeitentool und Lagerplaner als Datei, Dialog mit allen Änderungen, Herkunft und Abgleich
-(Abschnitt 7). Der nächste Schritt ist die Prüfung mit zwei, drei Kalkulatoren an Referenzfall A und einem eigenen Projekt,
-mit echten Übergaben beider Werkzeuge.
+(Abschnitt 7). Stufe 4 ist umgesetzt bis auf die Bid-Historie, die an den Stammdaten hängt (Abschnitt 8). Der nächste
+Schritt ist die Prüfung mit zwei, drei Kalkulatoren an einem eigenen Projekt mit echten Übergaben beider Werkzeuge
+(OFFENE-PUNKTE.md).
 
 ## 6 Umsetzung Stufe 2
 
@@ -260,3 +261,41 @@ Preis. Zur Kenntnis: Stand jeder Übernahme mit Datei und Preisstand. Neue Koste
 Rückgängig, Übersteuern mit Chip und gelber Prüfung, Begründung, Konflikt bei neuer Lieferung, „Wert des Werkzeugs“, gleiche
 Übergabe ohne Änderung, Übergabe des Prozesszeitentools über *Öffnen* mit Lohngruppen, neue Kalkulation aus dem
 Prozesszeitentool ohne Tarif mit angelegten Preisbausteinen, leere Übergabe, keine Ansicht mit „NaN“, Sammelverteilung mit „lösen“ und Strg+Z, Tarif je Jahr aus der Projektakte, Nachkommastellen im Projekt mit Strg+Z, Zinsen der Vorfinanzierung an und aus, Lohnkette mit Unfallversicherung, Basis der Abwesenheit und steuerfreiem Satz je Zone, Abrufstunden mit Gemeinkostenzuschlag (rot ohne, gelb mit Begründung), EBITA vor kalkulatorischen Zinsen, Zuschläge mit Schnellwahl (ohne Marge, ohne Zuschläge, Handling mit Unterdeckung), Sätze je Jahr, Sätze je Kostenposition mit Kennzeichen und Prüfung, Strg+Z über alle Zuschlagsänderungen (171 Prüfungen insgesamt).
+
+## 8 Umsetzung Stufe 4: Bewerten und Abgeben
+
+Zwei neue Gruppen in der Navigation, insgesamt 22 Schritte. Grundsatz bleibt: Der Arbeitsstand ändert sich nur durch
+Eingaben; Varianten, Stände und der Ausgang liegen daneben in der Projektakte und zählen nicht zur Prüfsumme.
+
+**Bewertung**
+- *17 Risiko & Szenarien:* Kipppunkte je Parameter (ab welchem Wert die Zielmarge verfehlt wird, ab wann Verlust; fett, wenn
+  innerhalb der Spanne), Tornado mit Legende und Tooltip, Spannen mit Herkunft (Vorschlag, Projekt, Nachkalkulation) und
+  Begründung, Ereignisse mit Wahrscheinlichkeit und Wirkung, Simulation auf Knopfdruck (2.000 Läufe, fester Startwert):
+  Verteilung des Ergebnisses, Wahrscheinlichkeiten, nötiger Risikobetrag, Preisuntergrenze je Preisbaustein, Einfluss je
+  Parameter. Ein Urteil zum Risikosatz gibt es erst mit Spannen aus der Nachkalkulation.
+- *18 Varianten & Verhandlung:* Verhandlungsspielraum (Angebot, Walkaway, Abstand zur Zielmarge, Freigabe heute), Hebel
+  (Mengen, Personalbedarf, Tarif, Miete in ± %, Inflation in Pp., Gewinnsatz und Verhandlungsaufschlag) mit sofortigem
+  Vergleich, Sichern als Variante, Vergleichstabelle, Übernehmen einer Variante in den Arbeitsstand (Rückgängig geht).
+
+**Abgabe**
+- *20 Management-Summary:* Kopf, OtO-Werte p. a. (Angebot und Walkaway), Investitionen, Leasing, FTE, Netto-Stunden,
+  Vollkosten-Stundensatz, Regiesätze der Geräte, GuV je Jahr, Optionszeitraum. Druckbar.
+- *21 Stände & Freigabe:* Einfrieren mit Titel und Bearbeiter; Tabelle der Stände mit Freigabe, Stufe und Prüfung der
+  Prüfsumme; Freigabe im Dialog mit Person, Rolle (vorbelegt mit der nötigen) und Kommentar, abgelehnt mit Gründen (vier Augen,
+  Rolle zu niedrig, Stand verändert); Vergleich zweier Angebotsrunden (Kennzahlen und geänderte Eingaben); Ausgang des
+  Angebots.
+- *22 Angebotsunterlage:* Preisanlage aus dem zuletzt freigegebenen Stand (wählbar, sonst Entwurf aus dem Arbeitsstand) mit
+  Vermerk (Stand, Bearbeiter, Freigabe, Prüfsumme), Leistungen mit Planmenge, Leistungen auf Abruf und Optionen,
+  Optionspreise; als CSV und zum Drucken. Darunter (nicht im Druck) der Kostenausweis im Format des Kunden.
+
+**Prüfungen.** Neu: rot bei ungültiger Freigabe, Hinweis, wenn der Arbeitsstand vom freigegebenen Stand abweicht, gelb, wenn die
+Option die Zielmarge verfehlt.
+
+**Stammdaten.** Menü, Dialog zum Anwenden (leere Felder füllen oder alle überschreiben, mit Liste der Abweichungen),
+Mietnebenkosten aus dem Referenzsatz und Richtwerte sind gebaut, aber abgeschaltet (OFFENE-PUNKTE.md, Abschnitt 1).
+
+**Test.** `npm run test:ui` zusätzlich: alle neuen Ansichten ohne Fehler und ohne „NaN“, Simulation, Variante mit Hebel ohne
+Änderung des Arbeitsstands, Optionszeitraum ohne Wirkung auf den Laufzeitumsatz, Einfrieren, Freigabe durch den Bearbeiter
+abgelehnt und durch eine zweite Person angenommen, Preisanlage mit Vermerk und CSV, Hinweis nach Änderung, Ausgang,
+Stammdaten mit eingeschaltetem Schalter (Menü, Dialog, Überschreiben, Mietnebenkosten), kein seitliches Scrollen bei 1.280,
+1.024 und 390 px in den neuen Ansichten (224 Prüfungen insgesamt).

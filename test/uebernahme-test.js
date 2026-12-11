@@ -140,5 +140,21 @@ ok(A11.preisbausteine.find((x) => x.pzt === 'pb-va').preis === null && !A11.proj
 const E = K.rechne(N, { excel: true });
 ok(!E.gesperrt && pers(E, 'pzt-f3-24-7').jahre[2028].schichtzuschlag === 0, 'Excel-Modus: Schichtzuschlag nur aus dem Schichtmodell');
 
+// Arbeitstage des Kunden (Prozessplaner liefert sie je Jahr): Mittel, Abgleich und Übersteuerung wie die führenden Felder
+const Uat = copy(U0); Uat.arbeitstage = { 2027: 250, 2028: 254, 2029: 252 };
+const At = UE.uebernimm(projektPzt(), Uat, LG), Nat = At.projekt;
+ok(Nat.kalender.kundenAT === 252 && Nat.kalender.abgleich.werte.kundenAT === 252, 'Arbeitstage: Mittel der Jahre wird übernommen und im Abgleich vermerkt');
+ok(At.hinweise.some((h) => /Arbeitstage des Kunden schwanken/.test(h)), 'Arbeitstage: Hinweis, wenn sie je Jahr schwanken');
+ok(At.aenderungen.some((a) => a.pfad === 'kalender.kundenAT'), 'Arbeitstage: Änderung in der Vorschau');
+ok(SC.pruefe(Nat).fehler.length === 0 && !SC.pruefe(Nat).hinweise.some((h) => /kalender/.test(h)), 'Arbeitstage: Projektakte bleibt schemakonform');
+const Nh = copy(Nat); Nh.kalender.kundenAT = 245; Nh.kalender.uebersteuert = { kundenAT: 'Kunde plant Betriebsruhe' };
+ok(UE.uebersteuerungen(Nh).some((u) => u.liste === 'kalender' && u.feld === 'kundenAT' && u.wert === 245 && u.geliefert === 252 && u.begruendung), 'Arbeitstage: Übersteuerung wird gelistet');
+const Uat2 = copy(Uat); Uat2.arbeitstage = { 2027: 251, 2028: 251, 2029: 251 };
+const At2 = UE.uebernimm(Nh, Uat2, LG);
+ok(At2.projekt.kalender.kundenAT === 245 && At2.konflikte.some((k) => k.feld === 'kundenAT' && k.jetzt === 251), 'Arbeitstage: Übersteuerung bleibt, neue Lieferung als Konflikt');
+const At3 = UE.uebernimm(Nh, Uat2, Object.assign({ uebersteuerung: 'uebernehmen' }, LG));
+ok(At3.projekt.kalender.kundenAT === 251 && !At3.projekt.kalender.uebersteuert, 'Arbeitstage: Übernehmen ersetzt die Übersteuerung');
+ok(UE.uebernimm(projektPzt(), U0, LG).projekt.kalender.kundenAT === projektPzt().kalender.kundenAT, 'Arbeitstage: ohne Lieferung bleibt der Kalender');
+
 console.log(fails ? fails + ' von ' + n + ' Prüfungen fehlgeschlagen' : 'Übernahme aus dem Prozesszeitentool: alle ' + n + ' Prüfungen bestanden');
 process.exit(fails ? 1 : 0);

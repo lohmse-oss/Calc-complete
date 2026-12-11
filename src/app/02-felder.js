@@ -92,7 +92,7 @@
     ausweis: { selbstkosten: 'Selbstkosten', kundensaetze: 'mit Sätzen des Kunden' },
     satz: { gewinn: 'Gewinn', risiko: 'Risiko', hv: 'HV', bu: 'BU', nl: 'NL', verhandlung: 'Verhandlung' },
     satzLang: { gewinn: 'Gewinn', risiko: 'Risiko', hv: 'Umlage Hauptverwaltung', bu: 'Umlage Business Unit', nl: 'Umlage Niederlassung', verhandlung: 'Verhandlungsaufschlag' },
-    quelle: { kalkulation: 'kalkuliert', hand: 'von Hand', bezug: 'Bezug', stundensatz: 'Stundensatz' }
+    quelle: { kalkulation: 'kalkuliert', hand: 'von Hand', bezug: 'Bezug', stundensatz: 'Stundensatz', regiesatz: 'Regiesatz' }
   };
   function werteVon(map, liste) { return (liste || Object.keys(map)).map(function (k) { return [k, map[k] || k]; }); }
 

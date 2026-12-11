@@ -4,7 +4,11 @@
     if (m && S.P.positionen && S.P.positionen[+m[1]]) return S.P.positionen[+m[1]].block;
     if (mp) { var x = (S.P.positionen || []).filter(function (p) { return (p.name || p.id) === mp[1]; })[0]; if (x) return x.block; }
     var regeln = [
-      [/^(zeitraum|kopf|preisregel|preisformel|angebot|zielmarge|risikoschwelle|stammdatenStand)\b|^(Zeitraum|Angebot|Preisregel)|Angebotswährung/, 'projekt'],
+      [/^(zeitraum|kopf|preisregel|preisformel|angebot|zielmarge|risikoschwelle|stammdatenStand)\b|^(Zeitraum|Angebot|Preisregel)|Angebotswährung|^Optionszeitraum/, 'projekt'],
+      [/^(risiko)\b|^Risiko|^Spanne/, 'risiko'],
+      [/^(varianten)\b/, 'varianten'],
+      [/^(staende|ergebnis)\b|^Stand /, 'staende'],
+      [/^(kundenformat)\b|^Kostenausweis/, 'angebot'],
       [/^(kalender|lohn)\b|Feiertage/, 'kalender'],
       [/^(schichtmodelle|schichtzonen)\b|^Schichtmodell/, 'schicht'],
       [/^(saetze)\b|^Sätze/, 'zuschlaege'],
@@ -74,6 +78,15 @@
       var pzt = f.fteBrutto !== undefined && f.fteBrutto !== null;
       if (f.herkunft !== 'fremd' && !pzt && !f.schichtmodell) add('gelb', 'Personal ' + (f.name || f.id) + ': ohne Schichtmodell und ohne Brutto-FTE, kein Bruttofaktor (Brutto = Netto)', 'personal', 'Regel');
     });
+    // Abgabe: freigegebener Stand und Arbeitsstand; Optionszeitraum unter der Zielmarge
+    var fg = (P.staende || []).filter(function (s) { return V.freigabeGueltig(s); });
+    if (fg.length) {
+      var jetzt = V.pruefsumme(stripVerwaltung(P));
+      if (!fg.some(function (s) { return s.pruefsumme === jetzt; })) add('info', 'Der Arbeitsstand weicht vom freigegebenen Stand „' + (fg[fg.length - 1].titel || fg[fg.length - 1].id) + '“ ab; die Angebotsunterlage kommt aus dem Stand', 'staende', 'Abgabe');
+    }
+    (P.staende || []).forEach(function (s) { if (s.freigabe && !V.freigabeGueltig(s)) add('rot', 'Stand „' + (s.titel || s.id) + '“: Freigabe ungültig, der Stand wurde nach der Freigabe verändert', 'staende', 'Abgabe'); });
+    if (R && !R.gesperrt && R.option && !R.option.fehler && istZahl(P.zielmarge) && R.option.marge !== null && R.option.marge < P.zielmarge)
+      add('gelb', 'Optionszeitraum: EBITA-Marge ' + pct(R.option.marge) + ' unter der Zielmarge ' + pct(P.zielmarge) + '; Preisfortschreibung der Option prüfen', 'summary', 'Regel');
     if ((P.positionen || []).some(function (p) { return p.block === 'miete'; })) add('info', 'Lessons Learned: Eine Mietkaution verursacht Avalkosten – als Position unter Betrieb oder Fremdleistungen erfassen, falls vereinbart', 'miete', 'Regel');
     return out;
   }

@@ -10,6 +10,9 @@
  *   friere(P, meta, o)                eingefrorener Stand: Kopie der Eingaben, Kennzahlen, Prüfsumme, Datum, Bearbeiter, Stammdatenstand
  *   pruefeStand(stand)                Eingaben unverändert (Prüfsumme)? Rechnet der heutige Kern dieselben Zahlen?
  *   vergleicheStaende(a, b)           geänderte Eingaben und Kennzahlen zwischen zwei Ständen
+ *   freigeben(stand, f)               Freigabe eines Stands nach vier Augen: Stand unverändert und gleich gerechnet, freigebende Person ≠
+ *                                     Bearbeiter, Rolle reicht für die Stufe der Überleitung, „gesperrt“ nie → { ok, fehler, stand }
+ *   freigabeGueltig(stand)            Freigabe vorhanden und Prüfsumme unverändert
  *   exportDaten(quelle)               Daten für ein Preisblatt mit Vermerk: aus einem Stand oder als „Entwurf“ aus dem Arbeitsstand (Nr. 13)
  *   richtwerte(k, historie)           Min/Median/Max früherer Angebote; Abweichungen als Hinweis
  *
@@ -18,7 +21,7 @@
 (function (root) {
   'use strict';
   var K = root.PZKALK || (typeof require !== 'undefined' ? require('./kalk-kern.js') : null);
-  var VERWALTUNG = ['varianten', 'staende'];
+  var VERWALTUNG = ['varianten', 'staende', 'ergebnis'];
 
   var KENNZAHLEN = [
     { id: 'laufzeitumsatz', label: 'Laufzeitumsatz', einheit: '€' },
@@ -179,8 +182,41 @@
     var E = eingaben(P), R = K.rechne(E, o);
     if (R.gesperrt) return { gesperrt: true, fehler: R.fehler };
     var datum = meta.datum || new Date().toISOString().slice(0, 10), summe = pruefsumme(E);
+    var fg = R.ueberleitung.freigabe;
     return { id: meta.id || 'stand-' + datum + '-' + summe.slice(0, 6), titel: meta.titel || '', datum: datum, bearbeiter: meta.bearbeiter || '',
-      stammdaten: meta.stammdaten || P.stammdatenStand || '', excel: !!o.excel, eingaben: E, pruefsumme: summe, kennzahlen: kennzahlen(R) };
+      stammdaten: meta.stammdaten || P.stammdatenStand || '', excel: !!o.excel, eingaben: E, pruefsumme: summe, kennzahlen: kennzahlen(R),
+      stufe: fg.stufe, grund: fg.grund };
+  }
+
+  // ───────────── Freigabe (vier Augen, Nr. 28) ─────────────
+  // Freigegeben wird ein eingefrorener Stand, nie der Arbeitsstand. Die Stufe kommt aus der Überleitung (Nr. 11): regulär genügt eine
+  // zweite Person aus der Kalkulation, Preise unter der Kalkulation brauchen die Vertriebsleitung bzw. die Geschäftsführung; „gesperrt“
+  // gibt niemand frei. Die Freigabe trägt die Prüfsumme; ändert sich der Stand danach, gilt sie nicht mehr.
+  var ROLLEN = ['kalkulation', 'vertriebsleitung', 'geschaeftsfuehrung'];
+  var ROLLE_LABEL = { kalkulation: 'Kalkulation', vertriebsleitung: 'Vertriebsleitung', geschaeftsfuehrung: 'Geschäftsführung' };
+  var MINDESTROLLE = { regulaer: 'kalkulation', vertriebsleitung: 'vertriebsleitung', geschaeftsfuehrung: 'geschaeftsfuehrung' };
+  function person(x) { return String(x || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+  // f = { durch, rolle, datum (JJJJ-MM-TT, Vorgabe heute), kommentar }
+  function freigeben(stand, f) {
+    f = f || {}; var fehler = [];
+    if (!stand || !stand.eingaben || !stand.pruefsumme) return { ok: false, fehler: ['Kein eingefrorener Stand: freigegeben wird nur ein Stand, nicht der Arbeitsstand'] };
+    var p = pruefeStand(stand), stufe = stand.stufe || (K.rechne(stand.eingaben, { excel: stand.excel }).ueberleitung || { freigabe: { stufe: 'gesperrt' } }).freigabe.stufe;
+    if (stand.freigabe && freigabeGueltig(stand)) fehler.push('Der Stand ist bereits freigegeben (' + stand.freigabe.durch + ', ' + stand.freigabe.datum + ')');
+    if (!p.unveraendert) fehler.push('Die Eingaben des Stands wurden nach dem Einfrieren verändert (Prüfsumme stimmt nicht)');
+    else if (!p.gleichesErgebnis) fehler.push('Der Kern rechnet heute andere Zahlen als beim Einfrieren: ' + p.abweichungen.join('; ') + '. Stand neu einfrieren');
+    if (stufe === 'gesperrt') fehler.push('Freigabe gesperrt: ' + (stand.grund || 'rote Zeilen in der Überleitung'));
+    if (!person(f.durch)) fehler.push('Wer freigibt, fehlt');
+    else if (!person(stand.bearbeiter)) fehler.push('Der Stand nennt keinen Bearbeiter; ohne ihn ist das Vier-Augen-Prinzip nicht prüfbar');
+    else if (person(f.durch) === person(stand.bearbeiter)) fehler.push('Vier Augen: ' + String(f.durch).trim().replace(/\s+/g, ' ') + ' hat den Stand bearbeitet und kann ihn nicht selbst freigeben');
+    if (ROLLEN.indexOf(f.rolle) < 0) fehler.push('Rolle „' + (f.rolle || '') + '“ unbekannt (' + ROLLEN.join(', ') + ')');
+    else if (MINDESTROLLE[stufe] && ROLLEN.indexOf(f.rolle) < ROLLEN.indexOf(MINDESTROLLE[stufe])) fehler.push('Stufe ' + stufe + ' braucht mindestens die ' + ROLLE_LABEL[MINDESTROLLE[stufe]] + ' (' + (stand.grund || '') + ')');
+    if (fehler.length) return { ok: false, fehler: fehler, stufe: stufe };
+    var neu = copy(stand);
+    neu.freigabe = { durch: String(f.durch).trim(), rolle: f.rolle, datum: f.datum || new Date().toISOString().slice(0, 10), stufe: stufe, pruefsumme: stand.pruefsumme, kommentar: f.kommentar || '' };
+    return { ok: true, fehler: [], stufe: stufe, stand: neu };
+  }
+  function freigabeGueltig(stand) {
+    return !!(stand && stand.freigabe && stand.freigabe.pruefsumme === stand.pruefsumme && pruefsumme(stand.eingaben) === stand.pruefsumme);
   }
   function pruefeStand(stand) {
     var unveraendert = pruefsumme(stand.eingaben) === stand.pruefsumme, k = kennzahlen(K.rechne(stand.eingaben, { excel: stand.excel })), abw = [];
@@ -205,10 +241,11 @@
     if (stand) {
       if (pruefsumme(stand.eingaben) !== stand.pruefsumme) return { gesperrt: true, fehler: ['Stand ' + (stand.titel || stand.id) + ': Eingaben wurden nach dem Einfrieren verändert (Prüfsumme stimmt nicht)'] };
       R = K.rechne(stand.eingaben, { excel: stand.excel });
-      vermerk = 'Stand ' + (stand.titel ? '„' + stand.titel + '“ ' : '') + 'vom ' + stand.datum + (stand.bearbeiter ? ', ' + stand.bearbeiter : '');
+      vermerk = 'Stand ' + (stand.titel ? '„' + stand.titel + '“ ' : '') + 'vom ' + stand.datum + (stand.bearbeiter ? ', ' + stand.bearbeiter : '')
+        + (freigabeGueltig(stand) ? '; freigegeben von ' + stand.freigabe.durch + ' (' + ROLLE_LABEL[stand.freigabe.rolle] + ') am ' + stand.freigabe.datum : '');
     } else { R = K.rechne(eingaben(quelle)); vermerk = 'Entwurf'; }
     if (R.gesperrt) return { gesperrt: true, fehler: R.fehler };
-    return { vermerk: vermerk, entwurf: !stand,
+    return { vermerk: vermerk, entwurf: !stand, freigegeben: !!stand && freigabeGueltig(stand), freigabeDurch: stand && freigabeGueltig(stand) ? copy(stand.freigabe) : null,
       stand: stand ? { id: stand.id, titel: stand.titel, datum: stand.datum, bearbeiter: stand.bearbeiter, stammdaten: stand.stammdaten, pruefsumme: stand.pruefsumme } : null,
       preise: R.kostentraeger.map(function (p) {
         return { id: p.id, name: p.name, einheit: p.einheit, art: p.art, status: p.status, los: p.los, imLaufzeitumsatz: p.imLaufzeitumsatz, preise: p.preise, mengen: p.mengen, baender: p.baender };
@@ -236,6 +273,6 @@
 
   var API = { diff: diff, anwenden: anwenden, unterschiede: unterschiede, kennzahlen: kennzahlen, abweichung: abweichung, variante: variante, projektDerVariante: projektDerVariante,
     vergleiche: vergleiche, pruefsumme: pruefsumme, friere: friere, pruefeStand: pruefeStand, vergleicheStaende: vergleicheStaende, exportDaten: exportDaten,
-    richtwerte: richtwerte, KENNZAHLEN: KENNZAHLEN, RICHTWERTE: RICHTWERTE };
+    richtwerte: richtwerte, freigeben: freigeben, freigabeGueltig: freigabeGueltig, KENNZAHLEN: KENNZAHLEN, RICHTWERTE: RICHTWERTE, ROLLEN: ROLLEN, ROLLE_LABEL: ROLLE_LABEL, MINDESTROLLE: MINDESTROLLE };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKV = API;
 })(typeof window !== 'undefined' ? window : this);

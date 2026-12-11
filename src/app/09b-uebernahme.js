@@ -5,12 +5,18 @@
     prozesszeitentool: { titel: 'Prozesszeitentool', dem: 'dem Prozesszeitentool', liefert: 'Funktionen mit Brutto- und Netto-FTE, Abdeckungsstunden und Schichtzuschlag je Jahr, dazu ein Vorschlag für die Verteilung auf die Preisbausteine.', pflegt: 'Lohngruppe, Zulage, Herkunft, Stundensatz des Dienstleisters, Name' },
     lagerplaner: { titel: 'Lagerplaner', dem: 'dem Lagerplaner', liefert: 'Halle mit Fläche und Miete je m², Stückliste mit Menge und Stückpreis (mit Montage, Rückbau und Zuschlägen), Flurförderzeuge mit Anzahl und Beschaffung.', pflegt: 'Name, Kategorie, Abschreibung, Restwert, Zinsen, Inflation, Vorlauf, Leasingrate und Kaufpreis der Flurförderzeuge' }
   };
-  var FELD_TEXT = { fteBrutto: 'Brutto-FTE', fteNetto: 'FTE netto', stunden: 'Einsatzstunden', schichtzuschlag: 'Schichtzuschlag', menge: 'Menge', preis: 'Stückpreis', preisMonat: 'Preis je Monat',
+  var FELD_TEXT = { kundenAT: 'Arbeitstage Kunde', fteBrutto: 'Brutto-FTE', fteNetto: 'FTE netto', stunden: 'Einsatzstunden', schichtzuschlag: 'Schichtzuschlag', menge: 'Menge', preis: 'Stückpreis', preisMonat: 'Preis je Monat',
     name: 'Bezeichnung', block: 'Kostenblock', art: 'Art', kategorie: 'Kategorie', vonJahr: 'Abschreibung ab', bisJahr: 'Abschreibung bis', zinsen: 'Zinsen', bereiche: 'Bereiche', lg: 'Lohngruppe', land: 'Land' };
   var LISTE_TEXT = { personal: 'Personal', capex: 'Investition', positionen: 'Position', preise: 'Preisbaustein', overhead: 'Overhead' };
 
   function quelleVon(x) { return x.lp ? 'lagerplaner' : (x.pzt ? 'prozesszeitentool' : null); }
   function regVonEintrag(liste, x) { return liste === 'positionen' ? x.block : liste; }
+  // Pfad eines übersteuerten Eintrags: Listen über den Index, der Kalender ist ein Objekt
+  function ueberPfad(u) {
+    if (u.liste === 'kalender') return { x: S.P.kalender, pfad: ['kalender'], i: -1, reg: 'kalender' };
+    var i = (S.P[u.liste] || []).findIndex(function (y) { return y.id === u.id; }), x = (S.P[u.liste] || [])[i];
+    return { x: x, pfad: [u.liste, i], i: i, reg: x ? regVonEintrag(u.liste, x) : 'uebernahme' };
+  }
   function verknuepft() {
     var out = [];
     ['personal', 'capex', 'positionen'].forEach(function (l) { (S.P[l] || []).forEach(function (x, i) { var q = quelleVon(x); if (q) out.push({ liste: l, i: i, x: x, quelle: q }); }); });
@@ -65,7 +71,7 @@
   AKTIONEN['ue-zurueck'] = function (t) {
     var l = t.getAttribute('data-l'), i = +t.getAttribute('data-i'), f = t.getAttribute('data-f');
     aendere(function (P) {
-      var x = P[l][i], w = x.abgleich.werte;
+      var x = l === 'kalender' ? P.kalender : P[l][i], w = x.abgleich.werte;
       if (w[f] === undefined) delete x[f]; else x[f] = kopie(w[f]);
       if (x.uebersteuert) { delete x.uebersteuert[f]; if (!Object.keys(x.uebersteuert).length) delete x.uebersteuert; }
     }, (FELD_TEXT[f] || f) + ' wieder vom Werkzeug');
@@ -75,8 +81,7 @@
   // Prüfungen zur Übernahme (aus pruefungen() in 09-pruefung.js)
   function ueberPruefungen(add) {
     (S.ueber || []).forEach(function (u) {
-      var x = (S.P[u.liste] || []).filter(function (y) { return y.id === u.id; })[0];
-      if (!u.begruendung) add('gelb', 'Übersteuert ohne Begründung: ' + u.name + ', ' + (FELD_TEXT[u.feld] || u.feld) + ' ' + feldWert(u.feld, u.wert) + ' statt ' + feldWert(u.feld, u.geliefert) + ' aus ' + QUELLEN[u.quelle].dem, x ? regVonEintrag(u.liste, x) : 'uebernahme', 'Abgleich');
+      if (!u.begruendung) add('gelb', 'Übersteuert ohne Begründung: ' + u.name + ', ' + (FELD_TEXT[u.feld] || u.feld) + ' ' + feldWert(u.feld, u.wert) + ' statt ' + feldWert(u.feld, u.geliefert) + ' aus ' + QUELLEN[u.quelle].dem, ueberPfad(u).reg, 'Abgleich');
     });
     (S.P.capex || []).forEach(function (c) { if (c.lp && !istZahl(c.preis)) add('gelb', 'Investition ' + (c.name || c.id) + ': Stückpreis fehlt (aus dem Lagerplaner ohne Preis)', 'capex', 'Abgleich'); });
     (S.P.positionen || []).forEach(function (p) { if (p.lp && !istZahl(p.preisMonat)) add('gelb', 'Position ' + (p.name || p.id) + ': Preis je Monat fehlt (aus dem Lagerplaner ohne Preis)', p.block, 'Abgleich'); });
@@ -104,10 +109,10 @@
     if (ue.length) {
       h += '<div class="card"><h3>Übersteuerungen</h3><div class="tw"><table class="tb"><thead><tr><th>Eintrag</th><th>Feld</th><th class="z">Kalkulation</th><th class="z">Geliefert</th><th>Begründung</th><th></th></tr></thead><tbody>' +
         ue.map(function (u) {
-          var i = (S.P[u.liste] || []).findIndex(function (y) { return y.id === u.id; }), x = S.P[u.liste][i], reg = regVonEintrag(u.liste, x);
+          var up = ueberPfad(u), i = up.i, reg = up.reg;
           return '<tr><td class="name"><button type="button" class="lnk" data-go="' + esc(reg) + '" data-sel="' + esc(u.id) + '">' + esc(u.name) + '</button><span class="sub">' + esc(QUELLEN[u.quelle].titel) + ' · ' + esc(REG_BY[reg] ? REG_BY[reg].titel : reg) + '</span></td>' +
             '<td>' + esc(FELD_TEXT[u.feld] || u.feld) + '</td><td class="z">' + esc(feldWert(u.feld, u.wert)) + '</td><td class="z">' + esc(feldWert(u.feld, u.geliefert)) + '</td>' +
-            '<td>' + eingabe([u.liste, i, 'uebersteuert', u.feld], 'text', { klasse: 'zelle' + (u.begruendung ? '' : ' fehl-leer'), label: 'Begründung ' + u.name + ' ' + (FELD_TEXT[u.feld] || u.feld), platzhalter: 'Begründung (Pflicht)' }) + '</td>' +
+            '<td>' + eingabe(up.pfad.concat(['uebersteuert', u.feld]), 'text', { klasse: 'zelle' + (u.begruendung ? '' : ' fehl-leer'), label: 'Begründung ' + u.name + ' ' + (FELD_TEXT[u.feld] || u.feld), platzhalter: 'Begründung (Pflicht)' }) + '</td>' +
             '<td class="c"><button type="button" class="btn klein" data-act="ue-zurueck" data-l="' + u.liste + '" data-i="' + i + '" data-f="' + u.feld + '">Wert des Werkzeugs</button></td></tr>';
         }).join('') + '</tbody></table></div><p class="hinweis">Ein übersteuerter Wert bleibt bei jeder neuen Übernahme. Ohne Begründung ist er in den Prüfungen gelb.</p></div>';
     }

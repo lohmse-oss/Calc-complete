@@ -24,6 +24,11 @@
       case 'verteilung': var k = kennzahlen(); return k ? (k.luecke > 0.5 ? euroK(k.luecke) + ' nicht in Preisen' : 'vollständig verteilt') : '–';
       case 'preisblatt': return R ? R.kostentraeger.filter(function (p) { return p.imLaufzeitumsatz; }).length + ' Preise im Laufzeitumsatz' : '–';
       case 'pruefung': var q = qualitaet(); return q.text + (q.anzahl ? ' · ' + q.anzahl : '');
+      case 'risiko': var nE = ((P.risiko || {}).ereignisse || []).length, nS = ((P.risiko || {}).parameter || []).length; return (nS ? nS + ' Spannen gesetzt' : 'Spannen: Vorschlag') + (nE ? ' · ' + nE + ' Ereignisse' : '');
+      case 'varianten': return n('varianten') ? n('varianten') + ' Varianten' : 'keine Varianten';
+      case 'summary': return R ? 'EBITA p. a. ' + euroK(R.oto.angebot.ebita) + ' · ' + zahl(R.oto.fte.gesamt, 1) + ' FTE' : '–';
+      case 'staende': var fg = (P.staende || []).filter(function (s) { return V.freigabeGueltig(s); }).length; return n('staende') ? n('staende') + ' Stände · ' + (fg ? fg + ' freigegeben' : 'keiner freigegeben') : 'kein Stand';
+      case 'angebot': return (P.staende || []).some(function (s) { return V.freigabeGueltig(s); }) ? 'aus freigegebenem Stand' : 'nur Entwurf';
     }
     return '';
   }
@@ -74,8 +79,12 @@
       '<li><b>Zuschläge</b>: Standardsätze der Gesellschaft übernehmen, Abweichungen je Kostenblock begründen (' + schritt('zuschlaege') + ').</li>' +
       '<li><b>Verteilen</b>, bis keine Kostenposition mehr rot ist; Fixanteile bewusst setzen (' + schritt('verteilung') + ').</li>' +
       '<li><b>Preisblatt</b> prüfen: Preise, fix/variabel, Preis-Mengen-Kurve; Preise von Hand begründen (' + schritt('preisblatt') + ').</li>' +
+      '<li><b>Bewerten</b>: Kipppunkte und Tornado ansehen, Ereignisse erfassen, Simulation rechnen; Varianten und Verhandlungsspielraum klären (' + schritt('risiko') + ', ' + schritt('varianten') + ').</li>' +
       '<li><b>Prüfungen</b> abarbeiten: Rot sperrt die Freigabe, Gelb ist zu prüfen; Freigabestufe beachten (' + schritt('pruefung') + ').</li>' +
-      '<li><b>Speichern</b> als Datei und nach dem 4-Augen-Prinzip zur Freigabe geben.</li></ol></div>';
+      '<li><b>Management-Summary</b> für die Entscheidungsvorlage prüfen (' + schritt('summary') + ').</li>' +
+      '<li><b>Einfrieren und freigeben</b> nach vier Augen: Eine zweite Person mit der nötigen Rolle gibt den Stand frei (' + schritt('staende') + ').</li>' +
+      '<li><b>Angebotsunterlage</b> aus dem freigegebenen Stand erzeugen, Kostenausweis im Format des Kunden prüfen (' + schritt('angebot') + '); als Datei speichern.</li>' +
+      '<li>Nach der Entscheidung des Kunden den <b>Ausgang</b> festhalten (' + schritt('staende') + ').</li></ol></div>';
     return h;
   };
 
@@ -85,7 +94,8 @@
       '<p class="hinweis">Die Ergebnisse sind vom Anwender zu prüfen. Rechenregeln und Entscheidungen: docs/KONZEPT-RECHENKERN.md und docs/ENTSCHEIDUNGEN.md im Repository calc-complete.</p></div>' +
       '<div class="card"><h3>Daten</h3><p>Alles bleibt lokal im Browser. Die Kalkulation wird als Datei gespeichert (Format <code>calc-projekt</code>, Version ' + SC.VERSION + '); ein Entwurf hält den letzten Stand im Browser fest, bis eine andere Datei geöffnet wird.</p>' +
       '<p class="hinweis">Feldreferenz der Datei: docs/PROJEKTAKTE.md.</p></div>' +
-      '<div class="card"><h3>Stand der Umsetzung</h3><p>Stufe 2 des Bedienkonzepts: Rahmen, Kostenpositionen, Satzmatrix, Wasserfall, Verteilung, Preisblatt und Prüfungen. Es folgen die Übernahme aus Prozesszeitentool und Lagerplaner (Stufe 3) sowie Risiko, Szenarien und Verhandlung (Stufe 4).</p></div></div>';
+      '<div class="card"><h3>Stand der Umsetzung</h3><p>Rahmen, Kostenpositionen, Satzmatrix, Verteilung, Preisblatt und Prüfungen; Übernahme aus Prozesszeitentool und Lagerplaner mit Abgleich; Risiko, Szenarien, Varianten und Verhandlung; Management-Summary, Stände mit Freigabe nach vier Augen und Angebotsunterlage.</p>' +
+      '<p class="hinweis">Noch nicht freigeschaltet: Stammdaten je Gesellschaft (technisch vorhanden, die Werte fehlen). Offene Punkte: docs/OFFENE-PUNKTE.md.</p></div></div>';
   };
 
   AKTIONEN.hilfe = function () {
