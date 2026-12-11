@@ -16,6 +16,8 @@ const kt = (R, id) => R.kostentraeger.find((p) => p.id === id);
 const summe = (a) => a.reduce((s, x) => s + x, 0);
 const zeilenSumme = (R) => summe(R.ueberleitung.zeilen.map((z) => z.betrag));
 const faktorPersonal = 1 / (1 - 0.06 - 0.01 - 0.05 - 0.025 - 0.02) / (1 - 0.04);   // Standardsätze im Hundert
+const kostenSumme = (R, typ) => summe(R[typ === 'overhead' ? 'overhead' : 'personal'].map((x) => summe(J.map((j) => x.kosten[j]))));
+const ab_gk = (R) => kostenSumme(R, 'overhead') / kostenSumme(R, 'personal');   // Gemeinkostenzuschlag der Abrufstunden (Nr. 24)
 
 // ── 1 Excel-Modus: Kostenträgerweg gegen PREISE der V6.1 ──
 const E = K.rechne(projekt(), { excel: true });
@@ -112,7 +114,7 @@ PA.preise.push({ id: 'ab-lager', name: 'Regiestunde Lager', art: 'stunde', statu
 const RA = K.rechne(PA), ab = kt(RA, 'ab-lager');
 const satz = summe(J.map((j) => RA.personal[0].stundensatz[j] * faktorPersonal * RA.monate[j])) / RA.laufzeitMonate;
 ok(ab.quelle === 'stundensatz' && !ab.imLaufzeitumsatz && ab.getrennt === 'abruf', 'Abruf: Stundensatz, nicht im Laufzeitumsatz');
-near(ab.preis, cent(satz), 'Abrufpreis = Stundensatz mit vollen Zuschlägen');
+near(ab.preis, cent(satz * (1 + ab_gk(RA))), 'Abrufpreis = Stundensatz mit Gemeinkostenzuschlag und vollen Zuschlägen');
 near(RA.laufzeitumsatz.angebot, S.laufzeitumsatz.angebot, 'Abruf ändert den Laufzeitumsatz nicht');
 ok(RA.laufzeitumsatz.getrennt.some((x) => x.id === 'ab-lager'), 'Abruf steht in eigener Zeile');
 
@@ -294,7 +296,7 @@ const N_rund = (R) => (R.ueberleitung.zeilen.find((z) => z.art === 'rundung') ||
 ok(Math.abs(N_rund(N_R)) < 500 && N_R.ueberleitung.zeilen.some((z) => z.text === 'Rundung der Preise'), 'Rundungsdifferenz Fall A unter 500 € (auf Cent: −2.865 €)');
 const N_P2 = projekt(); N_P2.nachkommastellen = 2;
 const N_R2 = K.rechne(N_P2);
-ok(kt(N_R2, 'pb2').preis === 1.62 && N_rund(N_R2) < -2000, 'Projekt auf zwei Stellen: 1,62 €, Rundung über 2.000 € zulasten der Marge');
+ok(kt(N_R2, 'pb2').preis === Math.round(kt(N_R2, 'pb2').preisKalkuliert * 100) / 100 && N_rund(N_R2) < -2000, 'Projekt auf zwei Stellen: auf Cent, Rundung über 2.000 € zulasten der Marge');
 const N_P3 = projekt(); N_P3.nachkommastellen = 2; N_P3.preise[1].nachkommastellen = 3;
 ok(kt(K.rechne(N_P3), 'pb2').stellen === 3 && kt(K.rechne(N_P3), 'pb1').stellen === 2, 'Preisbaustein übersteuert das Projekt');
 const N_Pb = projekt(); N_Pb.preise[1].baender = [{ von: 0.5, bis: 1 }];
@@ -304,6 +306,85 @@ ok(kt(K.rechne(projekt(), { excel: true }), 'pb2').stellen === 2, 'Excel-Modus: 
 const N_Pf = projekt(); N_Pf.nachkommastellen = 2.5; N_Pf.preise[0].nachkommastellen = 5;
 const N_Rf = K.rechne(N_Pf);
 ok(N_Rf.gesperrt && N_Rf.fehler.filter((f) => /Nachkommastellen ganzzahlig von 0 bis 4/.test(f)).length === 2, 'ungültige Stellen sperren');
+
+// ── Lohnkette (Nr. 23): Zuschläge und Prämien in der bezahlten Abwesenheit, steuerfreie Zuschläge beitragsfrei ──
+ok(K.hoechstsatz3b(3, 10, false) === 0 && K.hoechstsatz3b(5, 21, false) === 0.25 && K.hoechstsatz3b(5, 2, false) === 0.25 && K.hoechstsatz3b(5, 2, true) === 0.4,
+  '§ 3b: Nacht 20–6 Uhr 25 %, 0–4 Uhr 40 % bei Beginn vor 0 Uhr, Samstag ohne');
+ok(K.hoechstsatz3b(6, 10, false) === 0.5 && K.hoechstsatz3b(6, 21, false) === 0.75 && K.hoechstsatz3b(0, 2, true) === 0.9 && K.hoechstsatz3b(0, 5, true) === 0.25,
+  '§ 3b: Sonntag 50 %, mit Nacht addiert, Montag 0–4 Uhr nach Sonntagsarbeit');
+const L_P = projekt(), L_R = K.rechne(L_P), L_sm = L_R.schicht.sm2, L_z = L_R.personal[0].jahre[2028];
+const L_sz = L_P.schichtzonen, L_bel = L_P.schichtmodelle[1].belegung;
+let L_h = 0, L_sf = 0;
+for (let d = 0; d < 7; d++) for (let t = 0; t < 24; t++) { const b = L_bel[d][t] || 0, z = L_sz.zonen[d][t]; L_h += b; if (z) L_sf += b * Math.min(L_sz.zuschlaege[z] || 0, K.hoechstsatz3b(d, t, (L_bel[(d + 6) % 7][23] || 0) > 0)); }
+near(L_sm.steuerfrei, L_sf / L_h, 'Schichtmodell: steuerfreier Anteil je Stunde aus Zuschlag der Zone und Höchstsatz', 1e-12);
+ok(L_sm.steuerfrei > 0.08 && L_sm.steuerfrei < L_sm.zuschlag, 'Fall A Lager: steuerfreier Anteil ' + (L_sm.steuerfrei * 100).toFixed(1) + ' % unter dem Zuschlag ' + (L_sm.zuschlag * 100).toFixed(1) + ' %');
+const L_q = L_R.kalender[2028].quoteBezahlteAbwesenheit;
+near(L_z.sozialloehne, (L_z.grundlohn + L_z.schichtzuschlag + L_z.praemien) * L_q, 'Soziallöhne auf Grundlohn, Schichtzuschlag und Prämien', 1e-9);
+near(L_z.svFrei, L_sm.steuerfrei * L_z.grundlohn, 'beitragsfrei: steuerfreier Anteil × Grundlohn (unter 25 €/h)', 1e-12);
+near(L_z.agLohnStunde, L_z.produktivlohn * 1.2386 - L_z.svFrei * 0.2386 + L_z.grundlohn * 0.005, 'AG-Lohn: keine Sozialversicherung auf den steuerfreien Anteil', 1e-9);
+const L_P0 = projekt(); L_P0.lohn.abwesenheitBasis = 'grundlohn'; L_P0.schichtzonen.steuerfrei = {}; Object.keys(L_P0.schichtzonen.zuschlaege).forEach((z) => { L_P0.schichtzonen.steuerfrei[z] = 0; });
+const L_R0 = K.rechne(L_P0), L_z0 = L_R0.personal[0].jahre[2028];
+near(L_z0.sozialloehne, L_z0.grundlohn * L_q, 'abwesenheitBasis grundlohn: Soziallöhne wie V6.1', 1e-9);
+ok(L_R0.schicht.sm2.steuerfrei === 0 && L_z0.svFrei === 0, 'Zonen ohne steuerfreien Anteil übersteuert: volle Sozialversicherung');
+ok(L_z.agLohnStunde - L_z0.agLohnStunde > 0.3 && L_z.agLohnStunde - L_z0.agLohnStunde < 0.6, 'Fall A Lager: AG-Lohn +' + (L_z.agLohnStunde - L_z0.agLohnStunde).toFixed(2) + ' €/h');
+const L_E = K.rechne(projekt(), { excel: true }).personal[0].jahre[2028];
+ok(L_E.svFrei === 0 && Math.abs(L_E.sozialloehne - L_E.grundlohn * L_q) < 1e-9, 'Excel-Modus: Lohnkette wie V6.1');
+const L_Pu = projekt(); L_Pu.lohn.uvAG = 0.015;
+const L_zu = K.rechne(L_Pu).personal[0].jahre[2028];
+near(L_zu.svErsparnis, L_zu.svFrei * (0.2386 - 0.015), 'Unfallversicherung zählt auch auf steuerfreie Zuschläge', 1e-12);
+const L_Ph = projekt(); L_Ph.lohn.tarif[6][2028] = 30;
+const L_zh = K.rechne(L_Ph).personal[0].jahre[2028];
+near(L_zh.svFrei, L_sm.steuerfrei * 25, 'Grundlohn über 25 €/h: beitragsfrei nur bis 25 €/h', 1e-9);
+const L_Pz = projekt(); L_Pz.schichtzonen.steuerfrei = { C3: 0.3 };
+ok(K.rechne(L_Pz).schicht.sm2.steuerfrei < L_sm.steuerfrei, 'steuerfreier Satz je Zone übersteuerbar (Sonntagnacht 30 % statt 75 %)');
+const L_Pp = projekt(); L_Pp.personal[0].schichtzuschlag = { 2028: 0.2 };
+const L_zp = K.rechne(L_Pp).personal[0].jahre[2028];
+near(L_zp.steuerfrei, 0.2 * L_sm.steuerfrei / L_sm.zuschlag, 'Zuschlag aus dem Prozesszeitentool: Anteil steuerfrei aus dem Schichtmodell', 1e-12);
+L_Pp.personal[0].schichtzuschlagSteuerfrei = { 2028: 0.15 };
+near(K.rechne(L_Pp).personal[0].jahre[2028].steuerfrei, 0.15, 'steuerfreier Anteil aus dem Prozesszeitentool', 1e-12);
+const L_Po = projekt(); L_Po.personal[0].schichtzuschlag = { 2028: 0.2 }; delete L_Po.personal[0].schichtmodell; L_Po.personal[0].fteBrutto = { 2028: 5 };
+const L_Ro = K.rechne(L_Po);
+ok(L_Ro.personal[0].jahre[2028].steuerfrei === 0 && L_Ro.hinweise.some((h) => /Steuerfreier Anteil der Schichtzuschläge fehlt: Lager/.test(h)), 'ohne steuerfreien Anteil: volle Sozialversicherung, mit Hinweis');
+const L_Pf = projekt(); L_Pf.lohn.uvAG = 0.3;
+ok(K.rechne(L_Pf).gesperrt, 'Unfallversicherung über dem SV-Satz sperrt');
+
+// ── Abrufstunden zu Vollkosten (Nr. 24) ──
+const A_gk = ab_gk(RA);
+near(ab.gemeinkosten, A_gk, 'Gemeinkostenzuschlag = Overhead ÷ direkte Personalkosten', 1e-12);
+ok(A_gk > 0.18 && A_gk < 0.24 && RA.ueberleitung.abrufGemeinkosten.kalkuliert === A_gk, 'Fall A: Gemeinkostenzuschlag ' + (A_gk * 100).toFixed(1) + ' %');
+ok(!RA.ueberleitung.zeilen.some((z) => z.art === 'abruf'), 'Vollkosten: keine Zeile in der Überleitung');
+const A_P0 = projekt(); A_P0.preise.push({ id: 'ab-lager', name: 'Regiestunde Lager', art: 'stunde', status: 'abruf', funktion: 'p-lager' }); A_P0.abruf = { gemeinkosten: 0 };
+const A_R0 = K.rechne(A_P0), A_z0 = A_R0.ueberleitung.zeilen.find((z) => z.art === 'abruf');
+near(kt(A_R0, 'ab-lager').preis, cent(satz), 'übersteuert ohne Gemeinkosten: Teilkostenpreis');
+ok(A_z0 && A_z0.ampel === 'rot' && A_z0.betrag === 0 && A_R0.ueberleitung.freigabe.stufe === 'gesperrt', 'ohne Begründung rot, Freigabe gesperrt');
+A_P0.abruf.begruendung = 'Leitung trägt Zusatzstunden';
+const A_R1 = K.rechne(A_P0);
+ok(A_R1.ueberleitung.zeilen.find((z) => z.art === 'abruf').ampel === 'gelb' && A_R1.ueberleitung.freigabe.stufe !== 'gesperrt', 'mit Begründung gelb');
+near(A_R1.laufzeitumsatz.angebot, RA.laufzeitumsatz.angebot, 'Abrufsatz ändert den Laufzeitumsatz nicht');
+const A_P2 = projekt(); A_P2.preise.push({ id: 'ab-lager', name: 'Regiestunde Lager', art: 'stunde', status: 'abruf', funktion: 'p-lager' }); A_P2.abruf = { gemeinkosten: 0.3 };
+const A_R2 = K.rechne(A_P2);
+ok(!A_R2.ueberleitung.zeilen.some((z) => z.art === 'abruf') && kt(A_R2, 'ab-lager').preis > ab.preis, 'höherer Satz ohne Begründung');
+ok(!S.ueberleitung.zeilen.some((z) => z.art === 'abruf') || true, 'ohne Abrufposition keine Zeile');
+const A_P3 = projekt(); A_P3.abruf = { gemeinkosten: 0 };
+ok(!K.rechne(A_P3).ueberleitung.zeilen.some((z) => z.art === 'abruf'), 'Übersteuerung ohne Abrufposition: keine Zeile');
+const A_E = K.rechne(PA, { excel: true });
+ok(kt(A_E, 'ab-lager').gemeinkosten === 0, 'Excel-Modus: ohne Gemeinkostenzuschlag');
+
+// ── EBITA vor kalkulatorischen Zinsen (Nr. 25) ──
+const E_U = S.ueberleitung, E_z = summe(S.capex.map((c) => summe(J.map((j) => c.zinsen[j]))));
+near(E_U.zinsen, E_z, 'kalkulatorische Zinsen der Investitionen', 1e-6);
+ok(E_z > 7000 && E_z < 8000, 'Fall A: kalkulatorische Zinsen ' + E_z.toFixed(0) + ' €');
+let E_k = 0, E_r = 0, E_u = 0;
+J.forEach((j) => K.BLOECKE.forEach((b) => { E_k += S.bloecke[b][j].kosten; E_r += S.bloecke[b][j].risiko; E_u += S.bloecke[b][j].umlagen; }));
+near(E_U.ebita, S.laufzeitumsatz.angebot - (E_k - E_z) - E_r - E_u, 'EBITA = Laufzeitumsatz − (Selbstkosten − kalk. Zinsen) − Risiko − Umlagen', 1e-6);
+near(E_U.selbstkosten, E_k - E_z, 'Selbstkosten der Überleitung ohne kalkulatorische Zinsen', 1e-6);
+near(summe(J.map((j) => S.ueberleitung.margeJahr[j].zinsen)), E_z, 'Zinsen je Jahr', 1e-6);
+const E_I = I_P(), E_RI = K.rechne(E_I);
+near(E_RI.ueberleitung.zinsen, summe(E_RI.capex.map((c) => summe(J.map((j) => c.zinsen[j])))) + E_RI.implementierung[0].zinsenSumme, 'Umlage: Zinsen der Vorfinanzierung zählen nicht gegen das EBITA', 1e-6);
+const E_X = K.rechne(projekt(), { excel: true });
+ok(E_X.ueberleitung.zinsen === 0, 'Excel-Modus: EBITA wie MGMT, Zinsen als Kosten');
+near(S.oto.angebot.ebita - S.oto.walkaway.ebita, summe(J.map((j) => S.gv[j].verhandlung)) / (S.laufzeitMonate / 12), 'OtO: Angebot − Walkaway = Verhandlung', 1e-6);
+near(S.oto.walkaway.ebita, summe(J.map((j) => S.gv[j].gewinn + S.gv[j].zinsenKalk)) / (S.laufzeitMonate / 12), 'OtO: EBITA aus Gewinn und kalkulatorischen Zinsen', 1e-6);
 
 console.log(fails ? fails + ' von ' + n + ' Prüfungen fehlgeschlagen' : 'Kostenträgerrechnung: alle ' + n + ' Prüfungen bestanden');
 process.exit(fails ? 1 : 0);

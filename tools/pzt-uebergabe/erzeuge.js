@@ -1,7 +1,7 @@
 /* Erzeugt test/daten/pzt-uebergabe-beispiel.json aus dem Beispielmodell des Abdeckungsplaners im Prozessplaner.
    Aufruf: node tools/pzt-uebergabe/erzeuge.js <Pfad zu Prozessplaner/src> [Zieldatei]
    Das Beispielmodell bekommt Land und Region (für die Zuschläge) und Stunden je Preisbaustein, damit die Übergabe alle Felder
-   enthält, die die Kalkulation übernimmt: Brutto-FTE, Abdeckungsstunden, Schichtzuschlag je Jahr, Stunden-Anteile je Preisbaustein. */
+   enthält, die die Kalkulation übernimmt: Brutto-FTE, Abdeckungsstunden, Schichtzuschlag und dessen steuerfreier Teil je Jahr, Stunden-Anteile je Preisbaustein. */
 const path = require('path');
 const src = path.resolve(process.argv[2] || '../Prozessplaner/src');
 const ziel = process.argv[3] || path.join(__dirname, '../../test/daten/pzt-uebergabe-beispiel.json');

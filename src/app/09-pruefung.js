@@ -34,10 +34,10 @@
     if (R && R.gesperrt) R.fehler.forEach(function (t) { if (!out.some(function (c) { return c.text === t; })) add('rot', t, null, 'Rechenkern'); });
     (R && R.hinweise || []).forEach(function (t) { add(INFO_HINWEISE.some(function (r) { return r.test(t); }) ? 'info' : 'gelb', t, null, 'Rechenkern'); });
     if (R && !R.gesperrt) {
-      var REG_ART = { 'nicht-verteilt': 'verteilung', hand: 'preise', getrennt: 'verteilung', 'nicht-verrechnet': 'impl', menge: 'preise', offen: 'pruefung', zinsen: 'capex', bezug: 'preise' };
+      var REG_ART = { 'nicht-verteilt': 'verteilung', hand: 'preise', getrennt: 'verteilung', 'nicht-verrechnet': 'impl', menge: 'preise', offen: 'pruefung', zinsen: 'capex', bezug: 'preise', abruf: 'zuschlaege' };
       R.ueberleitung.zeilen.forEach(function (z) {
         if (z.ampel === 'gruen') return;
-        add(z.ampel, z.text + ': ' + euro(z.betrag) + (z.begruendung && z.begruendung !== 'automatisch' ? ' – „' + z.begruendung + '“' : ''), REG_ART[z.art] || 'pruefung', 'Überleitung');
+        add(z.ampel, z.text + (z.art === 'abruf' ? '' : ': ' + euro(z.betrag)) + (z.begruendung && z.begruendung !== 'automatisch' ? ' – „' + z.begruendung + '“' : ''), REG_ART[z.art] || 'pruefung', 'Überleitung');
       });
       var f = R.ueberleitung.freigabe;
       if (f.stufe === 'vertriebsleitung' || f.stufe === 'geschaeftsfuehrung') add('gelb', 'Freigabe durch die ' + FREIGABE[f.stufe] + ': ' + f.grund, 'pruefung', 'Freigabe');
@@ -105,12 +105,12 @@
       var U = R.ueberleitung;
       h += '<div class="card"><h3>Überleitung</h3><div class="tw"><table class="tb"><thead><tr><th></th><th>Position</th><th class="z">Betrag</th><th>Begründung</th></tr></thead><tbody>' +
         '<tr><td></td><td class="name">Kalkulierter Umsatz (alle Kosten mit Zuschlägen)</td><td class="z">' + euro(U.kalkuliert) + '</td><td></td></tr>' +
-        U.zeilen.map(function (z) { return '<tr><td class="c"><span class="dot ' + z.ampel + '"></span></td><td>' + esc(z.text) + '</td><td class="z' + (z.betrag < 0 ? ' neg' : '') + '">' + (z.betrag > 0 ? '+ ' : '') + euro(z.betrag) + '</td><td>' + esc(z.begruendung === 'automatisch' ? '' : z.begruendung || '') + '</td></tr>'; }).join('') +
+        U.zeilen.map(function (z) { return '<tr><td class="c"><span class="dot ' + z.ampel + '"></span></td><td>' + esc(z.text) + '</td><td class="z' + (z.betrag < 0 ? ' neg' : '') + '">' + (z.art === 'abruf' ? '–' : (z.betrag > 0 ? '+ ' : '') + euro(z.betrag)) + '</td><td>' + esc(z.begruendung === 'automatisch' ? '' : z.begruendung || '') + '</td></tr>'; }).join('') +
         '</tbody><tfoot><tr><td></td><td>Laufzeitumsatz (Preis × Planmenge)</td><td class="z">' + euro(U.laufzeitumsatz) + '</td><td></td></tr>' +
-        '<tr><td></td><td>EBITA (Laufzeitumsatz − Selbstkosten − Risiko − Umlagen)</td><td class="z">' + euro(U.ebita) + '</td><td>' + pct(U.marge) + ' · ohne Verhandlung ' + pct(U.margeWalkaway) + '</td></tr></tfoot></table></div>' +
-        '<h3 style="margin-top:14px">EBITA je Jahr</h3><div class="tw"><table class="tb"><thead><tr><th>Jahr</th><th class="z">Umsatz</th><th class="z">Selbstkosten</th><th class="z">Risiko</th><th class="z">Umlagen</th><th class="z">EBITA</th><th class="z">Marge</th></tr></thead><tbody>' +
+        '<tr><td></td><td>EBITA (Laufzeitumsatz − Selbstkosten ohne kalkulatorische Zinsen − Risiko − Umlagen)</td><td class="z">' + euro(U.ebita) + '</td><td>' + pct(U.marge) + ' · ohne Verhandlung ' + pct(U.margeWalkaway) + '</td></tr></tfoot></table></div>' +
+        '<h3 style="margin-top:14px">EBITA je Jahr</h3><div class="tw"><table class="tb"><thead><tr><th>Jahr</th><th class="z">Umsatz</th><th class="z" title="ohne kalkulatorische Zinsen">Selbstkosten</th><th class="z">Risiko</th><th class="z">Umlagen</th><th class="z">EBITA</th><th class="z">Marge</th></tr></thead><tbody>' +
         R.jahre.map(function (j) { var m = U.margeJahr[j]; return '<tr><td>' + j + '</td><td class="z">' + euro(m.umsatz) + '</td><td class="z">' + euro(m.selbstkosten) + '</td><td class="z">' + euro(m.risiko) + '</td><td class="z">' + euro(m.umlagen) + '</td><td class="z' + (m.ebita < 0 ? ' neg' : '') + '">' + euro(m.ebita) + '</td><td class="z">' + pct(m.marge) + '</td></tr>'; }).join('') +
-        '</tbody></table></div><p class="hinweis">Die Implementierung im ersten Jahr drückt dort die Marge; über die Laufzeit gleicht der Einmalpreis sie aus.</p></div>';
+        '</tbody></table></div><p class="hinweis">Selbstkosten ohne kalkulatorische Zinsen' + (U.zinsen ? ' (' + euro(U.zinsen) + ' über die Laufzeit; sie stecken in den Preisen, sind aber keine Aufwendungen)' : '') + '. Die Implementierung im ersten Jahr drückt dort die Marge; über die Laufzeit gleicht der Einmalpreis sie aus.</p></div>';
     }
     return h;
   };

@@ -45,8 +45,10 @@ ok(RF3.hinweise.some((h) => /Einsatzstunden des Fremdpersonals aus FTE geschätz
 const PFa = mitFremd(); PFa.preise.push({ id: 'ab-leih', name: 'Regiestunde Leihkraft', art: 'stunde', status: 'abruf', funktion: 'f-leih' });
 PFa.saetze.fremdpersonal = { gewinn: 0.03 };
 const RFa = K.rechne(PFa), sF = Object.assign({}, PFa.saetze.standard, PFa.saetze.fremdpersonal);
-const satzF = summe(J.map((j) => K.zuschlag(RFa.personal[2].stundensatz[j], sF).umsatzMitV * RFa.monate[j])) / RFa.laufzeitMonate;
-near(kt(RFa, 'ab-leih').preis, cent(satzF), 'Abruf über Fremdpersonal: Satz des Dienstleisters mit den Sätzen des Blocks');
+const gkF = summe(RFa.overhead.map((x) => summe(J.map((j) => x.kosten[j])))) / summe(RFa.personal.map((x) => summe(J.map((j) => x.kosten[j]))));
+const satzF = summe(J.map((j) => K.zuschlag(RFa.personal[2].stundensatz[j] * (1 + gkF), sF).umsatzMitV * RFa.monate[j])) / RFa.laufzeitMonate;
+near(kt(RFa, 'ab-leih').gemeinkosten, gkF, 'Gemeinkostenzuschlag auf eigenes und Fremdpersonal bezogen', 1e-12);
+near(kt(RFa, 'ab-leih').preis, cent(satzF), 'Abruf über Fremdpersonal: Satz des Dienstleisters mit Gemeinkosten und den Sätzen des Blocks');
 const dSz = (R) => R.szenario.kostentraeger.pb2.selbstkosten - kt(R, 'pb2').selbstkosten.gesamt;
 const RFt = K.rechne(mitFremd({}, { treiber: { pb2: 0.02 } }), { mengen: { pb2: 0.5 } }), RFt0 = K.rechne(projekt(), { mengen: { pb2: 0.5 } });
 near(dSz(RFt) - dSz(RFt0), -0.5 * summe(J.map((j) => RFt.personal[2].kosten[j])), 'Fremdpersonal mit Treiber: stetig, halbe Menge halbe Kosten', 1e-6);
@@ -161,7 +163,7 @@ const hist = [{ marge: 0.12, umlagenQuote: 0.1, personalanteil: 0.5, umsatzJeFte
   { kennzahlen: { marge: 0.11, umlagenQuote: 0.095, personalanteil: 0.6, umsatzJeFte: 140000 } }];
 const RW = V.richtwerte(kz, hist), rm = RW.werte.find((w) => w.id === 'marge');
 ok(rm.lage === 'unter' && rm.min === 0.11 && rm.median === 0.12 && rm.max === 0.14, 'Richtwert: Min, Median, Max, Lage');
-ok(RW.hinweise.length === 1 && /EBITA-Marge 9,7 % liegt unter dem Bereich früherer Angebote \(11,0 % bis 14,0 %/.test(RW.hinweise[0]), 'Hinweis bei Abweichung');
+ok(RW.hinweise.length === 1 && /EBITA-Marge 9,8 % liegt unter dem Bereich früherer Angebote \(11,0 % bis 14,0 %/.test(RW.hinweise[0]), 'Hinweis bei Abweichung');
 ok(V.richtwerte(kz, hist.slice(0, 2)).werte.every((w) => w.lage === null), 'unter drei Angeboten kein Richtwert');
 
 // ── 7 Monte-Carlo ──

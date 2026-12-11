@@ -1,12 +1,13 @@
 # Entscheidungen Kalkulationstool
 
-Stand: 10.12.2026 (Nr. 6 ergänzt, Nr. 15 geändert, Nr. 20–22 neu, Vorlagen V1–V3 offen) · gehört zu [KONZEPT-RECHENKERN.md](KONZEPT-RECHENKERN.md), Abschnitt 5 „Preisbaustein-Modell“
+Stand: 11.12.2026 (Nr. 6 ergänzt, Nr. 15 geändert, Nr. 20–22 neu, Nr. 23–25 aus den Vorlagen V1–V3 entschieden) · gehört zu [KONZEPT-RECHENKERN.md](KONZEPT-RECHENKERN.md), Abschnitt 5 „Preisbaustein-Modell“
 
 Diese Datei hält fest, was vor dem Umbau des Rechenkerns entschieden wurde. Jeder Punkt nennt die Entscheidung, die verworfenen
 Optionen, den Beleg und die Folge für den Kern. Teil A legt den Aufbau des Kerns fest, Teil B das Preisblatt, Teil C Umfang und
 Betrieb, Teil D einzelne Rechenregeln. Alle Punkte sind am 09.12.2026 entschieden; am 10.12.2026 wurde Nr. 6 nach der Prüfung
 der Simulation ergänzt und Nr. 15 geändert. Teil E hält fest, was nach der Prüfung des Rechenkerns auf Plausibilität und
-Literaturkonformität am 10.12.2026 entschieden wurde; Teil F legt die offenen Punkte dieser Prüfung zur Entscheidung vor.
+Literaturkonformität am 10.12.2026 entschieden wurde; Teil F die drei Punkte dieser Prüfung, die am 11.12.2026 als Fragen
+vorgelegt und entschieden wurden.
 
 ## Übersicht
 
@@ -16,7 +17,7 @@ Literaturkonformität am 10.12.2026 entschieden wurde; Teil F legt die offenen P
 | E2 | Methode | Kostenträger-Stückkostenrechnung von unten nach oben (bottom-up); Target Costing entfällt (Nr. 7) |
 | E3 | Laufzeitumsatz | wird geführt; Abweichungen zur Kalkulation sind erlaubt, wenn sie in der Überleitung begründet sind |
 | E4 | Ausgabe | kein Muster je Kunde; die Schnittstelle ist die CBD-Tabelle |
-| E5 | Lohnkette | die Lohnkette der V6.1 ist validiert und wird übernommen, B9 eingeschlossen |
+| E5 | Lohnkette | die Lohnkette der V6.1 ist validiert und wird übernommen, B9 eingeschlossen; ergänzt durch Nr. 23 |
 | E6 | Ablage | das Werkzeug entsteht in diesem Repository (Calc-complete) |
 | E7 | Referenztest | Kalkulation ↔ befülltes Preisblatt folgt später |
 | E8 | Golden-Test | P2 darf anonymisiert als zweiter Golden-Test ins Repository |
@@ -25,9 +26,9 @@ Literaturkonformität am 10.12.2026 entschieden wurde; Teil F legt die offenen P
 | 3 | Fixanteil | aus Treibern abgeleitet |
 | 4 | Staffelpreise | je Band neu gerechnet |
 | 5 | Preis über die Jahre | Standard ist der Festpreis über die Laufzeit |
-| 6 | Zuschläge, EBITA, Risiko | im Hundert je Kostenträger; EBITA = Gewinn + Verhandlung; Risikosatz pauschal, die Simulation prüft ihn, mit Urteil erst bei Spannen aus der Nachkalkulation |
+| 6 | Zuschläge, EBITA, Risiko | im Hundert je Kostenträger; EBITA = Gewinn + Verhandlung, vor kalkulatorischen Zinsen (Nr. 25); Risikosatz pauschal, die Simulation prüft ihn, mit Urteil erst bei Spannen aus der Nachkalkulation |
 | 7 | Target Costing | entfällt, weil Zielpreise der Kunden nie vorliegen |
-| 8 | Abruf- und Stundenpositionen | Stundensatz mit vollen Zuschlägen; Abruf je geleisteter Stunde, Planbetrieb je Stunde laut Schichtplan |
+| 8 | Abruf- und Stundenpositionen | Stundensatz mit Gemeinkosten des Standorts (Nr. 24) und vollen Zuschlägen; Abruf je geleisteter Stunde, Planbetrieb je Stunde laut Schichtplan |
 | 9 | Alternativen, Optionsjahr | eigene Zeilen, je Gruppe eine Position aktiv |
 | 10 | Open Book | Selbstkosten und ausgewiesene Kosten nebeneinander, Differenz intern |
 | 11 | Preise von Hand, Freigabe | erlaubt und gelb in der Überleitung; Freigabe nach der Zielmarge des Angebots |
@@ -42,16 +43,16 @@ Literaturkonformität am 10.12.2026 entschieden wurde; Teil F legt die offenen P
 | 20 | Vorfinanzierung der Implementierung | bei Umlage auf die laufenden Preise Zinsen mit dem Kapitalzins; je Angebot abschaltbar |
 | 21 | Gleitklausel | Kostenelementeklausel mit Festanteil aus der Kostenstruktur; Abrufstunden gleiten mit dem Lohn |
 | 22 | Nachkommastellen | Preise unter 10 € mit vier Stellen, sonst zwei; je Angebot und Preisbaustein übersteuerbar |
-| V1 | Schichtzuschläge | **offen:** Zuschläge in der bezahlten Abwesenheit, keine Sozialversicherung auf steuerfreie Zuschläge |
-| V2 | Abrufstunden | **offen:** Stundensatz mit Gemeinkosten des Standorts |
-| V3 | EBITA | **offen:** vor kalkulatorischen Zinsen, Ergebnis nach Kapitalkosten daneben |
+| 23 | Schichtzuschläge (V1) | Zuschläge und Prämien in der bezahlten Abwesenheit; keine Sozialversicherung auf den steuerfreien Teil, Sätze nach § 3b EStG |
+| 24 | Abrufstunden (V2) | zu Vollkosten mit Gemeinkostenzuschlag; ein kleinerer Satz braucht eine Begründung |
+| 25 | EBITA (V3) | nur EBITA vor kalkulatorischen Zinsen; die Zielmarge gilt dafür |
 
 ## Stand der Umsetzung im Kern
 
 Stand Dezember 2026; Dateien `src/kalk-kern.js`, `src/varianten.js`, `src/risiko.js`, `src/monte-carlo.js`, `src/uebernahme.js`
 und `src/schema.js`.
 
-- **Umgesetzt:** E1, E2, E3, E8 sowie Nr. 1–9, 11, 13–17 und 19–22.
+- **Umgesetzt:** E1, E2, E3, E8 sowie Nr. 1–9, 11, 13–17 und 19–25.
 - **Prüfung des Rechenkerns (10.12.2026):** zwei Fehler behoben, ohne Entscheidung, weil die Regel eindeutig ist: Ein Tarif je
   Jahr aus der Projektakte gilt in seinem Jahr (bisher las der Kern nur das Startjahr), und die kalkulatorischen Zinsen verzinsen
   den Restwert mit, der bis zum Ende gebunden bleibt (Annuität auf Anschaffungswert − Barwert des Restwerts). Der Excel-Modus
@@ -310,85 +311,84 @@ entschieden und umgesetzt.
   (1,6237 €) bleibt eine Rundung von +310 €.
 - **Folge:** Preisblatt, Bandpreise, Preisuntergrenze der Simulation und CSV zeigen die Stellen des Bausteins. Excel-Modus auf Cent.
 
-## F. Vorlagen zur Entscheidung
+## F. Entschieden am 11.12.2026 (Vorlagen V1–V3)
 
-Drei Befunde der Prüfung verlangen eine Festlegung des Geschäfts. Der Kern rechnet sie bis zur Entscheidung wie bisher.
+Drei Befunde der Prüfung verlangten eine Festlegung des Geschäfts. Sie wurden als Vorlagen V1–V3 ausgearbeitet und am 11.12.2026
+als vier Fragen vorgelegt; die Antworten stehen hier mit der Frage, wie sie gestellt war. Alle drei gelten im Standardmodus; der
+Excel-Modus rechnet weiter wie die V6.1.
 
-### V1 Schichtzuschläge: bezahlte Abwesenheit und beitragsfreie Zuschläge
+### 23 Schichtzuschläge in der bezahlten Abwesenheit und beitragsfreie Zuschläge (V1)
 
-- **Befund:** Die Lohnkette (E5) weicht an zwei Stellen vom Recht ab, in entgegengesetzter Richtung:
-  1. Die Soziallöhne für Urlaub, Feiertage, Krankheit und Freistellung rechnen nur auf den Grundlohn. Regelmäßige Schichtzuschläge
-     fehlen, ebenso regelmäßige Prämien. Die Kosten sind zu niedrig.
-  2. Die Sozialversicherung des Arbeitgebers wird auf den ganzen Schichtzuschlag gerechnet. Steuerfreie Zuschläge für Nacht-,
-     Sonntags- und Feiertagsarbeit sind aber beitragsfrei. Die Kosten sind zu hoch.
-- **Grundlage:**
-  - § 11 Bundesurlaubsgesetz: Urlaubsentgelt nach dem Durchschnittsverdienst der letzten 13 Wochen, ohne Überstunden. Regelmäßige
-    Zuschläge zählen mit.
-  - §§ 2 und 4 Entgeltfortzahlungsgesetz: an Feiertagen und bei Krankheit das Entgelt, das ohne den Ausfall gezahlt worden wäre
-    (Lohnausfallprinzip), ohne Überstunden.
-  - § 3b Einkommensteuergesetz: steuerfrei sind Zuschläge für tatsächlich geleistete Arbeit bis zu Höchstsätzen vom Grundlohn: Nacht
-    (20–6 Uhr) 25 %, 0–4 Uhr 40 % bei Arbeitsbeginn vor 0 Uhr, Sonntag 50 %, Feiertag und 31.12. ab 14 Uhr 125 %, 24.12. ab 14 Uhr,
-    25./26.12. und 1.5. 150 %. Samstagszuschläge sind nicht steuerfrei. In Urlaub oder Krankheit fortgezahlte Zuschläge sind
-    steuer- und beitragspflichtig, weil keine Arbeit geleistet wurde.
-  - § 1 Abs. 1 Nr. 1 Sozialversicherungsentgeltverordnung: steuerfreie Zuschläge sind beitragsfrei, soweit der Grundlohn höchstens
-    25 € je Stunde beträgt; für die Unfallversicherung zählen sie immer.
-  - Tarifverträge dürfen die Bemessung anders regeln (§ 13 Bundesurlaubsgesetz, § 4 Abs. 4 Entgeltfortzahlungsgesetz).
-- **Wirkung Fall A** (Lager, sieben Tage, drei Schichten; Grundlohn 2028 19,83 €/h, Schichtzuschlag 11,7 % = 2,32 €/h,
-  Quote der bezahlten Abwesenheit 25 %, AG-Lohn 34,34 €/h):
-  - Zuschläge in der bezahlten Abwesenheit, mit Sozialversicherung: +0,72 €/h;
-  - keine Sozialversicherung auf den steuerfreien Anteil (Nacht und Sonntag, 8,5 % vom Grundlohn): −0,40 €/h;
-  - zusammen +0,32 €/h (+0,9 %), rund +7.100 € über die Laufzeit. Mit regelmäßigen Prämien in der Abwesenheit +1,4 %, rund +11.100 €.
-- **Optionen:**
-  - a) wie heute (Lohnkette der V6.1);
-  - b) Kern korrigieren: Soziallöhne auf Grundlohn + Schichtzuschlag (+ regelmäßige Prämien). Keine Sozialversicherung auf den
-    steuerfreien Anteil, mit einem steuerfreien Satz je Zuschlagszone, vorbelegt mit den gesetzlichen Höchstsätzen und je
-    Tarifvertrag übersteuerbar, und mit der Grenze von 25 €/h. Das Prozesszeitentool liefert dazu je Jahr den steuerfreien
-    Anteil neben dem gewichteten Schichtzuschlag;
-  - c) eine pauschale Korrektur je Gesellschaft aus der Lohnbuchhaltung.
-- **Empfehlung:** b, die Vorbelegung aus dem Gesetz, abweichende Tarifverträge als Übersteuerung. E5 ändert sich dafür im
-  Standardmodus; der Excel-Modus bleibt bei der V6.1.
-- **Entscheidet:** Controlling mit der Lohnbuchhaltung; die Übergabe stimmt das Team des Prozesszeitentools ab.
+- **Frage 1:** Sollen regelmäßige Schichtzuschläge und Prämien auch für bezahlte Ausfallzeiten (Urlaub, Feiertage, Krankheit,
+  Freistellung) kalkuliert werden? Bisher rechnete die Lohnkette diese Soziallöhne nur auf den Grundlohn.
+  **Antwort:** ja, Zuschläge und Prämien (empfohlene Option).
+- **Frage 2:** Sollen auf steuerfreie Nacht-, Sonntags- und Feiertagszuschläge keine Arbeitgeberbeiträge zur Sozialversicherung
+  kalkuliert werden? **Antwort:** ja, mit den gesetzlichen Sätzen je Zuschlagszone (empfohlene Option).
+- **Entscheidung:**
+  - Soziallöhne = (Grundlohn + Schichtzuschlag + Prämien) × Quote bezahlte Abwesenheit (Lohnausfallprinzip). Regelt ein
+    Tarifvertrag die Bemessung anders, gilt je Angebot „nur Grundlohn“ (`lohn.abwesenheitBasis`).
+  - Auf den steuerfreien Teil der Zuschläge für geleistete Arbeit rechnet der Kern keine Sozialversicherung, bis zu einem
+    Grundlohn von 25 €/h; die Unfallversicherung zählt weiter (`lohn.uvAG`). In der Abwesenheit fortgezahlte Zuschläge bleiben
+    beitragspflichtig.
+  - Steuerfreier Teil je Stunde = kleinerer Wert aus Zuschlag und Höchstsatz nach § 3b EStG. Das Prozesszeitentool liefert ihn je
+    Jahr aus dem Kalender (mit Feiertagen, 24.12. und 31.12.); ohne Planung rechnet ihn der Kern aus der Regelwoche des
+    Schichtmodells. Je Zone übersteuerbar (`schichtzonen.steuerfrei`), etwa wenn der Tarifvertrag die Nachtzeit anders legt.
+- **Verworfen:** wie bisher (Lohnkette der V6.1: Kosten in der Abwesenheit zu niedrig, Sozialversicherung auf die Zuschläge zu
+  hoch); nur Schichtzuschläge ohne Prämien; ein Satz je Gesellschaft ohne Zonen; eine pauschale Korrektur aus der Lohnbuchhaltung.
+- **Grundlage:** § 11 BUrlG (Urlaubsentgelt nach dem Durchschnittsverdienst, regelmäßige Zuschläge zählen mit), §§ 2, 4 EFZG
+  (Lohnausfallprinzip an Feiertagen und bei Krankheit), § 3b EStG (Höchstsätze: Nacht 20–6 Uhr 25 %, 0–4 Uhr 40 % bei Beginn vor
+  0 Uhr, Sonntag 50 %, Feiertag und 31.12. ab 14 Uhr 125 %, 24.12. ab 14 Uhr, 25./26.12. und 1.5. 150 %; Samstag nicht), § 1 Abs. 1
+  Nr. 1 SvEV (beitragsfrei bis 25 € Grundlohn je Stunde, nicht in der Unfallversicherung); § 13 BUrlG und § 4 Abs. 4 EFZG lassen
+  abweichende Tarifverträge zu.
+- **Beleg (Fall A, Lager 2028):** steuerfreier Teil 9,5 % vom Grundlohn (Zuschlag 11,7 %), beitragsfrei 1,89 €/h, Ersparnis
+  0,45 €/h; Soziallöhne 5,67 €/h statt 4,96 €/h; AG-Lohn 34,78 €/h statt 34,34 €/h (+1,3 %). Stapler (ohne Zuschläge) +0,17 €/h
+  aus den Prämien. Selbstkosten +12.216 €, Laufzeitumsatz 3.698.286 € statt 3.683.607 €. Die Vorlage hatte mit 8,5 % steuerfrei
+  geschätzt; die Rechnung je Stunde zählt die Stunden 0–4 Uhr nach Arbeitsbeginn vor Mitternacht mit 40 %.
+- **Folge:** Neue Felder `lohn.uvAG`, `lohn.abwesenheitBasis`, `schichtzonen.steuerfrei`, `personal[].schichtzuschlagSteuerfrei`;
+  die Übergabe des Prozesszeitentools enthält je Zeile und Jahr `zuschlagSteuerfreiAnteil`. Fehlt der steuerfreie Teil bei einem
+  Zuschlag aus dem Prozesszeitentool ohne Schichtmodell, rechnet der Kern die volle Sozialversicherung und meldet das. Die
+  Oberfläche zeigt den beitragsfreien Teil in der Lohnkette.
 
-### V2 Abrufstunden mit Gemeinkosten des Standorts
+### 24 Abrufstunden zu Vollkosten (V2)
 
-- **Befund:** Der Abrufsatz ist der AG-Lohn je Stunde mit den Zuschlägen im Hundert (Gewinn, Risiko, Umlagen, Verhandlung). Die
-  Gemeinkosten des Standorts fehlen: Teamleitung, Disposition, Arbeitsmittel. Nr. 8 sagt „mit vollen Zuschlägen“; ob das diese
-  Gemeinkosten einschließt, ist nicht festgelegt.
-- **Grundlage:** Der Stundenverrechnungssatz zu Vollkosten deckt Lohnkosten und anteilige Gemeinkosten je verrechenbarer Stunde,
-  dazu Wagnis und Gewinn. Der heutige Satz ist ein Teilkostenpreis: als Preisuntergrenze richtig, solange die Leitung Zusatzstunden
-  ohne Mehrkosten trägt.
-- **Wirkung Fall A:** Die Gemeinkosten des Standorts (Overhead) sind 21,1 % der direkten Personalkosten. Abrufstunde Lager 2028:
-  heute 42,84 €, mit Gemeinkostenzuschlag 51,89 € (+21 %).
-- **Optionen:**
-  - a) wie heute: passt, wenn Abrufstunden selten sind und die Leitung sie mitträgt;
-  - b) Gemeinkostenzuschlag aus der Kalkulation: Overhead ÷ direkte Personalkosten (Fall A 21,1 %), je Angebot übersteuerbar mit
-    Begründung;
-  - c) Zuschlag nur für den mengenabhängigen Teil der Gemeinkosten, z. B. eine Teamleitung je 15 Köpfe, über Treiber.
-- **Empfehlung:** b als Standard (Vollkosten). a bleibt als begründete Ausnahme, gelb in der Überleitung. Derselbe Satz dient
-  als Grundlage für Nachträge.
-- **Entscheidet:** Vertrieb und Controlling.
+- **Frage:** Sollen Abrufstunden (Zusatzstunden auf Anforderung des Kunden) zu Vollkosten bepreist werden, also mit den
+  Gemeinkosten des Standorts (Teamleitung, Disposition, Arbeitsmittel)? Bisher war der Satz AG-Lohn plus Zuschläge im Hundert,
+  also ein Teilkostenpreis. **Antwort:** ja, Vollkosten mit Gemeinkostenzuschlag (empfohlene Option).
+- **Entscheidung:** Abrufsatz = Stundensatz der Funktion × (1 + Gemeinkostenzuschlag), darauf die Zuschläge im Hundert.
+  Gemeinkostenzuschlag = Overhead ÷ direkte Personalkosten (eigen und fremd) über die Laufzeit. Je Angebot übersteuerbar
+  (`abruf.gemeinkosten`); ein kleinerer Satz steht in der Überleitung, rot ohne und gelb mit Begründung (`abruf.begruendung`).
+  Derselbe Satz dient als Grundlage für Nachträge.
+- **Verworfen:** wie bisher (Teilkosten); Zuschlag nur für den mengenabhängigen Teil der Gemeinkosten über Treiber (genauer, aber
+  mehr Pflege).
+- **Beleg (Fall A):** Gemeinkostenzuschlag 20,9 % (nach Nr. 23; in der Vorlage 21,1 %). Abrufstunde Lager 2028 zu Vollkosten
+  rund 52 € statt 43 €.
+- **Folge:** Die Zeile in der Überleitung hat keinen Betrag, weil Abrufstunden nicht im Laufzeitumsatz stehen; sie wirkt nur auf
+  die Ampel und die Freigabe. Excel-Modus ohne Zuschlag.
 
-### V3 EBITA vor oder nach kalkulatorischen Zinsen
+### 25 EBITA vor kalkulatorischen Zinsen (V3)
 
-- **Befund:** Nach Nr. 2 stehen die kalkulatorischen Zinsen in den Selbstkosten (Investitionen, nach Nr. 20 auch die
-  Vorfinanzierung der Implementierung). Das „EBITA“ der Überleitung ist damit ein Ergebnis nach Zinsen.
-- **Grundlage:** EBITA ist das Ergebnis vor Zinsen, Steuern und Abschreibungen auf immaterielle Werte; Abschreibungen auf
-  Sachanlagen sind abgezogen. Kalkulatorische Zinsen sind Opportunitätskosten des gebundenen Kapitals, keine Aufwendungen der
-  GuV; tatsächliche Zinsaufwendungen stehen unter dem EBITA. Die Zielmarge der Gesellschaft ist eine GuV-Kennzahl.
-- **Wirkung Fall A:** kalkulatorische Zinsen 7.496 €. EBITA heute 355.491 € (9,65 %), vor Zinsen 362.987 € (9,85 %). Mit Umlage
-  der Implementierung kämen 17.143 € dazu.
-- **Optionen:**
-  - a) Rechnung wie heute, Kennzahl umbenennen in „Ergebnis nach Kapitalkosten“, die Zielmarge daran messen (strenger als die GuV);
-  - b) EBITA = Laufzeitumsatz − (Selbstkosten − kalkulatorische Zinsen) − Risiko − Umlagen. Die Zinsen bleiben in den Preisen
-    (Nr. 2), die Kennzahl folgt der Definition, die Freigabe misst die Zielmarge am EBITA;
-  - c) beides zeigen: EBITA nach b für die Zielmarge, Ergebnis nach Kapitalkosten für die wirtschaftliche Entscheidung.
-- **Empfehlung:** c, mit der Freigabe am EBITA nach b. Der Risikozuschlag zählt wie in Nr. 6 weiter als Kosten; auch er ist
-  kalkulatorisch und macht das EBITA bewusst vorsichtig.
-- **Entscheidet:** Controlling (Definition der Zielmarge).
+- **Frage:** An welcher Kennzahl wird die Zielmarge bei der Freigabe gemessen? Die kalkulatorischen Zinsen (Investitionen,
+  Vorfinanzierung der Implementierung) bleiben in allen Varianten in den Preisen. Bisher hieß das Ergebnis nach diesen Zinsen
+  „EBITA“; nach der Definition ist EBITA vor Zinsen. **Antwort:** nur EBITA vor Zinsen (die Vorlage hatte empfohlen, das Ergebnis
+  nach Kapitalkosten daneben zu zeigen).
+- **Entscheidung:** EBITA = Laufzeitumsatz − (Selbstkosten − kalkulatorische Zinsen) − Risiko − Umlagen. Die Zielmarge und die
+  Freigabe messen daran; ein Ergebnis nach Kapitalkosten wird nicht ausgewiesen. Die Zinsen bleiben in den Selbstkosten und
+  damit in den Preisen (Nr. 2, Nr. 20). Der Risikozuschlag zählt weiter als Kosten (Nr. 6).
+- **Verworfen:** Rechnung wie bisher unter dem Namen „Ergebnis nach Kapitalkosten“; beide Kennzahlen mit Freigabe am EBITA oder
+  am Ergebnis nach Kapitalkosten.
+- **Grundlage:** EBITA ist das Ergebnis vor Zinsen, Steuern und Abschreibungen auf immaterielle Werte. Kalkulatorische Zinsen
+  sind Opportunitätskosten des gebundenen Kapitals und keine Aufwendungen der GuV; die Zielmarge der Gesellschaft ist eine
+  GuV-Kennzahl.
+- **Beleg (Fall A, nach Nr. 23):** kalkulatorische Zinsen 7.496 €; EBITA 363.914 € (9,84 %), nach Zinsen wären es 356.418 €
+  (9,64 %).
+- **Folge:** Überleitung, EBITA je Jahr, Wasserfall, OtO-Werte und Risikorechnung (Ergebnis, Kipppunkte, Simulation) rechnen
+  vor kalkulatorischen Zinsen. Die Oberfläche nennt den Betrag der Zinsen als Hinweis. Der Excel-Modus rechnet wie MGMT nach Zinsen.
 
 ## Noch offen (Werte, keine Grundsatzfragen)
 
-- Zielmarge (Mindest-EBITA) und Risikosatz je Gesellschaft: Stammdaten von Controlling.
+- Zielmarge (Mindest-EBITA, vor kalkulatorischen Zinsen) und Risikosatz je Gesellschaft: Stammdaten von Controlling.
+- Anteil der Unfallversicherung am SV-Satz (`lohn.uvAG`, Nr. 23) je Gesellschaft: Lohnbuchhaltung. Ohne Angabe gilt 0; dann
+  rechnet der Kern auch die Unfallversicherung auf den steuerfreien Teil als beitragsfrei (Kosten um wenige Cent je Stunde zu niedrig).
 - Krankheitstage und Sozialversicherung des Overheads je Gesellschaft (Prüfung vom 10.12.2026): Der Standard von 10 Krankheitstagen
   ist knapp; die Kassen melden für 2025 je Beschäftigten 18,5 (TK) bis 23,3 (AOK) Fehltage (Kalendertage, ab der 7. Woche zahlt die
   Kasse), Lager deutlich darüber. Der SV-Satz gilt pauschal ohne Beitragsbemessungsgrenze (Kranken- und Pflegeversicherung 2027:

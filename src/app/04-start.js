@@ -62,7 +62,7 @@
       '<div><b>3 Zuschläge</b>im Hundert: <code>Umsatz = Kosten ÷ (1 − Gewinn − Risiko − Umlagen)</code>, Verhandlung darauf</div>' +
       '<div><b>4 Verteilung</b>Anteile je Kostenposition auf die Preisbausteine, fix und variabel</div>' +
       '<div><b>5 Preis</b><code>Umsatz des Bausteins ÷ Menge</code> nach Preisregel, gerundet (unter 10 € auf vier Stellen, sonst auf Cent)</div>' +
-      '<div><b>6 Überleitung</b><code>Laufzeitumsatz = Σ Preis × Menge</code>; EBITA = Laufzeitumsatz − Selbstkosten − Risiko − Umlagen</div>' +
+      '<div><b>6 Überleitung</b><code>Laufzeitumsatz = Σ Preis × Menge</code>; EBITA = Laufzeitumsatz − Selbstkosten ohne kalkulatorische Zinsen − Risiko − Umlagen</div>' +
       '</div><p class="hinweis">Rechenregeln: KONZEPT-RECHENKERN.md, Abschnitte 4 und 5. Standard ist die Kostenträger-Stückkostenrechnung (Entscheidungen vom 09.12.2026).</p></div>';
     h += '<div class="card"><h3>Verfahrensanweisung</h3><ol class="va">' +
       '<li><b>Kopfdaten und Laufzeit</b> erfassen, Preisregel und Zielmarge der Gesellschaft setzen (' + schritt('projekt') + ').</li>' +

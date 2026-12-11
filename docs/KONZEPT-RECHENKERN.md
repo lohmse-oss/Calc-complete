@@ -73,7 +73,7 @@ Der vollständige Referenzfall steht als Beispiel in `test/fall-a.js`, Abwandlun
 Sonderprozesse, Implementierungsteam, fünf Schichtmodelle und Angebotswährung in `test/fall-b.js`, Teiljahre in `test/fall-d.js`.
 Ein Kundenprojekt (P2, anonymisiert, einmalig aus der Mappe übernommen) steht in `test/daten/fall-c-projekt.json`.
 
-**Schema:** `src/schema.js` schreibt die Projektakte fest: alle 239 Felder mit Typ, Pflicht, Wertebereich, Auswahlwerten,
+**Schema:** `src/schema.js` schreibt die Projektakte fest: alle 246 Felder mit Typ, Pflicht, Wertebereich, Auswahlwerten,
 Verweisen und Erklärung. Die Feldreferenz [PROJEKTAKTE.md](PROJEKTAKTE.md) entsteht daraus (`node tools/schema-doku.js`); ein
 Test prüft, dass sie aktuell ist.
 - `pruefe(P)` meldet Fehler: falscher Typ, fehlende Pflichtfelder, unbekannte Auswahlwerte, doppelte Kennungen und Verweise ins
@@ -105,13 +105,27 @@ Kunden-AZ je Woche = Stunden je Schicht × Schichten je Woche / Schichten je Bet
 (oder Korrektur), **Leistungsstunden** = Arbeitswochen × Kunden-AZ je Woche.
 **Bruttofaktor** = Leistungsstunden / produktive Stunden eines MA − 1.
 **Gewichteter Schichtzuschlag** = Σ Zonen (Zuschlag × Anteil der belegten Stunden in der Zone).
+**Steuerfreier Teil** (Standard, ENTSCHEIDUNGEN Nr. 23) = Σ belegte Stunden × min(Zuschlag der Zone, Höchstsatz nach § 3b EStG) ÷
+belegte Stunden. Höchstsätze vom Grundlohn: Nacht 20–6 Uhr 25 %, 0–4 Uhr 40 %, wenn Stunde 23 des Vortags belegt ist; Sonntag 50 %,
+auch 0–4 Uhr am Montag nach Sonntagsarbeit; Nacht und Sonntag addieren sich; Samstag 0. Die Regelwoche kennt keine Feiertage; mit
+Planung liefert das Prozesszeitentool den Teil je Jahr aus dem Kalender (mit Feiertagen, 24.12., 31.12.). `schichtzonen.steuerfrei`
+übersteuert je Zone.
 
 **R4 Direktes Personal** je Funktion und Jahr:
 Grundlohn₁ = Tarif(Lohngruppe, Startjahr) + Zulage; Grundlohnₙ = Grundlohnₙ₋₁ × (1 + Steigerung(Lohngruppe, Jahr)). Steht für ein
 späteres Jahr ein Tarif in der Tabelle (abgeschlossener Tarifvertrag), gilt er in diesem Jahr; die Zulage steigt weiter mit der
 Steigerung. Der Excel-Modus liest wie die V6.1 nur den Tarif des Startjahres.
-Produktivlohn = Grundlohn × (1 + Quote bezahlte Abwesenheit + Prämien + Schichtzuschlag).
-AG-Lohn je Stunde = Produktivlohn × (1 + SV-AG) + Grundlohn × Lohnnebengemeinkosten.
+Produktivlohn = Grundlohn + Soziallöhne + Prämien + Schichtzuschlag; Prämien und Schichtzuschlag als Satz vom Grundlohn.
+Soziallöhne (bezahlte Abwesenheit: Urlaub, Feiertage, Krankheit, Freistellung) = (Grundlohn + Schichtzuschlag + Prämien) × Quote
+bezahlte Abwesenheit, nach dem Lohnausfallprinzip (§ 11 BUrlG, §§ 2, 4 EFZG; Nr. 23). `lohn.abwesenheitBasis: 'grundlohn'` und der
+Excel-Modus rechnen wie die V6.1 nur auf den Grundlohn.
+AG-Lohn je Stunde = Produktivlohn × (1 + SV-AG) − beitragsfrei × (SV-AG − UV-AG) + Grundlohn × Lohnnebengemeinkosten, mit
+beitragsfrei = steuerfreier Teil × min(Grundlohn, 25 €): Steuerfreie Zuschläge für geleistete Arbeit sind beitragsfrei, soweit der
+Grundlohn 25 € je Stunde nicht übersteigt, außer in der Unfallversicherung (§ 1 Abs. 1 Nr. 1 SvEV). In der Abwesenheit fortgezahlte
+Zuschläge bleiben beitragspflichtig. Der steuerfreie Teil kommt mit Planung je Jahr aus dem Prozesszeitentool
+(`schichtzuschlagSteuerfrei`), sonst aus dem Schichtmodell; kommt nur der Zuschlag aus dem Prozesszeitentool, gilt das Verhältnis des
+Schichtmodells, ohne beides keine Beitragsfreiheit (mit Hinweis). Fall A, Lager 2028: steuerfrei 9,5 % vom Grundlohn, beitragsfrei
+1,89 €/h, AG-Lohn 34,78 €/h statt 34,34 €/h (+1,3 %).
 FTE brutto = FTE netto × (1 + Bruttofaktor). **Kosten** = AG-Lohn × produktive Stunden × FTE brutto × Monate / 12.
 *Standard* ([ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md) Nr. 16): Die Brutto-FTE kommen aus der Abdeckungsrechnung des Prozesszeitentools
 (Leistung → Abdeckung → Netto-FTE → Ausfall → Brutto-FTE, je Funktion, Bereich und Jahr). Der Kern rechnet daraus nur die Kosten je
@@ -144,7 +158,8 @@ Umsatz ohne Verhandlung = Kosten / (1 − Gewinn − Risiko − HV − BU − NL
 Umsatz mit Verhandlung = Umsatz ohne Verhandlung / (1 − Verhandlung).
 
 **R10 GuV (Management-Summary):** je Kostenblock Kosten, Gewinn, Risiko, Umlagen, Verhandlung; Summen; EBITA = Gewinn
-(Walkaway) bzw. Gewinn + Verhandlung (Angebot); Gross Profit = EBITA + HV + BU.
+(Walkaway) bzw. Gewinn + Verhandlung (Angebot); Gross Profit = EBITA + HV + BU. Standard: dazu die kalkulatorischen Zinsen, das
+EBITA steht vor Zinsen (Nr. 25); der Excel-Modus rechnet wie MGMT nach Zinsen.
 
 **R11 Verteilung (CBD):** je Position Umsatz mit Verhandlung über den Zeitraum × Anteil fix bzw. (1 − Anteil fix) × Anteil je
 Preisbaustein. Die Anteile einer Position müssen 100 % ergeben; nicht verteilte Positionen werden gemeldet.
@@ -159,7 +174,8 @@ Selbstkosten aus der Funktion im ersten Projektjahr: direktes Personal AG-Lohn j
 (FTE_PROD!DE, COCKPIT!D21 × 5), Overhead Jahreskosten je FTE ÷ produktive Stunden nach dem Kalender des Overheads
 (FTE_OH!J51 / G16), Fremdpersonal Stundensatz mit Zuschlag. Ohne `funktion` gilt `stundensatz` (Anlaufteam).
 
-**R15 OtO-Werte:** Angebots-TO, EBITA (Gewinn + Verhandlung) und Walkaway (ohne Verhandlung, EBITA = Gewinn) als Mittel je Jahr
+**R15 OtO-Werte:** Angebots-TO, EBITA (Gewinn + Verhandlung, Standard dazu kalkulatorische Zinsen) und Walkaway (ohne
+Verhandlung, EBITA = Gewinn) als Mittel je Jahr
 über die Laufzeit (gewichtet mit den Monaten, MGMT Zeilen 105–111); Gross Profit = Umsatz × (EBITA-Marge + HV + BU) mit den
 Standardsätzen. Investitionen ohne GWG (Stückpreis über `gwgGrenze`), Leasing p. a. = OPEX `art: 'leasing'` + Miete über die
 Laufzeit ÷ Jahre. In der Angebotswährung: Beträge × `angebot.kurs` (Excel-Modus nur der Angebots-TO, Befund B14). Ergebnis `R.oto`.
@@ -190,7 +206,8 @@ Kostenposition ─ Verteilschlüssel ─► Kostenträger × Kostenart × Jahr (
   kalkulatorische Zinsen gehören in die Selbstkosten, der Restwert wird abgezogen (erledigt B1 und B2).
 - **Je Kostenträger** stehen Selbstkosten je Einheit, davon fix und variabel, Personalanteil und Ressourcen (FTE, Geräte).
   Diese Werte fallen nebenbei ab, weil die CBD Kosten mit ihrer Kostenart verteilt statt Umsatz.
-- **Zuschläge** im Hundert am Kostenträger, mit den Sätzen der Kostenart seiner Kosten (Mischsatz). EBITA = Gewinn + Verhandlung;
+- **Zuschläge** im Hundert am Kostenträger, mit den Sätzen der Kostenart seiner Kosten (Mischsatz). EBITA = Gewinn + Verhandlung
+  + kalkulatorische Zinsen (Nr. 25: die Zinsen stecken in den Selbstkosten und Preisen, sind aber keine Aufwendungen);
   Risiko zählt als Kosten. Der Risikosatz ist pauschal, die Simulation prüft, wie wahrscheinlich die Zielmarge verfehlt wird (Nr. 6).
 - **Stückkosten** werden auf die Planmenge gerechnet; die garantierte Mindestmenge läuft als zweiter Wert für die Risikosicht mit (Nr. 1).
 
@@ -337,7 +354,7 @@ Diese Objekte bauen die Praxisfälle heute von Hand um die Vorlage herum. Im Mod
 |---|---|
 | `kostentraeger` | je Preisbaustein: Abrechnungsart und -mengen, Selbstkosten gesamt/fix/variabel und je Einheit (auch bei Mindestmenge), Personalanteil, Kosten je Kostenart, kalkulierter Umsatz, Preis je Jahr nach Preisregel (Angebot und Walkaway, gerundet auf `stellen` Nachkommastellen), Festanteil und Index der Gleitklausel, Quelle des Preises (`kalkulation`, `stundensatz`, `bezug`, `hand`), Bandpreise |
 | `laufzeitumsatz` | Angebot und Walkaway, je Jahr und je Los; getrennte Zeilen für Abruf, unverbindliche Mengen, nicht aktive Alternativen und Optionen |
-| `ueberleitung` | kalkulierter Umsatz, Zeilen mit Betrag, Ampel und Begründung, EBITA und Marge gesamt und je Jahr, Freigabestufe (`regulaer`, `vertriebsleitung`, `geschaeftsfuehrung`, `gesperrt`) |
+| `ueberleitung` | kalkulierter Umsatz, Zeilen mit Betrag, Ampel und Begründung, EBITA vor kalkulatorischen Zinsen und Marge gesamt und je Jahr, Selbstkosten ohne und kalkulatorische Zinsen, Gemeinkostenzuschlag der Abrufstunden, Freigabestufe (`regulaer`, `vertriebsleitung`, `geschaeftsfuehrung`, `gesperrt`) |
 | `cbd` | CBD-Tabelle je Kostenträger × Kostenposition × Jahr: Kategorie des Kunden, Kostenart, Menge, Selbstkosten, fix, Gewinn, Risiko, HV, BU, NL, Verhandlung, kalkulierter Anteil, Anteil am Umsatz aus Preis × Menge, Preisanteil je Einheit, Ressource mit Einheit, ausgewiesene Kosten und Differenz; Open Book je Kategorie mit Status (`gleich`, `begruendet`, `offen`); Abgleich je Kategorie |
 | `szenario` | nur mit `rechne(P, { mengen })`: Mengen je Preisbaustein und Jahr, Selbstkosten, Risiko und Umlagen je Jahr sowie je Kostenträger bei diesen Mengen; Preise und Angebot bleiben |
 | `fehler`, `gesperrt` | Eingabefehler; mit Fehlern liefert `rechne` keine Zahlen. `pruefe(P)` prüft allein |
@@ -370,8 +387,11 @@ Rechenregeln der Umsetzung:
   Investitionen (AfA, Zinsen, Wartung), Positionen ohne Inflation (z. B. feste Leasingraten) und die Implementierung. Personal- und
   Festanteil kommen je Preisbaustein aus der Kalkulation; `preisformel.personalanteil` und `.festanteil` übersteuern (der Festanteil
   höchstens 1 − Personalanteil). Fall A: Festanteil 12 % (Wareneingang), 5 % (Kommission), 21 % (Monatspauschale).
-- **Abruf:** Preis = Stundensatz der Funktion mit den Zuschlägen ihres Kostenblocks, als Festpreis gewichtet nach Monaten. Beim
-  Eigenpersonal ist das der AG-Lohn je Stunde, beim Fremdpersonal der Satz des Dienstleisters. Mit Gleitklausel folgt der Abruf dem
+- **Abruf:** Preis = Stundensatz der Funktion × (1 + Gemeinkostenzuschlag) mit den Zuschlägen ihres Kostenblocks, als Festpreis
+  gewichtet nach Monaten (Vollkosten, ENTSCHEIDUNGEN Nr. 24). Beim Eigenpersonal ist der Stundensatz der AG-Lohn je Stunde, beim
+  Fremdpersonal der Satz des Dienstleisters. Gemeinkostenzuschlag = Overhead ÷ direkte Personalkosten (eigen und fremd) über die
+  Laufzeit, Fall A 20,9 %; `abruf.gemeinkosten` übersteuert je Angebot. Ein kleinerer Satz (Teilkosten) steht als Zeile ohne Betrag
+  in der Überleitung: rot ohne, gelb mit `abruf.begruendung`. Excel-Modus ohne Zuschlag. Mit Gleitklausel folgt der Abruf dem
   Lohnindex (Personalanteil 100 %).
 - **Fremdpersonal:** eigene Kostenart `fremdpersonal` mit eigenen Sätzen (sonst Standard). Kosten = Stundensatz × (1 + Zuschlag) ×
   Einsatzstunden. Die Einsatzstunden sind die Abdeckungsstunden aus dem Prozesszeitentool. Fehlen sie, schätzt der Kern sie aus den
@@ -521,7 +541,8 @@ in einer Angebotsrunde verständlicher und belastbarer als eine Wahrscheinlichke
     - **Mengenbänder:** Liegt die Jahresmenge in einem anderen Band als die Planmenge, ändert sich der Preis im Verhältnis der
       Bandpreise. Außerhalb aller Bänder bleibt der Angebotspreis; die Simulation zählt diese Jahre, weil dann neu verhandelt würde.
     - **Mindestmengen:** abgerechnet wird mindestens die garantierte Menge.
-  - Selbstkosten aus dem Kern bei den simulierten Mengen (Treiber, gesetzte Fixanteile), dazu Kosten aus Ereignissen.
+  - Selbstkosten aus dem Kern bei den simulierten Mengen (Treiber, gesetzte Fixanteile) ohne kalkulatorische Zinsen wie das EBITA
+    (Nr. 25), dazu Kosten aus Ereignissen.
   - Umlagen gehen als Anteil am Umsatz wie im Plan ab. Das Risiko wird nicht als Kosten abgezogen, weil die Rechnung es selbst
     abbildet. Ohne Schwankung ist das Ergebnis also EBITA + Risiko des Plans.
 - **Spannen:** Der Vorschlag (`parameterVorschlag`, Quelle `vorschlag`) ist symmetrisch um den Planwert:

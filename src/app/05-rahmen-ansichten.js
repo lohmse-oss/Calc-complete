@@ -21,7 +21,7 @@
     }
     h += '</div><p class="hinweis">Festpreis: ein Preis über die Laufzeit. Preis je Jahr: eigener Preis für jedes Jahr. Gleitklausel: Basispreis × (Festanteil + Personalanteil × Lohnindex + Rest × Inflationsindex), als Kostenelementeklausel nur für Kosten, die tatsächlich steigen. Kundenformel: nur der Personalanteil gleitet, abzüglich Produktivitätsabschlag.</p></div>';
     h += '<div class="card"><h3>Freigabe und Währung</h3><div class="felder">' +
-      feld('zielmarge', 'Zielmarge (EBITA vom Umsatz)', 'pct', { erkl: 'Wert der Gesellschaft; Preise unter der Kalkulation gibt die Vertriebsleitung frei, solange sie gehalten wird' }) +
+      feld('zielmarge', 'Zielmarge (EBITA vom Umsatz)', 'pct', { erkl: 'Wert der Gesellschaft, EBITA vor kalkulatorischen Zinsen; Preise unter der Kalkulation gibt die Vertriebsleitung frei, solange sie gehalten wird' }) +
       feld('stammdatenStand', 'Stand der Stammdaten', 'text', { platzhalter: 'z. B. 2026-12' }) +
       feld('angebot.waehrung', 'Angebotswährung', 'text', { platzhalter: 'EUR' }) + feld('angebot.kurs', 'Kurs (Einheiten je €)', 'zahl', { platzhalter: '1' }) + '</div></div>';
     h += '</div>';
@@ -57,7 +57,10 @@
       '<p class="hinweis">Leere Steigerung: Lohnsteigerung (Standard). Der Tarif gilt im Startjahr; die Folgejahre rechnet der Kern mit der Steigerung. Nennt die Projektakte für ein Jahr einen eigenen Tarif (abgeschlossener Tarifvertrag), steht er unter dem Startwert und gilt in seinem Jahr.</p></div>';
     h += '<div class="card"><h3>Lohnnebenkosten und Steigerungen</h3><div class="felder eng">' +
       feld('lohn.steigerungStandard', 'Lohnsteigerung (Standard)', 'pct') + feld('lohn.steigerungOverhead', 'Gehaltssteigerung Overhead', 'pct') +
-      feld('lohn.praemien', 'Prämien vom Lohn', 'pct') + feld('lohn.svAG', 'Sozialversicherung AG', 'pct') + feld('lohn.lohnnebengemeinkosten', 'Lohnnebengemeinkosten', 'pct') + '</div>' +
+      feld('lohn.praemien', 'Prämien vom Lohn', 'pct') + feld('lohn.svAG', 'Sozialversicherung AG', 'pct') + feld('lohn.uvAG', 'davon Unfallversicherung', 'pct', { erkl: 'zählt auch auf steuerfreie Zuschläge' }) +
+      feld('lohn.lohnnebengemeinkosten', 'Lohnnebengemeinkosten', 'pct') +
+      feld('lohn.abwesenheitBasis', 'Bezahlte Abwesenheit auf', 'wahl', { werte: [['voll', 'Lohn mit Zuschlägen'], ['grundlohn', 'nur Grundlohn (V6.1)']], leer: false }) + '</div>' +
+      '<p class="hinweis">Urlaub, Feiertage und Krankheit werden mit dem Lohn bezahlt, der ohne den Ausfall gezahlt worden wäre: mit regelmäßigen Schichtzuschlägen und Prämien (§ 11 BUrlG, §§ 2, 4 EFZG). „Nur Grundlohn“, wenn der Tarifvertrag es so regelt. Auf den steuerfreien Teil der Schichtzuschläge (§ 3b EStG) rechnet der Kern keine Sozialversicherung, bis zu einem Grundlohn von 25 €/h und außer der Unfallversicherung (§ 1 SvEV).</p>' +
       '<h3 style="margin-top:14px">Abwesenheiten des Overheads</h3><div class="felder eng">' +
       ['urlaub', 'freistellung', 'krankheit'].map(function (f) { return feld('kalender.overhead.' + f, { urlaub: 'Urlaub', freistellung: 'Freistellung', krankheit: 'Krankheit' }[f], 'zahl', { einheit: 'Tage', platzhalter: zeigWert(hole(P, 'kalender.' + f), 'zahl') || 'wie direkt' }); }).join('') +
       feld('kalender.overhead.stundenTag', 'Stunden je Tag', 'zahl', { einheit: 'h', platzhalter: zeigWert(hole(P, 'kalender.stundenTag'), 'zahl') || '8' }) +
@@ -109,13 +112,15 @@
         (k ? '<div class="kacheln" style="margin-top:10px">' +
           kachel('Stunden je Woche', zahl(k.stundenWoche, 1)) + kachel('Schichten je Woche', zahl(k.schichtenWoche, 0), 'je Tag ' + k.schichtenTag) +
           kachel('Arbeitswochen', zahl(k.wochen, 1), m.wochenKorrektur ? 'von Hand' : 'aus Kalender', !!k.warnung) + kachel('Leistungsstunden', zahl(k.leistungsstunden, 0), 'je Jahr') +
-          kachel('Schichtzuschlag', pct(k.zuschlag, 2), 'gewichtet über die Zonen') + kachel('Betriebstage', k.aktiveTage, 'je Woche') + '</div>' +
+          kachel('Schichtzuschlag', pct(k.zuschlag, 2), 'gewichtet; steuerfrei ' + pct(k.steuerfrei, 2)) + kachel('Betriebstage', k.aktiveTage, 'je Woche') + '</div>' +
           (k.warnung ? '<p class="hinweis" style="color:var(--warn)">' + esc(k.warnung) + '</p>' : '') : '') + '</div></div></div>';
     });
     if (zf.namen.length) {
       h += '<div class="card"><h3>Zuschlagszonen</h3><div class="zonen">' + zf.namen.map(function (n) {
-        return '<label><i class="zf" style="background:' + zf.farbe[n] + '"></i>' + esc(n) + ' ' + eingabe(['schichtzonen', 'zuschlaege', n], 'pct', { label: 'Zuschlag Zone ' + n }) + '</label>';
-      }).join('') + '</div><p class="hinweis">Die Zonen (Nacht, Sonntag, Feiertag …) liegen farbig unter dem Raster; der Zuschlag je Zone gewichtet sich mit den belegten Stunden.</p></div>';
+        return '<label><i class="zf" style="background:' + zf.farbe[n] + '"></i>' + esc(n) + ' ' + eingabe(['schichtzonen', 'zuschlaege', n], 'pct', { label: 'Zuschlag Zone ' + n }) +
+          ' <span class="dim">steuerfrei</span> ' + eingabe(['schichtzonen', 'steuerfrei', n], 'pct', { label: 'steuerfreier Satz Zone ' + n, platzhalter: '§3b' }) + '</label>';
+      }).join('') + '</div><p class="hinweis">Die Zonen (Nacht, Sonntag, Feiertag …) liegen farbig unter dem Raster; der Zuschlag je Zone gewichtet sich mit den belegten Stunden. ' +
+        'Steuerfrei leer: je Stunde der kleinere Wert aus Zuschlag und Höchstsatz nach § 3b EStG (Nacht 20–6 Uhr 25 %, 0–4 Uhr 40 % bei Beginn vor 0 Uhr, Sonntag 50 %, Samstag 0 %); ein Wert übersteuert die Zone, z. B. wenn der Tarifvertrag die Nachtzeit anders legt.</p></div>';
     }
     return h;
   };

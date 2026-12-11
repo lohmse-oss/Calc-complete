@@ -106,16 +106,31 @@
     return out;
   }
 
-  // Schichtmodell aus der Belegung (7 Tage × 24 Stunden, Werte 0/1 oder Anteile) und Zuschlagszonen (SZ-Blatt)
+  // Höchstsätze steuerfreier Zuschläge nach § 3b EStG für eine Stunde der Regelwoche (d: 0 = Montag … 6 = Sonntag, t: Stunde), Anteil
+  // vom Grundlohn. Nacht 20–6 Uhr 25 %, 0–4 Uhr 40 %, wenn die Arbeit vor 0 Uhr begann; Sonntag 50 %, auch 0–4 Uhr am Montag bei Beginn
+  // am Sonntag; Nacht- und Sonntagssatz addieren sich. weiter: Stunde 23 des Vortags ist belegt. Die Regelwoche kennt keine Feiertage.
+  function hoechstsatz3b(d, t, weiter) {
+    var nacht = t >= 20 || t < 6 ? (t < 4 && weiter ? 0.40 : 0.25) : 0;
+    return nacht + (d === 6 || (d === 0 && t < 4 && weiter) ? 0.50 : 0);
+  }
+  var SV_GRENZE_STUNDE = 25;   // § 1 Abs. 1 Nr. 1 SvEV: steuerfreie Zuschläge beitragsfrei bis zu einem Grundlohn von 25 € je Stunde
+
+  // Schichtmodell aus der Belegung (7 Tage × 24 Stunden, Werte 0/1 oder Anteile) und Zuschlagszonen (SZ-Blatt).
+  // steuerfrei: gewichteter steuerfreier Anteil des Zuschlags vom Grundlohn, je Stunde der kleinere Wert aus dem Zuschlag der Zone und
+  // dem Höchstsatz nach § 3b EStG; zonen.steuerfrei übersteuert je Zone (z. B. wenn der Tarifvertrag die Nachtzeit anders legt)
   function schichtmodell(m, zonen, o) {
     o = o || {};
-    var az = num(o.azSchicht, 8), kundenAT = num(o.kundenAT, 250), stdTag = [], schTag = [], h = 0, jeZone = {};
+    var az = num(o.azSchicht, 8), kundenAT = num(o.kundenAT, 250), stdTag = [], schTag = [], h = 0, jeZone = {}, sf = 0;
+    var zs = (zonen || {}).zuschlaege || {}, sfZone = (zonen || {}).steuerfrei || {};
     for (var d = 0; d < 7; d++) {
-      var s = 0;
+      var s = 0, weiter = num(m.belegung[(d + 6) % 7][23]) > 0;
       for (var t = 0; t < 24; t++) {
         var b = num(m.belegung[d][t]); s += b;
         var z = zonen && zonen.zonen ? zonen.zonen[d][t] : null;
-        if (z) jeZone[z] = (jeZone[z] || 0) + b;
+        if (z) {
+          jeZone[z] = (jeZone[z] || 0) + b;
+          sf += b * Math.min(num(zs[z]), typeof sfZone[z] === 'number' ? sfZone[z] : hoechstsatz3b(d, t, weiter));
+        }
       }
       stdTag.push(s); schTag.push(Math.round(s / az)); h += s;
     }
@@ -128,7 +143,7 @@
     var leistung = wochen * azWoche, zuschl = 0;
     Object.keys(jeZone).forEach(function (z) { zuschl += num((zonen.zuschlaege || {})[z]) * (h ? jeZone[z] / h : 0); });
     return { name: m.name, stundenWoche: h, schichtenWoche: schWoche, schichtenTag: schProTag, stundenSchicht: hSchicht, azWoche: azWoche,
-      aktiveTage: aktiveTage, wochen: wochen, leistungsstunden: leistung, zuschlag: zuschl, warnung: wochen < 48 && !m.wochenKorrektur ? 'Arbeitswochen unter 48: Korrektur eintragen' : '' };
+      aktiveTage: aktiveTage, wochen: wochen, leistungsstunden: leistung, zuschlag: zuschl, steuerfrei: h ? sf / h : 0, warnung: wochen < 48 && !m.wochenKorrektur ? 'Arbeitswochen unter 48: Korrektur eintragen' : '' };
   }
   function bruttofaktor(sm, verfuegbar) { return verfuegbar ? sm.leistungsstunden / verfuegbar - 1 : 0; }
 
@@ -153,9 +168,25 @@
         }
         grund = tarif + zul;
         // Schichtzuschlag: gewichteter Satz je Jahr aus dem Prozesszeitentool (schichtzuschlag), sonst aus dem Schichtmodell (R3)
-        var szSatz = !ctx.excel && f.schichtzuschlag !== undefined && f.schichtzuschlag !== null ? num(wertJahr(ctx, f.schichtzuschlag, j, 0, f.name + ' Schichtzuschlag')) : (sm ? sm.zuschlag : 0);
-        var soz = grund * kal[j].quoteBezahlteAbwesenheit, praem = grund * num(L.praemien), sz = grund * szSatz;
-        var prod = grund + soz + praem + sz, ag = prod * (1 + num(L.svAG)) + grund * num(L.lohnnebengemeinkosten);
+        var szPzt = !ctx.excel && f.schichtzuschlag !== undefined && f.schichtzuschlag !== null;
+        var szSatz = szPzt ? num(wertJahr(ctx, f.schichtzuschlag, j, 0, f.name + ' Schichtzuschlag')) : (sm ? sm.zuschlag : 0);
+        // Steuerfreier Anteil (§ 3b EStG, Nr. 23): aus dem Prozesszeitentool je Jahr, sonst aus dem Schichtmodell. Kommt nur der Zuschlag
+        // aus dem Prozesszeitentool, gilt das Verhältnis des Schichtmodells; ohne beides keine Beitragsfreiheit (wie V6.1)
+        var sfSatz = 0;
+        if (!ctx.excel) {
+          if (f.schichtzuschlagSteuerfrei !== undefined && f.schichtzuschlagSteuerfrei !== null) sfSatz = num(wertJahr(ctx, f.schichtzuschlagSteuerfrei, j, 0, f.name + ' steuerfreier Schichtzuschlag'));
+          else if (szPzt) { sfSatz = sm && sm.zuschlag > 0 ? szSatz * sm.steuerfrei / sm.zuschlag : 0; if (!sm && szSatz > 0 && ctx.ohneSteuerfrei.indexOf(f.name) < 0) ctx.ohneSteuerfrei.push(f.name); }
+          else sfSatz = sm ? sm.steuerfrei : 0;
+          sfSatz = Math.max(0, Math.min(sfSatz, szSatz));
+        }
+        // Bezahlte Abwesenheit (Urlaub, Feiertage, Krankheit, Freistellung) nach dem Lohnausfallprinzip mit regelmäßigen Schichtzuschlägen
+        // und Prämien (§ 11 BUrlG, §§ 2, 4 EFZG; Nr. 23); lohn.abwesenheitBasis 'grundlohn' wie V6.1, z. B. wenn der Tarifvertrag es so regelt.
+        // Sozialversicherung: steuerfreie Zuschläge für geleistete Arbeit sind beitragsfrei bis zu einem Grundlohn von 25 €/h, außer in der
+        // Unfallversicherung (§ 1 SvEV); in der Abwesenheit fortgezahlte Zuschläge sind beitragspflichtig
+        var voll = !ctx.excel && L.abwesenheitBasis !== 'grundlohn', praem = grund * num(L.praemien), sz = grund * szSatz;
+        var soz = (voll ? grund + sz + praem : grund) * kal[j].quoteBezahlteAbwesenheit;
+        var svFrei = ctx.excel ? 0 : sfSatz * Math.min(grund, SV_GRENZE_STUNDE), svFreiSatz = Math.max(0, num(L.svAG) - num(L.uvAG));
+        var prod = grund + soz + praem + sz, ag = prod * (1 + num(L.svAG)) - svFrei * svFreiSatz + grund * num(L.lohnnebengemeinkosten);
         var netto, brutto, bf;
         if (ausPzt) {
           brutto = num(wertJahr(ctx, f.fteBrutto, j, 0, f.name + ' Brutto-FTE'));
@@ -167,7 +198,8 @@
           brutto = netto * (1 + bf);
         }
         var k = ag * kal[j].prodStunden * brutto * ach.monate[j] / 12;
-        zeilen[j] = { grundlohn: grund, sozialloehne: soz, praemien: praem, schichtzuschlag: sz, produktivlohn: prod, agLohnStunde: ag, bruttofaktor: bf, fteNetto: netto, fteBrutto: brutto, kosten: k };
+        zeilen[j] = { grundlohn: grund, sozialloehne: soz, praemien: praem, schichtzuschlag: sz, steuerfrei: sfSatz, svFrei: svFrei, svErsparnis: svFrei * svFreiSatz,
+          produktivlohn: prod, agLohnStunde: ag, bruttofaktor: bf, fteNetto: netto, fteBrutto: brutto, kosten: k };
         kosten[j] = k; ressource[j] = brutto; stundensatz[j] = ag;
       });
       if (!ausPzt && !ctx.excel && (P.personal || []).length) ctx.grob.push(f.name);
@@ -333,8 +365,9 @@
     (P.capex || []).forEach(function (c) { var w = num(c.preis) * num(c.menge, 1); if (num(c.preis) > grenze) invest += w; else gwg += w; });
     var leasing = sum(pos.filter(function (x) { var q = (P.positionen || []).filter(function (y) { return y.id === x.id; })[0] || {}; return x.block === 'miete' || (x.block === 'opex' && q.art === 'leasing'); })
       .map(function (x) { return sum(ach.jahre.map(function (j) { return x.kosten[j]; })); })) / jahre;
-    var r = { angebot: werte(lz(function (g) { return g.umsatzMitV; }), lz(function (g) { return g.gewinn + g.verhandlung; })),
-      walkaway: werte(lz(function (g) { return g.umsatzOhneV; }), lz(function (g) { return g.gewinn; })),
+    // EBITA aus den Zuschlägen; im Standard vor kalkulatorischen Zinsen (Nr. 25)
+    var r = { angebot: werte(lz(function (g) { return g.umsatzMitV; }), lz(function (g) { return g.gewinn + g.verhandlung + num(g.zinsenKalk); })),
+      walkaway: werte(lz(function (g) { return g.umsatzOhneV; }), lz(function (g) { return g.gewinn + num(g.zinsenKalk); })),
       invest: invest, gwg: gwg, gwgGrenze: grenze, leasing: leasing, waehrung: A.waehrung || 'EUR', kurs: num(A.kurs, 1) };
     if ((A.waehrung || 'EUR') !== 'EUR' && !(num(A.kurs) > 0)) hinweise.push('Angebotswährung ' + A.waehrung + ' ohne Wechselkurs: Beträge in €');
     var k = r.kurs, um = function (v) { return v * k; };
@@ -386,18 +419,21 @@
     function stellenOk(v, was) { if (v !== undefined && v !== null && !(typeof v === 'number' && v >= 0 && v <= 4 && v % 1 === 0)) fehler.push(was + ': Nachkommastellen ganzzahlig von 0 bis 4'); }
     stellenOk(P.nachkommastellen, 'Preise');
     (P.preise || []).forEach(function (p) { stellenOk(p.nachkommastellen, 'Preisbaustein ' + (p.name || p.id)); });
+    var AB = P.abruf || {}; zahl(AB.gemeinkosten, 'Abruf Gemeinkostenzuschlag'); if (typeof AB.gemeinkosten === 'number' && AB.gemeinkosten < 0) fehler.push('Abruf Gemeinkostenzuschlag: negativ');
     var K = P.kalender || {};
     ['urlaub', 'freistellung', 'krankheit', 'stundenTag', 'kundenAT', 'azSchicht'].forEach(function (f) { zahl(K[f], 'Kalender ' + f); });
     zahl(K.feiertage, 'Kalender Feiertage', true); zahl(K.inflation, 'Kalender Inflation', true);
     var L = P.lohn || {};
     Object.keys(L.tarif || {}).forEach(function (lg) { zahl(L.tarif[lg], 'Tarif Lohngruppe ' + lg, true); });
     Object.keys(L.steigerung || {}).forEach(function (lg) { zahl(L.steigerung[lg], 'Steigerung Lohngruppe ' + lg, true); });
-    ['steigerungStandard', 'steigerungOverhead', 'praemien', 'svAG', 'lohnnebengemeinkosten'].forEach(function (f) { zahl(L[f], 'Lohn ' + f); });
+    ['steigerungStandard', 'steigerungOverhead', 'praemien', 'svAG', 'uvAG', 'lohnnebengemeinkosten'].forEach(function (f) { zahl(L[f], 'Lohn ' + f); });
+    if (typeof L.uvAG === 'number' && typeof L.svAG === 'number' && L.uvAG > L.svAG) fehler.push('Lohn: Unfallversicherung größer als die Sozialversicherung des Arbeitgebers');
+    Object.keys((P.schichtzonen || {}).steuerfrei || {}).forEach(function (z) { zahl(P.schichtzonen.steuerfrei[z], 'Schichtzonen steuerfrei ' + z); });
     var sms = {}; (P.schichtmodelle || []).forEach(function (m) { if (m && m.id) sms[m.id] = 1; });
     var persIds = eindeutig(P.personal, 'Personal');
     (P.personal || []).forEach(function (f) {
       var n = 'Personal ' + (f.name || f.id);
-      zahl(f.zulage, n + ' Zulage'); zahl(f.fteNetto, n + ' FTE', true); zahl(f.fteBrutto, n + ' Brutto-FTE', true); zahl(f.schichtzuschlag, n + ' Schichtzuschlag', true);
+      zahl(f.zulage, n + ' Zulage'); zahl(f.fteNetto, n + ' FTE', true); zahl(f.fteBrutto, n + ' Brutto-FTE', true); zahl(f.schichtzuschlag, n + ' Schichtzuschlag', true); zahl(f.schichtzuschlagSteuerfrei, n + ' steuerfreier Schichtzuschlag', true);
       if (f.schichtmodell && !sms[f.schichtmodell]) fehler.push(n + ': Schichtmodell ' + f.schichtmodell + ' fehlt');
       if (f.herkunft !== undefined && HERKUNFT.indexOf(f.herkunft) < 0) { fehler.push(n + ': Herkunft „' + f.herkunft + '“ unbekannt (' + HERKUNFT.join(', ') + ')'); return; }
       if (f.herkunft === 'fremd') {
@@ -730,6 +766,16 @@
       p.preisFix = menge ? S.umsatzMitVFix / menge : null; p.preisVariabel = menge ? (S.umsatzMitV - S.umsatzMitVFix) / menge : null;
     });
 
+    // Gemeinkostenzuschlag der Abrufstunden (Nr. 24): Overhead ÷ direkte Personalkosten (eigen und fremd) über die Laufzeit. Der
+    // Abrufsatz deckt so Lohn und anteilige Gemeinkosten des Standorts (Vollkosten); abruf.gemeinkosten übersteuert je Angebot, ein
+    // kleinerer Satz braucht eine Begründung. Excel-Modus ohne (V6.1 kennt keine Abrufpositionen)
+    var gkOh = 0, gkBasis = 0, AB = P.abruf || {};
+    alle.forEach(function (x) {
+      var s = sum(jahre.map(function (j) { return x.kosten[j]; }));
+      if (x.typ === 'overhead') gkOh += s; else if (x.typ === 'personal' || x.typ === 'fremdpersonal') gkBasis += s;
+    });
+    var gkKalk = gkBasis ? gkOh / gkBasis : 0, gkSatz = ctx.excel ? 0 : (typeof AB.gemeinkosten === 'number' ? AB.gemeinkosten : gkKalk);
+
     // Preise je Jahr nach Preisregel, Angebot (mit Verhandlung) und Walkaway (ohne)
     liste.forEach(function (p) {
       // Abruf über den Stundensatz: reine Personalkosten, der Index folgt dem Lohn
@@ -740,9 +786,11 @@
         jahre.forEach(function (j) { U[j] = C.A[p.id][j].umsatzMitV; W[j] = C.A[p.id][j].umsatzOhneV; });
         p.roh = preisReihe(p.preisregel, U, p.mengenPlan, jahre, I); p.rohW = preisReihe(p.preisregel, W, p.mengenPlan, jahre, I);
       } else if (p.quelle === 'stundensatz') {
-        // Abruf (Nr. 8): Stundensatz der Funktion je geleisteter Stunde, mit vollen Zuschlägen des Personals
+        // Abruf (Nr. 8, Nr. 24): Stundensatz der Funktion je geleisteter Stunde mit dem Gemeinkostenzuschlag, darauf die vollen
+        // Zuschläge des Personals
         var f = byId(pers, p.funktion), w = {}, sw = sum(jahre.map(function (j) { return p.mengenPlan[j]; }));
-        jahre.forEach(function (j) { w[j] = sw ? p.mengenPlan[j] : ach.monate[j]; var z = zuschlag(f ? f.stundensatz[j] : 0, f ? saetze(P, f.block) : sP); U[j] = z.umsatzMitV * w[j]; W[j] = z.umsatzOhneV * w[j]; });
+        p.gemeinkosten = gkSatz;
+        jahre.forEach(function (j) { w[j] = sw ? p.mengenPlan[j] : ach.monate[j]; var z = zuschlag(f ? f.stundensatz[j] * (1 + gkSatz) : 0, f ? saetze(P, f.block) : sP); U[j] = z.umsatzMitV * w[j]; W[j] = z.umsatzOhneV * w[j]; });
         p.roh = preisReihe(p.preisregel, U, w, jahre, I); p.rohW = preisReihe(p.preisregel, W, w, jahre, I);
       } else if (p.quelle === 'hand') {
         p.roh = {}; jahre.forEach(function (j) { var h = wertJahr(ctx, p.preisVonHand, j, null); p.roh[j] = typeof h === 'number' ? h : null; });
@@ -850,16 +898,22 @@
       else { zeile(p.name + ': kalkulierter Umsatz ohne Abrechnungsmenge', p.umsatzRoh - U, 'rot', 'menge'); rundung += p.umsatz - p.umsatzRoh; }
     });
     zeile('Rundung der Preise', rundung, 'gruen', 'rundung');
+    // Abrufstunden unter Vollkosten (Nr. 24): kein Betrag im Laufzeitumsatz, aber eine Ampel für die Freigabe
+    if (!ctx.excel && typeof AB.gemeinkosten === 'number' && AB.gemeinkosten < gkKalk - 1e-9 && liste.some(function (p) { return p.quelle === 'stundensatz'; }))
+      zeilen.push({ text: 'Abrufstunden mit Gemeinkostenzuschlag ' + pct(AB.gemeinkosten) + ' statt ' + pct(gkKalk) + ' (unter Vollkosten)', betrag: 0, ebita: 0,
+        ampel: AB.begruendung ? 'gelb' : 'rot', art: 'abruf', begruendung: AB.begruendung || '' });
     zeile('Nicht erklärte Abweichung', lzu.angebot - kalk - sum(zeilen.map(function (z) { return z.betrag; })), 'rot', 'offen');
 
-    // EBITA je Jahr und gesamt auf Basis des Laufzeitumsatzes (EBITA = Umsatz − Selbstkosten − Risiko − Umlagen, Nr. 6)
-    var margeJahr = {}, kges = 0, rges = 0, uges = 0;
+    // EBITA je Jahr und gesamt auf Basis des Laufzeitumsatzes (EBITA = Umsatz − Selbstkosten − Risiko − Umlagen, Nr. 6). Standard:
+    // EBITA vor kalkulatorischen Zinsen (Nr. 25); die Zinsen auf Investitionen und die Vorfinanzierung stecken in den Preisen (Nr. 2,
+    // Nr. 20), sind aber kalkulatorisch und keine Aufwendungen. Excel-Modus wie MGMT: Zinsen als Kosten
+    var margeJahr = {}, kges = 0, rges = 0, uges = 0, zges = 0, zinsKalk = kalkZinsen(alle, jahre, ctx);
     jahre.forEach(function (j) {
-      var k = zinsenJ[j], r = 0, u = 0;
+      var k = zinsenJ[j] - zinsKalk[j], r = 0, u = 0;
       BLOECKE.forEach(function (b) { k += bloecke[b][j].kosten; r += bloecke[b][j].risiko; u += bloecke[b][j].umlagen; });
       var f = lzu.jeJahr[j], e = f - k - r - u;
-      margeJahr[j] = { umsatz: f, selbstkosten: k, risiko: r, umlagen: u, ebita: e, marge: f ? e / f : null };
-      kges += k; rges += r; uges += u;
+      margeJahr[j] = { umsatz: f, selbstkosten: k, zinsen: zinsKalk[j], risiko: r, umlagen: u, ebita: e, marge: f ? e / f : null };
+      kges += k; rges += r; uges += u; zges += zinsKalk[j];
     });
     var ebita = lzu.angebot - kges - rges - uges, ebitaW = lzu.walkaway - kges - rges - uges, marge = lzu.angebot ? ebita / lzu.angebot : null;
 
@@ -885,7 +939,7 @@
 
     var aus = liste.map(function (p) {
       return { id: p.id, name: p.name, art: p.art, einheit: p.einheit || '', status: p.status, aktiv: p.aktiv, option: !!p.option, gruppe: p.gruppe || null, los: p.los || null, auto: !!p.auto,
-        quelle: p.quelle, preisregel: p.preisregel, stellen: p.stellen, imLaufzeitumsatz: p.imLaufzeitumsatz, getrennt: p.getrennt, mengen: p.mengenPlan, menge: p.menge,
+        quelle: p.quelle, preisregel: p.preisregel, stellen: p.stellen, gemeinkosten: p.quelle === 'stundensatz' ? p.gemeinkosten : null, imLaufzeitumsatz: p.imLaufzeitumsatz, getrennt: p.getrennt, mengen: p.mengenPlan, menge: p.menge,
         selbstkosten: p.selbstkosten, personalanteil: p.personalanteil, festanteil: p.festanteil, index: p.index || null, kostenarten: p.kostenarten,
         umsatzKalkuliert: p.umsatzKalkuliert, walkawayKalkuliert: p.walkawayKalkuliert, preisKalkuliert: p.preisKalkuliert, preisFix: p.preisFix, preisVariabel: p.preisVariabel,
         preis: p.preis, preisWalkaway: p.preisWalkaway, preise: p.preise, preiseWalkaway: p.preiseWalkaway, umsatz: p.umsatz, umsatzWalkaway: p.umsatzWalkaway,
@@ -906,9 +960,17 @@
       if (summe < 1 - 1e-6) hinweise.push('Verteilung ' + x.name + ': ' + (v.schluessel ? 'Schlüssel ' + ({ personal: 'Personalkosten', kosten: 'Einzelkosten' }[v.schluessel]) + ' ohne Basis' : 'die Position, nach der sie sich richtet, ist nicht verteilt') + ' – die Kosten stecken in keinem Preis');
     });
     return { liste: aus, laufzeitumsatz: lzu, schluessel: schl,
-      ueberleitung: { kalkuliert: kalk, zeilen: zeilen, laufzeitumsatz: lzu.angebot, ebita: ebita, marge: marge, ebitaWalkaway: ebitaW, margeWalkaway: lzu.walkaway ? ebitaW / lzu.walkaway : null, margeJahr: margeJahr, freigabe: freigabe },
+      ueberleitung: { kalkuliert: kalk, zeilen: zeilen, laufzeitumsatz: lzu.angebot, ebita: ebita, marge: marge, selbstkosten: kges, zinsen: zges, risiko: rges, umlagen: uges,
+        abrufGemeinkosten: { kalkuliert: gkKalk, satz: gkSatz, begruendung: AB.begruendung || '' }, ebitaWalkaway: ebitaW, margeWalkaway: lzu.walkaway ? ebitaW / lzu.walkaway : null, margeJahr: margeJahr, freigabe: freigabe },
       cbd: cbdTabelle(P, ach, alle, liste, C, hinweise),
-      szenario: ctx.mengen ? szenario(P, ach, alle, vt, liste, plan, ctx.mengen) : null };
+      szenario: ctx.mengen ? szenario(P, ach, alle, vt, liste, plan, ctx.mengen, ctx) : null };
+  }
+
+  // Kalkulatorische Zinsen in den Selbstkosten je Jahr (Investitionen und Vorfinanzierung der Implementierung); im Excel-Modus stehen
+  // sie nicht in den Kosten der Positionen
+  function kalkZinsen(alle, jahre, ctx) {
+    var z = {}; jahre.forEach(function (j) { z[j] = 0; if (!ctx.excel) alle.forEach(function (x) { if (x.zinsen) z[j] += num(x.zinsen[j]); }); });
+    return z;
   }
 
   function euro(v) {
@@ -969,8 +1031,8 @@
 
   // Kosten bei anderen Mengen (Szenario, Monte-Carlo): mengen = { Preisbaustein: Faktor auf die Planmenge | { Jahr: Menge } }.
   // Die Kosten folgen den Mengen über Treiber und gesetzte Fixanteile; die übrigen Eingaben bleiben, auch die Preise.
-  function szenario(P, ach, alle, vt, liste, plan, mengen) {
-    var scen = {}, out = { mengen: scen, kosten: {}, risiko: {}, umlagen: {}, kostentraeger: {}, selbstkosten: 0 };
+  function szenario(P, ach, alle, vt, liste, plan, mengen, ctx) {
+    var scen = {}, out = { mengen: scen, kosten: {}, risiko: {}, umlagen: {}, zinsen: {}, kostentraeger: {}, selbstkosten: 0, zinsenSumme: 0 };
     liste.forEach(function (p) {
       var m = mengen[p.id];
       if (m === undefined || m === null) { scen[p.id] = p.mengenPlan; return; }
@@ -979,13 +1041,13 @@
     });
     var Cs = cbd(P, ach, alle, vt, liste, plan, scen);
     ach.jahre.forEach(function (j) {
-      var k = 0, r = 0, u = 0;
+      var k = 0, r = 0, u = 0, zi = 0;
       alle.forEach(function (x) {
-        var v = vt[x.id], ve = v && Cs.K[x.id] ? { fix: v.fix, anteile: Cs.K[x.id][j] } : v;
-        var kj = x.kosten[j] * (ve ? kostenFaktor(x, ve, plan, scen, j) : 1), z = zuschlag(kj, saetze(P, x.block));
-        k += kj; r += z.risiko; u += z.umlagen;
+        var v = vt[x.id], ve = v && Cs.K[x.id] ? { fix: v.fix, anteile: Cs.K[x.id][j] } : v, fk = ve ? kostenFaktor(x, ve, plan, scen, j) : 1;
+        var kj = x.kosten[j] * fk, z = zuschlag(kj, saetze(P, x.block));
+        k += kj; r += z.risiko; u += z.umlagen; if (!ctx.excel && x.zinsen) zi += num(x.zinsen[j]) * fk;
       });
-      out.kosten[j] = k; out.risiko[j] = r; out.umlagen[j] = u; out.selbstkosten += k;
+      out.kosten[j] = k; out.risiko[j] = r; out.umlagen[j] = u; out.zinsen[j] = zi; out.selbstkosten += k; out.zinsenSumme += zi;
     });
     liste.forEach(function (p) {
       var K = 0, U = 0, W = 0, M = 0;
@@ -1000,7 +1062,7 @@
     o = o || {};
     var pr = pruefe(P);
     if (pr.fehler.length) return { gesperrt: true, fehler: pr.fehler, hinweise: pr.hinweise };
-    var ach = zeitachse(P.zeitraum.sop, P.zeitraum.eop, !!o.excel), ctx = { excel: !!o.excel, excelVersion: o.excelVersion || '6.1', jahre: ach.jahre, vorjahr: {}, grob: [], fremdGeschaetzt: [], mengen: o.mengen || null }, hinweise = pr.hinweise.slice();
+    var ach = zeitachse(P.zeitraum.sop, P.zeitraum.eop, !!o.excel), ctx = { excel: !!o.excel, excelVersion: o.excelVersion || '6.1', jahre: ach.jahre, vorjahr: {}, grob: [], fremdGeschaetzt: [], ohneSteuerfrei: [], mengen: o.mengen || null }, hinweise = pr.hinweise.slice();
     if (ctx.excel && ['6.0', '6.1'].indexOf(ctx.excelVersion) < 0) hinweise.push('Excel-Modus: Version ' + ctx.excelVersion + ' unbekannt, gerechnet wie V6.1');
     var kal = kalender(P, ach.jahre, ctx);
     var k = P.kalender || {}, zon = P.schichtzonen || {}, schicht = {}, sms = P.schichtmodelle || [];
@@ -1033,6 +1095,7 @@
       var g = { kosten: 0, gewinn: 0, risiko: 0, umlagen: 0, verhandlung: 0, zinsen: 0, restwert: 0 };
       BLOECKE.forEach(function (b) { var B = bloecke[b][j]; g.kosten += B.kosten; g.gewinn += B.gewinn; g.risiko += B.risiko; g.umlagen += B.umlagen; g.verhandlung += B.verhandlung; });
       cx.forEach(function (c) { g.zinsen += c.zinsen[j]; g.restwert += c.restwert[j]; });
+      g.zinsenKalk = ctx.excel ? 0 : g.zinsen + sum(imp.map(function (x) { return num(x.zinsen[j]); }));   // nicht im EBITA (Nr. 25)
       g.umsatzPreise = g.kosten + g.gewinn + g.risiko + g.umlagen + g.verhandlung;   // was über Preise verteilt wird (CBD)
       g.kostenMgmt = ctx.excel ? g.kosten + g.restwert + g.zinsen : g.kosten;
       g.umsatzOhneV = g.kostenMgmt + g.gewinn + g.risiko + g.umlagen;                // MGMT Zeile 100
@@ -1069,6 +1132,7 @@
       preise = KT.liste.map(function (p) { return { id: p.id, name: p.name, umsatz: p.umsatzKalkuliert, menge: p.menge, preis: p.preisKalkuliert, preisFix: p.preisFix, preisVariabel: p.preisVariabel }; });
       if (ctx.fremdGeschaetzt.length) hinweise.push('Einsatzstunden des Fremdpersonals aus FTE geschätzt: ' + ctx.fremdGeschaetzt.join(', ') + '. Mit Planung kommen die Abdeckungsstunden aus dem Prozesszeitentool');
       if (ctx.grob.length) hinweise.push('Brutto-FTE im Kern aus dem Bruttofaktor gerechnet (Grobkalkulation): ' + ctx.grob.join(', ') + '. Mit Planung kommen sie aus dem Prozesszeitentool');
+      if (ctx.ohneSteuerfrei.length) hinweise.push('Steuerfreier Anteil der Schichtzuschläge fehlt: ' + ctx.ohneSteuerfrei.join(', ') + '. Sozialversicherung auf den ganzen Zuschlag; das Prozesszeitentool liefert den Anteil mit der nächsten Übergabe');
       if (num((P.kapital || {}).roce)) hinweise.push('ROCE-Satz ist hinterlegt, wird aber nicht mehr gerechnet (Entscheidung E1)');
       Object.keys(ctx.vorjahr).forEach(function (l) { hinweise.push(l + ' ' + ctx.vorjahr[l].join(', ') + ': wie Vorjahr übernommen'); });
       var rote = KT.ueberleitung.zeilen.filter(function (z) { return z.ampel === 'rot'; }).length;
@@ -1086,7 +1150,7 @@
   }
 
   var API = { rechne: rechne, pruefe: pruefe, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
-    STELLEN_GRENZE: STELLEN_GRENZE, BLOECKE: BLOECKE, ARTEN: ARTEN, STATUS: STATUS, REGELN: REGELN, HERKUNFT: HERKUNFT, AUSWEIS: AUSWEIS, KOSTENARTEN: KOSTENARTEN,
+    STELLEN_GRENZE: STELLEN_GRENZE, SV_GRENZE_STUNDE: SV_GRENZE_STUNDE, hoechstsatz3b: hoechstsatz3b, BLOECKE: BLOECKE, ARTEN: ARTEN, STATUS: STATUS, REGELN: REGELN, HERKUNFT: HERKUNFT, AUSWEIS: AUSWEIS, KOSTENARTEN: KOSTENARTEN,
     VERRECHNUNG: VERRECHNUNG, POS_BLOECKE: POS_BLOECKE, OPEX_ARTEN: OPEX_ARTEN, SATZ_FELDER: SATZ_FELDER };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALK = API;
 })(typeof window !== 'undefined' ? window : this);

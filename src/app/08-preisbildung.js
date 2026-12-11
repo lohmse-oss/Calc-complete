@@ -47,21 +47,29 @@
     var t = { kosten: 0, umlagen: 0, risiko: 0, gewinn: 0, verhandlung: 0, ohneV: 0, mitV: 0 };
     K.BLOECKE.forEach(function (b) { var x = B[b]; t.kosten += x.kosten; t.umlagen += x.umlagen; t.risiko += x.risiko; t.gewinn += x.gewinn; t.verhandlung += x.verhandlung; t.ohneV += x.umsatzOhneV; t.mitV += x.umsatzMitV; });
     var U = R.ueberleitung, lzu = R.laufzeitumsatz.angebot, diff = lzu - t.mitV, max = Math.max(t.mitV, lzu) * 1.02;
+    t.zinsen = U.zinsen || 0;
     var stufen = [
       { l: 'Selbstkosten', a: 0, w: t.kosten, sum: true },
       { l: '+ Umlagen HV, BU, NL', a: t.kosten, w: t.umlagen },
       { l: '+ Risiko', a: t.kosten + t.umlagen, w: t.risiko },
       { l: '+ Gewinn', a: t.kosten + t.umlagen + t.risiko, w: t.gewinn },
-      { l: '= Walkaway (kalkuliert)', a: 0, w: t.ohneV, sum: true, s: 'EBITA ' + pct((t.ohneV - t.kosten - t.risiko - t.umlagen) / t.ohneV) },
+      { l: '= Walkaway (kalkuliert)', a: 0, w: t.ohneV, sum: true, s: 'EBITA ' + pct((t.ohneV - t.kosten + t.zinsen - t.risiko - t.umlagen) / t.ohneV) },
       { l: '+ Verhandlung', a: t.ohneV, w: t.verhandlung },
-      { l: '= Angebot (kalkuliert)', a: 0, w: t.mitV, sum: true, s: 'EBITA ' + pct((t.mitV - t.kosten - t.risiko - t.umlagen) / t.mitV) }
+      { l: '= Angebot (kalkuliert)', a: 0, w: t.mitV, sum: true, s: 'EBITA ' + pct((t.mitV - t.kosten + t.zinsen - t.risiko - t.umlagen) / t.mitV) }
     ];
     if (Math.abs(diff) >= 1) stufen.push({ l: (diff < 0 ? '− ' : '+ ') + 'Überleitung', a: Math.min(t.mitV, lzu), w: Math.abs(diff), s: 'siehe Prüfungen' });
     stufen.push({ l: '= Laufzeitumsatz (Preis × Menge)', a: 0, w: lzu, sum: true, s: 'EBITA ' + pct(U.marge) });
     h += '<div class="card"><h3>Preisbildung über die Laufzeit</h3><div class="wf" role="table" aria-label="Wasserfall der Preisbildung">' + stufen.map(function (x) {
       return '<div class="wl' + (x.sum ? ' sum' : '') + '" role="rowheader">' + esc(x.l) + '</div><div class="wb" role="cell"><i class="' + (x.sum ? 'sum' : '') + '" style="left:' + (x.a / max * 100).toFixed(3) + '%;width:' + Math.max(x.w / max * 100, 0.3).toFixed(3) + '%" tabindex="0" data-tip="' + esc(euro(x.w) + '|' + x.l.replace(/^[=+−] /, '') + (x.sum ? '' : '|' + pct(x.w / t.mitV) + ' vom Angebot')) + '"></i></div>' +
         '<div class="wv' + (x.sum ? ' sum' : '') + '" role="cell">' + euro(x.w) + (x.s ? '<small>' + esc(x.s) + '</small>' : '') + '</div>';
-    }).join('') + '</div><p class="hinweis">EBITA = Umsatz − Selbstkosten − Risiko − Umlagen. Maßgeblich ist der Laufzeitumsatz aus gerundeten Preisen × Planmengen.</p></div>';
+    }).join('') + '</div><p class="hinweis">EBITA = Umsatz − Selbstkosten ohne kalkulatorische Zinsen − Risiko − Umlagen. Maßgeblich ist der Laufzeitumsatz aus gerundeten Preisen × Planmengen.' +
+      (t.zinsen ? ' Die kalkulatorischen Zinsen (' + euro(t.zinsen) + ') stecken in den Selbstkosten und damit in den Preisen, sind aber keine Aufwendungen und zählen nicht gegen das EBITA.' : '') + '</p></div>';
+    // Abrufstunden zu Vollkosten (Nr. 24)
+    var AG = U.abrufGemeinkosten || {}, AB = P.abruf || {}, unter = typeof AB.gemeinkosten === 'number' && AB.gemeinkosten < AG.kalkuliert - 1e-9;
+    h += '<div class="card"><h3>Abrufstunden</h3><div class="felder eng">' +
+      feld('abruf.gemeinkosten', 'Gemeinkostenzuschlag', 'pct', { platzhalter: zeigWert(AG.kalkuliert || 0, 'pct') + ' (kalkuliert)', erkl: 'leer: Overhead ÷ direkte Personalkosten' }) +
+      feld('abruf.begruendung', 'Begründung', 'text', { klasse: unter && !AB.begruendung ? 'fehlt' : '', platzhalter: unter ? 'Begründung fehlt' : 'nur bei kleinerem Satz' }) + '</div>' +
+      '<p class="hinweis">Abrufstunden werden zu Vollkosten bepreist: AG-Lohn der Funktion × (1 + Gemeinkostenzuschlag ' + pct(AG.satz || 0) + '), darauf die Zuschläge im Hundert. Der Zuschlag deckt Teamleitung, Disposition und Arbeitsmittel des Standorts; derselbe Satz dient für Nachträge. Ein kleinerer Satz (Teilkosten) braucht eine Begründung und steht gelb in der Überleitung.</p></div>';
     // Beträge je Kostenblock
     var mitKosten = K.BLOECKE.filter(function (b) { return B[b].kosten; });
     h += '<div class="card"><h3>Beträge je Kostenblock</h3><div class="tw"><table class="tb"><thead><tr><th>Kostenblock</th><th class="z">Kosten</th><th class="z">Zuschläge</th><th class="z">Umsatz</th><th class="z">Anteil</th></tr></thead><tbody>' +
@@ -261,7 +269,7 @@
        p.preisregel === 'kunde' ? '<br>Gleitend: Basispreis × Index je Jahr, Summe über die Laufzeit wie kalkuliert.' : p.preisregel === 'jahr' ? '<br>Preis je Jahr: Umsatz des Jahres ÷ Menge des Jahres.' : '');
     else if (p.quelle === 'hand') rw = 'Preis von Hand: <b>' + euroPreis(p.preis, p) + '</b>; kalkuliert wären ' + euroPreis(p.preisKalkuliert, p) + '. Begründung: ' + (p.begruendung ? esc(p.begruendung) : '<span class="neg">fehlt</span>');
     else if (p.quelle === 'bezug') rw = 'Preis aus Bezug auf einen anderen Preisbaustein (Anteil und Aufschlag), kalkuliert wären ' + euroPreis(p.preisKalkuliert, p) + '.';
-    else rw = 'Abruf: Stundensatz der Funktion mit vollen Zuschlägen des Personals je geleisteter Stunde.';
+    else rw = 'Abruf: AG-Lohn der Funktion × (1 + Gemeinkostenzuschlag ' + pct(p.gemeinkosten || 0) + ') mit den Zuschlägen im Hundert des Personals je geleisteter Stunde (Vollkosten).';
     h += '<details class="rw" open><summary>Rechenweg</summary><div class="rechenweg">' + rw + '</div></details>';
     var ka = Object.keys(p.kostenarten || {}).filter(function (b) { return p.kostenarten[b]; }), ks = summe(ka.map(function (b) { return p.kostenarten[b]; }));
     h += '<div class="zwei" style="margin-top:12px"><div><h3>Preis-Mengen-Kurve</h3>' + kurve(p) + '</div><div><h3>Kostenarten</h3>' + (ka.length ? '<div class="tw"><table class="tb"><thead><tr><th>Kostenblock</th><th class="z">Selbstkosten</th><th class="z">Anteil</th></tr></thead><tbody>' +

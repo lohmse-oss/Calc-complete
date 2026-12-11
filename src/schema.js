@@ -75,7 +75,11 @@
     }),
     saetze: je('Zuschlagssätze: `standard` und je Kostenblock; ein fehlender Satz gilt wie der Standard',
       { werte: ['standard'].concat(K.BLOECKE) }, objekt('Sätze eines Kostenblocks', SATZBLOCK)),
-    zielmarge: SATZ('Zielmarge (EBITA vom Umsatz) der Gesellschaft für die Freigabe'),
+    zielmarge: SATZ('Zielmarge (EBITA vor kalkulatorischen Zinsen, vom Umsatz) der Gesellschaft für die Freigabe'),
+    abruf: objekt('Abrufstunden (Nr. 24)', {
+      gemeinkosten: ANTEIL('Gemeinkostenzuschlag auf den Stundensatz; ohne Angabe Overhead ÷ direkte Personalkosten (Vollkosten)'),
+      begruendung: T('Begründung, wenn der Satz unter dem kalkulierten liegt')
+    }),
     nachkommastellen: Z('Nachkommastellen der Preise (0–4); ohne Angabe automatisch: unter 10 € vier, sonst zwei', { min: 0, max: 4 }),
     risikoschwelle: ANTEIL('höchste Wahrscheinlichkeit, die Zielmarge zu verfehlen (Monte-Carlo); ein Urteil gibt es nur mit Spannen aus der Nachkalkulation'),
     lohn: objekt('Lohnkette des direkten Personals', {
@@ -83,11 +87,14 @@
       steigerung: je('Lohnsteigerung je Lohngruppe', { art: 'text', name: 'Lohngruppe' }, JW('Steigerung, ein Satz oder je Jahr')),
       steigerungStandard: SATZ('Lohnsteigerung, wenn für die Lohngruppe keine angegeben ist'),
       steigerungOverhead: SATZ('Gehaltssteigerung des Overheads'),
-      praemien: SATZ('Prämien vom Lohn'), svAG: SATZ('Sozialversicherung Arbeitgeber'), lohnnebengemeinkosten: SATZ('Lohnnebengemeinkosten')
+      praemien: SATZ('Prämien vom Lohn'), svAG: SATZ('Sozialversicherung Arbeitgeber'), lohnnebengemeinkosten: SATZ('Lohnnebengemeinkosten'),
+      uvAG: SATZ('davon Unfallversicherung: zählt auch auf steuerfreie Zuschläge'),
+      abwesenheitBasis: feld('wahl', 'Basis der bezahlten Abwesenheit: ohne Angabe Grundlohn, Schichtzuschlag und Prämien (Lohnausfallprinzip); grundlohn wie V6.1', { werte: ['voll', 'grundlohn'] })
     }),
     schichtzonen: objekt('Zuschlagszonen der Schichtzuschläge', {
       zonen: feld('matrix', 'Zone je Wochentag (Montag bis Sonntag) und Stunde', { zeilen: 7, spalten: 24, wert: 'text' }),
-      zuschlaege: je('Zuschlagssatz je Zone', { art: 'text', name: 'Zone' }, SATZ('Zuschlag'))
+      zuschlaege: je('Zuschlagssatz je Zone', { art: 'text', name: 'Zone' }, SATZ('Zuschlag')),
+      steuerfrei: je('steuerfreier Satz je Zone (§ 3b EStG); ohne Angabe je Stunde der kleinere Wert aus Zuschlag und Höchstsatz', { art: 'text', name: 'Zone' }, SATZ('steuerfreier Satz'))
     }),
     schichtmodelle: liste('Schichtmodelle (Betriebsregime)', objekt('Schichtmodell', {
       id: T('Kennung', { pflicht: true }), name: T('Bezeichnung, z. B. MO-FR 2'),
@@ -103,6 +110,7 @@
       fteNetto: JW('FTE netto je Tag (ohne Brutto-FTE: mit Bruttofaktor)'),
       fteBrutto: JW('Brutto-FTE je Jahr aus der Abdeckungsrechnung'),
       schichtzuschlag: JW('gewichteter Schichtzuschlag je Jahr (sonst aus dem Schichtmodell)'),
+      schichtzuschlagSteuerfrei: JW('steuerfreier Teil des Schichtzuschlags je Jahr nach § 3b EStG (sonst aus dem Schichtmodell)', { nur: NUR_EIGEN }),
       stunden: JW('Einsatz- bzw. Abdeckungsstunden je Jahr'),
       stundensatz: JW('Stundensatz des Dienstleisters', { nur: NUR_FREMD }),
       steigerung: JW('Steigerung des Stundensatzes', { nur: NUR_FREMD }),

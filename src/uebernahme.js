@@ -111,7 +111,7 @@
     if (e.uebersteuert && !Object.keys(e.uebersteuert).length) delete e.uebersteuert;
   }
   // Alle übersteuerten Werte: [{ liste, id, name, feld, wert, geliefert, begruendung, quelle }]
-  var FUEHREND = { personal: ['fteBrutto', 'fteNetto', 'stunden', 'schichtzuschlag'], capex: ['menge', 'preis'], positionen: ['menge', 'preisMonat'] };
+  var FUEHREND = { personal: ['fteBrutto', 'fteNetto', 'stunden', 'schichtzuschlag', 'schichtzuschlagSteuerfrei'], capex: ['menge', 'preis'], positionen: ['menge', 'preisMonat'] };
   function uebersteuerungen(P) {
     var out = [];
     Object.keys(FUEHREND).forEach(function (l) {
@@ -220,7 +220,8 @@
       f.funktionPzt = z.funktion; f.schichtmodellName = z.schichtmodell || ''; f.bereiche = (z.bereiche || []).slice();
       if (z.land) f.land = z.land;
       abgleichen(f, { fteBrutto: jahresreihe(z.fteBrutto, jahreU) || undefined, fteNetto: jahresreihe(z.fteNetto, jahreU) || undefined,
-        stunden: jahresreihe(z.abdeckungsStunden, jahreU) || undefined, schichtzuschlag: jahresreihe(z.zuschlagAnteil, jahreU) || undefined }, o, q);
+        stunden: jahresreihe(z.abdeckungsStunden, jahreU) || undefined, schichtzuschlag: jahresreihe(z.zuschlagAnteil, jahreU) || undefined,
+        schichtzuschlagSteuerfrei: jahresreihe(z.zuschlagSteuerfreiAnteil, jahreU) || undefined }, o, q);
       if (f.schichtzuschlag && f.schichtmodell) hinweise.push(f.name + ': Schichtzuschlag kommt aus dem Prozesszeitentool, das Schichtmodell der Kalkulation gilt nur noch im Excel-Modus');
       zuordnung.push({ zeile: z.id, personal: f.id, name: f.name, neu: neu });
 

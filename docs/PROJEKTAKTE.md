@@ -105,11 +105,21 @@ Zuschlagssätze: `standard` und je Kostenblock; ein fehlender Satz gilt wie der 
 
 ### `zielmarge`
 
-Zielmarge (EBITA vom Umsatz) der Gesellschaft für die Freigabe.
+Zielmarge (EBITA vor kalkulatorischen Zinsen, vom Umsatz) der Gesellschaft für die Freigabe.
 
 | Feld | Typ | Pflicht | Verweis | Erklärung |
 |---|---|---|---|---|
-| `zielmarge` | Zahl ≥ 0 |  |  | Zielmarge (EBITA vom Umsatz) der Gesellschaft für die Freigabe |
+| `zielmarge` | Zahl ≥ 0 |  |  | Zielmarge (EBITA vor kalkulatorischen Zinsen, vom Umsatz) der Gesellschaft für die Freigabe |
+
+### `abruf`
+
+Abrufstunden (Nr. 24).
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `abruf` | Objekt |  |  | Abrufstunden (Nr. 24) |
+| `abruf.gemeinkosten` | Zahl 0–1 |  |  | Gemeinkostenzuschlag auf den Stundensatz; ohne Angabe Overhead ÷ direkte Personalkosten (Vollkosten) |
+| `abruf.begruendung` | Text |  |  | Begründung, wenn der Satz unter dem kalkulierten liegt |
 
 ### `nachkommastellen`
 
@@ -141,6 +151,8 @@ Lohnkette des direkten Personals.
 | `lohn.praemien` | Zahl ≥ 0 |  |  | Prämien vom Lohn |
 | `lohn.svAG` | Zahl ≥ 0 |  |  | Sozialversicherung Arbeitgeber |
 | `lohn.lohnnebengemeinkosten` | Zahl ≥ 0 |  |  | Lohnnebengemeinkosten |
+| `lohn.uvAG` | Zahl ≥ 0 |  |  | davon Unfallversicherung: zählt auch auf steuerfreie Zuschläge |
+| `lohn.abwesenheitBasis` | Auswahl: voll, grundlohn |  |  | Basis der bezahlten Abwesenheit: ohne Angabe Grundlohn, Schichtzuschlag und Prämien (Lohnausfallprinzip); grundlohn wie V6.1 |
 
 ### `schichtzonen`
 
@@ -151,6 +163,7 @@ Zuschlagszonen der Schichtzuschläge.
 | `schichtzonen` | Objekt |  |  | Zuschlagszonen der Schichtzuschläge |
 | `schichtzonen.zonen` | Texte 7 × 24 |  |  | Zone je Wochentag (Montag bis Sonntag) und Stunde |
 | `schichtzonen.zuschlaege` | je Zone |  |  | Zuschlagssatz je Zone |
+| `schichtzonen.steuerfrei` | je Zone |  |  | steuerfreier Satz je Zone (§ 3b EStG); ohne Angabe je Stunde der kleinere Wert aus Zuschlag und Höchstsatz |
 
 ### `schichtmodelle`
 
@@ -180,6 +193,7 @@ Direktes Personal: Eigenpersonal mit Lohnkette oder Fremdpersonal mit Stundensat
 | `personal[].fteNetto` | Zahl oder Zahl je Jahr |  |  | FTE netto je Tag (ohne Brutto-FTE: mit Bruttofaktor) |
 | `personal[].fteBrutto` | Zahl oder Zahl je Jahr |  |  | Brutto-FTE je Jahr aus der Abdeckungsrechnung |
 | `personal[].schichtzuschlag` | Zahl oder Zahl je Jahr |  |  | gewichteter Schichtzuschlag je Jahr (sonst aus dem Schichtmodell) |
+| `personal[].schichtzuschlagSteuerfrei` | Zahl oder Zahl je Jahr |  |  | steuerfreier Teil des Schichtzuschlags je Jahr nach § 3b EStG (sonst aus dem Schichtmodell) (nur bei herkunft eigen) |
 | `personal[].stunden` | Zahl oder Zahl je Jahr |  |  | Einsatz- bzw. Abdeckungsstunden je Jahr |
 | `personal[].stundensatz` | Zahl oder Zahl je Jahr |  |  | Stundensatz des Dienstleisters (nur bei herkunft fremd) |
 | `personal[].steigerung` | Zahl oder Zahl je Jahr |  |  | Steigerung des Stundensatzes (nur bei herkunft fremd) |

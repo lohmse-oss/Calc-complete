@@ -40,8 +40,8 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   await pg.click('#main [data-act="beispiel"]'); await pg.waitForTimeout(150);
   let s = await st();
   ok(Math.abs(s.angebot - R.laufzeitumsatz.angebot) < 0.005, 'Laufzeitumsatz der Oberfläche = Rechenkern');
-  ok(Math.abs(R.laufzeitumsatz.angebot - 3683607) < 1, 'Referenzfall A: Laufzeitumsatz 3.683.607 € (Zinsen mit Restwert, Kommission auf vier Stellen)');
-  ok((await pg.textContent('#status')).includes('3,68 Mio. €'), 'Kennzahl Angebot angezeigt');
+  ok(Math.abs(R.laufzeitumsatz.angebot - 3698286) < 1, 'Referenzfall A: Laufzeitumsatz 3.698.286 € (Zuschläge in der Abwesenheit, steuerfreie Zuschläge beitragsfrei)');
+  ok((await pg.textContent('#status')).includes('3,70 Mio. €'), 'Kennzahl Angebot angezeigt');
   ok(!s.dirty, 'Beispiel unverändert');
 
   // Alle Ansichten zeichnen ohne Fehler
@@ -56,7 +56,7 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   }
   await geh('preisblatt');
   const pb = await pg.textContent('#main');
-  ok(pb.includes('16,34 €') && pb.includes('1,6237 €') && pb.includes('16.029,23 €') && pb.includes('269.461,08 €'), 'Preisblatt zeigt die Preise des Referenzfalls');
+  ok(pb.includes('16,41 €') && pb.includes('1,6334 €') && pb.includes('16.029,23 €') && pb.includes('269.461,08 €'), 'Preisblatt zeigt die Preise des Referenzfalls');
   ok((await pg.$$('#main svg.kurve path, #main svg path')).length >= 2, 'Preis-Mengen-Kurve mit zwei Linien');
 
   // Prüfungen: zwei Satzabweichungen ohne Begründung sind gelb; Begründung nimmt sie heraus
@@ -257,6 +257,44 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   await geh('preisblatt'); ok((await pg.textContent('#main')).includes(zwei.preis.toFixed(2).replace('.', ',') + ' €'), 'Preisblatt zeigt zwei Stellen');
   await pg.keyboard.press('Control+z'); await pg.waitForTimeout(120);
   ok((await pb2()).stellen === 4, 'Strg+Z: wieder automatisch');
+
+  // Lohnkette (Nr. 23): Unfallversicherung, Basis der Abwesenheit, steuerfreier Satz je Zone; Lohnkette zeigt den beitragsfreien Teil
+  const lager = () => pg.evaluate(() => window.KALK_TEST.S.R.personal[0].jahre[window.KALK_TEST.S.R.jahre[0]]);
+  const L0 = await lager();
+  ok(L0.svErsparnis > 0.3 && L0.steuerfrei > 0.08, 'Lager: steuerfreier Zuschlag beitragsfrei (' + L0.svErsparnis.toFixed(2) + ' €/h)');
+  await geh('kalender'); await tippe('#f-lohn-uvAG', '1,5');
+  const L1 = await lager();
+  ok(await pg.evaluate(() => window.KALK_TEST.S.P.lohn.uvAG === 0.015) && L1.svErsparnis < L0.svErsparnis, 'Unfallversicherung 1,5 %: weniger beitragsfrei');
+  await pg.selectOption('#f-lohn-abwesenheitBasis', 'grundlohn'); await pg.waitForTimeout(150);
+  ok((await lager()).sozialloehne < L1.sozialloehne && await pg.evaluate(() => window.KALK_TEST.S.P.lohn.abwesenheitBasis === 'grundlohn'), 'Abwesenheit nur auf den Grundlohn (wie V6.1)');
+  await pg.keyboard.press('Control+z'); await pg.waitForTimeout(120); await pg.keyboard.press('Control+z'); await pg.waitForTimeout(120);
+  ok(Math.abs((await lager()).agLohnStunde - L0.agLohnStunde) < 1e-9, 'Strg+Z: Lohnkette wie vorher');
+  await geh('schicht');
+  ok((await pg.textContent('#main')).includes('steuerfrei') && await pg.$('[aria-label="steuerfreier Satz Zone C3"]') !== null, 'Zonen mit steuerfreiem Satz');
+  await tippe('[aria-label="steuerfreier Satz Zone C3"]', '30');
+  ok(await pg.evaluate(() => window.KALK_TEST.S.P.schichtzonen.steuerfrei.C3 === 0.3) && (await lager()).steuerfrei < L0.steuerfrei, 'Zone C3 übersteuert: weniger steuerfrei');
+  await pg.keyboard.press('Control+z'); await pg.waitForTimeout(120);
+  await geh('personal'); await pg.click('#main tbody tr'); await pg.waitForTimeout(120);
+  ok((await pg.textContent('#main')).includes('SV-frei (§ 3b)') && (await pg.textContent('#main')).includes('(Grundlohn + Schichtzuschlag + Prämien)'), 'Lohnkette mit beitragsfreiem Teil und Rechenweg');
+
+  // Abrufstunden zu Vollkosten (Nr. 24) und EBITA vor kalkulatorischen Zinsen (Nr. 25)
+  await geh('zuschlaege');
+  const zt = await pg.textContent('#main');
+  ok(zt.includes('Abrufstunden') && zt.includes('ohne kalkulatorische Zinsen'), 'Zuschläge: Abrufstunden und EBITA-Definition');
+  const gk = await pg.evaluate(() => window.KALK_TEST.S.R.ueberleitung.abrufGemeinkosten.kalkuliert);
+  ok(gk > 0.18 && gk < 0.24 && (await pg.getAttribute('#f-abruf-gemeinkosten', 'placeholder')).includes('(kalkuliert)'), 'Gemeinkostenzuschlag kalkuliert ' + (gk * 100).toFixed(1) + ' % als Platzhalter');
+  await pg.evaluate(() => window.KALK_TEST.aendere((P) => { P.preise.push({ id: 'ab-ui', name: 'Regiestunde', art: 'stunde', status: 'abruf', funktion: P.personal[0].id }); }, 'Abruf'));
+  await pg.waitForTimeout(120); await geh('zuschlaege'); await tippe('#f-abruf-gemeinkosten', '0');
+  let up = await st();
+  ok(up.pruef.some((t) => /^rot zuschlaege Abrufstunden mit Gemeinkostenzuschlag 0,0 %/.test(t)) && await pg.$('#f-abruf-begruendung.fehlt') !== null, 'Teilkosten ohne Begründung: rot, Feld markiert');
+  await tippe('#f-abruf-begruendung', 'Leitung trägt Zusatzstunden');
+  up = await st();
+  ok(up.pruef.some((t) => /^gelb zuschlaege Abrufstunden mit Gemeinkostenzuschlag/.test(t)), 'mit Begründung gelb');
+  const ebi = await pg.evaluate(() => { const U = window.KALK_TEST.S.R.ueberleitung; return { e: U.ebita, z: U.zinsen, k: U.selbstkosten }; });
+  await geh('pruefung');
+  ok((await pg.textContent('#main')).includes('ohne kalkulatorische Zinsen') && ebi.z > 7000, 'Prüfungen: EBITA vor kalkulatorischen Zinsen (' + Math.round(ebi.z) + ' €)');
+  for (let i = 0; i < 3; i++) { await pg.keyboard.press('Control+z'); await pg.waitForTimeout(120); }
+  ok(await pg.evaluate(() => !window.KALK_TEST.S.P.abruf && !window.KALK_TEST.S.P.preise.some((p) => p.id === 'ab-ui')), 'Strg+Z: Abruf zurückgenommen');
 
   // Implementierung über die laufenden Preise: Zinsen der Vorfinanzierung, abschaltbar
   await geh('impl'); await pg.selectOption('#f-implementierung-verrechnung', 'umlage'); await pg.waitForTimeout(150);

@@ -58,6 +58,9 @@ near(r2.kosten[2028], r2.jahre[2028].agLohnStunde * R.kalender[2028].prodStunden
 const r3 = pers(R, 'pzt-f3-24-7'), z3 = zeile(U0, 'f3|24/7');
 near(r3.jahre[2028].schichtzuschlag, r3.jahre[2028].grundlohn * z3.zuschlagAnteil[2028], 'Schichtzuschlag je Jahr aus dem Prozesszeitentool');
 ok(z3.zuschlagAnteil[2028] > 0.2 && pers(R, 'pzt-f1-mo-fr-2').jahre[2028].schichtzuschlag === 0, 'Zuschlag nur im 24/7-Betrieb');
+near(r3.jahre[2028].steuerfrei, z3.zuschlagSteuerfreiAnteil[2028], 'steuerfreier Teil des Zuschlags aus dem Prozesszeitentool (§ 3b EStG)');
+ok(z3.zuschlagSteuerfreiAnteil[2028] > 0.15 && z3.zuschlagSteuerfreiAnteil[2028] < z3.zuschlagAnteil[2028] && r3.jahre[2028].svFrei > 0 && !R.hinweise.some((h) => /Steuerfreier Anteil der Schichtzuschläge fehlt/.test(h)),
+  'beitragsfrei ohne Hinweis, Anteil unter dem Zuschlag');
 const v2 = N.verteilung['pzt-f2-mo-fr-2'];
 near(v2.treiber['pb-ko'], summe(J.map((y) => 0.8 * z2.stunden[y])) / (280000 + 300000 + 320000), 'Treiber = Stunden je Einheit (Kommission)');
 near(v2.treiber['pb-we'], summe(J.map((y) => 0.2 * z2.stunden[y])) / (38000 + 40000 + 42000), 'Treiber = Stunden je Einheit (Wareneingang)');

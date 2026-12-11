@@ -50,7 +50,8 @@
     if (fremd) h += verlauf(b.concat('stundensatz'), 'Stundensatz des Dienstleisters', 'euro', { einheit: '€/h', dez: 2 }) + verlauf(b.concat('steigerung'), 'Steigerung des Stundensatzes', 'pct') +
       verlauf(b.concat('stunden'), 'Einsatzstunden je Jahr', 'zahl', { einheit: 'h', erkl: 'aus der Abdeckungsrechnung; leer: aus FTE geschätzt' });
     h += verlauf(b.concat('fteNetto'), 'FTE netto je Tag', 'zahl') + verlauf(b.concat('fteBrutto'), 'Brutto-FTE (Abdeckungsrechnung)', 'zahl', { erkl: 'mit Planung aus dem Prozesszeitentool; leer: Bruttofaktor aus dem Schichtmodell (Grobkalkulation)' });
-    if (!fremd) h += verlauf(b.concat('schichtzuschlag'), 'Gewichteter Schichtzuschlag', 'pct', { erkl: 'leer: aus dem Schichtmodell' });
+    if (!fremd) h += verlauf(b.concat('schichtzuschlag'), 'Gewichteter Schichtzuschlag', 'pct', { erkl: 'leer: aus dem Schichtmodell' }) +
+      verlauf(b.concat('schichtzuschlagSteuerfrei'), 'davon steuerfrei (§ 3b EStG)', 'pct', { erkl: 'aus dem Prozesszeitentool; leer: aus dem Schichtmodell' });
     h += '</div>' + abgleichBox('personal', i);
     if (r) {
       h += '<h3 style="margin-top:14px">Verlauf</h3><div class="kacheln">' + js.map(function (j) {
@@ -61,10 +62,12 @@
       if (!fremd && z) {
         h += '<h3 style="margin-top:14px">Lohnkette ' + jv + ' in €/h</h3><div class="kette">' +
           glied('Grundlohn', euro(z.grundlohn, 2)) + glied('Soziallöhne', '+ ' + euro(z.sozialloehne, 2)) + glied('Prämien', '+ ' + euro(z.praemien, 2)) + glied('Schichtzuschlag', '+ ' + euro(z.schichtzuschlag, 2)) +
-          glied('Produktivlohn', '= ' + euro(z.produktivlohn, 2), true) + glied('SV-AG und LNGK', '+ ' + euro(z.agLohnStunde - z.produktivlohn, 2)) + glied('AG-Lohn', '= ' + euro(z.agLohnStunde, 2), true) + '</div>';
+          glied('Produktivlohn', '= ' + euro(z.produktivlohn, 2), true) + glied('SV-AG und LNGK', '+ ' + euro(z.agLohnStunde - z.produktivlohn + z.svErsparnis, 2)) +
+          (z.svErsparnis ? glied('SV-frei (§ 3b)', '− ' + euro(z.svErsparnis, 2)) : '') + glied('AG-Lohn', '= ' + euro(z.agLohnStunde, 2), true) + '</div>';
         var bf = r.quelleFte === 'prozesszeitentool' ? 'Brutto-FTE aus dem Prozesszeitentool (Abdeckungsrechnung)' : (z.bruttofaktor !== null ? 'Bruttofaktor ' + zahl(z.bruttofaktor, 3) + ' aus dem Schichtmodell (Grobkalkulation): Leistungsstunden ÷ produktive Stunden − 1' : '');
         h += '<details class="rw" open><summary>Rechenweg ' + jv + '</summary><div class="rechenweg">' +
-          'Soziallöhne = Grundlohn × Quote bezahlte Abwesenheit ' + pct(kal.quoteBezahlteAbwesenheit) + '<br>' +
+          ((S.P.lohn || {}).abwesenheitBasis === 'grundlohn' ? 'Soziallöhne = Grundlohn' : 'Soziallöhne = (Grundlohn + Schichtzuschlag + Prämien)') + ' × Quote bezahlte Abwesenheit ' + pct(kal.quoteBezahlteAbwesenheit) + '<br>' +
+          (z.svErsparnis ? 'Keine Sozialversicherung auf den steuerfreien Zuschlag: ' + pct(z.steuerfrei, 2) + ' × ' + (z.grundlohn > K.SV_GRENZE_STUNDE ? 'Grenze ' + euro(K.SV_GRENZE_STUNDE, 2) : 'Grundlohn ' + euro(z.grundlohn, 2)) + ' = <code>' + euro(z.svFrei, 2) + '/h</code> beitragsfrei, spart <code>' + euro(z.svErsparnis, 2) + '/h</code> (SV-Satz ohne Unfallversicherung)<br>' : '') +
           'Kosten ' + jv + ' = AG-Lohn <code>' + euro(z.agLohnStunde, 2) + '/h</code> × produktive Stunden <code>' + zahl(kal.prodStunden, 0) + ' h</code> × Brutto-FTE <code>' + zahl(z.fteBrutto, 2) + '</code> × <code>' + zahl(S.R.monate[jv], 1) + '/12</code> Monate = <b>' + euro(z.kosten) + '</b><br>' +
           esc(bf) + '</div></details>';
       } else if (fremd && z) {
