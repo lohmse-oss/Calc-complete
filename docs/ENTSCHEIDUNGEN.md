@@ -1,6 +1,6 @@
 # Entscheidungen Kalkulationstool
 
-Stand: 11.12.2026 (Nr. 6 ergänzt, Nr. 15 geändert, Nr. 20–22 neu, Nr. 23–25 aus den Vorlagen V1–V3 entschieden) · gehört zu [KONZEPT-RECHENKERN.md](KONZEPT-RECHENKERN.md), Abschnitt 5 „Preisbaustein-Modell“
+Stand: 11.12.2026 (Nr. 6 ergänzt, Nr. 15 geändert, Nr. 20–22 neu, Nr. 23–25 aus den Vorlagen V1–V3 entschieden, Nr. 31–36 aus Wertung und UX-Befund) · gehört zu [KONZEPT-RECHENKERN.md](KONZEPT-RECHENKERN.md), Abschnitt 5 „Preisbaustein-Modell“
 
 Diese Datei hält fest, was vor dem Umbau des Rechenkerns entschieden wurde. Jeder Punkt nennt die Entscheidung, die verworfenen
 Optionen, den Beleg und die Folge für den Kern. Teil A legt den Aufbau des Kerns fest, Teil B das Preisblatt, Teil C Umfang und
@@ -476,6 +476,77 @@ vorgesehen, aber noch abgeschaltet; was dafür fehlt, steht in `docs/OFFENE-PUNK
   Regiesatz als Kosten je Stunde (Quelle „Regiesatz“).
 - **Arbeitstage des Kunden** kommen aus dem Prozesszeitentool (Mittel der Kalkulationsjahre), mit Abgleich und Übersteuerung
   wie die übrigen übernommenen Werte; schwanken sie um mehr als einen halben Tag, folgt ein Hinweis.
+
+## I. Wertung des Rechenkerns und UX (11.12.2026)
+
+Vorgelegt in [WERTUNG-RECHENKERN.md](WERTUNG-RECHENKERN.md) (W1–W4, K1–K9) und [UX-BEFUND.md](UX-BEFUND.md) (U1–U8).
+Alle Punkte wurden einzeln vorgelegt und entschieden.
+
+### 31 Risikosatz aus der Simulation (W1, K1)
+
+- **Entscheidung:** Die Simulation schlägt den Risikosatz vor, bei dem die Zielmarge mit der gewählten Sicherheit erreicht
+  wird. Der Kalkulator übernimmt den Vorschlag per Klick. Eine Abweichung begründet er im Stand.
+- **Verworfen:**
+  - pauschaler Satz ohne Vorschlag (bisher)
+  - Satz automatisch aus der Simulation, weil die Spannen bis zur Nachkalkulation Annahmen sind
+- **Folge:** Das Urteil „ausreichend/anpassen“ bleibt an Spannen aus der Nachkalkulation gebunden (Nr. 6).
+
+### 32 Monatsprofile auf den Jahreswerten (W2, K2)
+
+- **Entscheidung:** Je Preisbaustein gibt es ein Saisonprofil aus 12 Monatsfaktoren. Der Kern rechnet daraus die
+  Spitzen-FTE und deren Mehrkosten. Rechnung und Ausweis bleiben je Jahr, und die Excel-Abnahme bleibt unberührt.
+- **Spitzenregel:** Wie die Spitze abgedeckt wird, ist je Lohngruppe wählbar:
+  - Fremdpersonal zum Stundensatz (Vorgabe)
+  - Überstunden mit Zuschlag
+  - befristete Einstellung
+- **Verworfen:**
+  - nur Jahre (bisher)
+  - vollständige Monatsrechnung, weil der Umbau zu groß wäre
+
+### 33 Anlaufkurve (K3)
+
+- **Entscheidung:** Der Leistungsgrad steigt ab Start linear. Die Vorgabe ist **80 % → 100 % in 3 Monaten**; sie ist je
+  Projekt änderbar. Ein geringerer Leistungsgrad erhöht die FTE im Anlauf. Die Kurve wird Parameter im Risikomodul.
+- Zuerst kommt eine Jahresnäherung; mit Nr. 32 rechnet die Kurve je Monat.
+
+### 34 Prozesszeiten in der Übergabe (W3, K4)
+
+- **Entscheidung:** Die Übergabe des Prozesszeitentools enthält zusätzlich die Minuten je Einheit und den Leistungsgrad je
+  Lohngruppe. Bei anderen Mengen (Szenario, Simulation, Kipppunkte) leitet der Kern die FTE daraus neu ab. Der Planwert
+  bleibt der des Prozesszeitentools. Die Produktivität wird Risikoparameter.
+- **Verworfen:**
+  - FTE nur als Eingabe (bisher)
+  - eigene Prozessrechnung in der Kalkulation, weil sie das Prozesszeitentool doppeln würde
+- **Zeitpunkt:** nach der Zusammenführung von PR #96 im Prozessplaner
+
+### 35 Excel-Modus auslagern (W4, K9)
+
+- **Entscheidung:** Nach der Pilotabnahme wird der Excel-Modus ein eigenes Abnahmemodul. Die Golden-Tests laufen weiter.
+- **Verworfen:**
+  - Excel-Modus im Kern belassen
+  - Excel-Modus entfernen
+
+### 36 Oberfläche (U1–U8)
+
+| Nr. | Entscheidung |
+|---|---|
+| U1 | Startseite als Arbeitsliste „was fehlt bis zur Abgabe“; Fortschritt je Gruppe in der Navigation |
+| U2 | Abweichung an den Kennzahlen; Basis wählbar: gespeichert, letzter Stand, letzte Angebotsrunde |
+| U3 | Wirkung auf Preis und Marge an jedem Zahlenfeld, mit Vorschau vor dem Bestätigen |
+| U4 | Prüfhinweise am Feld; „Gehe zu“ setzt den Fokus; „beheben“, wo eindeutig |
+| U5 | Eine Kostenansicht statt sechs Ressourcenseiten, nach U1–U3 |
+| U6 | Jahreswerte: nach rechts ausfüllen, Excel-Bereich einfügen, mit Steigerung fortschreiben |
+| U7 | Schnellstart mit Übernahme und leerer Kalkulation; Grobkalkulation erst mit aktiven Stammdaten |
+| U8 | Wochenraster per Tastatur |
+
+**Reihenfolge:**
+1. U2, U6, U8
+2. K1, K3
+3. U1 mit U4
+4. U3, U7, K2
+5. U5
+
+Nr. 34 wartet auf PR #96, Nr. 35 auf den Pilot.
 
 ## Noch offen (Werte, keine Grundsatzfragen)
 

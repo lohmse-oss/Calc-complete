@@ -157,7 +157,7 @@ Neuer Fuzz-Test in `npm test`; 10.000 Läufe ohne Verletzung einer Invariante. V
 zur Entscheidung.
 
 
-### Phase 4 – Befund erledigt, Umsetzung wartet auf Entscheidung
+### Phase 4 – Befund erledigt, Vorschläge entschieden (ENTSCHEIDUNGEN Nr. 36)
 
 Ergebnis in [`UX-BEFUND.md`](UX-BEFUND.md). Alle schweren und kritischen Verstöße aus axe-core sind behoben und werden im
 E2E-Test geprüft: Tabellenrollen, Überschriftenfolge, leere Spaltenköpfe, Tastaturzugang zu breiten Tabellen.
@@ -176,3 +176,5 @@ Ergebnis in [`WERTUNG-RECHENKERN.md`](WERTUNG-RECHENKERN.md). Geprüft wurden 13
   - neun Vorschläge (K1–K9)
   - vier Vorlagen (W1 Risikosatz, W2 Zeitauflösung, W3 Herkunft der Ressourcen, W4 Excel-Modus)
   - ein Fahrplan in fünf Schritten
+
+Alle Vorlagen wurden am 11.12.2026 entschieden: ENTSCHEIDUNGEN Nr. 31–36. Abweichend vom Vorschlag gilt im Anlauf 80 % → 100 % in 3 Monaten.
