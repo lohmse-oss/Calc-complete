@@ -45,6 +45,11 @@ ok(meldet(mit((P) => { P.preise[0].mengen = 40000; }), /preise\[0\].*mengen: erw
 ok(meldet(mit((P) => { P.preise[0].status = 'fest'; }), /status: „fest“ ist kein erlaubter Wert \(plan, abruf, unverbindlich\)/), 'Auswahlwert Mengenstatus');
 ok(meldet(mit((P) => { P.implementierung.umlage = 'jahr 1'; }), /implementierung\.umlage: „jahr 1“ ist kein erlaubter Wert/), 'Auswahlwert Umlage (der Kern rechnete still Jahr 1)');
 ok(meldet(mit((P) => { P.saetze.standard.gewinn = -0.01; }), /saetze\.standard\.gewinn: -0\.01 liegt unter 0/), 'Satz nicht negativ');
+ok(meldet(mit((P) => { P.saetze.opex = { gewinn: { 2029: -0.01 } }; }), /saetze\.opex\.gewinn\.2029: -0\.01 liegt unter 0/), 'Satz je Jahr nicht negativ (Nr. 26)');
+ok(meldet(mit((P) => { P.saetze.fremd = { handling: -0.1 }; }), /saetze\.fremd\.handling: -0\.1 liegt unter 0/), 'Handling nicht negativ');
+ok(S.pruefe(mit((P) => { P.saetze.fremd = { handling: 0.105, begruendung: 'Durchlaufposten' }; P.positionen[2].saetze = { gewinn: 0, risiko: 0, verhandlung: 0, begruendung: 'nach Vertrag' }; P.capex[0].saetze = { handling: 0.08 }; P.personal[0].saetze = { gewinn: { 2028: 0 } }; })).ok, 'Sätze je Kostenblock, je Position und je Jahr gültig');
+ok(S.pruefe(mit((P) => { P.positionen[2].saetze = { marge: 0 }; })).hinweise.some((h) => /saetze\.marge: unbekanntes Feld/.test(h)), 'unbekannter Satz der Position: Hinweis');
+ok(meldet(mit((P) => { P.positionen[2].saetze = { risiko: 'x' }; }), /positionen\[2\].*saetze\.risiko: „x“ ist keine Zahl/), 'Satz der Position: Zahl');
 ok(meldet(mit((P) => { P.verteilung['p-lager'].fix = 1.2; }), /verteilung\.p-lager\.fix: 1\.2 liegt über 1/), 'Fixanteil höchstens 1');
 ok(meldet(mit((P) => { P.angebot = { waehrung: 'USD', kurs: 0 }; }), /angebot\.kurs: muss größer als 0 sein/), 'Wechselkurs größer als 0');
 ok(meldet(mit((P) => { P.saetze.lager = { gewinn: 0.05 }; }), /saetze\.lager: unbekannter Schlüssel/), 'Sätze nur für bekannte Kostenblöcke');

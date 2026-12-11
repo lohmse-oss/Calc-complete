@@ -384,6 +384,46 @@ Excel-Modus rechnet weiter wie die V6.1.
 - **Folge:** Überleitung, EBITA je Jahr, Wasserfall, OtO-Werte und Risikorechnung (Ergebnis, Kipppunkte, Simulation) rechnen
   vor kalkulatorischen Zinsen. Die Oberfläche nennt den Betrag der Zinsen als Hinweis. Der Excel-Modus rechnet wie MGMT nach Zinsen.
 
+## G. Zuschläge individualisierbar wie im COCKPIT (11.12.2026)
+
+### 26 Zuschläge je Kostenblock, je Kostenposition und je Jahr
+
+- **Frage:** Wie lassen sich Zuschlagssätze und Margen wie in der Excel einzeln setzen, etwa wenn Fremdleistungen nicht
+  beaufschlagt werden sollen? Vorgeschlagen waren A (Schnellwahl je Kostenblock mit Wirkung auf EBITA und Marge),
+  B (Sätze je Kostenposition, auch „Kosten + Handling“) und C (Sätze je Jahr). **Antwort:** alle drei umsetzen; die Zielmarge
+  misst das gesamte Angebot.
+- **Befund V6.1:** Das COCKPIT (M7:T13) hat sechs Sätze (Gewinn, Risiko, Verhandlung, HV, BU, NL) je Kostenblock; jede Zelle
+  ist mit `=$M` vorbelegt und überschreibbar. OPEX, FREMD und MIETE tragen die Sätze je Jahr in ihren Kopfzeilen (zehn
+  Jahresblöcke, „einzeln änderbar“), SOPRO, CAPEX und IMP je einen Kopf; einzelne Zeilen haben keine eigenen Sätze. In den
+  drei ausgewerteten Kundenmappen stehen alle Kostenblöcke auf dem Standard; eine bucht Fremdleistungen unter OPEX.
+- **Entscheidung:**
+  1. *Schnellwahl je Kostenblock:* wie Standard; **ohne Marge** (Gewinn, Risiko und Verhandlung 0, die Umlagen bleiben:
+     Durchlaufposten); **ohne Zuschläge** (auch HV, BU, NL 0); **Kosten + Handling**; **individuell** (jeder Satz einzeln).
+  2. *Sätze je Kostenposition* (Personal, Overhead, Investition, Position) als Erweiterung gegenüber der Mappe. Jeder Satz
+     gilt in der Reihenfolge Kostenposition → Kostenblock → Standard.
+  3. *Sätze je Jahr:* Jeder Satz ist eine Zahl oder ein Wert je Jahr. Ein Jahr ohne Wert gilt wie die nächste Ebene, nicht wie
+     das Vorjahr (anders als Mengen und FTE); im Standard gilt ein leeres Jahr als 0.
+  4. *Kosten + Handling h:* Preis = Kosten × (1 + h); Risiko und Verhandlung 0; aus dem Handling werden die Umlagen gedeckt,
+     der Rest ist Gewinn = h ÷ (1 + h) − Umlagen. Der Gewinn kann negativ werden; die Unterdeckung steht gelb in den Prüfungen.
+     Vorbelegt ist das kleinste Handling, das die Umlagen deckt (bei 9,5 % Umlagen 10,5 %). Handling gibt es je Kostenblock
+     und je Kostenposition, nicht im Standard, und nicht zugleich mit Gewinn, Risiko oder Verhandlung im selben Satz.
+     Setzt eine Position eine eigene Marge, gilt das Handling ihres Kostenblocks für sie nicht.
+  5. Jede Abweichung braucht eine Begründung (sonst gelb). Die Oberfläche zeigt die Wirkung auf EBITA, Marge und
+     Laufzeitumsatz: die Rechnung mit und ohne die Übersteuerung.
+  6. *Zielmarge:* Sie misst weiter das gesamte Angebot (Nr. 25). Durchlaufposten ohne Marge senken die Marge des Ganzen und
+     werden für die Freigabe nicht herausgerechnet.
+- **Umlagen:** „ohne Zuschläge“ ist nur richtig, wenn die Gesellschaft auf diesen Umsatz keine Umlage erhebt. Die Prüfung
+  nennt deshalb „Umlagen 0“; für Durchlaufposten ist „ohne Marge“ der Regelfall.
+- **Verworfen:** Zielmarge nur auf die beaufschlagten Kosten; Umlagen bei „ohne Marge“ automatisch 0; „wie Vorjahr“ für Sätze
+  je Jahr (ein leeres Jahr hätte dann still den Satz des Vorjahres statt des Standards).
+- **Beleg (Fall B, Reinigung 1.500 € je Monat unter FREMD):** ohne Marge EBITA −5.567 € (549.395 → 543.828 €), Marge
+  9,82 → 9,73 %; ohne Zuschläge dasselbe EBITA, Marge 9,74 % (V6.1 mit FREMD ohne Zuschläge: ebenso −5.567 € und 9,74 %).
+  Handling 5 % deckt die Umlagen nicht (Beitrag −2.275 €, EBITA 541.553 €), Handling 15 % ergibt 545.691 €.
+- **Folge:** Schema: `saetze.<block>.handling`, Sätze je Jahr (Zahl ≥ 0), `saetze` an Personal, Overhead, Investition und
+  Position (KONZEPT-RECHENKERN.md, Abschnitt 5.1). Der Kern meldet die Abweichungen in `saetzeAbweichungen`; die Oberfläche
+  zeigt sie in der Satzmatrix, im Detail der Kostenposition und in den Prüfungen. Excel-Modus: Standardsätze wie V6.1,
+  Sätze je Position wirken auch dort.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 - Zielmarge (Mindest-EBITA, vor kalkulatorischen Zinsen) und Risikosatz je Gesellschaft: Stammdaten von Controlling.

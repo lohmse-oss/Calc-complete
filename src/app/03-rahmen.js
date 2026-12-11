@@ -216,7 +216,9 @@
     aendere(function (P) {
       if (vl) {
         var m = hole(P, vl);
-        if (typeof m === 'number') { var o = {}; o[el.getAttribute('data-j0')] = m; setze(P, vl, o); }
+        // Einzelwert in Jahreswerte auflösen: „wie Vorjahr“ braucht nur das Startjahr, Sätze (data-jall) alle Jahre, weil ein leeres
+        // Jahr dort wie die nächste Stufe gilt
+        if (typeof m === 'number') { var o = {}, all = el.getAttribute('data-jall'); (all ? all.split(',') : [el.getAttribute('data-j0')]).forEach(function (j) { o[j] = m; }); setze(P, vl, o); }
       }
       setze(P, p, r.wert);
       if (el.hasAttribute('data-nach')) NACH_AENDERUNG[el.getAttribute('data-nach')](P, p, r.wert);

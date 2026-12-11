@@ -389,6 +389,34 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
 .ue-art { flex: none; width: 74px; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; padding-top: 2px; }
 .ue-aend li.neu .ue-art { color: var(--ok); }
 .ue-aend li.weg .ue-art { color: var(--err); }
+
+/* Zuschläge: Schnellwahl, abgeleitete Sätze, Sätze je Jahr (Nr. 26) */
+table.matrix td.wahl { white-space: nowrap; padding: 3px 4px; }
+table.matrix select.satzart { height: 28px; border: 1px solid #c9cce0; border-radius: 6px; padding: 0 4px; background: #fff; font: inherit; font-size: 12.5px; max-width: 150px; }
+table.matrix .hand-satz { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; color: var(--muted); }
+table.matrix .hand-satz input { width: 58px; height: 28px; border: 1px solid #c9cce0; border-radius: 6px; padding: 0 6px; text-align: right; }
+table.matrix .ib.jw { width: 24px; height: 24px; margin-left: 2px; vertical-align: middle; }
+table.matrix .ib.jw[aria-expanded="true"] { background: var(--hover); color: var(--ink-brand); }
+table.matrix td.satz.abgeleitet { color: var(--muted); font-style: italic; }
+table.matrix .jw-knopf { border: 0; background: transparent; cursor: pointer; font: inherit; color: inherit; display: inline-flex; gap: 4px; align-items: center; padding: 0; }
+table.matrix .jw-knopf .chip { height: 17px; padding: 0 5px; font-size: 10.5px; }
+table.matrix tr.jahre-zeile > td { background: #fafbfe; padding: 8px 10px 4px; }
+.satz-jahre table.tb { width: auto; }
+.satz-jahre table.tb td.satz input { width: 58px; }
+.sub.warn, td .sub.warn { color: var(--warn); font-weight: 700; }
+select.satzart { max-width: 100%; }
+table.matrix tr.mit-beg > td { border-bottom: 0; }
+table.matrix tr.beg-zeile > td { padding: 0 4px 8px; }
+table.matrix .beg-in { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+table.matrix .beg-in .wirkung b { color: var(--ink); }
+table.matrix .beg-in .wirkung b.warn, b.warn { color: var(--warn); }
+table.matrix .beg-in input.beg-text { flex: 1; min-width: 220px; height: 28px; border: 1px solid #c9cce0; border-radius: 6px; padding: 0 8px; }
+table.matrix .beg-in input.beg-text.fehlt { border-color: var(--c-warn); background: #fffaf0; }
+table.matrix td.satz input { width: 54px; }
+table.matrix td.name { min-width: 96px; position: sticky; left: 0; z-index: 1; background: #fff; }
+table.matrix thead th:first-child { left: 0; z-index: 2; }
+table.matrix tr.std td.name { background: #f6f7fb; }
+table.matrix select.satzart { max-width: 142px; }
 </style>
 </head>
 <body>
@@ -536,11 +564,33 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
     return { kosten: kosten, gewinn: basis * g, risiko: basis * r, umlagen: basis * u, hv: basis * num(s.hv), bu: basis * num(s.bu), nl: basis * num(s.nl),
       umsatzOhneV: basis, verhandlung: basis / (1 - v) - basis, umsatzMitV: basis / (1 - v) };
   }
-  function saetze(P, block) {
-    var st = (P.saetze || {}).standard || {}, ab = (P.saetze || {})[block] || {}, s = {};
-    SATZ_FELDER.forEach(function (f) { s[f] = ab[f] !== undefined ? ab[f] : num(st[f]); });
+  // Sätze im Jahr j (Nr. 26): Übersteuerung der Kostenposition (eigen), dann des Kostenblocks, dann der Standard. Jeder Satz ist eine
+  // Zahl oder je Jahr; ein Jahr ohne Wert fällt auf die nächste Stufe (wie die Jahresköpfe in OPEX, FREMD und MIETE der Mappe).
+  // handling = Aufschlag auf die Kosten (Durchlaufposten „Kosten + x %“): Preis = Kosten × (1 + handling). Die Umlagen bleiben, Risiko
+  // und Verhandlung sind 0, der Gewinn ist der Rest und kann negativ sein. Gibt die Position Gewinn, Risiko oder Verhandlung selbst
+  // vor, gilt das Handling des Blocks für sie nicht.
+  var MARGEN = ['gewinn', 'risiko', 'verhandlung'];
+  function satzWert(stufen, f, j) {
+    for (var i = 0; i < stufen.length; i++) { var v = jahresWert(stufen[i][f], j, undefined); if (typeof v === 'number') return v; }
+    return undefined;
+  }
+  function handlingVon(eigen, ab, j) {
+    var h = jahresWert(eigen.handling, j, undefined);
+    if (typeof h === 'number') return h;
+    if (MARGEN.some(function (f) { return eigen[f] !== undefined && eigen[f] !== null; })) return undefined;
+    h = jahresWert(ab.handling, j, undefined);
+    return typeof h === 'number' ? h : undefined;
+  }
+  function saetze(P, block, j, eigen) {
+    var S = P.saetze || {}, ab = S[block] || {}, st = block === 'standard' ? {} : S.standard || {}, e = eigen || {}, stufen = [e, ab, st], s = {};
+    SATZ_FELDER.forEach(function (f) { s[f] = num(satzWert(stufen, f, j)); });
+    var h = handlingVon(e, ab, j);
+    if (h !== undefined) {
+      s.risiko = 0; s.verhandlung = 0; s.gewinn = h / (1 + h) - s.hv - s.bu - s.nl; s.handling = h;
+    }
     return s;
   }
+  function saetzeX(P, x, j) { return saetze(P, x.block, j, x.saetze); }
 
   // Kalender je Jahr: Anwesenheit, produktive Stunden, Quote der bezahlten Abwesenheit (FTE_PROD K8–K23)
   function kalender(P, jahre, ctx) {
@@ -651,7 +701,7 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
         kosten[j] = k; ressource[j] = brutto; stundensatz[j] = ag;
       });
       if (!ausPzt && !ctx.excel && (P.personal || []).length) ctx.grob.push(f.name);
-      return { id: f.id, name: f.name, typ: 'personal', block: 'personal', herkunft: 'eigen', quelleFte: ausPzt ? 'prozesszeitentool' : 'bruttofaktor', jahre: zeilen, kosten: kosten, ressource: ressource, stundensatz: stundensatz };
+      return { id: f.id, name: f.name, typ: 'personal', block: 'personal', saetze: f.saetze || null, herkunft: 'eigen', quelleFte: ausPzt ? 'prozesszeitentool' : 'bruttofaktor', jahre: zeilen, kosten: kosten, ressource: ressource, stundensatz: stundensatz };
     });
   }
 
@@ -677,7 +727,7 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
       kosten[j] = k; ressource[j] = h; stundensatz[j] = satz * (1 + z);
     });
     if (geschaetzt) ctx.fremdGeschaetzt.push(f.name);
-    return { id: f.id, name: f.name, typ: 'fremdpersonal', block: 'fremdpersonal', herkunft: 'fremd', dienstleister: f.dienstleister || '',
+    return { id: f.id, name: f.name, typ: 'fremdpersonal', block: 'fremdpersonal', saetze: f.saetze || null, herkunft: 'fremd', dienstleister: f.dienstleister || '',
       quelleStunden: geschaetzt ? 'fte' : 'prozesszeitentool', jahre: zeilen, kosten: kosten, ressource: ressource, stundensatz: stundensatz };
   }
 
@@ -691,7 +741,7 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
         var fte = num(wertJahr(ctx, f.fte, j, 0, f.name + ' FTE'));
         kosten[j] = geh * (1 + num(f.zuschlag)) * (1 + num(L.svAG)) * fte * ach.monate[j] / 12; ressource[j] = fte;
       });
-      return { id: f.id, name: f.name, typ: 'overhead', block: 'personal', kosten: kosten, ressource: ressource };
+      return { id: f.id, name: f.name, typ: 'overhead', block: 'personal', saetze: f.saetze || null, kosten: kosten, ressource: ressource };
     });
   }
 
@@ -706,7 +756,7 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
       var wert = num(c.preis) * num(c.menge, 1), monAbschr = 0;
       ach.jahre.forEach(function (j) { if (j >= c.vonJahr && j <= c.bisJahr) monAbschr += ach.monate[j]; });
       var umlage = monAbschr ? wert / monAbschr : 0, rw = num(c.restwert), bisEinsatz = c.einsatzBisJahr !== undefined ? c.einsatzBisJahr : jl;
-      var out = { id: c.id, name: c.name, typ: 'capex', block: 'capex', wert: wert, monate: monAbschr, jahre: {}, kosten: {}, zinsen: {}, restwert: {}, kostenMgmt: {}, ressource: {} };
+      var out = { id: c.id, name: c.name, typ: 'capex', block: 'capex', saetze: c.saetze || null, wert: wert, monate: monAbschr, jahre: {}, kosten: {}, zinsen: {}, restwert: {}, kostenMgmt: {}, ressource: {} };
       ach.jahre.forEach(function (j) {
         var m = j >= c.vonJahr && j <= c.bisJahr ? ach.monate[j] : 0, afa = umlage * m;
         var rwAnteil = monAbschr ? rw / monAbschr * m : 0, roce, wart, zins = 0;
@@ -742,7 +792,7 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
         var menge = num(wertJahr(ctx, p.menge, j, 1, p.name + ' Menge'));
         kosten[j] = preis * menge * ach.monate[j]; ressource[j] = menge;
       });
-      return { id: p.id, name: p.name, typ: 'position', block: p.block, inflation: !!p.inflation, kosten: kosten, ressource: ressource };
+      return { id: p.id, name: p.name, typ: 'position', block: p.block, saetze: p.saetze || null, inflation: !!p.inflation, kosten: kosten, ressource: ressource };
     });
   }
 
@@ -853,16 +903,37 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
       else if (e < a) fehler.push('Zeitraum: Ende (' + Z.eop + ') liegt vor dem Start (' + Z.sop + ')');
       else j0 = a.getUTCFullYear();
     }
-    var S = P.saetze || {};
-    Object.keys(S).forEach(function (b) {
-      SATZ_FELDER.forEach(function (f) { var v = (S[b] || {})[f]; zahl(v, 'Sätze ' + b + ' ' + f); if (typeof v === 'number' && v < 0) fehler.push('Sätze ' + b + ' ' + f + ': negativ'); });
-    });
+    // Sätze (Nr. 26): Standard, je Kostenblock und je Kostenposition; jeder Satz eine Zahl oder je Jahr, Handling nicht im Standard
+    var S = P.saetze || {}, jahreS = {};
+    function satzObjekt(o, was) {
+      if (!o || typeof o !== 'object') return;
+      SATZ_FELDER.concat(['handling']).forEach(function (f) {
+        var v = o[f]; zahl(v, was + ' ' + f, true);
+        var w = v && typeof v === 'object' ? v : { '': v };
+        Object.keys(w).forEach(function (k) { if (k) jahreS[k] = 1; if (typeof w[k] === 'number' && w[k] < 0) fehler.push(was + ' ' + f + (k ? ' ' + k : '') + ': negativ'); });
+      });
+      if (o.handling !== undefined && o.handling !== null && MARGEN.some(function (f) { return o[f] !== undefined && o[f] !== null; }))
+        fehler.push(was + ': Handling ersetzt Gewinn, Risiko und Verhandlung; nur eines von beiden setzen');
+    }
+    Object.keys(S).forEach(function (b) { satzObjekt(S[b], 'Sätze ' + b); });
+    if (S.standard && S.standard.handling !== undefined && S.standard.handling !== null) fehler.push('Sätze standard: Handling gibt es nur je Kostenblock oder Kostenposition');
+    var mitSaetzen = [];
+    (P.personal || []).forEach(function (f) { if (f && f.saetze) mitSaetzen.push({ x: f, block: f.herkunft === 'fremd' ? 'fremdpersonal' : 'personal', was: 'Personal' }); });
+    (P.overhead || []).forEach(function (f) { if (f && f.saetze) mitSaetzen.push({ x: f, block: 'personal', was: 'Overhead' }); });
+    (P.capex || []).forEach(function (c) { if (c && c.saetze) mitSaetzen.push({ x: c, block: 'capex', was: 'Investition' }); });
+    (P.positionen || []).forEach(function (p) { if (p && p.saetze) mitSaetzen.push({ x: p, block: p.block, was: 'Position' }); });
+    mitSaetzen.forEach(function (m) { m.name = m.was + ' ' + (m.x.name || m.x.id); satzObjekt(m.x.saetze, 'Sätze ' + m.name); });
+    var jahreListe = [undefined].concat(Object.keys(jahreS).sort());
+    function summenOk(s, was, j) {
+      var g = num(s.gewinn) + num(s.risiko) + num(s.hv) + num(s.bu) + num(s.nl), wann = j ? ' ' + j : '';
+      if (g >= 1) fehler.push(was + wann + ': Gewinn, Risiko und Umlagen ergeben zusammen ' + pct(g) + '; ab 100 % ist kein Preis möglich');
+      if (num(s.verhandlung) >= 1) fehler.push(was + wann + ': Verhandlungsaufschlag ab 100 % ist nicht möglich');
+    }
     ['standard'].concat(BLOECKE).forEach(function (b) {
       if (b !== 'standard' && !S[b]) return;
-      var s = saetze(P, b === 'standard' ? '_' : b), g = num(s.gewinn) + num(s.risiko) + num(s.hv) + num(s.bu) + num(s.nl);
-      if (g >= 1) fehler.push('Sätze ' + b + ': Gewinn, Risiko und Umlagen ergeben zusammen ' + pct(g) + '; ab 100 % ist kein Preis möglich');
-      if (num(s.verhandlung) >= 1) fehler.push('Sätze ' + b + ': Verhandlungsaufschlag ab 100 % ist nicht möglich');
+      jahreListe.forEach(function (j) { summenOk(saetze(P, b === 'standard' ? '_' : b, j), 'Sätze ' + b, j); });
     });
+    mitSaetzen.forEach(function (m) { jahreListe.forEach(function (j) { summenOk(saetze(P, m.block, j, m.x.saetze), 'Sätze ' + m.name, j); }); });
     zahl(P.zielmarge, 'Zielmarge');
     function stellenOk(v, was) { if (v !== undefined && v !== null && !(typeof v === 'number' && v >= 0 && v <= 4 && v % 1 === 0)) fehler.push(was + ': Nachkommastellen ganzzahlig von 0 bis 4'); }
     stellenOk(P.nachkommastellen, 'Preise');
@@ -1114,13 +1185,13 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
     var A = {}, rest = [], K = schluesselAnteile(ach, alle, vt, liste, plan);
     liste.forEach(function (p) { A[p.id] = {}; ach.jahre.forEach(function (j) { A[p.id][j] = leer(); if (detail) A[p.id][j].pos = {}; }); });
     alle.forEach(function (x) {
-      var v = vt[x.id], s = saetze(P, x.block), r = { id: x.id, name: x.name, zugeordnet: !!v, kosten: 0, umsatzMitV: 0, umsatzOhneV: 0, anteil: v ? 0 : 1 };
+      var v = vt[x.id], r = { id: x.id, name: x.name, zugeordnet: !!v, kosten: 0, umsatzMitV: 0, umsatzOhneV: 0, anteil: v ? 0 : 1 };
       ach.jahre.forEach(function (j) {
         var ve = v && K[x.id] ? { fix: v.fix, anteile: K[x.id][j] } : v;   // geschlüsselt: aufgelöste Anteile des Jahres
         var kf = ve ? kostenFaktor(x, ve, plan, scen, j) : 1, kosten = x.kosten[j] * kf;
         if (!kosten) return;
         var fix = !ve ? kosten : (typeof ve.fix === 'number' ? ve.fix * x.kosten[j] : (ve.treiber ? x.kosten[j] * kostenFaktor(x, ve, plan, null, j) : kosten));
-        var z = zuschlag(kosten, s), zf = zuschlag(fix, s), a = ve ? anteileJahr(ve, scen, j) : {}, summe = 0;
+        var s = saetzeX(P, x, j), z = zuschlag(kosten, s), zf = zuschlag(fix, s), a = ve ? anteileJahr(ve, scen, j) : {}, summe = 0;
         var pers = x.block === 'personal' || x.block === 'fremdpersonal', res = x.ressource ? num(x.ressource[j]) * kf : 0, fest = nichtIndexiert(x);
         Object.keys(a).forEach(function (id) {
           var t = A[id] && A[id][j], q = a[id];
@@ -1192,7 +1263,7 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
   }
 
   function kostentraeger(P, ctx, ach, alle, pers, cx, bloecke, hatImpl, hinweise) {
-    var PB = preisbausteine(P, ctx, ach, hatImpl), liste = PB.liste, vt = PB.vt, jahre = ach.jahre, plan = {}, sP = saetze(P, 'personal');
+    var PB = preisbausteine(P, ctx, ach, hatImpl), liste = PB.liste, vt = PB.vt, jahre = ach.jahre, plan = {};
     liste.forEach(function (p) { plan[p.id] = p.mengenPlan; });
     var C = cbd(P, ach, alle, vt, liste, plan, plan, true);
 
@@ -1238,7 +1309,7 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
         // Zuschläge des Personals
         var f = byId(pers, p.funktion), w = {}, sw = sum(jahre.map(function (j) { return p.mengenPlan[j]; }));
         p.gemeinkosten = gkSatz;
-        jahre.forEach(function (j) { w[j] = sw ? p.mengenPlan[j] : ach.monate[j]; var z = zuschlag(f ? f.stundensatz[j] * (1 + gkSatz) : 0, f ? saetze(P, f.block) : sP); U[j] = z.umsatzMitV * w[j]; W[j] = z.umsatzOhneV * w[j]; });
+        jahre.forEach(function (j) { w[j] = sw ? p.mengenPlan[j] : ach.monate[j]; var z = zuschlag(f ? f.stundensatz[j] * (1 + gkSatz) : 0, f ? saetzeX(P, f, j) : saetze(P, 'personal', j)); U[j] = z.umsatzMitV * w[j]; W[j] = z.umsatzOhneV * w[j]; });
         p.roh = preisReihe(p.preisregel, U, w, jahre, I); p.rohW = preisReihe(p.preisregel, W, w, jahre, I);
       } else if (p.quelle === 'hand') {
         p.roh = {}; jahre.forEach(function (j) { var h = wertJahr(ctx, p.preisVonHand, j, null); p.roh[j] = typeof h === 'number' ? h : null; });
@@ -1326,7 +1397,7 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
     BLOECKE.forEach(function (b) { jahre.forEach(function (j) { kalk += bloecke[b][j].umsatzMitV; }); });
     jahre.forEach(function (j) { zinsenJ[j] = ctx.excel ? sum(cx.map(function (c) { return c.zinsen[j]; })) : 0; });
     if (ctx.excel) {
-      var zinsU = sum(jahre.map(function (j) { return zuschlag(zinsenJ[j], saetze(P, 'capex')).umsatzMitV; }));
+      var zinsU = sum(jahre.map(function (j) { return zuschlag(zinsenJ[j], saetze(P, 'capex', j)).umsatzMitV; }));
       kalk += zinsU;
       zeile('Kalkulatorische Zinsen nicht in den Preisen (V6.1, Befund B1)', -zinsU, 'rot', 'zinsen');
     }
@@ -1492,7 +1563,7 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
       var k = 0, r = 0, u = 0, zi = 0;
       alle.forEach(function (x) {
         var v = vt[x.id], ve = v && Cs.K[x.id] ? { fix: v.fix, anteile: Cs.K[x.id][j] } : v, fk = ve ? kostenFaktor(x, ve, plan, scen, j) : 1;
-        var kj = x.kosten[j] * fk, z = zuschlag(kj, saetze(P, x.block));
+        var kj = x.kosten[j] * fk, z = zuschlag(kj, saetzeX(P, x, j));
         k += kj; r += z.risiko; u += z.umlagen; if (!ctx.excel && x.zinsen) zi += num(x.zinsen[j]) * fk;
       });
       out.kosten[j] = k; out.risiko[j] = r; out.umlagen[j] = u; out.zinsen[j] = zi; out.selbstkosten += k; out.zinsenSumme += zi;
@@ -1527,11 +1598,11 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
 
     // Zuschläge je Position und Block (Preisbildung)
     var bloecke = {};
-    BLOECKE.forEach(function (b) { bloecke[b] = {}; ach.jahre.forEach(function (j) { bloecke[b][j] = zuschlag(0, saetze(P, b)); }); });
+    BLOECKE.forEach(function (b) { bloecke[b] = {}; ach.jahre.forEach(function (j) { bloecke[b][j] = zuschlag(0, saetze(P, b, j)); }); });
     alle.forEach(function (x) {
-      var s = saetze(P, x.block); x.preis = {};
+      x.preis = {};
       ach.jahre.forEach(function (j) {
-        var z = zuschlag(x.kosten[j], s); x.preis[j] = z;
+        var z = zuschlag(x.kosten[j], saetzeX(P, x, j)); x.preis[j] = z;
         var B = bloecke[x.block][j]; Object.keys(z).forEach(function (f) { B[f] += z[f]; });
       });
     });
@@ -1588,7 +1659,66 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
     }
     return { jahre: ach.jahre, monate: ach.monate, laufzeitMonate: ach.laufzeitMonate, kalender: kal, schicht: schicht, personal: pers, overhead: oh, capex: cx, positionen: pos, implementierung: imp,
       bloecke: bloecke, gv: gv, oto: oto, kostentraeger: KT.liste, laufzeitumsatz: KT.laufzeitumsatz, ueberleitung: KT.ueberleitung, cbd: KT.cbd, szenario: KT.szenario, verteilungSchluessel: KT.schluessel,
-      preise: preise, hinweise: hinweise, fehler: [], gesperrt: false };
+      saetzeAbweichungen: satzAbweichungen(P, ach, alle), preise: preise, hinweise: hinweise, fehler: [], gesperrt: false };
+  }
+
+  // Art einer Übersteuerung (Nr. 26): 'handling' (Kosten + x %), 'ohne' (alle Sätze 0), 'ohneMarge' (Gewinn, Risiko und Verhandlung 0,
+  // Umlagen wie Block bzw. Standard), sonst 'individuell' (auch Sätze je Jahr); null ohne Übersteuerung
+  function satzArt(o) {
+    if (!o || typeof o !== 'object') return null;
+    var def = function (f) { return o[f] !== undefined && o[f] !== null; }, null0 = function (f) { return o[f] === 0; };
+    if (def('handling')) return 'handling';
+    var felder = SATZ_FELDER.filter(def);
+    if (!felder.length) return null;
+    if (felder.some(function (f) { return typeof o[f] === 'object'; })) return 'individuell';
+    if (SATZ_FELDER.every(null0)) return 'ohne';
+    if (MARGEN.every(null0) && !['hv', 'bu', 'nl'].some(def)) return 'ohneMarge';
+    return 'individuell';
+  }
+
+  // Abweichende Sätze je Kostenblock (gegen den Standard) und je Kostenposition (gegen ihren Block): Art, Begründung, Umlagen auf 0
+  // (nur richtig, wenn die Gesellschaft auf diesen Umsatz keine Umlage erhebt) und Unterdeckung (negativer Gewinn, wenn das Handling
+  // die Umlagen nicht deckt)
+  function satzAbweichungen(P, ach, alle) {
+    var S = P.saetze || {}, out = [];
+    function umlagen(s) { return num(s.hv) + num(s.bu) + num(s.nl); }
+    function gleich(a, b) { return SATZ_FELDER.every(function (f) { return Math.abs(num(a[f]) - num(b[f])) < 1e-12; }); }
+    function eintrag(e, eff, ref, items) {
+      e.umlagenNull = ach.jahre.some(function (j) { return umlagen(eff(j)) === 0 && umlagen(ref(j)) > 0; });
+      e.unterdeckung = sum(items.map(function (x) { return sum(ach.jahre.map(function (j) { return Math.min(0, x.preis[j].gewinn); })); }));
+      var h = ach.jahre.map(function (j) { return eff(j).handling; }).filter(function (v) { return v !== undefined; });
+      e.handling = h.length ? h[0] : null;
+      out.push(e);
+    }
+    BLOECKE.forEach(function (b) {
+      var o = S[b], art = satzArt(o);
+      if (!art) return;
+      var eff = function (j) { return saetze(P, b, j); }, ref = function (j) { return saetze(P, '_', j); };
+      if (art === 'individuell' && ach.jahre.every(function (j) { return gleich(eff(j), ref(j)); })) return;
+      eintrag({ ebene: 'block', id: b, name: KOSTENARTEN[b] || b, block: b, art: art, begruendung: o.begruendung || '' }, eff, ref,
+        alle.filter(function (x) { return x.block === b && !satzArt(x.saetze); }));
+    });
+    alle.forEach(function (x) {
+      var art = satzArt(x.saetze);
+      if (!art) return;
+      eintrag({ ebene: 'position', id: x.id, name: x.name, typ: x.typ, block: x.block, art: art, begruendung: x.saetze.begruendung || '' },
+        function (j) { return saetzeX(P, x, j); }, function (j) { return saetze(P, x.block, j); }, [x]);
+    });
+    return out;
+  }
+
+  // Wirkung einer Übersteuerung auf EBITA, Marge und Laufzeitumsatz: Rechnung mit und ohne sie. ziel = { block } oder { position }.
+  function wirkungSaetze(P, ziel, o) {
+    var R1 = rechne(P, o), Q = JSON.parse(JSON.stringify(P)), weg = false;
+    if (ziel.block) { if (Q.saetze && Q.saetze[ziel.block]) { delete Q.saetze[ziel.block]; weg = true; } }
+    else ['personal', 'overhead', 'capex', 'positionen'].forEach(function (l) {
+      (Q[l] || []).forEach(function (x) { if (x && x.id === ziel.position && x.saetze) { delete x.saetze; weg = true; } });
+    });
+    if (!weg || R1.gesperrt) return null;
+    var R0 = rechne(Q, o);
+    if (R0.gesperrt) return null;
+    var U1 = R1.ueberleitung, U0 = R0.ueberleitung;
+    return { ebita: U1.ebita - U0.ebita, marge: U1.marge - U0.marge, laufzeitumsatz: R1.laufzeitumsatz.angebot - R0.laufzeitumsatz.angebot };
   }
 
   // Preisindex je Jahr für Gleitklausel ('gleitklausel') oder Kundenformel ('kunde'), z. B. für die Risikorechnung mit anderer Lohnsteigerung
@@ -1597,9 +1727,9 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
     o = o || {}; return preisIndex(P, zeitachse(P.zeitraum.sop, P.zeitraum.eop, !!o.excel), regel, personalanteil, festanteil);
   }
 
-  var API = { rechne: rechne, pruefe: pruefe, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
+  var API = { rechne: rechne, pruefe: pruefe, saetze: saetze, satzArt: satzArt, wirkungSaetze: wirkungSaetze, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
     STELLEN_GRENZE: STELLEN_GRENZE, SV_GRENZE_STUNDE: SV_GRENZE_STUNDE, hoechstsatz3b: hoechstsatz3b, BLOECKE: BLOECKE, ARTEN: ARTEN, STATUS: STATUS, REGELN: REGELN, HERKUNFT: HERKUNFT, AUSWEIS: AUSWEIS, KOSTENARTEN: KOSTENARTEN,
-    VERRECHNUNG: VERRECHNUNG, POS_BLOECKE: POS_BLOECKE, OPEX_ARTEN: OPEX_ARTEN, SATZ_FELDER: SATZ_FELDER };
+    VERRECHNUNG: VERRECHNUNG, POS_BLOECKE: POS_BLOECKE, OPEX_ARTEN: OPEX_ARTEN, SATZ_FELDER: SATZ_FELDER, MARGEN: MARGEN };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALK = API;
 })(typeof window !== 'undefined' ? window : this);
 </script>
@@ -1640,10 +1770,16 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
   var LOS = function () { return T('Los oder Bereich (Kennung aus `lose`)', { verweis: 'lose' }); };
   var NUR_FREMD = { feld: 'herkunft', werte: ['fremd'], stufe: 'hinweis' }, NUR_EIGEN = { feld: 'herkunft', werte: ['eigen', undefined], stufe: 'hinweis' };
 
+  // Sätze (Nr. 26): jeder Satz eine Zahl oder je Jahr; ein Jahr ohne Wert gilt wie die nächste Stufe (Position → Block → Standard)
   var SATZFELDER = {};
   ['gewinn', 'risiko', 'hv', 'bu', 'nl', 'verhandlung'].forEach(function (f) {
-    SATZFELDER[f] = SATZ({ gewinn: 'Gewinn', risiko: 'Risiko', hv: 'Umlage Hauptverwaltung', bu: 'Umlage Business Unit', nl: 'Umlage Niederlassung', verhandlung: 'Verhandlungsaufschlag' }[f] + ', Anteil im Hundert');
+    SATZFELDER[f] = JW({ gewinn: 'Gewinn', risiko: 'Risiko', hv: 'Umlage Hauptverwaltung', bu: 'Umlage Business Unit', nl: 'Umlage Niederlassung', verhandlung: 'Verhandlungsaufschlag' }[f] + ', Anteil im Hundert, eine Zahl oder je Jahr', { min: 0 });
   });
+  var HANDLING = JW('Handling: Aufschlag auf die Kosten (Preis = Kosten × (1 + Satz)); Umlagen bleiben, Risiko und Verhandlung 0, Gewinn ist der Rest', { min: 0 });
+  var SATZ_POSITION = function () {
+    var f = mit({}, SATZFELDER); f.handling = HANDLING; f.begruendung = T('Begründung der Abweichung vom Kostenblock');
+    return objekt('Zuschlagssätze dieser Kostenposition; ein fehlender Satz gilt wie der Kostenblock (Nr. 26)', f);
+  };
 
   // Übernahme aus Prozesszeitentool und Lagerplaner (src/uebernahme.js): Stand der letzten Lieferung und Übersteuerungen
   var ABGLEICH = function () {
@@ -1656,7 +1792,7 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
     return objekt('Letzte Übernahme aus dem ' + w, { uebernommen: T('Zeitpunkt der Übernahme'), datei: T('Dateiname'), erstellt: T('Zeitpunkt, zu dem das Werkzeug die Datei erstellt hat'), preisstand: T('Preisstand der Stückliste') });
   };
 
-  var SATZBLOCK = mit({}, SATZFELDER); SATZBLOCK.begruendung = T('Begründung der Abweichung vom Standard (Satzmatrix)');
+  var SATZBLOCK = mit({}, SATZFELDER); SATZBLOCK.handling = HANDLING; SATZBLOCK.begruendung = T('Begründung der Abweichung vom Standard (Satzmatrix)');
 
   var SCHEMA = objekt('Projektakte der Kalkulation', {
     kopf: objekt('Kopfdaten des Angebots (Anzeige, Dateiname, Summary)', {
@@ -1724,11 +1860,11 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
       los: LOS(), bereiche: liste('Bereiche aus dem Prozesszeitentool', T('Bereich')),
       pzt: T('Zeilen-Kennung im Prozesszeitentool (Übernahme)'), quelleFte: T('Herkunft der FTE (Übernahme)'),
       funktionPzt: T('Bezeichnung im Prozesszeitentool'), schichtmodellName: T('Schichtmodell im Prozesszeitentool'), land: T('Land der Zeile im Prozesszeitentool'),
-      abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT()
+      saetze: SATZ_POSITION(), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT()
     }), { raum: 'kostenposition' }),
     overhead: liste('Overhead (indirektes Personal, Standortteam)', objekt('Funktion', {
       id: T('Kennung (Namensraum der Kostenpositionen)', { pflicht: true }), name: T('Bezeichnung'),
-      jahresgehalt: SATZ('Jahresgehalt'), zuschlag: SATZ('Zuschlag auf das Gehalt'), fte: JW('FTE, ein Wert oder je Jahr'), los: LOS()
+      jahresgehalt: SATZ('Jahresgehalt'), zuschlag: SATZ('Zuschlag auf das Gehalt'), fte: JW('FTE, ein Wert oder je Jahr'), los: LOS(), saetze: SATZ_POSITION()
     }), { raum: 'kostenposition' }),
     kapital: objekt('Kapitalkosten', {
       zins: SATZ('kalkulatorischer Zins'), wartung: SATZ('Wartung vom Anschaffungswert je Jahr'),
@@ -1738,7 +1874,7 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
       id: T('Kennung (Namensraum der Kostenpositionen)', { pflicht: true }), name: T('Bezeichnung'), kategorie: T('Kategorie'),
       preis: SATZ('Stückpreis'), menge: SATZ('Menge'), vonJahr: feld('ganz', 'erstes Jahr der Abschreibung'), bisJahr: feld('ganz', 'letztes Jahr der Abschreibung'),
       einsatzBisJahr: feld('ganz', 'Einsatz bis zu diesem Jahr (sonst bis zum Ende der Abschreibung)'), restwert: SATZ('Restwert am Ende'),
-      zinsen: feld('bool', 'kalkulatorische Zinsen rechnen'), los: LOS(),
+      zinsen: feld('bool', 'kalkulatorische Zinsen rechnen'), los: LOS(), saetze: SATZ_POSITION(),
       lp: T('Kennung im Lagerplaner (Übernahme)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT()
     }), { raum: 'kostenposition' }),
     positionen: liste('Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse', objekt('Position', {
@@ -1746,7 +1882,7 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
       block: feld('wahl', 'Kostenblock', { werte: K.POS_BLOECKE, pflicht: true }),
       art: feld('wahl', 'Art bei OPEX (Leasing zählt in den OtO-Wert „Leasing p. a.“)', { werte: K.OPEX_ARTEN, nur: { feld: 'block', werte: ['opex'], stufe: 'fehler' } }),
       preisMonat: SATZ('Preis je Monat'), menge: JW('Menge, ein Wert oder je Jahr'), inflation: feld('bool', 'Preis steigt mit der Inflation'),
-      vorlaufMonate: SATZ('Monate vor SOP in der Projektierungsphase (höchstens die Monate des Blocks)'), los: LOS(),
+      vorlaufMonate: SATZ('Monate vor SOP in der Projektierungsphase (höchstens die Monate des Blocks)'), los: LOS(), saetze: SATZ_POSITION(),
       lp: T('Kennung im Lagerplaner (Übernahme)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT()
     }), { raum: 'kostenposition' }),
     implementierung: objekt('Projektierungsphase und Implementierung', {
@@ -1937,9 +2073,11 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
         Object.keys(v).forEach(function (j) {
           if (!/^\d{4}$/.test(j)) melde('fehler', 'Schlüssel', pfad + '.' + j + ': Schlüssel ist kein Jahr');
           if (!leer(v[j]) && !zahlOk(v[j])) melde('fehler', 'Typ', pfad + '.' + j + ': ' + zeig(v[j]) + ' ist keine Zahl');
+          else if (zahlOk(v[j]) && d.min !== undefined && v[j] < d.min) melde('fehler', 'Bereich', pfad + '.' + j + ': ' + v[j] + ' liegt unter ' + d.min);
         });
       } else if (d.typ === 'zahlJahre') {
         if (!zahlOk(v)) melde('fehler', 'Typ', pfad + ': ' + zeig(v) + ' ist keine Zahl und keine Zahl je Jahr');
+        else if (d.min !== undefined && v < d.min) melde('fehler', 'Bereich', pfad + ': ' + v + ' liegt unter ' + d.min);
       } else if (d.typ === 'matrix') {
         var okM = Array.isArray(v) && v.length === d.zeilen && v.every(function (z) { return Array.isArray(z) && z.length === d.spalten; });
         if (!okM) { melde('fehler', 'Typ', pfad + ': erwartet ' + d.zeilen + ' Zeilen mit je ' + d.spalten + ' Werten'); return; }
@@ -2026,7 +2164,7 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
   // ───────────── Feldliste für Doku und Oberfläche ─────────────
   function typText(d) {
     var t = { text: 'Text', textZahl: 'Text oder Zahl', bool: 'ja/nein', datum: 'Datum JJJJ-MM-TT', ganz: 'ganze Zahl', jahreswerte: 'Zahl je Jahr',
-      zahlJahre: 'Zahl oder Zahl je Jahr', objekt: 'Objekt', liste: 'Liste', roh: d.art === 'objekt' ? 'Objekt (frei)' : 'Liste (frei)' }[d.typ];
+      zahlJahre: d.min === 0 ? 'Zahl ≥ 0 oder je Jahr' : 'Zahl oder Zahl je Jahr', objekt: 'Objekt', liste: 'Liste', roh: d.art === 'objekt' ? 'Objekt (frei)' : 'Liste (frei)' }[d.typ];
     if (d.typ === 'zahl') t = d.min !== undefined && d.max !== undefined ? (d.min < 0 ? 'Zahl ' + String(d.min).replace('-', '−') + ' bis ' + d.max : 'Zahl ' + d.min + '–' + d.max) : d.min === 0 ? 'Zahl ≥ 0' : d.groesser === 0 ? 'Zahl > 0' : 'Zahl';
     if (d.typ === 'wahl') t = 'Auswahl: ' + d.werte.join(', ');
     if (d.typ === 'matrix') t = (d.wert === 'zahl' ? 'Zahlen' : 'Texte') + ' ' + d.zeilen + ' × ' + d.spalten;
@@ -3146,7 +3284,9 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
     aendere(function (P) {
       if (vl) {
         var m = hole(P, vl);
-        if (typeof m === 'number') { var o = {}; o[el.getAttribute('data-j0')] = m; setze(P, vl, o); }
+        // Einzelwert in Jahreswerte auflösen: „wie Vorjahr“ braucht nur das Startjahr, Sätze (data-jall) alle Jahre, weil ein leeres
+        // Jahr dort wie die nächste Stufe gilt
+        if (typeof m === 'number') { var o = {}, all = el.getAttribute('data-jall'); (all ? all.split(',') : [el.getAttribute('data-j0')]).forEach(function (j) { o[j] = m; }); setze(P, vl, o); }
       }
       setze(P, p, r.wert);
       if (el.hasAttribute('data-nach')) NACH_AENDERUNG[el.getAttribute('data-nach')](P, p, r.wert);
@@ -3583,7 +3723,7 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
     liste.forEach(function (f) {
       var r = rVon('personal', f.id), z = r && r.jahre[jv], fremd = f.herkunft === 'fremd';
       var nettoWechsel = f.fteNetto && typeof f.fteNetto === 'object' && Object.keys(f.fteNetto).length > 1;
-      h += wahlZeile('personal', f.id, sel, '<td class="name">' + esc(f.name || f.id) + '<span class="sub">' + (fremd ? 'Fremdpersonal' : 'Eigenpersonal') + '</span></td>' +
+      h += wahlZeile('personal', f.id, sel, '<td class="name">' + esc(f.name || f.id) + satzChip(f) + '<span class="sub">' + (fremd ? 'Fremdpersonal' : 'Eigenpersonal') + '</span></td>' +
         '<td>' + (fremd ? esc(f.dienstleister || '–') : 'LG ' + esc(f.lg === undefined ? '–' : f.lg)) + '</td><td>' + esc(sm[f.schichtmodell] || '–') + '</td>' +
         '<td class="z">' + (z ? (fremd ? zahl(z.stunden, 0) + ' h' : zahl(z.fteNetto, 2)) : '–') + (nettoWechsel ? '<span class="sub">' + esc(verlaufKurz(f.fteNetto, 'zahl')) + '</span>' : '') + '</td>' +
         '<td class="z">' + (z && !fremd ? zahl(z.fteBrutto, 2) : '–') + '</td><td class="z">' + (r ? euro(r.stundensatz[jv], 2) : '–') + '</td><td class="z">' + kostenText(r) + '</td><td>' + herkunftChip(f) + '</td>');
@@ -3611,7 +3751,7 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
     h += verlauf(b.concat('fteNetto'), 'FTE netto je Tag', 'zahl') + verlauf(b.concat('fteBrutto'), 'Brutto-FTE (Abdeckungsrechnung)', 'zahl', { erkl: 'mit Planung aus dem Prozesszeitentool; leer: Bruttofaktor aus dem Schichtmodell (Grobkalkulation)' });
     if (!fremd) h += verlauf(b.concat('schichtzuschlag'), 'Gewichteter Schichtzuschlag', 'pct', { erkl: 'leer: aus dem Schichtmodell' }) +
       verlauf(b.concat('schichtzuschlagSteuerfrei'), 'davon steuerfrei (§ 3b EStG)', 'pct', { erkl: 'aus dem Prozesszeitentool; leer: aus dem Schichtmodell' });
-    h += '</div>' + abgleichBox('personal', i);
+    h += '</div>' + abgleichBox('personal', i) + zuschlagBox('personal', i);
     if (r) {
       h += '<h3 style="margin-top:14px">Verlauf</h3><div class="kacheln">' + js.map(function (j) {
         var z = r.jahre[j];
@@ -3659,7 +3799,7 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
     h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Funktion</th><th class="z">Jahresgehalt</th><th class="z">Zuschlag</th><th class="z">FTE ' + (jv || '') + '</th><th class="z">' + kostenKopf() + '</th></tr></thead><tbody>';
     liste.forEach(function (f) {
       var r = rVon('overhead', f.id);
-      h += wahlZeile('overhead', f.id, sel, '<td class="name">' + esc(f.name || f.id) + '</td><td class="z">' + euro(f.jahresgehalt) + '</td><td class="z">' + pct(f.zuschlag || 0) + '</td><td class="z">' + (r ? zahl(r.ressource[jv], 2) : '–') + '</td><td class="z">' + kostenText(r) + '</td>');
+      h += wahlZeile('overhead', f.id, sel, '<td class="name">' + esc(f.name || f.id) + satzChip(f) + '</td><td class="z">' + euro(f.jahresgehalt) + '</td><td class="z">' + pct(f.zuschlag || 0) + '</td><td class="z">' + (r ? zahl(r.ressource[jv], 2) : '–') + '</td><td class="z">' + kostenText(r) + '</td>');
     });
     if (!liste.length) h += '<tr><td colspan="5" class="leer-text">Noch kein Overhead.</td></tr>';
     h += '</tbody>' + (R && liste.length ? '<tfoot><tr><td colspan="3">Summe</td><td class="z">' + zahl(summe(R.overhead.map(function (r) { return r.ressource[jv]; })), 2) + '</td><td class="z">' + euro(summeKosten(R.overhead)) + '</td></tr></tfoot>' : '') + '</table></div></div>';
@@ -3668,7 +3808,7 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
       var f = liste[i], b = ['overhead', i], r = rVon('overhead', f.id), L = P.lohn || {};
       h += '<div class="card detail">' + detailKopf(f.name || f.id, 'overhead', 'oh-weg', i) + '<div class="felder">' + feld(b.concat('name'), 'Funktion', 'text') +
         feld(b.concat('jahresgehalt'), 'Jahresgehalt (Startjahr)', 'euro', { dez: 0 }) + feld(b.concat('zuschlag'), 'Zuschlag auf das Gehalt', 'pct') + feld(b.concat('los'), 'Los oder Bereich', 'text') +
-        verlauf(b.concat('fte'), 'FTE', 'zahl') + '</div>' +
+        verlauf(b.concat('fte'), 'FTE', 'zahl') + '</div>' + zuschlagBox('overhead', i) +
         (r ? '<details class="rw" open><summary>Rechenweg ' + jv + '</summary><div class="rechenweg">Kosten = Jahresgehalt × (1 + Steigerung ' + pct(L.steigerungOverhead || 0) + ')<sup>Jahre</sup> × (1 + Zuschlag ' + pct(f.zuschlag || 0) + ') × (1 + SV-AG ' + pct(L.svAG || 0) + ') × FTE <code>' + zahl(r.ressource[jv], 2) + '</code> × <code>' + zahl(S.R.monate[jv], 1) + '/12</code> = <b>' + euro(r.kosten[jv]) + '</b></div></details>' : '') + '</div>';
     }
     return h;
@@ -3685,7 +3825,7 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
     h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Investition</th><th>Kategorie</th><th class="z">Stückpreis</th><th class="z">Menge</th><th class="z">Wert</th><th>Abschreibung</th><th class="z">Restwert</th><th class="c">Zinsen</th><th class="z">' + kostenKopf() + '</th><th>Herkunft</th></tr></thead><tbody>';
     liste.forEach(function (c) {
       var r = rVon('capex', c.id);
-      h += wahlZeile('capex', c.id, sel, '<td class="name">' + esc(c.name || c.id) + (c.preis <= gwg ? '<span class="sub">GWG</span>' : '') + '</td><td>' + esc(c.kategorie || '–') + '</td><td class="z">' + euro(c.preis) + '</td><td class="z">' + zahl(c.menge === undefined ? 1 : c.menge) + '</td>' +
+      h += wahlZeile('capex', c.id, sel, '<td class="name">' + esc(c.name || c.id) + satzChip(c) + (c.preis <= gwg ? '<span class="sub">GWG</span>' : '') + '</td><td>' + esc(c.kategorie || '–') + '</td><td class="z">' + euro(c.preis) + '</td><td class="z">' + zahl(c.menge === undefined ? 1 : c.menge) + '</td>' +
         '<td class="z">' + euro((c.preis || 0) * (c.menge === undefined ? 1 : c.menge)) + '</td><td>' + esc((c.vonJahr || '?') + '–' + (c.bisJahr || '?')) + '</td><td class="z">' + euro(c.restwert || 0) + '</td><td class="c">' + (c.zinsen ? '✓' : '') + '</td><td class="z">' + kostenText(r) + '</td><td>' + herkunftChip(c) + '</td>');
     });
     if (!liste.length) h += '<tr><td colspan="10" class="leer-text">Noch keine Investition.</td></tr>';
@@ -3697,7 +3837,7 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
         feld(b.concat('preis'), 'Stückpreis', 'euro', { dez: 2 }) + feld(b.concat('menge'), 'Menge', 'zahl', { platzhalter: '1' }) +
         feld(b.concat('vonJahr'), 'Abschreibung ab', 'wahl', { werte: jo, leer: 'wählen', nach: 'jahrZahl' }) + feld(b.concat('bisJahr'), 'Abschreibung bis', 'wahl', { werte: jo, leer: 'wählen', nach: 'jahrZahl' }) +
         feld(b.concat('einsatzBisJahr'), 'Einsatz bis (Wartung)', 'wahl', { werte: jo, leer: 'Ende der Laufzeit', nach: 'jahrZahl' }) + feld(b.concat('restwert'), 'Restwert am Ende', 'euro', { dez: 0 }) +
-        feld(b.concat('zinsen'), 'Zinsen', 'bool', { text: 'kalkulatorische Zinsen rechnen' }) + feld(b.concat('los'), 'Los oder Bereich', 'text') + '</div>' + abgleichBox('capex', i);
+        feld(b.concat('zinsen'), 'Zinsen', 'bool', { text: 'kalkulatorische Zinsen rechnen' }) + feld(b.concat('los'), 'Los oder Bereich', 'text') + '</div>' + abgleichBox('capex', i) + zuschlagBox('capex', i);
       if (r) h += '<h3 style="margin-top:14px">Zeitstrahl</h3><div class="tw"><table class="tb"><thead><tr><th>Jahr</th><th class="z">Abschreibung</th><th class="z">Wartung</th><th class="z">Zinsen</th><th class="z">Restwert</th><th class="z">Kosten</th></tr></thead><tbody>' +
         js.map(function (j) { var z = r.jahre[j]; return '<tr><td>' + j + '</td><td class="z">' + euro(z.afa) + '</td><td class="z">' + euro(z.wartung) + '</td><td class="z">' + euro(z.zinsen) + '</td><td class="z">' + (z.restwert ? '− ' + euro(z.restwert) : euro(0)) + '</td><td class="z">' + euro(r.kosten[j]) + '</td></tr>'; }).join('') +
         '</tbody></table></div><p class="hinweis">Kosten = Abschreibung + Wartung + Zinsen − Restwert (anteilig je Monat der Abschreibung). Wert ' + euro(r.wert) + ' über ' + zahl(r.monate, 1) + ' Monate.</p>';
@@ -3722,7 +3862,7 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
     h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Position</th>' + (opex ? '<th>Art</th>' : '') + '<th class="z">Preis je Monat</th><th class="z">Menge ' + (jv || '') + '</th><th class="c">Inflation</th>' + (vorlauf ? '<th class="z">Vorlauf</th>' : '') + '<th class="z">' + kostenKopf() + '</th><th>Herkunft</th></tr></thead><tbody>';
     liste.forEach(function (o) {
       var x = o.x, r = rVon('positionen', x.id);
-      h += wahlZeile(block, x.id, sel, '<td class="name">' + esc(x.name || x.id) + '</td>' + (opex ? '<td>' + esc(TEXTE.opexArt[x.art] || '–') + '</td>' : '') + '<td class="z">' + euro(x.preisMonat, 2) + '</td><td class="z">' + (r ? zahl(r.ressource[jv], 2).replace(/,00$/, '') : '–') + '</td>' +
+      h += wahlZeile(block, x.id, sel, '<td class="name">' + esc(x.name || x.id) + satzChip(x) + '</td>' + (opex ? '<td>' + esc(TEXTE.opexArt[x.art] || '–') + '</td>' : '') + '<td class="z">' + euro(x.preisMonat, 2) + '</td><td class="z">' + (r ? zahl(r.ressource[jv], 2).replace(/,00$/, '') : '–') + '</td>' +
         '<td class="c">' + (x.inflation ? '✓' : '') + '</td>' + (vorlauf ? '<td class="z">' + (x.vorlaufMonate !== undefined ? zahl(x.vorlaufMonate, 1) + ' Mon.' : '<span class="dim">Standard</span>') + '</td>' : '') + '<td class="z">' + kostenText(r) + '</td><td>' + herkunftChip(x) + '</td>');
     });
     if (!liste.length) h += '<tr><td colspan="' + (6 + (opex ? 1 : 0) + (vorlauf ? 1 : 0)) + '" class="leer-text">Noch keine Position.</td></tr>';
@@ -3737,7 +3877,7 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
         feld(b.concat('block'), 'Kostenblock', 'wahl', { werte: werteVon(TEXTE.block, K.POS_BLOECKE), leer: false, nach: 'blockWechsel' }) +
         feld(b.concat('preisMonat'), 'Preis je Monat', 'euro', { dez: 2 }) + feld(b.concat('inflation'), 'Inflation', 'bool', { text: 'Preis steigt mit der Inflation' }) +
         (vorlauf ? feld(b.concat('vorlaufMonate'), 'Vorlauf vor SOP', 'zahl', { einheit: 'Mon.', platzhalter: 'Standard' }) : '') + feld(b.concat('los'), 'Los oder Bereich', 'text') +
-        verlauf(b.concat('menge'), 'Menge', 'zahl', { standard: 1, erkl: 'leer im Startjahr: 1' }) + '</div>' + abgleichBox('positionen', o.i) +
+        verlauf(b.concat('menge'), 'Menge', 'zahl', { standard: 1, erkl: 'leer im Startjahr: 1' }) + '</div>' + abgleichBox('positionen', o.i) + zuschlagBox('positionen', o.i) +
         (r ? '<div class="kacheln" style="margin-top:12px">' + jahre().map(function (j) { return kachel(String(j), euro(r.kosten[j]), zahl(r.ressource[j], 2).replace(/,00$/, '') + ' × ' + zahl(S.R.monate[j], 1) + ' Mon.', j === jv); }).join('') + '</div>' +
           '<p class="hinweis">Kosten = Preis je Monat' + (x.inflation ? ' (ab dem zweiten Jahr mit Inflation)' : '') + ' × Menge × Monate im Jahr.</p>' : '') + '</div>';
     }
@@ -3812,23 +3952,125 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
     });
     return out;
   }
+  // ───── Zuschläge je Kostenblock, Kostenposition und Jahr (Nr. 26) ─────
+  var SATZ_ARTEN = ['std', 'ohneMarge', 'ohne', 'handling', 'individuell'];
+  var SATZ_ART_TEXT = { std: 'wie Standard', ohneMarge: 'ohne Marge', ohne: 'ohne Zuschläge', handling: 'Kosten + Handling', individuell: 'individuell' };
+  // Kostenblock eines Eintrags der Projektakte (Liste und Eintrag)
+  function blockVon(liste, x) { return liste === 'personal' ? (x.herkunft === 'fremd' ? 'fremdpersonal' : 'personal') : liste === 'overhead' ? 'personal' : liste === 'capex' ? 'capex' : x.block; }
+  function ansichtVon(a) { return a.typ === 'overhead' ? 'overhead' : a.typ === 'personal' || a.typ === 'fremdpersonal' ? 'personal' : a.typ === 'capex' ? 'capex' : a.block; }
+  function euroVz(v) { return (v > 0.5 ? '+' : '') + euro(v); }
+  function ppVz(v) { return (v > 0.00005 ? '+' : '') + zahl(v * 100, 2) + ' Pp.'; }
+  function satzWahl(p, block, art, pos, name, id) {
+    return '<select class="satzart" data-satzart="' + esc(p) + '" data-block="' + esc(block) + '"' + (pos ? ' data-pos' : '') + (id ? ' id="' + esc(id) + '"' : '') + ' aria-label="Schnellwahl Zuschläge ' + esc(name) + '">' +
+      SATZ_ARTEN.map(function (a) { return '<option value="' + a + '"' + (a === art ? ' selected' : '') + '>' + esc(a === 'std' && pos ? 'wie Kostenblock' : SATZ_ART_TEXT[a]) + '</option>'; }).join('') + '</select>';
+  }
+  // Eintrag der Projektakte zu einer Kennung im Namensraum der Kostenpositionen
+  function kostenpositionQuelle(id) {
+    var P = S.P, t = null;
+    ['personal', 'overhead', 'capex', 'positionen'].forEach(function (l) { (P[l] || []).forEach(function (x) { if (x && x.id === id) t = x; }); });
+    return t;
+  }
+  function satzChip(x) { var a = K.satzArt(x && x.saetze); return a ? ' <span class="chip abw" title="eigene Zuschläge (Zuschläge im Detail)">' + esc(SATZ_ART_TEXT[a]) + '</span>' : ''; }
+  // Schnellwahl auf ein Übersteuerungsobjekt anwenden. cur: bisher geltende Sätze (Startwerte für „individuell“); fb: Sätze der
+  // nächsten Stufe, deren Umlagen das vorbelegte Handling gerade deckt (Gewinn 0)
+  function satzArtSetzen(o, art, cur, fb) {
+    K.SATZ_FELDER.concat(['handling']).forEach(function (f) { delete o[f]; });
+    if (art === 'std') delete o.begruendung;
+    else if (art === 'ohneMarge') K.MARGEN.forEach(function (f) { o[f] = 0; });
+    else if (art === 'ohne') K.SATZ_FELDER.forEach(function (f) { o[f] = 0; });
+    else if (art === 'handling') { var u = (fb.hv || 0) + (fb.bu || 0) + (fb.nl || 0); o.handling = u > 0 && u < 1 ? Math.ceil(u / (1 - u) * 1e4) / 1e4 : 0; }
+    else if (art === 'individuell') K.SATZ_FELDER.forEach(function (f) { o[f] = Math.max(0, Math.round((cur[f] || 0) * 1e10) / 1e10); });
+  }
+  document.addEventListener('change', function (e) {
+    var el = e.target;
+    if (!el.hasAttribute || !el.hasAttribute('data-satzart') || !S.P) return;
+    var p = el.getAttribute('data-satzart'), art = el.value, block = el.getAttribute('data-block'), pos = el.hasAttribute('data-pos'), j0 = jahre()[0];
+    var cur = pos ? K.saetze(S.P, block, j0, hole(S.P, p)) : K.saetze(S.P, block, j0), fb = pos ? K.saetze(S.P, block, j0) : K.saetze(S.P, '_', j0);
+    aendere(function (P) {
+      var o = hole(P, p); o = o && typeof o === 'object' ? o : {};
+      satzArtSetzen(o, art, cur, fb);
+      setze(P, p, Object.keys(o).length ? o : undefined);
+    }, 'Zuschläge ' + (el.getAttribute('aria-label') || '').replace('Schnellwahl Zuschläge ', '') + ': ' + (art === 'std' && pos ? 'wie Kostenblock' : SATZ_ART_TEXT[art]));
+  });
+  AKTIONEN['satz-jahre'] = function (t) { var b = t.getAttribute('data-b'); S.offen.satzJahre = S.offen.satzJahre === b ? null : b; zeichne(); };
+
+  // Zuschläge im Detail einer Kostenposition: Schnellwahl, Handling, eigene Sätze, Begründung, geltende Sätze und Wirkung
+  function zuschlagBox(liste, i) {
+    var P = S.P, x = P[liste][i], block = blockVon(liste, x), o = x.saetze || {}, art = K.satzArt(o) || 'std', b = [liste, i, 'saetze'], js = jahre(), jv = jahrSicht();
+    if (!js.length || !block) return '';
+    var eff = K.saetze(P, block, jv, x.saetze), ref = K.saetze(P, block, jv), id = 'sa-' + String(x.id).replace(/[^a-zA-Z0-9]/g, '-');
+    var a = ok() ? S.R.saetzeAbweichungen.filter(function (y) { return y.ebene === 'position' && y.id === x.id; })[0] : null;
+    var h = '<h3 style="margin-top:14px">Zuschläge</h3><div class="felder eng"><div class="feld"><label for="' + id + '">Schnellwahl</label>' + satzWahl(b.join('.'), block, art, true, x.name || x.id, id) + '</div>';
+    if (art === 'handling') h += feld(b.concat('handling'), 'Handling auf die Kosten', 'pct', { erkl: 'Preis = Kosten × (1 + Handling)' });
+    if (art === 'individuell') h += K.SATZ_FELDER.map(function (f) {
+      var v = o[f];
+      return v && typeof v === 'object' ? anzeige(TEXTE.satzLang[f], esc(verlaufKurz(v, 'pct')) + ' <span class="chip abw">je Jahr</span>') : feld(b.concat(f), TEXTE.satzLang[f], 'pct', { platzhalter: zeigWert(ref[f], 'pct') });
+    }).join('');
+    if (art !== 'std') h += feld(b.concat('begruendung'), 'Begründung', 'text', { breit: true, klasse: o.begruendung ? '' : 'fehlt', platzhalter: 'Begründung fehlt, z. B. Durchlaufposten nach Vertrag' });
+    h += '</div>';
+    var w = a ? K.wirkungSaetze(P, { position: x.id }) : null;
+    h += '<p class="hinweis">Gilt ' + jv + ': Gewinn ' + pct(eff.gewinn, 2) + ', Risiko ' + pct(eff.risiko, 2) + ', Umlagen ' + pct(eff.hv + eff.bu + eff.nl, 2) + ', Verhandlung ' + pct(eff.verhandlung, 2) +
+      (art === 'std' ? ' (wie ' + esc(TEXTE.block[block]) + ', ' + schritt('zuschlaege') + ')' : '') + '.' +
+      (w ? ' Wirkung gegenüber dem Kostenblock: EBITA ' + euroVz(w.ebita) + ', Marge ' + ppVz(w.marge) + ', Laufzeitumsatz ' + euroVz(w.laufzeitumsatz) + '.' : '') +
+      (a && a.unterdeckung < -0.5 ? ' <b>Das Handling deckt die Umlagen nicht: Beitrag ' + euro(a.unterdeckung) + '.</b>' : '') +
+      (a && a.umlagenNull ? ' Umlagen 0: nur richtig, wenn die Gesellschaft auf diesen Umsatz keine Umlage erhebt; sonst „ohne Marge“.' : '') + '</p>';
+    return h;
+  }
+
   ANSICHTEN.zuschlaege = function () {
-    var P = S.P, st = (P.saetze || {}).standard || {}, R = ok() ? S.R : null, B = R ? blockSummen() : null;
-    var h = ansichtKopf(REG_BY.zuschlaege, 'Zuschläge im Hundert je Kostenblock. Leere Felder gelten wie der Standard der Gesellschaft; Abweichungen sind orange und brauchen eine Begründung.');
-    h += '<div class="card"><h3>Satzmatrix</h3><div class="tw"><table class="tb matrix"><thead><tr><th>Kostenblock</th>' + K.SATZ_FELDER.map(function (f) { return '<th class="z" title="' + esc(TEXTE.satzLang[f]) + '">' + esc(TEXTE.satz[f]) + '</th>'; }).join('') +
-      '<th class="z" title="Gewinn + Risiko + Umlagen: Anteil im Hundert">im Hundert</th><th>Begründung</th></tr></thead><tbody>';
+    var P = S.P, R = ok() ? S.R : null, B = R ? blockSummen() : null, js = jahre(), jv = jahrSicht(), offen = S.offen.satzJahre, AB = {};
+    (R ? R.saetzeAbweichungen : []).forEach(function (a) { if (a.ebene === 'block') AB[a.block] = a; });
+    var h = ansichtKopf(REG_BY.zuschlaege, 'Zuschläge im Hundert je Kostenblock wie im COCKPIT der Mappe. Leere Felder gelten wie der Standard der Gesellschaft; die Schnellwahl setzt eine ganze Zeile. Abweichungen sind orange und brauchen eine Begründung.');
+    var spalten = K.SATZ_FELDER.length + 3;
+    h += '<div class="card"><h3>Satzmatrix' + (js.length > 1 ? ' <span class="dim">' + jv + '</span>' : '') + '</h3><div class="tw"><table class="tb matrix"><thead><tr><th>Kostenblock</th><th>Schnellwahl</th>' +
+      K.SATZ_FELDER.map(function (f) { return '<th class="z" title="' + esc(TEXTE.satzLang[f]) + '">' + esc(f === 'verhandlung' ? 'Verh.' : TEXTE.satz[f]) + '</th>'; }).join('') +
+      '<th class="z" title="Gewinn + Risiko + Umlagen im Hundert, ohne Verhandlung">Summe</th></tr></thead><tbody>';
     ['standard'].concat(K.BLOECKE).forEach(function (b) {
-      var s = (P.saetze || {})[b] || {}, abw = false, eff = {};
-      K.SATZ_FELDER.forEach(function (f) { eff[f] = s[f] !== undefined ? s[f] : (b === 'standard' ? 0 : st[f] || 0); if (b !== 'standard' && s[f] !== undefined && s[f] !== st[f]) abw = true; });
-      var ih = eff.gewinn + eff.risiko + eff.hv + eff.bu + eff.nl;
-      h += '<tr class="' + (b === 'standard' ? 'std' : '') + '"><td class="name">' + (b === 'standard' ? 'Standard der Gesellschaft' : esc(TEXTE.block[b])) + (B && b !== 'standard' && !B[b].kosten ? '<span class="sub">keine Kosten</span>' : '') + '</td>' +
-        K.SATZ_FELDER.map(function (f) {
-          var gesetzt = s[f] !== undefined, a = b !== 'standard' && gesetzt && s[f] !== st[f];
-          return '<td class="z satz' + (a ? ' abw' : '') + '">' + eingabe(['saetze', b, f], 'pct', { label: TEXTE.satzLang[f] + ' ' + (b === 'standard' ? 'Standard' : TEXTE.block[b]), platzhalter: b === 'standard' ? '' : zeigWert(st[f] || 0, 'pct'), titel: a ? 'Abweichung vom Standard ' + pct(st[f] || 0, 2) : '' }) + '</td>';
-        }).join('') +
-        '<td class="z' + (ih >= 1 ? ' rot' : '') + '">' + pct(ih, 1) + '</td><td class="beg">' + (b === 'standard' ? '<span class="dim">Stammdaten</span>' : eingabe(['saetze', b, 'begruendung'], 'text', { klasse: abw && !s.begruendung ? 'fehlt' : '', label: 'Begründung ' + TEXTE.block[b], platzhalter: abw ? 'Begründung fehlt' : '' })) + '</td></tr>';
+      var std = b === 'standard', s = (P.saetze || {})[b] || {}, art = std ? null : K.satzArt(s) || 'std', hand = art === 'handling', a = AB[b], name = std ? 'Standard' : TEXTE.block[b];
+      var eff = js.length ? K.saetze(P, std ? '_' : b, jv) : {}, ref = js.length ? K.saetze(P, '_', jv) : {}, ih = (eff.gewinn || 0) + (eff.risiko || 0) + (eff.hv || 0) + (eff.bu || 0) + (eff.nl || 0);
+      var zellen = K.SATZ_FELDER.map(function (f) {
+        var v = s[f], abwF = !std && v !== undefined && v !== null && Math.abs((eff[f] || 0) - (ref[f] || 0)) > 1e-12;
+        if (hand && K.MARGEN.indexOf(f) >= 0) return '<td class="z satz abgeleitet" title="aus dem Handling abgeleitet: Gewinn ist der Rest nach den Umlagen">' + pct(eff[f], 2) + '</td>';
+        if (v && typeof v === 'object') return '<td class="z satz' + (abwF ? ' abw' : '') + '"><button type="button" class="jw-knopf" data-act="satz-jahre" data-b="' + b + '" title="Sätze je Jahr bearbeiten">' + pct(eff[f], 2) + '<span class="chip abw">je Jahr</span></button></td>';
+        return '<td class="z satz' + (abwF ? ' abw' : '') + '">' + eingabe(['saetze', b, f], 'pct', { label: TEXTE.satzLang[f] + ' ' + name, platzhalter: std ? '' : zeigWert(ref[f] || 0, 'pct'), titel: abwF ? 'Abweichung vom Standard ' + pct(ref[f] || 0, 2) : '' }) + '</td>';
+      }).join('');
+      var wahl = std ? '<span class="dim">Stammdaten</span>' : satzWahl('saetze.' + b, b, art, false, TEXTE.block[b]);
+      wahl += '<button type="button" class="ib jw" data-act="satz-jahre" data-b="' + b + '" aria-expanded="' + (offen === b) + '" aria-label="Sätze je Jahr ' + esc(name) + '" title="Sätze je Jahr">⋯</button>';
+      if (hand) wahl += '<span class="hand-satz">Handling ' + eingabe(['saetze', b, 'handling'], 'pct', { label: 'Handling ' + TEXTE.block[b] }) + '</span>';
+      var w = a && R ? K.wirkungSaetze(P, { block: b }) : null;
+      h += '<tr class="' + (std ? 'std' : '') + (a || s.begruendung ? ' mit-beg' : '') + '"><td class="name">' + (std ? 'Standard der Gesellschaft' : esc(TEXTE.block[b])) + (B && !std && !B[b].kosten ? '<span class="sub">keine Kosten</span>' : '') + '</td><td class="wahl">' + wahl + '</td>' + zellen +
+        '<td class="z' + (ih >= 1 ? ' rot' : '') + '">' + pct(ih, 1) + '</td></tr>';
+      // Abweichung: Wirkung auf das EBITA und Begründung in einer eigenen Zeile
+      if (!std && (a || s.begruendung)) h += '<tr class="beg-zeile"><td></td><td colspan="' + (spalten - 1) + '"><div class="beg-in">' +
+        '<span class="wirkung">' + (w ? 'Wirkung: EBITA <b>' + euroVz(w.ebita) + '</b> · Marge ' + ppVz(w.marge) + ' · Laufzeitumsatz ' + euroVz(w.laufzeitumsatz) : 'keine Wirkung') +
+        (a && a.unterdeckung < -0.5 ? ' · <b class="warn">Handling deckt die Umlagen nicht (' + euro(a.unterdeckung) + ')</b>' : '') + (a && a.umlagenNull ? ' · Umlagen 0' : '') + '</span>' +
+        eingabe(['saetze', b, 'begruendung'], 'text', { klasse: 'beg-text' + (a && !s.begruendung ? ' fehlt' : ''), label: 'Begründung ' + TEXTE.block[b], platzhalter: a ? 'Begründung fehlt' : 'Begründung' }) + '</div></td></tr>';
+      if (offen === b && js.length) {
+        var felder = hand ? ['hv', 'bu', 'nl', 'handling'] : K.SATZ_FELDER;
+        h += '<tr class="jahre-zeile"><td colspan="' + spalten + '"><div class="satz-jahre"><table class="tb"><thead><tr><th>' + esc(name) + ' je Jahr</th>' + js.map(function (j) { return '<th class="z">' + j + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          felder.map(function (f) {
+            var m = s[f], txt = f === 'handling' ? 'Handling' : TEXTE.satzLang[f];
+            return '<tr><td>' + esc(txt) + '</td>' + js.map(function (j) {
+              var gesetzt = typeof m === 'number' ? m : (m && typeof m === 'object' ? m[j] : undefined), fbw = std || f === 'handling' ? undefined : K.saetze(P, '_', j)[f];
+              return '<td class="z satz' + (gesetzt !== undefined && gesetzt !== null && !std && Math.abs(gesetzt - (fbw || 0)) > 1e-12 ? ' abw' : '') + '"><input type="text" inputmode="decimal" class="num" data-p="' + pAttr(['saetze', b, f, String(j)]) + '" data-t="pct" data-vl="' + pAttr(['saetze', b, f]) + '" data-jall="' + js.join(',') + '"' +
+                ' aria-label="' + esc(txt + ' ' + name + ' ' + j) + '" value="' + esc(gesetzt === undefined || gesetzt === null ? '' : zeigWert(gesetzt, 'pct')) + '" placeholder="' + esc(fbw === undefined ? '' : zeigWert(fbw, 'pct')) + '" autocomplete="off"></td>';
+            }).join('') + '</tr>';
+          }).join('') + '</tbody></table><p class="hinweis">Werte in %. ' + (std ? 'Ein leeres Jahr gilt als 0.' : 'Ein leeres Jahr gilt wie der Standard (grau).') +
+          ' So lassen sich wie in den Jahresköpfen von OPEX, FREMD und MIETE der Mappe einzelne Jahre abweichend setzen, etwa das Anlaufjahr ohne Gewinn. Beim Festpreis zählt die Summe über die Laufzeit.</p></div></td></tr>';
+      }
     });
-    h += '</tbody></table></div><p class="hinweis">HV, BU, NL = Umlagen Hauptverwaltung, Business Unit, Niederlassung. Umsatz = Kosten ÷ (1 − Gewinn − Risiko − Umlagen); Verhandlung = Umsatz ÷ (1 − Verhandlung) − Umsatz.</p></div>';
+    h += '</tbody></table></div><p class="hinweis">HV, BU, NL = Umlagen Hauptverwaltung, Business Unit, Niederlassung. Umsatz = Kosten ÷ (1 − Gewinn − Risiko − Umlagen); Verhandlung = Umsatz ÷ (1 − Verhandlung) − Umsatz.</p>' +
+      '<p class="hinweis">Schnellwahl: <b>ohne Marge</b> setzt Gewinn, Risiko und Verhandlung auf 0, die Umlagen bleiben (Durchlaufposten). <b>ohne Zuschläge</b> setzt auch die Umlagen auf 0; das ist nur richtig, wenn die Gesellschaft auf diesen Umsatz keine Umlage erhebt. ' +
+      '<b>Kosten + Handling</b>: Preis = Kosten × (1 + Handling); daraus werden die Umlagen gedeckt, der Rest ist Gewinn (vorbelegt so, dass der Gewinn 0 ist). ⋯ öffnet die Sätze je Jahr. Verh. = Verhandlungsaufschlag; Summe = Gewinn + Risiko + Umlagen. Wirkung: EBITA mit der Zeile gegenüber dem Standard. Die Zielmarge gilt für das ganze Angebot.</p></div>';
+    // Eigene Sätze je Kostenposition
+    var AP = R ? R.saetzeAbweichungen.filter(function (a) { return a.ebene === 'position'; }) : [];
+    h += '<div class="card"><h3>Eigene Sätze je Kostenposition</h3>' + (AP.length ? '<div class="tw"><table class="tb"><thead><tr><th>Kostenposition</th><th>Kostenblock</th><th>Sätze</th><th class="z">Wirkung EBITA</th><th>Begründung</th></tr></thead><tbody>' +
+      AP.map(function (a) {
+        var w = K.wirkungSaetze(P, { position: a.id });
+        return '<tr><td class="name"><a href="#/' + esc(ansichtVon(a)) + '" data-go="' + esc(ansichtVon(a)) + '" data-sel="' + esc(a.id) + '">' + esc(a.name || a.id) + '</a></td><td>' + esc(TEXTE.block[a.block] || a.block) + '</td><td>' + esc(SATZ_ART_TEXT[a.art]) +
+          (a.handling !== null ? ' ' + pct(a.handling, 1) : '') + (a.umlagenNull ? '<span class="sub">Umlagen 0</span>' : '') + '</td><td class="z">' + (w ? euroVz(w.ebita) + '<span class="sub">' + ppVz(w.marge) + '</span>' : '–') + (a.unterdeckung < -0.5 ? '<span class="sub warn">deckt Umlagen nicht</span>' : '') + '</td>' +
+          '<td>' + (a.begruendung ? esc(a.begruendung) : '<span class="chip gelb">fehlt</span>') + '</td></tr>';
+      }).join('') + '</tbody></table></div>' : '<p class="leer-text">Keine. Eigene Sätze setzt das Detail einer Kostenposition im Abschnitt Zuschläge, z. B. eine einzelne Fremdleistung als Durchlaufposten.</p>') + '</div>';
     if (!R) return h + '<div class="card"><p class="leer-text">Rechnung gesperrt, siehe Prüfungen.</p></div>';
     // Wasserfall
     var t = { kosten: 0, umlagen: 0, risiko: 0, gewinn: 0, verhandlung: 0, ohneV: 0, mitV: 0 };
@@ -4166,10 +4408,18 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
     if (typeof P.zielmarge !== 'number') add('gelb', 'Zielmarge der Gesellschaft fehlt: Die Freigabe kann Preise unter der Kalkulation nicht einstufen', 'projekt', 'Regel');
     var st = (P.saetze || {}).standard || {};
     if (!K.SATZ_FELDER.some(function (f) { return st[f]; })) add('gelb', 'Standardsätze der Gesellschaft fehlen: Gewinn, Risiko und Umlagen sind 0', 'zuschlaege', 'Regel');
-    K.BLOECKE.forEach(function (b) {
-      var s = (P.saetze || {})[b]; if (!s) return;
-      var abw = K.SATZ_FELDER.filter(function (f) { return s[f] !== undefined && s[f] !== st[f]; });
-      if (abw.length && !s.begruendung) add('gelb', 'Sätze ' + TEXTE.block[b] + ' weichen vom Standard ab (' + abw.map(function (f) { return TEXTE.satz[f] + ' ' + pct(s[f], 1); }).join(', ') + ') ohne Begründung', 'zuschlaege', 'Regel');
+    // Abweichende Sätze je Kostenblock und Kostenposition (Nr. 26): Begründung, Umlagen auf 0, Handling unter den Umlagen
+    function satzText(o, art) {
+      if (art !== 'individuell') return SATZ_ART_TEXT[art] + (art === 'handling' ? ' ' + pct(typeof o.handling === 'number' ? o.handling : NaN, 1) : '');
+      return K.SATZ_FELDER.filter(function (f) { return o[f] !== undefined && o[f] !== null && o[f] !== st[f]; })
+        .map(function (f) { return TEXTE.satz[f] + ' ' + (typeof o[f] === 'object' ? 'je Jahr' : pct(o[f], 1)); }).join(', ');
+    }
+    if (R && !R.gesperrt) R.saetzeAbweichungen.forEach(function (a) {
+      var blk = a.ebene === 'block', o = blk ? P.saetze[a.block] : kostenpositionQuelle(a.id) || {}, reg = blk ? 'zuschlaege' : ansichtVon(a);
+      if (!blk) o = o.saetze || {};
+      var wer = blk ? 'Sätze ' + TEXTE.block[a.block] + ' weichen vom Standard ab' : 'Zuschläge ' + (a.name || a.id) + ' weichen vom Kostenblock ab';
+      if (!a.begruendung) add('gelb', wer + ' (' + satzText(o, a.art) + (a.umlagenNull ? ', Umlagen 0' : '') + ') ohne Begründung', reg, 'Regel');
+      if (a.unterdeckung < -0.5) add('gelb', (blk ? TEXTE.block[a.block] : a.name || a.id) + ': Handling ' + pct(a.handling, 1) + ' deckt die Umlagen nicht, Beitrag ' + euro(a.unterdeckung), reg, 'Regel');
     });
     Object.keys(P.verteilung || {}).forEach(function (id) {
       var v = P.verteilung[id]; if (!v || v.treiber || !v.anteile) return;

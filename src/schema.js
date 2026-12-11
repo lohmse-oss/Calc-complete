@@ -35,10 +35,16 @@
   var LOS = function () { return T('Los oder Bereich (Kennung aus `lose`)', { verweis: 'lose' }); };
   var NUR_FREMD = { feld: 'herkunft', werte: ['fremd'], stufe: 'hinweis' }, NUR_EIGEN = { feld: 'herkunft', werte: ['eigen', undefined], stufe: 'hinweis' };
 
+  // Sätze (Nr. 26): jeder Satz eine Zahl oder je Jahr; ein Jahr ohne Wert gilt wie die nächste Stufe (Position → Block → Standard)
   var SATZFELDER = {};
   ['gewinn', 'risiko', 'hv', 'bu', 'nl', 'verhandlung'].forEach(function (f) {
-    SATZFELDER[f] = SATZ({ gewinn: 'Gewinn', risiko: 'Risiko', hv: 'Umlage Hauptverwaltung', bu: 'Umlage Business Unit', nl: 'Umlage Niederlassung', verhandlung: 'Verhandlungsaufschlag' }[f] + ', Anteil im Hundert');
+    SATZFELDER[f] = JW({ gewinn: 'Gewinn', risiko: 'Risiko', hv: 'Umlage Hauptverwaltung', bu: 'Umlage Business Unit', nl: 'Umlage Niederlassung', verhandlung: 'Verhandlungsaufschlag' }[f] + ', Anteil im Hundert, eine Zahl oder je Jahr', { min: 0 });
   });
+  var HANDLING = JW('Handling: Aufschlag auf die Kosten (Preis = Kosten × (1 + Satz)); Umlagen bleiben, Risiko und Verhandlung 0, Gewinn ist der Rest', { min: 0 });
+  var SATZ_POSITION = function () {
+    var f = mit({}, SATZFELDER); f.handling = HANDLING; f.begruendung = T('Begründung der Abweichung vom Kostenblock');
+    return objekt('Zuschlagssätze dieser Kostenposition; ein fehlender Satz gilt wie der Kostenblock (Nr. 26)', f);
+  };
 
   // Übernahme aus Prozesszeitentool und Lagerplaner (src/uebernahme.js): Stand der letzten Lieferung und Übersteuerungen
   var ABGLEICH = function () {
@@ -51,7 +57,7 @@
     return objekt('Letzte Übernahme aus dem ' + w, { uebernommen: T('Zeitpunkt der Übernahme'), datei: T('Dateiname'), erstellt: T('Zeitpunkt, zu dem das Werkzeug die Datei erstellt hat'), preisstand: T('Preisstand der Stückliste') });
   };
 
-  var SATZBLOCK = mit({}, SATZFELDER); SATZBLOCK.begruendung = T('Begründung der Abweichung vom Standard (Satzmatrix)');
+  var SATZBLOCK = mit({}, SATZFELDER); SATZBLOCK.handling = HANDLING; SATZBLOCK.begruendung = T('Begründung der Abweichung vom Standard (Satzmatrix)');
 
   var SCHEMA = objekt('Projektakte der Kalkulation', {
     kopf: objekt('Kopfdaten des Angebots (Anzeige, Dateiname, Summary)', {
@@ -119,11 +125,11 @@
       los: LOS(), bereiche: liste('Bereiche aus dem Prozesszeitentool', T('Bereich')),
       pzt: T('Zeilen-Kennung im Prozesszeitentool (Übernahme)'), quelleFte: T('Herkunft der FTE (Übernahme)'),
       funktionPzt: T('Bezeichnung im Prozesszeitentool'), schichtmodellName: T('Schichtmodell im Prozesszeitentool'), land: T('Land der Zeile im Prozesszeitentool'),
-      abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT()
+      saetze: SATZ_POSITION(), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT()
     }), { raum: 'kostenposition' }),
     overhead: liste('Overhead (indirektes Personal, Standortteam)', objekt('Funktion', {
       id: T('Kennung (Namensraum der Kostenpositionen)', { pflicht: true }), name: T('Bezeichnung'),
-      jahresgehalt: SATZ('Jahresgehalt'), zuschlag: SATZ('Zuschlag auf das Gehalt'), fte: JW('FTE, ein Wert oder je Jahr'), los: LOS()
+      jahresgehalt: SATZ('Jahresgehalt'), zuschlag: SATZ('Zuschlag auf das Gehalt'), fte: JW('FTE, ein Wert oder je Jahr'), los: LOS(), saetze: SATZ_POSITION()
     }), { raum: 'kostenposition' }),
     kapital: objekt('Kapitalkosten', {
       zins: SATZ('kalkulatorischer Zins'), wartung: SATZ('Wartung vom Anschaffungswert je Jahr'),
@@ -133,7 +139,7 @@
       id: T('Kennung (Namensraum der Kostenpositionen)', { pflicht: true }), name: T('Bezeichnung'), kategorie: T('Kategorie'),
       preis: SATZ('Stückpreis'), menge: SATZ('Menge'), vonJahr: feld('ganz', 'erstes Jahr der Abschreibung'), bisJahr: feld('ganz', 'letztes Jahr der Abschreibung'),
       einsatzBisJahr: feld('ganz', 'Einsatz bis zu diesem Jahr (sonst bis zum Ende der Abschreibung)'), restwert: SATZ('Restwert am Ende'),
-      zinsen: feld('bool', 'kalkulatorische Zinsen rechnen'), los: LOS(),
+      zinsen: feld('bool', 'kalkulatorische Zinsen rechnen'), los: LOS(), saetze: SATZ_POSITION(),
       lp: T('Kennung im Lagerplaner (Übernahme)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT()
     }), { raum: 'kostenposition' }),
     positionen: liste('Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse', objekt('Position', {
@@ -141,7 +147,7 @@
       block: feld('wahl', 'Kostenblock', { werte: K.POS_BLOECKE, pflicht: true }),
       art: feld('wahl', 'Art bei OPEX (Leasing zählt in den OtO-Wert „Leasing p. a.“)', { werte: K.OPEX_ARTEN, nur: { feld: 'block', werte: ['opex'], stufe: 'fehler' } }),
       preisMonat: SATZ('Preis je Monat'), menge: JW('Menge, ein Wert oder je Jahr'), inflation: feld('bool', 'Preis steigt mit der Inflation'),
-      vorlaufMonate: SATZ('Monate vor SOP in der Projektierungsphase (höchstens die Monate des Blocks)'), los: LOS(),
+      vorlaufMonate: SATZ('Monate vor SOP in der Projektierungsphase (höchstens die Monate des Blocks)'), los: LOS(), saetze: SATZ_POSITION(),
       lp: T('Kennung im Lagerplaner (Übernahme)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT()
     }), { raum: 'kostenposition' }),
     implementierung: objekt('Projektierungsphase und Implementierung', {
@@ -332,9 +338,11 @@
         Object.keys(v).forEach(function (j) {
           if (!/^\d{4}$/.test(j)) melde('fehler', 'Schlüssel', pfad + '.' + j + ': Schlüssel ist kein Jahr');
           if (!leer(v[j]) && !zahlOk(v[j])) melde('fehler', 'Typ', pfad + '.' + j + ': ' + zeig(v[j]) + ' ist keine Zahl');
+          else if (zahlOk(v[j]) && d.min !== undefined && v[j] < d.min) melde('fehler', 'Bereich', pfad + '.' + j + ': ' + v[j] + ' liegt unter ' + d.min);
         });
       } else if (d.typ === 'zahlJahre') {
         if (!zahlOk(v)) melde('fehler', 'Typ', pfad + ': ' + zeig(v) + ' ist keine Zahl und keine Zahl je Jahr');
+        else if (d.min !== undefined && v < d.min) melde('fehler', 'Bereich', pfad + ': ' + v + ' liegt unter ' + d.min);
       } else if (d.typ === 'matrix') {
         var okM = Array.isArray(v) && v.length === d.zeilen && v.every(function (z) { return Array.isArray(z) && z.length === d.spalten; });
         if (!okM) { melde('fehler', 'Typ', pfad + ': erwartet ' + d.zeilen + ' Zeilen mit je ' + d.spalten + ' Werten'); return; }
@@ -421,7 +429,7 @@
   // ───────────── Feldliste für Doku und Oberfläche ─────────────
   function typText(d) {
     var t = { text: 'Text', textZahl: 'Text oder Zahl', bool: 'ja/nein', datum: 'Datum JJJJ-MM-TT', ganz: 'ganze Zahl', jahreswerte: 'Zahl je Jahr',
-      zahlJahre: 'Zahl oder Zahl je Jahr', objekt: 'Objekt', liste: 'Liste', roh: d.art === 'objekt' ? 'Objekt (frei)' : 'Liste (frei)' }[d.typ];
+      zahlJahre: d.min === 0 ? 'Zahl ≥ 0 oder je Jahr' : 'Zahl oder Zahl je Jahr', objekt: 'Objekt', liste: 'Liste', roh: d.art === 'objekt' ? 'Objekt (frei)' : 'Liste (frei)' }[d.typ];
     if (d.typ === 'zahl') t = d.min !== undefined && d.max !== undefined ? (d.min < 0 ? 'Zahl ' + String(d.min).replace('-', '−') + ' bis ' + d.max : 'Zahl ' + d.min + '–' + d.max) : d.min === 0 ? 'Zahl ≥ 0' : d.groesser === 0 ? 'Zahl > 0' : 'Zahl';
     if (d.typ === 'wahl') t = 'Auswahl: ' + d.werte.join(', ');
     if (d.typ === 'matrix') t = (d.wert === 'zahl' ? 'Zahlen' : 'Texte') + ' ' + d.zeilen + ' × ' + d.spalten;

@@ -95,12 +95,13 @@ Zuschlagssätze: `standard` und je Kostenblock; ein fehlender Satz gilt wie der 
 | Feld | Typ | Pflicht | Verweis | Erklärung |
 |---|---|---|---|---|
 | `saetze` | je standard, personal, fremdpersonal, capex, opex, fremd, miete, sopro, implementierung |  |  | Zuschlagssätze: `standard` und je Kostenblock; ein fehlender Satz gilt wie der Standard |
-| `saetze.*.gewinn` | Zahl ≥ 0 |  |  | Gewinn, Anteil im Hundert |
-| `saetze.*.risiko` | Zahl ≥ 0 |  |  | Risiko, Anteil im Hundert |
-| `saetze.*.hv` | Zahl ≥ 0 |  |  | Umlage Hauptverwaltung, Anteil im Hundert |
-| `saetze.*.bu` | Zahl ≥ 0 |  |  | Umlage Business Unit, Anteil im Hundert |
-| `saetze.*.nl` | Zahl ≥ 0 |  |  | Umlage Niederlassung, Anteil im Hundert |
-| `saetze.*.verhandlung` | Zahl ≥ 0 |  |  | Verhandlungsaufschlag, Anteil im Hundert |
+| `saetze.*.gewinn` | Zahl ≥ 0 oder je Jahr |  |  | Gewinn, Anteil im Hundert, eine Zahl oder je Jahr |
+| `saetze.*.risiko` | Zahl ≥ 0 oder je Jahr |  |  | Risiko, Anteil im Hundert, eine Zahl oder je Jahr |
+| `saetze.*.hv` | Zahl ≥ 0 oder je Jahr |  |  | Umlage Hauptverwaltung, Anteil im Hundert, eine Zahl oder je Jahr |
+| `saetze.*.bu` | Zahl ≥ 0 oder je Jahr |  |  | Umlage Business Unit, Anteil im Hundert, eine Zahl oder je Jahr |
+| `saetze.*.nl` | Zahl ≥ 0 oder je Jahr |  |  | Umlage Niederlassung, Anteil im Hundert, eine Zahl oder je Jahr |
+| `saetze.*.verhandlung` | Zahl ≥ 0 oder je Jahr |  |  | Verhandlungsaufschlag, Anteil im Hundert, eine Zahl oder je Jahr |
+| `saetze.*.handling` | Zahl ≥ 0 oder je Jahr |  |  | Handling: Aufschlag auf die Kosten (Preis = Kosten × (1 + Satz)); Umlagen bleiben, Risiko und Verhandlung 0, Gewinn ist der Rest |
 | `saetze.*.begruendung` | Text |  |  | Begründung der Abweichung vom Standard (Satzmatrix) |
 
 ### `zielmarge`
@@ -206,6 +207,15 @@ Direktes Personal: Eigenpersonal mit Lohnkette oder Fremdpersonal mit Stundensat
 | `personal[].funktionPzt` | Text |  |  | Bezeichnung im Prozesszeitentool |
 | `personal[].schichtmodellName` | Text |  |  | Schichtmodell im Prozesszeitentool |
 | `personal[].land` | Text |  |  | Land der Zeile im Prozesszeitentool |
+| `personal[].saetze` | Objekt |  |  | Zuschlagssätze dieser Kostenposition; ein fehlender Satz gilt wie der Kostenblock (Nr. 26) |
+| `personal[].saetze.gewinn` | Zahl ≥ 0 oder je Jahr |  |  | Gewinn, Anteil im Hundert, eine Zahl oder je Jahr |
+| `personal[].saetze.risiko` | Zahl ≥ 0 oder je Jahr |  |  | Risiko, Anteil im Hundert, eine Zahl oder je Jahr |
+| `personal[].saetze.hv` | Zahl ≥ 0 oder je Jahr |  |  | Umlage Hauptverwaltung, Anteil im Hundert, eine Zahl oder je Jahr |
+| `personal[].saetze.bu` | Zahl ≥ 0 oder je Jahr |  |  | Umlage Business Unit, Anteil im Hundert, eine Zahl oder je Jahr |
+| `personal[].saetze.nl` | Zahl ≥ 0 oder je Jahr |  |  | Umlage Niederlassung, Anteil im Hundert, eine Zahl oder je Jahr |
+| `personal[].saetze.verhandlung` | Zahl ≥ 0 oder je Jahr |  |  | Verhandlungsaufschlag, Anteil im Hundert, eine Zahl oder je Jahr |
+| `personal[].saetze.handling` | Zahl ≥ 0 oder je Jahr |  |  | Handling: Aufschlag auf die Kosten (Preis = Kosten × (1 + Satz)); Umlagen bleiben, Risiko und Verhandlung 0, Gewinn ist der Rest |
+| `personal[].saetze.begruendung` | Text |  |  | Begründung der Abweichung vom Kostenblock |
 | `personal[].abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
 | `personal[].abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |
 | `personal[].uebersteuert` | je Feld |  |  | Begründung je übersteuertem Feld |
@@ -223,6 +233,15 @@ Overhead (indirektes Personal, Standortteam).
 | `overhead[].zuschlag` | Zahl ≥ 0 |  |  | Zuschlag auf das Gehalt |
 | `overhead[].fte` | Zahl oder Zahl je Jahr |  |  | FTE, ein Wert oder je Jahr |
 | `overhead[].los` | Text |  | `lose` | Los oder Bereich (Kennung aus `lose`) |
+| `overhead[].saetze` | Objekt |  |  | Zuschlagssätze dieser Kostenposition; ein fehlender Satz gilt wie der Kostenblock (Nr. 26) |
+| `overhead[].saetze.gewinn` | Zahl ≥ 0 oder je Jahr |  |  | Gewinn, Anteil im Hundert, eine Zahl oder je Jahr |
+| `overhead[].saetze.risiko` | Zahl ≥ 0 oder je Jahr |  |  | Risiko, Anteil im Hundert, eine Zahl oder je Jahr |
+| `overhead[].saetze.hv` | Zahl ≥ 0 oder je Jahr |  |  | Umlage Hauptverwaltung, Anteil im Hundert, eine Zahl oder je Jahr |
+| `overhead[].saetze.bu` | Zahl ≥ 0 oder je Jahr |  |  | Umlage Business Unit, Anteil im Hundert, eine Zahl oder je Jahr |
+| `overhead[].saetze.nl` | Zahl ≥ 0 oder je Jahr |  |  | Umlage Niederlassung, Anteil im Hundert, eine Zahl oder je Jahr |
+| `overhead[].saetze.verhandlung` | Zahl ≥ 0 oder je Jahr |  |  | Verhandlungsaufschlag, Anteil im Hundert, eine Zahl oder je Jahr |
+| `overhead[].saetze.handling` | Zahl ≥ 0 oder je Jahr |  |  | Handling: Aufschlag auf die Kosten (Preis = Kosten × (1 + Satz)); Umlagen bleiben, Risiko und Verhandlung 0, Gewinn ist der Rest |
+| `overhead[].saetze.begruendung` | Text |  |  | Begründung der Abweichung vom Kostenblock |
 
 ### `kapital`
 
@@ -254,6 +273,15 @@ Investitionen.
 | `capex[].restwert` | Zahl ≥ 0 |  |  | Restwert am Ende |
 | `capex[].zinsen` | ja/nein |  |  | kalkulatorische Zinsen rechnen |
 | `capex[].los` | Text |  | `lose` | Los oder Bereich (Kennung aus `lose`) |
+| `capex[].saetze` | Objekt |  |  | Zuschlagssätze dieser Kostenposition; ein fehlender Satz gilt wie der Kostenblock (Nr. 26) |
+| `capex[].saetze.gewinn` | Zahl ≥ 0 oder je Jahr |  |  | Gewinn, Anteil im Hundert, eine Zahl oder je Jahr |
+| `capex[].saetze.risiko` | Zahl ≥ 0 oder je Jahr |  |  | Risiko, Anteil im Hundert, eine Zahl oder je Jahr |
+| `capex[].saetze.hv` | Zahl ≥ 0 oder je Jahr |  |  | Umlage Hauptverwaltung, Anteil im Hundert, eine Zahl oder je Jahr |
+| `capex[].saetze.bu` | Zahl ≥ 0 oder je Jahr |  |  | Umlage Business Unit, Anteil im Hundert, eine Zahl oder je Jahr |
+| `capex[].saetze.nl` | Zahl ≥ 0 oder je Jahr |  |  | Umlage Niederlassung, Anteil im Hundert, eine Zahl oder je Jahr |
+| `capex[].saetze.verhandlung` | Zahl ≥ 0 oder je Jahr |  |  | Verhandlungsaufschlag, Anteil im Hundert, eine Zahl oder je Jahr |
+| `capex[].saetze.handling` | Zahl ≥ 0 oder je Jahr |  |  | Handling: Aufschlag auf die Kosten (Preis = Kosten × (1 + Satz)); Umlagen bleiben, Risiko und Verhandlung 0, Gewinn ist der Rest |
+| `capex[].saetze.begruendung` | Text |  |  | Begründung der Abweichung vom Kostenblock |
 | `capex[].lp` | Text |  |  | Kennung im Lagerplaner (Übernahme) |
 | `capex[].abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
 | `capex[].abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |
@@ -275,6 +303,15 @@ Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse.
 | `positionen[].inflation` | ja/nein |  |  | Preis steigt mit der Inflation |
 | `positionen[].vorlaufMonate` | Zahl ≥ 0 |  |  | Monate vor SOP in der Projektierungsphase (höchstens die Monate des Blocks) |
 | `positionen[].los` | Text |  | `lose` | Los oder Bereich (Kennung aus `lose`) |
+| `positionen[].saetze` | Objekt |  |  | Zuschlagssätze dieser Kostenposition; ein fehlender Satz gilt wie der Kostenblock (Nr. 26) |
+| `positionen[].saetze.gewinn` | Zahl ≥ 0 oder je Jahr |  |  | Gewinn, Anteil im Hundert, eine Zahl oder je Jahr |
+| `positionen[].saetze.risiko` | Zahl ≥ 0 oder je Jahr |  |  | Risiko, Anteil im Hundert, eine Zahl oder je Jahr |
+| `positionen[].saetze.hv` | Zahl ≥ 0 oder je Jahr |  |  | Umlage Hauptverwaltung, Anteil im Hundert, eine Zahl oder je Jahr |
+| `positionen[].saetze.bu` | Zahl ≥ 0 oder je Jahr |  |  | Umlage Business Unit, Anteil im Hundert, eine Zahl oder je Jahr |
+| `positionen[].saetze.nl` | Zahl ≥ 0 oder je Jahr |  |  | Umlage Niederlassung, Anteil im Hundert, eine Zahl oder je Jahr |
+| `positionen[].saetze.verhandlung` | Zahl ≥ 0 oder je Jahr |  |  | Verhandlungsaufschlag, Anteil im Hundert, eine Zahl oder je Jahr |
+| `positionen[].saetze.handling` | Zahl ≥ 0 oder je Jahr |  |  | Handling: Aufschlag auf die Kosten (Preis = Kosten × (1 + Satz)); Umlagen bleiben, Risiko und Verhandlung 0, Gewinn ist der Rest |
+| `positionen[].saetze.begruendung` | Text |  |  | Begründung der Abweichung vom Kostenblock |
 | `positionen[].lp` | Text |  |  | Kennung im Lagerplaner (Übernahme) |
 | `positionen[].abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
 | `positionen[].abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |

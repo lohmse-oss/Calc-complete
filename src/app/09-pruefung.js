@@ -51,10 +51,18 @@
     if (typeof P.zielmarge !== 'number') add('gelb', 'Zielmarge der Gesellschaft fehlt: Die Freigabe kann Preise unter der Kalkulation nicht einstufen', 'projekt', 'Regel');
     var st = (P.saetze || {}).standard || {};
     if (!K.SATZ_FELDER.some(function (f) { return st[f]; })) add('gelb', 'Standardsätze der Gesellschaft fehlen: Gewinn, Risiko und Umlagen sind 0', 'zuschlaege', 'Regel');
-    K.BLOECKE.forEach(function (b) {
-      var s = (P.saetze || {})[b]; if (!s) return;
-      var abw = K.SATZ_FELDER.filter(function (f) { return s[f] !== undefined && s[f] !== st[f]; });
-      if (abw.length && !s.begruendung) add('gelb', 'Sätze ' + TEXTE.block[b] + ' weichen vom Standard ab (' + abw.map(function (f) { return TEXTE.satz[f] + ' ' + pct(s[f], 1); }).join(', ') + ') ohne Begründung', 'zuschlaege', 'Regel');
+    // Abweichende Sätze je Kostenblock und Kostenposition (Nr. 26): Begründung, Umlagen auf 0, Handling unter den Umlagen
+    function satzText(o, art) {
+      if (art !== 'individuell') return SATZ_ART_TEXT[art] + (art === 'handling' ? ' ' + pct(typeof o.handling === 'number' ? o.handling : NaN, 1) : '');
+      return K.SATZ_FELDER.filter(function (f) { return o[f] !== undefined && o[f] !== null && o[f] !== st[f]; })
+        .map(function (f) { return TEXTE.satz[f] + ' ' + (typeof o[f] === 'object' ? 'je Jahr' : pct(o[f], 1)); }).join(', ');
+    }
+    if (R && !R.gesperrt) R.saetzeAbweichungen.forEach(function (a) {
+      var blk = a.ebene === 'block', o = blk ? P.saetze[a.block] : kostenpositionQuelle(a.id) || {}, reg = blk ? 'zuschlaege' : ansichtVon(a);
+      if (!blk) o = o.saetze || {};
+      var wer = blk ? 'Sätze ' + TEXTE.block[a.block] + ' weichen vom Standard ab' : 'Zuschläge ' + (a.name || a.id) + ' weichen vom Kostenblock ab';
+      if (!a.begruendung) add('gelb', wer + ' (' + satzText(o, a.art) + (a.umlagenNull ? ', Umlagen 0' : '') + ') ohne Begründung', reg, 'Regel');
+      if (a.unterdeckung < -0.5) add('gelb', (blk ? TEXTE.block[a.block] : a.name || a.id) + ': Handling ' + pct(a.handling, 1) + ' deckt die Umlagen nicht, Beitrag ' + euro(a.unterdeckung), reg, 'Regel');
     });
     Object.keys(P.verteilung || {}).forEach(function (id) {
       var v = P.verteilung[id]; if (!v || v.treiber || !v.anteile) return;

@@ -51,7 +51,7 @@ und in der Kalkulation nur übernommen (ggf. mit sichtbarer Übersteuerung, sieh
 |---|---|---|
 | `zeitraum` | SOP, EOP; Vergabe, Projektierungsphase | manuell |
 | `kalender` | Feiertage je Jahr (aus Land/Bundesland), Urlaub, Freistellung, Krankheit, Stunden je Tag, Kunden-AT (ein Wert je Projekt; künftig aus Prozesszeitentool und Abdeckungsplaner), AZ je Schicht, Inflation je Jahr | Stammdaten ([`src/feiertage.js`](https://github.com/lohmse-oss/Prozessplaner/blob/main/src/feiertage.js) (Prozessplaner)), manuell |
-| `saetze` | `standard` und je Kostenblock (`personal`, `fremdpersonal`, `capex`, `opex`, `fremd`, `miete`, `sopro`, `implementierung`): Gewinn, Risiko, HV, BU, NL, Verhandlung | Gesellschaft (Stammdaten), manuell |
+| `saetze` | `standard` und je Kostenblock (`personal`, `fremdpersonal`, `capex`, `opex`, `fremd`, `miete`, `sopro`, `implementierung`): Gewinn, Risiko, HV, BU, NL, Verhandlung, je Satz eine Zahl oder je Jahr; je Kostenblock dazu `handling` und `begruendung`. Eigene `saetze` auch an Personal, Overhead, Investition und Position (Nr. 26) | Gesellschaft (Stammdaten), manuell |
 | `lohn` | Tarif je Lohngruppe und Jahr, Steigerung je Lohngruppe und Jahr, Prämien, SV-AG, Lohnnebengemeinkosten | Stammdaten |
 | `schichtzonen`, `schichtmodelle` | Zuschlagszonen (MO–FR/SA/SO × Früh/Spät/Nacht), Belegung 7 × 24 je Modell, Wochen-Korrektur | **Prozesszeitentool** (Abdeckung/Betriebsregime) |
 | `personal` | Funktion, `herkunft` (`eigen` Standard, `fremd`). Eigenpersonal: Lohngruppe, Zulage, Schichtmodell, `fteBrutto` je Jahr aus der Abdeckungsrechnung (sonst `fteNetto` und Bruttofaktor, siehe R4), `schichtzuschlag` je Jahr (gewichteter Satz; sonst aus dem Schichtmodell). Aus dem Prozesszeitentool dazu `pzt` (Zeilen-Kennung), `bereiche`, `schichtmodellName`. Fremdpersonal: `stundensatz` des Dienstleisters (Zahl oder je Jahr), `steigerung`, `zuschlag`, Einsatzstunden `stunden` je Jahr (Abdeckungsstunden; sonst aus FTE geschätzt), `dienstleister` | **Prozesszeitentool** (`uebergabe.js`), Einkauf |
@@ -73,7 +73,7 @@ Der vollständige Referenzfall steht als Beispiel in `test/fall-a.js`, Abwandlun
 Sonderprozesse, Implementierungsteam, fünf Schichtmodelle und Angebotswährung in `test/fall-b.js`, Teiljahre in `test/fall-d.js`.
 Ein Kundenprojekt (P2, anonymisiert, einmalig aus der Mappe übernommen) steht in `test/daten/fall-c-projekt.json`.
 
-**Schema:** `src/schema.js` schreibt die Projektakte fest: alle 246 Felder mit Typ, Pflicht, Wertebereich, Auswahlwerten,
+**Schema:** `src/schema.js` schreibt die Projektakte fest: alle 283 Felder mit Typ, Pflicht, Wertebereich, Auswahlwerten,
 Verweisen und Erklärung. Die Feldreferenz [PROJEKTAKTE.md](PROJEKTAKTE.md) entsteht daraus (`node tools/schema-doku.js`); ein
 Test prüft, dass sie aktuell ist.
 - `pruefe(P)` meldet Fehler: falscher Typ, fehlende Pflichtfelder, unbekannte Auswahlwerte, doppelte Kennungen und Verweise ins
@@ -155,7 +155,9 @@ Einmalpreis und nicht im Excel-Modus.
 
 **R9 Preisbildung im Hundert** je Position mit den Sätzen ihres Kostenblocks:
 Umsatz ohne Verhandlung = Kosten / (1 − Gewinn − Risiko − HV − BU − NL); Gewinn, Risiko und Umlagen sind die Anteile daran.
-Umsatz mit Verhandlung = Umsatz ohne Verhandlung / (1 − Verhandlung).
+Umsatz mit Verhandlung = Umsatz ohne Verhandlung / (1 − Verhandlung). Die V6.1 setzt die Sätze je Kostenblock (COCKPIT M7:T13)
+und für OPEX, FREMD und MIETE je Jahr in den Kopfzeilen; der Kern liest sie je Satz und Jahr in der Reihenfolge Kostenposition →
+Kostenblock → Standard (Nr. 26, Abschnitt 5.1).
 
 **R10 GuV (Management-Summary):** je Kostenblock Kosten, Gewinn, Risiko, Umlagen, Verhandlung; Summen; EBITA = Gewinn
 (Walkaway) bzw. Gewinn + Verhandlung (Angebot); Gross Profit = EBITA + HV + BU. Standard: dazu die kalkulatorischen Zinsen, das
@@ -209,6 +211,14 @@ Kostenposition ─ Verteilschlüssel ─► Kostenträger × Kostenart × Jahr (
 - **Zuschläge** im Hundert am Kostenträger, mit den Sätzen der Kostenart seiner Kosten (Mischsatz). EBITA = Gewinn + Verhandlung
   + kalkulatorische Zinsen (Nr. 25: die Zinsen stecken in den Selbstkosten und Preisen, sind aber keine Aufwendungen);
   Risiko zählt als Kosten. Der Risikosatz ist pauschal, die Simulation prüft, wie wahrscheinlich die Zielmarge verfehlt wird (Nr. 6).
+- **Sätze einzeln setzen (Nr. 26):** `saetze(P, block, jahr, eigen)` liest jeden der sechs Sätze für ein Jahr aus den Sätzen der
+  Kostenposition, sonst des Kostenblocks, sonst des Standards; ein Jahr ohne Wert fällt auf die nächste Ebene (im Standard 0).
+  Die Schnellwahl kennt „ohne Marge“ (Gewinn, Risiko, Verhandlung 0; Durchlaufposten), „ohne Zuschläge“ (auch Umlagen 0) und
+  **Kosten + Handling h**: Preis = Kosten × (1 + h), Risiko und Verhandlung 0, Gewinn = h ÷ (1 + h) − HV − BU − NL, auch negativ.
+  Handling gibt es je Kostenblock und je Kostenposition, nicht im Standard und nicht zugleich mit einer eigenen Marge im selben
+  Satz; eine Position mit eigener Marge übernimmt das Handling ihres Blocks nicht. `R.saetzeAbweichungen` meldet jede Abweichung
+  (Ebene, Art, Begründung, Umlagen 0, Unterdeckung = Summe der negativen Gewinne); `wirkungSaetze(P, ziel)` rechnet mit und
+  ohne die Übersteuerung (EBITA, Marge, Laufzeitumsatz). Die Zielmarge misst das gesamte Angebot.
 - **Stückkosten** werden auf die Planmenge gerechnet; die garantierte Mindestmenge läuft als zweiter Wert für die Risikosicht mit (Nr. 1).
 
 Im Referenzfall A ändert die Umstellung keinen Preis. Neu sind die Stückkosten:
@@ -634,3 +644,6 @@ die Regel für den Kostenausweis im Kundenformat.
    [`src/schema.js`](https://github.com/lohmse-oss/Prozessplaner/blob/main/src/schema.js) im Prozessplaner), mit Los/Bereich,
    Varianten, Ständen, Eigen-/Fremdpersonal und Dateihülle mit Formatversion.
 5. Betrieb klären: weiter eine Datei offline oder zentral (Stammdaten, Freigabe, Versionen).
+6. Erledigt (11.12.2026): Lohnkette mit Zuschlägen in der Abwesenheit, Abrufstunden zu Vollkosten, EBITA vor kalkulatorischen
+   Zinsen (Nr. 23–25); Zuschläge wie im COCKPIT einzeln setzbar: Schnellwahl je Kostenblock, Sätze je Kostenposition und je Jahr,
+   Kosten + Handling (Nr. 26, Abschnitt 5.1).

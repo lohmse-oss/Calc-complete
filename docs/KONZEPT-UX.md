@@ -82,7 +82,14 @@ Kosten 2.947.662 ▏████████████████████
 ```
 
 Darunter die **Satzmatrix** (Kostenblöcke × Gewinn/Risiko/HV/BU/NL/Verhandlung): Standard aus der Gesellschaft, Abweichungen
-farbig mit Begründung. Eine Änderung zeigt sofort ihre Wirkung im Wasserfall und in der Kennzahlenleiste.
+farbig mit Begründung. Eine Änderung zeigt sofort ihre Wirkung im Wasserfall und in der Kennzahlenleiste. Je Kostenblock setzt
+eine **Schnellwahl** die ganze Zeile: wie Standard, ohne Marge, ohne Zuschläge, Kosten + Handling (Feld darunter, Gewinn, Risiko
+und Verhandlung kursiv abgeleitet) oder individuell. ⋯ öffnet die **Sätze je Jahr** des Blocks; ein Satz mit Jahreswerten trägt
+das Kennzeichen „je Jahr“. Weicht eine Zeile ab, zeigt eine Unterzeile die Wirkung auf EBITA, Marge und Laufzeitumsatz, deckt ein
+Handling die Umlagen nicht, steht es dort, daneben das Feld für die Begründung. Bei schmalem Fenster scrollt die Matrix in ihrer
+Karte, die Spalte Kostenblock bleibt stehen. Eigene Sätze einer **Kostenposition** setzt deren Detail (Abschnitt Zuschläge, mit
+geltenden Sätzen und Wirkung gegenüber dem Kostenblock); die Liste trägt ein Kennzeichen, und die Karte „Eigene Sätze je
+Kostenposition“ unter der Matrix führt alle auf (Nr. 26).
 
 ### 3.4 Verteilung auf Preisbausteine (ersetzt das CBD)
 
@@ -179,7 +186,7 @@ Navigation links, Kennzahlenleiste rechts (einklappbar), Fußzeile mit Qualität
 | Rahmen | 1 Projekt & Zeitraum · 2 Übernahme & Abgleich · 3 Kalender & Lohn · 4 Schichtmodelle | Kopfdaten, Laufzeit, Preisregel, Zielmarge; Übergaben der Planungswerkzeuge (Abschnitt 7); Feiertage und Inflation je Jahr, Tarif je Lohngruppe; Schichtraster 7 × 24 zum Malen |
 | Leistung | 5 Preisbausteine & Mengen | Mengen je Jahr, Status, Bezug, Bänder, Mindestmengen; automatischer Einmalpreis der Implementierung |
 | Ressourcen | 6 Personal · 7 Overhead · 8 Investitionen · 9 Betrieb & Leasing · 10 Flächen & Miete · 11 Fremdleistungen · 12 Sonderprozesse · 13 Implementierung | Liste mit Kosten je Jahr, Detail mit Lohnkette, Zeitstrahl und Rechenweg; Herkunft (PZT, Lagerplaner oder manuell) und „übersteuert“ als Merkmal |
-| Preisbildung | 14 Zuschläge · 15 Verteilung · 16 Preisblatt | Satzmatrix mit Standard und Abweichung samt Begründung, Wasserfall der Preisbildung; Verteilung je Kostenposition mit Lücke; Preisblatt mit Rechenweg, Kostenarten und Preis-Mengen-Kurve |
+| Preisbildung | 14 Zuschläge · 15 Verteilung · 16 Preisblatt | Satzmatrix mit Standard, Schnellwahl, Sätzen je Jahr und Abweichung samt Wirkung und Begründung, eigene Sätze je Kostenposition, Wasserfall der Preisbildung; Verteilung je Kostenposition mit Lücke; Preisblatt mit Rechenweg, Kostenarten und Preis-Mengen-Kurve |
 | Abgabe | 17 Prüfungen & Freigabe | Ampel aus Schema, Kern, Überleitung und Regeln der Checkliste; Freigabestufe; Überleitung und EBITA je Jahr |
 
 Verweise auf Schritte im Text („siehe Schritt 15“) folgen der Reihenfolge der Register (`schritt(id)` in `src/app/03-rahmen.js`),
@@ -252,4 +259,4 @@ Preis. Zur Kenntnis: Stand jeder Übernahme mit Datei und Preisstand. Neue Koste
 **Test.** `npm run test:ui` lädt die Beispielübergaben: Vorschlag der Zuordnung, Ergebnis gleich `uebernimmLager` im Kern,
 Rückgängig, Übersteuern mit Chip und gelber Prüfung, Begründung, Konflikt bei neuer Lieferung, „Wert des Werkzeugs“, gleiche
 Übergabe ohne Änderung, Übergabe des Prozesszeitentools über *Öffnen* mit Lohngruppen, neue Kalkulation aus dem
-Prozesszeitentool ohne Tarif mit angelegten Preisbausteinen, leere Übergabe, keine Ansicht mit „NaN“, Sammelverteilung mit „lösen“ und Strg+Z, Tarif je Jahr aus der Projektakte, Nachkommastellen im Projekt mit Strg+Z, Zinsen der Vorfinanzierung an und aus, Lohnkette mit Unfallversicherung, Basis der Abwesenheit und steuerfreiem Satz je Zone, Abrufstunden mit Gemeinkostenzuschlag (rot ohne, gelb mit Begründung), EBITA vor kalkulatorischen Zinsen (150 Prüfungen insgesamt).
+Prozesszeitentool ohne Tarif mit angelegten Preisbausteinen, leere Übergabe, keine Ansicht mit „NaN“, Sammelverteilung mit „lösen“ und Strg+Z, Tarif je Jahr aus der Projektakte, Nachkommastellen im Projekt mit Strg+Z, Zinsen der Vorfinanzierung an und aus, Lohnkette mit Unfallversicherung, Basis der Abwesenheit und steuerfreiem Satz je Zone, Abrufstunden mit Gemeinkostenzuschlag (rot ohne, gelb mit Begründung), EBITA vor kalkulatorischen Zinsen, Zuschläge mit Schnellwahl (ohne Marge, ohne Zuschläge, Handling mit Unterdeckung), Sätze je Jahr, Sätze je Kostenposition mit Kennzeichen und Prüfung, Strg+Z über alle Zuschlagsänderungen (171 Prüfungen insgesamt).

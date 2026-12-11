@@ -296,6 +296,49 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   for (let i = 0; i < 3; i++) { await pg.keyboard.press('Control+z'); await pg.waitForTimeout(120); }
   ok(await pg.evaluate(() => !window.KALK_TEST.S.P.abruf && !window.KALK_TEST.S.P.preise.some((p) => p.id === 'ab-ui')), 'Strg+Z: Abruf zurückgenommen');
 
+  // Zuschläge individualisierbar (Nr. 26): Schnellwahl je Kostenblock, Handling, Sätze je Jahr, Sätze je Kostenposition
+  await geh('zuschlaege');
+  const sP = () => pg.evaluate(() => JSON.parse(JSON.stringify(window.KALK_TEST.S.P)));
+  const uZ = (await st()).undo, aZ = (await st()).angebot;
+  ok((await pg.$$('#main select[data-satzart]')).length === K.BLOECKE.length, 'Schnellwahl je Kostenblock');
+  await pg.selectOption('select[data-satzart="saetze.fremd"]', 'ohneMarge'); await pg.waitForTimeout(150);
+  let zP = await sP(), zs = await st();
+  ok(JSON.stringify(zP.saetze.fremd) === '{"gewinn":0,"risiko":0,"verhandlung":0}', 'ohne Marge: Gewinn, Risiko, Verhandlung 0, Umlagen bleiben');
+  ok(Math.abs(zs.angebot - K.rechne(zP).laufzeitumsatz.angebot) < 0.005 && zs.angebot < aZ, 'ohne Marge: Laufzeitumsatz wie der Rechenkern, kleiner');
+  ok(zs.pruef.some((t) => t === 'gelb zuschlaege Sätze Fremdleistungen weichen vom Standard ab (ohne Marge) ohne Begründung'), 'ohne Marge ohne Begründung: gelb');
+  ok(/Wirkung: EBITA −/.test(await pg.textContent('#main table.matrix')) && await pg.$('#main [data-p="saetze.fremd.begruendung"].fehlt') !== null, 'Wirkung und Begründungsfeld in der Matrix');
+  await pg.selectOption('select[data-satzart="saetze.fremd"]', 'ohne'); await pg.waitForTimeout(150);
+  ok((await st()).pruef.some((t) => /Fremdleistungen weichen vom Standard ab \(ohne Zuschläge, Umlagen 0\)/.test(t)), 'ohne Zuschläge: Hinweis Umlagen 0');
+  await pg.selectOption('select[data-satzart="saetze.fremd"]', 'handling'); await pg.waitForTimeout(150);
+  ok((await sP()).saetze.fremd.handling === 0.105 && await pg.inputValue('[data-p="saetze.fremd.handling"]') === '10,5', 'Handling vorbelegt: deckt die Umlagen von 9,5 %');
+  ok((await pg.$$('#main table.matrix td.satz.abgeleitet')).length === 3, 'Handling: Gewinn, Risiko, Verhandlung abgeleitet');
+  await tippe('[data-p="saetze.fremd.handling"]', '5');
+  zs = await st();
+  ok(zs.pruef.some((t) => /^gelb zuschlaege Fremdleistungen: Handling 5,0 % deckt die Umlagen nicht, Beitrag −/.test(t)), 'Handling 5 %: Unterdeckung gemeldet');
+  ok(Math.abs(zs.angebot - K.rechne(await sP()).laufzeitumsatz.angebot) < 0.005, 'Handling: Laufzeitumsatz wie der Rechenkern');
+  await tippe('[data-p="saetze.fremd.begruendung"]', 'Durchlaufposten nach Vertrag');
+  ok(!(await st()).pruef.some((t) => /Fremdleistungen weichen/.test(t)), 'Begründung nimmt die Abweichung des Blocks heraus');
+  await pg.click('#main .ib.jw[data-b="opex"]'); await pg.waitForTimeout(100);
+  ok(await pg.$('#main tr.jahre-zeile') !== null, '⋯ öffnet die Sätze je Jahr');
+  await tippe('[data-p="saetze.opex.gewinn.2028"]', '0');
+  ok(JSON.stringify((await sP()).saetze.opex.gewinn) === '{"2028":0,"2029":0.04,"2030":0.04}', 'je Jahr: ein Jahr gesetzt, die übrigen behalten den bisherigen Satz');
+  ok((await pg.textContent('#main table.matrix')).includes('je Jahr'), 'Kennzeichen „je Jahr“ in der Matrix');
+  await geh('fremd'); await pg.click('#main tr[data-id="fr-reinigung"]'); await pg.waitForTimeout(120);
+  ok(await pg.$('#sa-fr-reinigung') !== null && (await pg.textContent('#main')).includes('Zuschläge'), 'Detail der Position: Abschnitt Zuschläge');
+  await pg.selectOption('#sa-fr-reinigung', 'ohneMarge'); await pg.waitForTimeout(150);
+  zP = await sP(); zs = await st();
+  ok(JSON.stringify(zP.positionen.find((x) => x.id === 'fr-reinigung').saetze) === '{"gewinn":0,"risiko":0,"verhandlung":0}', 'Position ohne Marge');
+  ok(zs.pruef.some((t) => t === 'gelb fremd Zuschläge Reinigung weichen vom Kostenblock ab (ohne Marge) ohne Begründung'), 'Position ohne Begründung: gelb bei den Fremdleistungen');
+  ok((await pg.textContent('#main tr[data-id="fr-reinigung"]')).includes('ohne Marge'), 'Kennzeichen in der Liste');
+  ok(/Wirkung gegenüber dem Kostenblock: EBITA \+/.test(await pg.textContent('#main')), 'Wirkung gegenüber dem Kostenblock (Handling 5 % lag darunter)');
+  await geh('zuschlaege');
+  const eig = await pg.locator('#main .card', { hasText: 'Eigene Sätze je Kostenposition' }).textContent();
+  ok(/Eigene Sätze je Kostenposition/.test(eig) && eig.includes('Reinigung') && eig.includes('fehlt'), 'Übersicht der Positionen mit eigenen Sätzen');
+  await pg.evaluate(() => document.activeElement && document.activeElement.blur());
+  for (let i = 0; i < 7; i++) { await pg.keyboard.press('Control+z'); await pg.waitForTimeout(100); }
+  zP = await sP();
+  ok(!zP.saetze.fremd && JSON.stringify(zP.saetze.opex) === '{"gewinn":0.04}' && !zP.positionen.find((x) => x.id === 'fr-reinigung').saetze && (await st()).undo === uZ, 'Strg+Z nimmt alle Zuschlagsänderungen zurück');
+
   // Implementierung über die laufenden Preise: Zinsen der Vorfinanzierung, abschaltbar
   await geh('impl'); await pg.selectOption('#f-implementierung-verrechnung', 'umlage'); await pg.waitForTimeout(150);
   ok(await pg.isChecked('#f-implementierung-zinsen') && (await pg.textContent('#main')).includes('Zinsen der Vorfinanzierung'), 'Umlage: Zinsen angezeigt und angehakt');

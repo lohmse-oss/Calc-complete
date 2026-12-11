@@ -383,3 +383,31 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
 .ue-art { flex: none; width: 74px; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; padding-top: 2px; }
 .ue-aend li.neu .ue-art { color: var(--ok); }
 .ue-aend li.weg .ue-art { color: var(--err); }
+
+/* Zuschläge: Schnellwahl, abgeleitete Sätze, Sätze je Jahr (Nr. 26) */
+table.matrix td.wahl { white-space: nowrap; padding: 3px 4px; }
+table.matrix select.satzart { height: 28px; border: 1px solid #c9cce0; border-radius: 6px; padding: 0 4px; background: #fff; font: inherit; font-size: 12.5px; max-width: 150px; }
+table.matrix .hand-satz { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; color: var(--muted); }
+table.matrix .hand-satz input { width: 58px; height: 28px; border: 1px solid #c9cce0; border-radius: 6px; padding: 0 6px; text-align: right; }
+table.matrix .ib.jw { width: 24px; height: 24px; margin-left: 2px; vertical-align: middle; }
+table.matrix .ib.jw[aria-expanded="true"] { background: var(--hover); color: var(--ink-brand); }
+table.matrix td.satz.abgeleitet { color: var(--muted); font-style: italic; }
+table.matrix .jw-knopf { border: 0; background: transparent; cursor: pointer; font: inherit; color: inherit; display: inline-flex; gap: 4px; align-items: center; padding: 0; }
+table.matrix .jw-knopf .chip { height: 17px; padding: 0 5px; font-size: 10.5px; }
+table.matrix tr.jahre-zeile > td { background: #fafbfe; padding: 8px 10px 4px; }
+.satz-jahre table.tb { width: auto; }
+.satz-jahre table.tb td.satz input { width: 58px; }
+.sub.warn, td .sub.warn { color: var(--warn); font-weight: 700; }
+select.satzart { max-width: 100%; }
+table.matrix tr.mit-beg > td { border-bottom: 0; }
+table.matrix tr.beg-zeile > td { padding: 0 4px 8px; }
+table.matrix .beg-in { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+table.matrix .beg-in .wirkung b { color: var(--ink); }
+table.matrix .beg-in .wirkung b.warn, b.warn { color: var(--warn); }
+table.matrix .beg-in input.beg-text { flex: 1; min-width: 220px; height: 28px; border: 1px solid #c9cce0; border-radius: 6px; padding: 0 8px; }
+table.matrix .beg-in input.beg-text.fehlt { border-color: var(--c-warn); background: #fffaf0; }
+table.matrix td.satz input { width: 54px; }
+table.matrix td.name { min-width: 96px; position: sticky; left: 0; z-index: 1; background: #fff; }
+table.matrix thead th:first-child { left: 0; z-index: 2; }
+table.matrix tr.std td.name { background: #f6f7fb; }
+table.matrix select.satzart { max-width: 142px; }

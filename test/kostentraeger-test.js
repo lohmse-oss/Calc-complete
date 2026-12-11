@@ -386,5 +386,96 @@ ok(E_X.ueberleitung.zinsen === 0, 'Excel-Modus: EBITA wie MGMT, Zinsen als Koste
 near(S.oto.angebot.ebita - S.oto.walkaway.ebita, summe(J.map((j) => S.gv[j].verhandlung)) / (S.laufzeitMonate / 12), 'OtO: Angebot − Walkaway = Verhandlung', 1e-6);
 near(S.oto.walkaway.ebita, summe(J.map((j) => S.gv[j].gewinn + S.gv[j].zinsenKalk)) / (S.laufzeitMonate / 12), 'OtO: EBITA aus Gewinn und kalkulatorischen Zinsen', 1e-6);
 
+// ── Zuschläge individualisierbar (Nr. 26): Schnellwahl, Sätze je Kostenposition und je Jahr, Kosten + Handling ──
+const Z_mit = (f) => { const P = projekt(); f(P); return P; };
+const Z_fr = (R, j) => R.positionen.find((x) => x.id === 'fr-reinigung').preis[j || 2028];
+const Z_ab = (R, ebene, id) => R.saetzeAbweichungen.find((a) => a.ebene === ebene && a.id === id);
+const Z_U = 0.05 + 0.025 + 0.02;   // Umlagen des Standards
+ok(K.satzArt(undefined) === null && K.satzArt({ begruendung: 'x' }) === null, 'satzArt: ohne Sätze keine Art');
+ok(K.satzArt({ gewinn: 0, risiko: 0, verhandlung: 0 }) === 'ohneMarge', 'satzArt: ohne Marge');
+ok(K.satzArt({ gewinn: 0, risiko: 0, hv: 0, bu: 0, nl: 0, verhandlung: 0 }) === 'ohne', 'satzArt: ohne Zuschläge');
+ok(K.satzArt({ handling: 0.05 }) === 'handling', 'satzArt: Handling');
+ok(K.satzArt({ gewinn: { 2028: 0 }, risiko: 0, verhandlung: 0 }) === 'individuell' && K.satzArt({ gewinn: 0.03 }) === 'individuell', 'satzArt: je Jahr oder einzelne Sätze sind individuell');
+// Fall A hat OPEX- und CAPEX-Sätze ohne Begründung; ein Block mit Sätzen wie der Standard zählt nicht als Abweichung
+ok(S.saetzeAbweichungen.map((a) => a.id).join() === 'capex,opex' && S.saetzeAbweichungen.every((a) => a.ebene === 'block' && a.art === 'individuell' && !a.begruendung), 'Fall A: Abweichungen OPEX und CAPEX');
+ok(!K.rechne(Z_mit((P) => { P.saetze.personal = { gewinn: 0.06 }; })).saetzeAbweichungen.some((a) => a.id === 'personal'), 'Sätze wie der Standard: keine Abweichung');
+// Schnellwahl ohne Marge: Durchlaufposten, die Umlagen bleiben
+const Z1 = K.rechne(Z_mit((P) => { P.saetze.fremd = { gewinn: 0, risiko: 0, verhandlung: 0, begruendung: 'Durchlaufposten' }; }));
+near(Z_fr(Z1).umsatzMitV, 18000 / (1 - Z_U), 'ohne Marge: Preis = Kosten ÷ (1 − Umlagen)');
+ok(Z_fr(Z1).gewinn === 0 && Z_fr(Z1).risiko === 0 && Z_fr(Z1).verhandlung === 0, 'ohne Marge: Gewinn, Risiko, Verhandlung 0');
+ok(Z_ab(Z1, 'block', 'fremd').art === 'ohneMarge' && !Z_ab(Z1, 'block', 'fremd').umlagenNull && Z_ab(Z1, 'block', 'fremd').begruendung === 'Durchlaufposten', 'ohne Marge: Abweichung mit Begründung, Umlagen bleiben');
+ok(Z1.ueberleitung.ebita < S.ueberleitung.ebita && Z1.ueberleitung.freigabe.stufe !== 'gesperrt', 'ohne Marge: kleineres EBITA, Zielmarge misst weiter das ganze Angebot');
+near(Z1.ueberleitung.marge, Z1.ueberleitung.ebita / Z1.laufzeitumsatz.angebot, 'Marge = EBITA ÷ Laufzeitumsatz des ganzen Angebots');
+// ohne Zuschläge: Preis = Kosten
+const Z2 = K.rechne(Z_mit((P) => { P.saetze.fremd = { gewinn: 0, risiko: 0, hv: 0, bu: 0, nl: 0, verhandlung: 0 }; }));
+near(Z_fr(Z2).umsatzMitV, 18000, 'ohne Zuschläge: Preis = Kosten');
+ok(Z_ab(Z2, 'block', 'fremd').art === 'ohne' && Z_ab(Z2, 'block', 'fremd').umlagenNull, 'ohne Zuschläge: Umlagen 0 gemeldet');
+// Kosten + Handling: Preis = Kosten × (1 + h); der Rest nach den Umlagen ist Gewinn, auch negativ
+const Z3 = K.rechne(Z_mit((P) => { P.saetze.fremd = { handling: 0.05 }; }));
+near(Z_fr(Z3).umsatzMitV, 18000 * 1.05, 'Handling 5 %: Preis = Kosten × 1,05', 1e-6);
+near(Z_fr(Z3).umlagen, 18900 * Z_U, 'Handling: Umlagen auf den Preis', 1e-6);
+near(Z_fr(Z3).gewinn, 900 - 18900 * Z_U, 'Handling: Gewinn = Handling − Umlagen, hier negativ', 1e-6);
+ok(Z_fr(Z3).risiko === 0 && Z_fr(Z3).verhandlung === 0, 'Handling: ohne Risiko und Verhandlung');
+const Z3a = Z_ab(Z3, 'block', 'fremd');
+ok(Z3a.art === 'handling' && Z3a.handling === 0.05, 'Handling in der Abweichung');
+near(Z3a.unterdeckung, summe(J.map((j) => Math.min(0, Z_fr(Z3, j).gewinn))), 'Unterdeckung = Summe der negativen Gewinne', 1e-6);
+ok(Z3a.unterdeckung < -2000, 'Handling 5 % deckt die Umlagen nicht');
+let Z_k = 0, Z_r = 0, Z_u = 0;
+J.forEach((j) => K.BLOECKE.forEach((b) => { Z_k += Z3.bloecke[b][j].kosten; Z_r += Z3.bloecke[b][j].risiko; Z_u += Z3.bloecke[b][j].umlagen; }));
+near(Z3.ueberleitung.ebita, Z3.laufzeitumsatz.angebot - (Z_k - Z3.ueberleitung.zinsen) - Z_r - Z_u, 'Handling: EBITA-Gleichung gilt', 1e-6);
+const Z4 = K.rechne(Z_mit((P) => { P.saetze.fremd = { handling: 0.105 }; }));
+ok(Z_ab(Z4, 'block', 'fremd').unterdeckung === 0 && Z_fr(Z4).gewinn > 0, 'Handling 10,5 % deckt die Umlagen von 9,5 %');
+near(K.saetze(projekt(), 'fremd', 2028).gewinn, 0.06, 'saetze: Block ohne Sätze wie Standard');
+near(K.saetze(Z_mit((P) => { P.saetze.fremd = { handling: 0.1 }; }), 'fremd', 2028).gewinn, 0.1 / 1.1 - Z_U, 'saetze: Gewinn aus dem Handling');
+// Sätze je Kostenposition: Position → Kostenblock → Standard
+const Z5P = Z_mit((P) => { P.positionen.find((x) => x.id === 'fr-reinigung').saetze = { gewinn: 0, risiko: 0, verhandlung: 0, begruendung: 'Durchlaufposten nach Vertrag' }; });
+const Z5 = K.rechne(Z5P);
+near(Z_fr(Z5).umsatzMitV, 18000 / (1 - Z_U), 'Position ohne Marge');
+near(Z5.positionen.find((x) => x.id === 'op-strom').preis[2028].umsatzMitV, S.positionen.find((x) => x.id === 'op-strom').preis[2028].umsatzMitV, 'andere Positionen unverändert');
+const Z5a = Z_ab(Z5, 'position', 'fr-reinigung');
+ok(Z5a && Z5a.art === 'ohneMarge' && Z5a.typ === 'position' && Z5a.block === 'fremd' && Z5a.name === 'Reinigung', 'Abweichung je Position');
+ok(!Z_ab(Z5, 'block', 'fremd'), 'Position allein: keine Blockabweichung');
+const Z5w = K.wirkungSaetze(Z5P, { position: 'fr-reinigung' });
+near(Z5w.ebita, Z5.ueberleitung.ebita - S.ueberleitung.ebita, 'Wirkung EBITA = mit − ohne Übersteuerung', 1e-6);
+near(Z5w.laufzeitumsatz, Z5.laufzeitumsatz.angebot - S.laufzeitumsatz.angebot, 'Wirkung Laufzeitumsatz', 1e-6);
+near(Z5w.marge, Z5.ueberleitung.marge - S.ueberleitung.marge, 'Wirkung Marge', 1e-12);
+ok(K.wirkungSaetze(projekt(), { position: 'fr-reinigung' }) === null && K.wirkungSaetze(projekt(), { block: 'fremd' }) === null, 'Wirkung ohne Übersteuerung: null');
+near(K.wirkungSaetze(projekt(), { block: 'opex' }).ebita, S.ueberleitung.ebita - K.rechne(Z_mit((P) => { delete P.saetze.opex; })).ueberleitung.ebita, 'Wirkung je Block', 1e-6);
+// Vorrang: Position vor Block vor Standard; Handling des Blocks gilt nicht für eine Position mit eigener Marge
+const Z6 = Z_mit((P) => { P.saetze.fremd = { handling: 0.05 }; });
+const Z6s = K.saetze(Z6, 'fremd', 2028, { gewinn: 0.1 });
+ok(Z6s.handling === undefined && Z6s.gewinn === 0.1 && Z6s.risiko === 0.01 && Z6s.verhandlung === 0.04, 'Block-Handling weicht der Marge der Position');
+const Z6h = K.saetze(Z_mit((P) => { P.saetze.fremd = { gewinn: 0, risiko: 0, verhandlung: 0 }; }), 'fremd', 2028, { handling: 0.08 });
+ok(Z6h.handling === 0.08 && Z6h.risiko === 0, 'Handling der Position vor den Sätzen des Blocks');
+const Z6u = K.saetze(Z6, 'fremd', 2028, { hv: 0 });
+ok(Z6u.handling === 0.05 && Math.abs(Z6u.gewinn - (0.05 / 1.05 - 0.045)) < 1e-12, 'Position nur mit Umlagen: Block-Handling gilt, Gewinn aus den Umlagen der Position');
+const Z6R = K.rechne(Z_mit((P) => { P.saetze.fremd = { handling: 0.05 }; P.positionen.find((x) => x.id === 'fr-reinigung').saetze = { gewinn: 0.1 }; }));
+ok(Z_ab(Z6R, 'block', 'fremd').unterdeckung === 0, 'Unterdeckung des Blocks ohne Positionen mit eigenen Sätzen');
+// je Jahr: ein Jahr ohne Wert fällt auf die nächste Ebene (nicht wie Vorjahr); im Standard gilt ein leeres Jahr als 0
+const Z7 = Z_mit((P) => { P.saetze.opex = { gewinn: { 2028: 0 } }; });
+ok(K.saetze(Z7, 'opex', 2028).gewinn === 0 && K.saetze(Z7, 'opex', 2029).gewinn === 0.06, 'Block je Jahr: leeres Jahr wie Standard');
+const Z7s = Z_mit((P) => { P.saetze.standard.gewinn = { 2028: 0.05, 2029: 0.07 }; });
+ok(K.saetze(Z7s, 'personal', 2029).gewinn === 0.07 && K.saetze(Z7s, 'personal', 2030).gewinn === 0, 'Standard je Jahr: leeres Jahr 0');
+const Z7R = K.rechne(Z7);
+near(Z7R.positionen.find((x) => x.id === 'op-strom').preis[2029].umsatzMitV, S.positionen.find((x) => x.id === 'op-strom').preis[2029].umsatzMitV * (1 - 0.04 - 0.01 - Z_U) / (1 - 0.06 - 0.01 - Z_U), 'je Jahr: OPEX 2029 mit Standardgewinn', 1e-6);
+ok(Z_ab(Z7R, 'block', 'opex').art === 'individuell', 'je Jahr ist individuell');
+const Z7p = K.rechne(Z_mit((P) => { P.personal[0].saetze = { gewinn: { 2030: 0.02 } }; }));
+near(Z7p.personal[0].preis[2030].gewinn / Z7p.personal[0].preis[2030].umsatzOhneV, 0.02, 'Personal: eigener Gewinn 2030', 1e-12);
+near(Z7p.personal[0].preis[2029].umsatzMitV, S.personal[0].preis[2029].umsatzMitV, 'Personal: 2029 wie Block', 1e-6);
+ok(Z_ab(Z7p, 'position', Z7p.personal[0].id).typ === 'personal', 'Abweichung je Personal');
+// Eingabeprüfung
+const Z_fehl = (f) => { const R = K.rechne(Z_mit(f)); return R.gesperrt ? R.fehler.join(' | ') : ''; };
+ok(/Handling gibt es nur je Kostenblock oder Kostenposition/.test(Z_fehl((P) => { P.saetze.standard.handling = 0.05; })), 'Fehler: Handling im Standard');
+ok(/Sätze fremd handling: negativ/.test(Z_fehl((P) => { P.saetze.fremd = { handling: -0.05 }; })), 'Fehler: negatives Handling');
+ok(/Sätze opex gewinn 2029: negativ/.test(Z_fehl((P) => { P.saetze.opex = { gewinn: { 2029: -0.01 } }; })), 'Fehler: negativer Satz je Jahr');
+ok(/Sätze opex 2029: Gewinn, Risiko und Umlagen/.test(Z_fehl((P) => { P.saetze.opex = { gewinn: { 2029: 0.95 } }; })), 'Fehler: Summe je Jahr ≥ 100 %');
+ok(/Position Reinigung/.test(Z_fehl((P) => { P.positionen.find((x) => x.id === 'fr-reinigung').saetze = { risiko: 'x' }; })), 'Fehler: Text als Satz der Position');
+ok(/Personal .*: Handling ersetzt Gewinn, Risiko und Verhandlung/.test(Z_fehl((P) => { P.personal[0].saetze = { handling: 0.1, gewinn: 0.02 }; })), 'Fehler: Handling und Gewinn in einem Satzobjekt');
+ok(/Sätze fremd: Handling ersetzt/.test(Z_fehl((P) => { P.saetze.fremd = { handling: 0.1, risiko: 0 }; })), 'Fehler: Handling und Risiko im Block');
+ok(/Position Reinigung.*Gewinn, Risiko und Umlagen/.test(Z_fehl((P) => { P.positionen.find((x) => x.id === 'fr-reinigung').saetze = { gewinn: 0.95 }; })), 'Fehler: Summe der Position ≥ 100 %');
+// Excel-Modus: Standardsätze wie V6.1 (Teil 1), Sätze je Position wirken auch dort
+const Z8 = K.rechne(Z5P, { excel: true });
+ok(!Z8.gesperrt && Z8.positionen.find((x) => x.id === 'fr-reinigung').preis[2028].gewinn === 0, 'Excel-Modus: Sätze je Position wirken');
+
 console.log(fails ? fails + ' von ' + n + ' Prüfungen fehlgeschlagen' : 'Kostenträgerrechnung: alle ' + n + ' Prüfungen bestanden');
 process.exit(fails ? 1 : 0);
