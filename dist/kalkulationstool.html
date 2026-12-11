@@ -436,6 +436,24 @@ p.vermerk { margin: 14px 0 0; padding-top: 8px; border-top: 1px solid var(--line
 @media (max-width: 700px) { .tor { grid-template-columns: 110px minmax(0, 1fr); } .tor-v { grid-column: 2; text-align: left; } }
 @media print { .no-print, #toast { display: none !important; } .main, .sidebar { transition: none !important; } .angebot { border: 0; } }
 .tb td.st-akt { white-space: nowrap; text-align: right; } .tb td.st-akt .btn + .btn, .tb td.st-akt .btn + .ib { margin-left: 4px; }
+/* Verteilung: Spalten der Preisbausteine umbrechen statt die Tabelle zu verbreitern (Aktionen bleiben bei 1.024 px sichtbar) */
+table.vt th, table.vt td { padding-left: 6px; padding-right: 6px; }
+table.vt th.pb { white-space: normal; min-width: 76px; max-width: 120px; line-height: 1.25; }
+/* Schmaler Inhaltsbereich (z. B. 1.024 px mit offener Kennzahlenleiste): richtet sich nach der Breite von main, nicht des Fensters */
+main { container-type: inline-size; }
+@container (max-width: 780px) {
+  .cards { grid-template-columns: minmax(0, 1fr); }
+  table.tb th { white-space: normal; }
+  table.tb th, table.tb td { padding-left: 6px; padding-right: 6px; }
+  table.matrix td.wahl select { max-width: 96px; }
+  table.matrix td.satz, table.matrix th.z { padding-left: 3px; padding-right: 3px; }
+  table.vt td.ant input, table.vt td.ant .sl { width: 58px; min-width: 58px; }
+  table.matrix td.satz input { width: 54px; padding: 0 4px; }
+  table.matrix td.name { white-space: normal; }
+}
+/* Verteilung: Aktionsspalte bleibt beim seitlichen Scrollen rechts stehen */
+table.vt tr > :last-child { position: sticky; right: 0; z-index: 1; background: var(--card, #fff); box-shadow: -6px 0 6px -6px rgba(20,26,60,.25); }
+table.vt thead tr > :last-child { background: inherit; }
 </style>
 </head>
 <body>
@@ -1867,6 +1885,7 @@ p.vermerk { margin: 14px 0 0; padding-top: 8px; border-top: 1px solid var(--line
  *   lies(x)                Datei (Text oder Objekt) lesen: Hülle erkennen, ältere Versionen heben, prüfen
  *                          → { projekt, version, migriert, meta, fehler, hinweise }
  *   felder()               flache Liste aller Felder für Doku und Oberfläche (docs/PROJEKTAKTE.md entsteht daraus)
+ *   feldAn(pfad)           Beschreibung des Felds an einem konkreten Pfad (Wertebereich für die Prüfung einer Eingabe)
  *
  * Kennungen: Personal, Overhead, Investitionen und Monatspositionen teilen sich einen Namensraum (Kostenpositionen), weil die
  * Verteilung sie über die Kennung anspricht. Preisbausteine, Schichtmodelle, Lose, Stände, Risikoparameter und Ereignisse haben
@@ -2328,7 +2347,21 @@ p.vermerk { margin: 14px 0 0; padding-top: 8px; border-top: 1px solid var(--line
     return zeilen;
   }
 
-  var api = { FORMAT: FORMAT, VERSION: VERSION, SCHEMA: SCHEMA, UMLAGEN: UMLAGEN, TEAMS: TEAMS, pruefe: pruefe, datei: datei, lies: lies, felder: felder };
+  // feldAn(pfad): Beschreibung des Felds an einem konkreten Pfad der Projektakte ('preise.2.mengen.2029', ['saetze', 'opex', 'gewinn'])
+  // oder null; Zahl je Jahr liefert für ein Jahr die Zahl mit demselben Wertebereich. Für die Prüfung einer Eingabe vor dem Ändern.
+  function feldAn(pfad) {
+    var t = Array.isArray(pfad) ? pfad.map(String) : String(pfad).split('.'), d = SCHEMA;
+    for (var i = 0; i < t.length && d; i++) {
+      if (d.typ === 'objekt') d = d.felder[t[i]];
+      else if (d.typ === 'liste') d = /^\d+$/.test(t[i]) ? d.eintrag : null;
+      else if (d.typ === 'je') d = d.wert;
+      else if (d.typ === 'zahlJahre' || d.typ === 'jahreswerte') d = /^\d{4}$/.test(t[i]) ? feld('zahl', d.text, { min: d.min, max: d.max }) : null;
+      else d = null;
+    }
+    return d || null;
+  }
+
+  var api = { FORMAT: FORMAT, VERSION: VERSION, SCHEMA: SCHEMA, UMLAGEN: UMLAGEN, TEAMS: TEAMS, pruefe: pruefe, datei: datei, lies: lies, felder: felder, feldAn: feldAn };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PZKALKSCHEMA = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -3281,9 +3314,17 @@ p.vermerk { margin: 14px 0 0; padding-top: 8px; border-top: 1px solid var(--line
       function suche(schwelle) {
         if (L0.marge < schwelle) return { wert: p.basis, abstand: 0, bereits: true, inSpanne: true };
         if (marge(grenze) >= schwelle) return { wert: null, jenseits: grenze, inSpanne: false };
-        var a = p.basis, b = grenze;   // bei a erreicht, bei b verfehlt
-        for (var i = 0; i < 60 && Math.abs(b - a) > 1e-9 * Math.max(1, Math.abs(p.basis)); i++) { var mm = (a + b) / 2; if (marge(mm) >= schwelle) a = mm; else b = mm; }
-        var w = (a + b) / 2;
+        // eingeschlossene Sekante (Illinois): bei a erreicht, bei b verfehlt; die Marge ist im Parameter fast linear, daher wenige Durchrechnungen.
+        // Nicht rechenbare Punkte (gesperrt, -Infinity) und Stufen (Rundung der Preise) fangen die Halbierung und das Illinois-Gewicht ab.
+        var a = p.basis, b = grenze, fa = L0.marge - schwelle, fb = marge(b) - schwelle, zuletzt = 0, tol = 1e-9 * Math.max(1, Math.abs(p.basis)), w = null;
+        for (var i = 0; i < 100 && Math.abs(b - a) > tol; i++) {
+          var c = isFinite(fa) && isFinite(fb) && fa !== fb ? (a * fb - b * fa) / (fb - fa) : (a + b) / 2;
+          if (!(c > Math.min(a, b) && c < Math.max(a, b)) || i % 8 === 7) c = (a + b) / 2;
+          var fc = marge(c) - schwelle;
+          if (fc >= 0) { if (fc < 1e-12) { w = c; break; } a = c; fa = fc; if (zuletzt === 1) fb /= 2; zuletzt = 1; }
+          else { b = c; fb = fc; if (zuletzt === -1) fa /= 2; zuletzt = -1; }
+        }
+        if (w === null) w = (a + b) / 2;
         return { wert: w, abstand: p.art === 'faktor' ? w - 1 : w - p.basis, bereits: false, inSpanne: w >= p.lo - 1e-12 && w <= p.hi + 1e-12 };
       }
       if (ziel !== null) z.ziel = suche(ziel);
@@ -3802,7 +3843,7 @@ p.vermerk { margin: 14px 0 0; padding-top: 8px; border-top: 1px solid var(--line
     R: null, pr: null,       // Ergebnis des Kerns, Prüfung des Schemas
     pruef: [],               // Prüfungen mit Ampel (09-pruefung.js)
     view: 'start', jahr: 'lz', sel: {}, offen: {}, filter: {},
-    undo: [], redo: [], dirty: false, gespeichertUm: null
+    undo: [], redo: [], dirty: false, gespeichertUm: null, gespeichertP: null
   };
 
   // Pfade in der Projektakte: Liste von Schlüsseln, z. B. ['personal', 0, 'fteNetto', '2029']
@@ -3844,29 +3885,36 @@ p.vermerk { margin: 14px 0 0; padding-top: 8px; border-top: 1px solid var(--line
     return out;
   }
   // aendere(fn, text): fn ändert S.P; Rückgängig hält den Stand davor fest
+  // Jeder Schritt merkt sich den Ort (Ansicht und Auswahl), an dem er entstand: Rückgängig und Wiederholen springen dorthin,
+  // auch wenn die Änderung die Ansicht gewechselt hat (z. B. Kostenblock einer Position).
   function aendere(fn, text) {
-    var vor = JSON.stringify(S.P);
+    var vor = JSON.stringify(S.P), wo = ort();
     fn(S.P);
-    if (JSON.stringify(S.P) === vor) return false;
-    S.undo.push({ p: vor, text: text || '' }); if (S.undo.length > 200) S.undo.shift();
-    S.redo = []; S.dirty = true;
+    var nach = JSON.stringify(S.P);
+    if (nach === vor) return false;
+    S.undo.push({ p: vor, text: text || '', ort: wo }); if (S.undo.length > 200) S.undo.shift();
+    S.redo = []; S.dirty = nach !== S.gespeichertP;
     nachAenderung();
     return true;
   }
   function nachAenderung() { rechnen(); entwurfSichern(); zeichne(); }
-  function rueckgaengig() {
-    var u = S.undo.pop(); if (!u) return;
-    S.redo.push({ p: JSON.stringify(S.P), text: u.text }); S.P = JSON.parse(u.p); S.dirty = true;
-    nachAenderung(); melde('Rückgängig' + (u.text ? ': ' + u.text : ''));
+  function ort() { return { view: S.view, sel: S.sel[S.view] }; }
+  function springe(o) {
+    if (!o || !REG_BY[o.view]) return;
+    S.view = o.view; if (o.sel !== undefined) S.sel[o.view] = o.sel;
+    if (location.hash !== '#/' + o.view) history.replaceState(null, '', '#/' + o.view);
   }
-  function wiederholen() {
-    var r = S.redo.pop(); if (!r) return;
-    S.undo.push({ p: JSON.stringify(S.P), text: r.text }); S.P = JSON.parse(r.p); S.dirty = true;
-    nachAenderung(); melde('Wiederholt' + (r.text ? ': ' + r.text : ''));
+  function verlaufSchritt(von, nach, wort) {
+    var u = von.pop(); if (!u) return;
+    nach.push({ p: JSON.stringify(S.P), text: u.text, ort: ort() }); S.P = JSON.parse(u.p);
+    S.dirty = u.p !== S.gespeichertP; springe(u.ort);
+    nachAenderung(); melde(wort + (u.text ? ': ' + u.text : ''));
   }
+  function rueckgaengig() { verlaufSchritt(S.undo, S.redo, 'Rückgängig'); }
+  function wiederholen() { verlaufSchritt(S.redo, S.undo, 'Wiederholt'); }
   function lade(P, meta, quelle) {
     S.P = P; S.meta = { titel: (meta && meta.titel) || '', gespeichert: (meta && meta.gespeichert) || '', datei: (meta && meta.datei) || '' };
-    S.undo = []; S.redo = []; S.sel = {}; S.offen = {}; S.dirty = false; S.gespeichertUm = null;
+    S.undo = []; S.redo = []; S.sel = {}; S.offen = {}; S.dirty = false; S.gespeichertUm = null; S.gespeichertP = JSON.stringify(P);
     rechnen();
     var js = jahre();
     if (S.jahr !== 'lz' && js.indexOf(+S.jahr) < 0) S.jahr = 'lz';
@@ -4231,6 +4279,11 @@ p.vermerk { margin: 14px 0 0; padding-top: 8px; border-top: 1px solid var(--line
       else if (!istZahl(v)) return { fehler: '„' + roh + '“ ist keine Zahl' };
       else if (t === 'pct') v = Math.round(v * 1e8) / 1e10;
       else if (t === 'ganz') v = Math.round(v);
+      // Wertebereich aus dem Schema der Projektakte: falsche Werte gar nicht erst annehmen
+      var d = istZahl(v) && SC.feldAn ? SC.feldAn(el.getAttribute('data-p')) : null, zeig = function (x) { return t === 'pct' ? zahl(x * 100, 2) + ' %' : zahl(x, 2); };
+      if (d && d.min !== undefined && v < d.min) return { fehler: zeig(v) + ' ist zu klein (mindestens ' + zeig(d.min) + ')' };
+      if (d && d.max !== undefined && v > d.max) return { fehler: zeig(v) + ' ist zu groß (höchstens ' + zeig(d.max) + ')' };
+      if (d && d.groesser !== undefined && !(v > d.groesser)) return { fehler: zeig(v) + ': muss größer als ' + zeig(d.groesser) + ' sein' };
     }
     return { wert: v };
   }
@@ -5115,7 +5168,7 @@ p.vermerk { margin: 14px 0 0; padding-top: 8px; border-top: 1px solid var(--line
     }
     if (!pbs.length) return h + '<div class="card"><p class="leer-text">Zuerst Preisbausteine anlegen (' + schritt('preise') + ').</p></div>';
     h += '<div class="card">' + vtSammelLeiste(kp) + '<div class="tw"><table class="tb vt"><thead><tr><th>Kostenposition</th><th class="z">Kosten Laufzeit</th><th class="z" title="Fixanteil der Kosten: bleibt bei anderer Menge">Fix</th>' +
-      pbs.map(function (p) { return '<th class="z" title="' + esc(p.name || p.id) + '">' + esc(kuerze(p.name || p.id, 16)) + '</th>'; }).join('') + '<th class="z">Summe</th><th></th></tr></thead><tbody>';
+      pbs.map(function (p) { return '<th class="z pb" title="' + esc(p.name || p.id) + '">' + esc(kuerze(p.name || p.id, 40)) + '</th>'; }).join('') + '<th class="z">Summe</th><th></th></tr></thead><tbody>';
     var zeilen = 0;
     VT_GRUPPEN.forEach(function (g) {
       var xs = kp.filter(function (x) { return x.block === g[0]; });
@@ -6392,7 +6445,7 @@ p.vermerk { margin: 14px 0 0; padding-top: 8px; border-top: 1px solid var(--line
     var d = SC.datei(S.P, { titel: titel() });
     herunterladen(dateiName('.calc.json'), JSON.stringify(d, null, 2), 'application/json');
     S.meta.gespeichert = d.gespeichert; S.meta.datei = dateiName('.calc.json');
-    S.dirty = false; S.gespeichertUm = uhrzeit();
+    S.dirty = false; S.gespeichertUm = uhrzeit(); S.gespeichertP = JSON.stringify(S.P);
     entwurfSichern(); zeichneKopf();
     melde('Gespeichert als ' + S.meta.datei);
   }
@@ -6522,7 +6575,7 @@ p.vermerk { margin: 14px 0 0; padding-top: 8px; border-top: 1px solid var(--line
     var e = entwurfLesen(), r = e && e.datei ? SC.lies(e.datei) : null;
     if (r && r.projekt) {
       lade(r.projekt, e.meta || {});
-      S.dirty = !!e.dirty; entwurfSichern(); zeichne();
+      S.dirty = !!e.dirty; if (S.dirty) S.gespeichertP = null; entwurfSichern(); zeichne();
       melde('Entwurf aus dem Browser wiederhergestellt' + (S.dirty ? ' (nicht als Datei gespeichert)' : ''));
     } else zeichne();
     stammMenue();

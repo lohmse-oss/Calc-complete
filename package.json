@@ -8,7 +8,8 @@
     "build": "node build.js",
     "verify": "node build.js --check",
     "test": "node test/kalk-kern-test.js && node test/kostentraeger-test.js && node test/erweiterungen-test.js && node test/uebernahme-test.js && node test/lager-test.js && node test/teiljahre-test.js && node test/fall-b-test.js && node test/fall-c-test.js && node test/schema-test.js && node test/risiko-test.js && node test/abgabe-test.js && node test/stammdaten-test.js",
-    "test:ui": "node test/ui-test.js"
+    "test:ui": "node test/ui-test.js",
+    "test:e2e": "node test/e2e-test.js"
   },
   "engines": {
     "node": ">=20"

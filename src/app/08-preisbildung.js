@@ -213,7 +213,7 @@
     }
     if (!pbs.length) return h + '<div class="card"><p class="leer-text">Zuerst Preisbausteine anlegen (' + schritt('preise') + ').</p></div>';
     h += '<div class="card">' + vtSammelLeiste(kp) + '<div class="tw"><table class="tb vt"><thead><tr><th>Kostenposition</th><th class="z">Kosten Laufzeit</th><th class="z" title="Fixanteil der Kosten: bleibt bei anderer Menge">Fix</th>' +
-      pbs.map(function (p) { return '<th class="z" title="' + esc(p.name || p.id) + '">' + esc(kuerze(p.name || p.id, 16)) + '</th>'; }).join('') + '<th class="z">Summe</th><th></th></tr></thead><tbody>';
+      pbs.map(function (p) { return '<th class="z pb" title="' + esc(p.name || p.id) + '">' + esc(kuerze(p.name || p.id, 40)) + '</th>'; }).join('') + '<th class="z">Summe</th><th></th></tr></thead><tbody>';
     var zeilen = 0;
     VT_GRUPPEN.forEach(function (g) {
       var xs = kp.filter(function (x) { return x.block === g[0]; });

@@ -159,6 +159,11 @@ ok(kp.kritisch === 'oben' && kp.ziel.wert > 1 && !kp.ziel.inSpanne && Math.abs(k
 const KP0 = RS.kipppunkte(fallA((P) => { delete P.zielmarge; })), KP2 = RS.kipppunkte(PA, { zielmarge: 0.2 });
 ok(KP0.zeilen.every((z) => z.ziel === null) && KP0.hinweise.some((h) => /Kipppunkte nur für die Gewinnschwelle/.test(h)), 'ohne Zielmarge nur die Gewinnschwelle');
 ok(KP2.zeilen.filter((z) => z.ziel).every((z) => z.ziel.bereits) && KP2.hinweise.some((h) => /liegt schon unter der Zielmarge/.test(h)), 'Zielmarge über der Planmarge: bereits verfehlt');
+{ // Aufwand: eingeschlossene Sekante statt Halbierung (Fall A mit Zielmarge: vorher 404 Durchrechnungen, jetzt rund 120)
+  let n = 0; const orig = K.rechne; K.rechne = function () { n++; return orig.apply(this, arguments); };
+  try { RS.kipppunkte(PA); } finally { K.rechne = orig; }
+  ok(n > 0 && n <= 160, 'Kipppunkte mit höchstens 160 Durchrechnungen (' + n + ')');
+}
 const KPw = RS.kipppunkte(fallA((P) => { P.risiko = { parameter: [{ id: 'block.fremd', lo: 0.9, hi: 1.1 }] }; }));
 ok(KPw.zeilen.find((z) => z.id === 'block.fremd').kritisch === 'oben', 'Kostenblock als zusätzlicher Parameter');
 

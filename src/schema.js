@@ -10,6 +10,7 @@
  *   lies(x)                Datei (Text oder Objekt) lesen: Hülle erkennen, ältere Versionen heben, prüfen
  *                          → { projekt, version, migriert, meta, fehler, hinweise }
  *   felder()               flache Liste aller Felder für Doku und Oberfläche (docs/PROJEKTAKTE.md entsteht daraus)
+ *   feldAn(pfad)           Beschreibung des Felds an einem konkreten Pfad (Wertebereich für die Prüfung einer Eingabe)
  *
  * Kennungen: Personal, Overhead, Investitionen und Monatspositionen teilen sich einen Namensraum (Kostenpositionen), weil die
  * Verteilung sie über die Kennung anspricht. Preisbausteine, Schichtmodelle, Lose, Stände, Risikoparameter und Ereignisse haben
@@ -471,6 +472,20 @@
     return zeilen;
   }
 
-  var api = { FORMAT: FORMAT, VERSION: VERSION, SCHEMA: SCHEMA, UMLAGEN: UMLAGEN, TEAMS: TEAMS, pruefe: pruefe, datei: datei, lies: lies, felder: felder };
+  // feldAn(pfad): Beschreibung des Felds an einem konkreten Pfad der Projektakte ('preise.2.mengen.2029', ['saetze', 'opex', 'gewinn'])
+  // oder null; Zahl je Jahr liefert für ein Jahr die Zahl mit demselben Wertebereich. Für die Prüfung einer Eingabe vor dem Ändern.
+  function feldAn(pfad) {
+    var t = Array.isArray(pfad) ? pfad.map(String) : String(pfad).split('.'), d = SCHEMA;
+    for (var i = 0; i < t.length && d; i++) {
+      if (d.typ === 'objekt') d = d.felder[t[i]];
+      else if (d.typ === 'liste') d = /^\d+$/.test(t[i]) ? d.eintrag : null;
+      else if (d.typ === 'je') d = d.wert;
+      else if (d.typ === 'zahlJahre' || d.typ === 'jahreswerte') d = /^\d{4}$/.test(t[i]) ? feld('zahl', d.text, { min: d.min, max: d.max }) : null;
+      else d = null;
+    }
+    return d || null;
+  }
+
+  var api = { FORMAT: FORMAT, VERSION: VERSION, SCHEMA: SCHEMA, UMLAGEN: UMLAGEN, TEAMS: TEAMS, pruefe: pruefe, datei: datei, lies: lies, felder: felder, feldAn: feldAn };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PZKALKSCHEMA = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -298,9 +298,17 @@
       function suche(schwelle) {
         if (L0.marge < schwelle) return { wert: p.basis, abstand: 0, bereits: true, inSpanne: true };
         if (marge(grenze) >= schwelle) return { wert: null, jenseits: grenze, inSpanne: false };
-        var a = p.basis, b = grenze;   // bei a erreicht, bei b verfehlt
-        for (var i = 0; i < 60 && Math.abs(b - a) > 1e-9 * Math.max(1, Math.abs(p.basis)); i++) { var mm = (a + b) / 2; if (marge(mm) >= schwelle) a = mm; else b = mm; }
-        var w = (a + b) / 2;
+        // eingeschlossene Sekante (Illinois): bei a erreicht, bei b verfehlt; die Marge ist im Parameter fast linear, daher wenige Durchrechnungen.
+        // Nicht rechenbare Punkte (gesperrt, -Infinity) und Stufen (Rundung der Preise) fangen die Halbierung und das Illinois-Gewicht ab.
+        var a = p.basis, b = grenze, fa = L0.marge - schwelle, fb = marge(b) - schwelle, zuletzt = 0, tol = 1e-9 * Math.max(1, Math.abs(p.basis)), w = null;
+        for (var i = 0; i < 100 && Math.abs(b - a) > tol; i++) {
+          var c = isFinite(fa) && isFinite(fb) && fa !== fb ? (a * fb - b * fa) / (fb - fa) : (a + b) / 2;
+          if (!(c > Math.min(a, b) && c < Math.max(a, b)) || i % 8 === 7) c = (a + b) / 2;
+          var fc = marge(c) - schwelle;
+          if (fc >= 0) { if (fc < 1e-12) { w = c; break; } a = c; fa = fc; if (zuletzt === 1) fb /= 2; zuletzt = 1; }
+          else { b = c; fb = fc; if (zuletzt === -1) fa /= 2; zuletzt = -1; }
+        }
+        if (w === null) w = (a + b) / 2;
         return { wert: w, abstand: p.art === 'faktor' ? w - 1 : w - p.basis, bereits: false, inSpanne: w >= p.lo - 1e-12 && w <= p.hi + 1e-12 };
       }
       if (ziel !== null) z.ziel = suche(ziel);

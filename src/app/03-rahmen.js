@@ -206,6 +206,11 @@
       else if (!istZahl(v)) return { fehler: '„' + roh + '“ ist keine Zahl' };
       else if (t === 'pct') v = Math.round(v * 1e8) / 1e10;
       else if (t === 'ganz') v = Math.round(v);
+      // Wertebereich aus dem Schema der Projektakte: falsche Werte gar nicht erst annehmen
+      var d = istZahl(v) && SC.feldAn ? SC.feldAn(el.getAttribute('data-p')) : null, zeig = function (x) { return t === 'pct' ? zahl(x * 100, 2) + ' %' : zahl(x, 2); };
+      if (d && d.min !== undefined && v < d.min) return { fehler: zeig(v) + ' ist zu klein (mindestens ' + zeig(d.min) + ')' };
+      if (d && d.max !== undefined && v > d.max) return { fehler: zeig(v) + ' ist zu groß (höchstens ' + zeig(d.max) + ')' };
+      if (d && d.groesser !== undefined && !(v > d.groesser)) return { fehler: zeig(v) + ': muss größer als ' + zeig(d.groesser) + ' sein' };
     }
     return { wert: v };
   }

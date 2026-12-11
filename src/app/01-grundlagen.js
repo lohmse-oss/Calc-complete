@@ -59,7 +59,7 @@
     R: null, pr: null,       // Ergebnis des Kerns, Prüfung des Schemas
     pruef: [],               // Prüfungen mit Ampel (09-pruefung.js)
     view: 'start', jahr: 'lz', sel: {}, offen: {}, filter: {},
-    undo: [], redo: [], dirty: false, gespeichertUm: null
+    undo: [], redo: [], dirty: false, gespeichertUm: null, gespeichertP: null
   };
 
   // Pfade in der Projektakte: Liste von Schlüsseln, z. B. ['personal', 0, 'fteNetto', '2029']
@@ -101,29 +101,36 @@
     return out;
   }
   // aendere(fn, text): fn ändert S.P; Rückgängig hält den Stand davor fest
+  // Jeder Schritt merkt sich den Ort (Ansicht und Auswahl), an dem er entstand: Rückgängig und Wiederholen springen dorthin,
+  // auch wenn die Änderung die Ansicht gewechselt hat (z. B. Kostenblock einer Position).
   function aendere(fn, text) {
-    var vor = JSON.stringify(S.P);
+    var vor = JSON.stringify(S.P), wo = ort();
     fn(S.P);
-    if (JSON.stringify(S.P) === vor) return false;
-    S.undo.push({ p: vor, text: text || '' }); if (S.undo.length > 200) S.undo.shift();
-    S.redo = []; S.dirty = true;
+    var nach = JSON.stringify(S.P);
+    if (nach === vor) return false;
+    S.undo.push({ p: vor, text: text || '', ort: wo }); if (S.undo.length > 200) S.undo.shift();
+    S.redo = []; S.dirty = nach !== S.gespeichertP;
     nachAenderung();
     return true;
   }
   function nachAenderung() { rechnen(); entwurfSichern(); zeichne(); }
-  function rueckgaengig() {
-    var u = S.undo.pop(); if (!u) return;
-    S.redo.push({ p: JSON.stringify(S.P), text: u.text }); S.P = JSON.parse(u.p); S.dirty = true;
-    nachAenderung(); melde('Rückgängig' + (u.text ? ': ' + u.text : ''));
+  function ort() { return { view: S.view, sel: S.sel[S.view] }; }
+  function springe(o) {
+    if (!o || !REG_BY[o.view]) return;
+    S.view = o.view; if (o.sel !== undefined) S.sel[o.view] = o.sel;
+    if (location.hash !== '#/' + o.view) history.replaceState(null, '', '#/' + o.view);
   }
-  function wiederholen() {
-    var r = S.redo.pop(); if (!r) return;
-    S.undo.push({ p: JSON.stringify(S.P), text: r.text }); S.P = JSON.parse(r.p); S.dirty = true;
-    nachAenderung(); melde('Wiederholt' + (r.text ? ': ' + r.text : ''));
+  function verlaufSchritt(von, nach, wort) {
+    var u = von.pop(); if (!u) return;
+    nach.push({ p: JSON.stringify(S.P), text: u.text, ort: ort() }); S.P = JSON.parse(u.p);
+    S.dirty = u.p !== S.gespeichertP; springe(u.ort);
+    nachAenderung(); melde(wort + (u.text ? ': ' + u.text : ''));
   }
+  function rueckgaengig() { verlaufSchritt(S.undo, S.redo, 'Rückgängig'); }
+  function wiederholen() { verlaufSchritt(S.redo, S.undo, 'Wiederholt'); }
   function lade(P, meta, quelle) {
     S.P = P; S.meta = { titel: (meta && meta.titel) || '', gespeichert: (meta && meta.gespeichert) || '', datei: (meta && meta.datei) || '' };
-    S.undo = []; S.redo = []; S.sel = {}; S.offen = {}; S.dirty = false; S.gespeichertUm = null;
+    S.undo = []; S.redo = []; S.sel = {}; S.offen = {}; S.dirty = false; S.gespeichertUm = null; S.gespeichertP = JSON.stringify(P);
     rechnen();
     var js = jahre();
     if (S.jahr !== 'lz' && js.indexOf(+S.jahr) < 0) S.jahr = 'lz';

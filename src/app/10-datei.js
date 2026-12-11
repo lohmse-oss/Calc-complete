@@ -14,7 +14,7 @@
     var d = SC.datei(S.P, { titel: titel() });
     herunterladen(dateiName('.calc.json'), JSON.stringify(d, null, 2), 'application/json');
     S.meta.gespeichert = d.gespeichert; S.meta.datei = dateiName('.calc.json');
-    S.dirty = false; S.gespeichertUm = uhrzeit();
+    S.dirty = false; S.gespeichertUm = uhrzeit(); S.gespeichertP = JSON.stringify(S.P);
     entwurfSichern(); zeichneKopf();
     melde('Gespeichert als ' + S.meta.datei);
   }
@@ -144,7 +144,7 @@
     var e = entwurfLesen(), r = e && e.datei ? SC.lies(e.datei) : null;
     if (r && r.projekt) {
       lade(r.projekt, e.meta || {});
-      S.dirty = !!e.dirty; entwurfSichern(); zeichne();
+      S.dirty = !!e.dirty; if (S.dirty) S.gespeichertP = null; entwurfSichern(); zeichne();
       melde('Entwurf aus dem Browser wiederhergestellt' + (S.dirty ? ' (nicht als Datei gespeichert)' : ''));
     } else zeichne();
     stammMenue();

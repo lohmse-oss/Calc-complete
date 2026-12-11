@@ -430,3 +430,21 @@ p.vermerk { margin: 14px 0 0; padding-top: 8px; border-top: 1px solid var(--line
 @media (max-width: 700px) { .tor { grid-template-columns: 110px minmax(0, 1fr); } .tor-v { grid-column: 2; text-align: left; } }
 @media print { .no-print, #toast { display: none !important; } .main, .sidebar { transition: none !important; } .angebot { border: 0; } }
 .tb td.st-akt { white-space: nowrap; text-align: right; } .tb td.st-akt .btn + .btn, .tb td.st-akt .btn + .ib { margin-left: 4px; }
+/* Verteilung: Spalten der Preisbausteine umbrechen statt die Tabelle zu verbreitern (Aktionen bleiben bei 1.024 px sichtbar) */
+table.vt th, table.vt td { padding-left: 6px; padding-right: 6px; }
+table.vt th.pb { white-space: normal; min-width: 76px; max-width: 120px; line-height: 1.25; }
+/* Schmaler Inhaltsbereich (z. B. 1.024 px mit offener Kennzahlenleiste): richtet sich nach der Breite von main, nicht des Fensters */
+main { container-type: inline-size; }
+@container (max-width: 780px) {
+  .cards { grid-template-columns: minmax(0, 1fr); }
+  table.tb th { white-space: normal; }
+  table.tb th, table.tb td { padding-left: 6px; padding-right: 6px; }
+  table.matrix td.wahl select { max-width: 96px; }
+  table.matrix td.satz, table.matrix th.z { padding-left: 3px; padding-right: 3px; }
+  table.vt td.ant input, table.vt td.ant .sl { width: 58px; min-width: 58px; }
+  table.matrix td.satz input { width: 54px; padding: 0 4px; }
+  table.matrix td.name { white-space: normal; }
+}
+/* Verteilung: Aktionsspalte bleibt beim seitlichen Scrollen rechts stehen */
+table.vt tr > :last-child { position: sticky; right: 0; z-index: 1; background: var(--card, #fff); box-shadow: -6px 0 6px -6px rgba(20,26,60,.25); }
+table.vt thead tr > :last-child { background: inherit; }
