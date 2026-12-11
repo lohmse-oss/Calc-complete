@@ -16,7 +16,7 @@
 
   // ───── Personal direkt ─────
   ANSICHTEN.personal = function () {
-    var P = S.P, liste = P.personal || [], sel = S.sel.personal, js = jahre(), jv = jahrSicht(), sm = {};
+    var P = S.P, liste = P.personal || [], sel = S.sel.personal, jv = jahrSicht(), sm = {};
     (P.schichtmodelle || []).forEach(function (m) { sm[m.id] = m.name || m.id; });
     var h = ansichtKopf(REG_BY.personal, 'Funktionen mit Schichtmodell, Lohnkette und Kosten je Jahr.',
       '<button type="button" class="btn" data-act="pers-neu" data-h="fremd">+ Fremdpersonal</button><button type="button" class="btn" data-act="pers-neu">+ Funktion</button>');

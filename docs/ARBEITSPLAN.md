@@ -143,3 +143,16 @@ Bleibt als Hinweis: Bei 390 px scrollen Satzmatrix, Verteilung und Kipppunkte se
 
 Nebenbei: Kopfzeile bei 1.280–1.440 px entlastet (Titel kürzt sich zuletzt, Suchfeld schmaler, Vermerk kürzer); E2E jetzt
 1.343 Prüfungen. Bewusst nicht umgesetzt: Verlauf über das Neuladen hinaus (der Entwurf hält die Akte, nicht den Verlauf).
+
+### Phase 3 – erledigt
+
+Ergebnis in [`CODEANALYSE.md`](CODEANALYSE.md): elf Befunde, alle behoben. Darunter drei schwere:
+- negative Anwesenheit wurde gerechnet,
+- Division durch null bei der Schichtlänge,
+- Formel-Injektion im CSV-Export.
+
+Dazu Prototyp-Schlüssel als Kennung, zwei Abweichungen zwischen Schema und Kern sowie die Monte-Carlo-Simulation im Hintergrund.
+
+Neuer Fuzz-Test in `npm test`; 10.000 Läufe ohne Verletzung einer Invariante. Vier Umbauvorschläge zur Struktur stehen dort
+zur Entscheidung.
+

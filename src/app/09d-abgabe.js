@@ -139,7 +139,7 @@
     return s || null;
   }
   ANSICHTEN.angebot = function () {
-    var P = S.P, L = P.staende || [], st = angebotQuelle(), E = V.exportDaten(st || P), k = P.kopf || {};
+    var P = S.P, L = P.staende || [], st = angebotQuelle(), E = V.exportDaten(st || P);
     var h = ansichtKopf(REG_BY.angebot, 'Preisanlage für das Angebot. Maßgeblich ist ein freigegebener Stand; aus dem Arbeitsstand entsteht ein Entwurf.',
       '<button type="button" class="btn" data-act="csv-angebot">Preisanlage (CSV)</button><button type="button" class="btn" data-act="drucken">Drucken …</button>');
     h += '<div class="card no-print"><div class="felder eng"><div class="feld"><label for="ang-quelle">Grundlage</label><select id="ang-quelle" data-angq="1">' +

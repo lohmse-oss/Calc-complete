@@ -528,7 +528,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
 <div id="toast" role="status" aria-live="polite"></div>
 <!-- Rechenkern (src/kalk-kern.js), Schema der Projektakte (src/schema.js), Varianten (src/varianten.js), Übernahme und Abgleich (src/uebernahme.js),
      Risiko und Monte-Carlo (src/risiko.js, src/monte-carlo.js), Stammdaten (src/stammdaten.js, in der Oberfläche abgeschaltet) -->
-<script>/* Rechenkern der Kalkulation. Reine Funktionen ohne Oberfläche; Browser: window.PZKALK, Node: require.
+<script id="js-kern">/* Rechenkern der Kalkulation. Reine Funktionen ohne Oberfläche; Browser: window.PZKALK, Node: require.
  * Standard ist die Kostenträger-Stückkostenrechnung nach docs/ENTSCHEIDUNGEN.md (09.12.2026). Der Excel-Modus bildet die
  * Vorlage LOG_KALKULATIONSTOOL V6.1 nach und dient nur der Abnahme.
  * Spezifikation: docs/KONZEPT-RECHENKERN.md (Abschnitt 3 Datenmodell, 4 Rechenregeln, 5 Preisbaustein-Modell)
@@ -944,7 +944,8 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
       var ids = {};
       (liste || []).forEach(function (x, i) {
         if (!x || x.id === undefined || x.id === null || x.id === '') fehler.push(was + ' ' + (i + 1) + ': Kennung fehlt');
-        else if (ids[x.id]) fehler.push(was + ' ' + x.id + ': Kennung doppelt'); else ids[x.id] = 1;
+        else if (/^(__proto__|constructor|prototype)$/.test(String(x.id))) fehler.push(was + ' ' + x.id + ': Kennung reserviert');
+        else if (Object.prototype.hasOwnProperty.call(ids, x.id)) fehler.push(was + ' ' + x.id + ': Kennung doppelt'); else ids[x.id] = 1;
       });
       return ids;
     }
@@ -1000,6 +1001,11 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     var AB = P.abruf || {}; zahl(AB.gemeinkosten, 'Abruf Gemeinkostenzuschlag'); if (typeof AB.gemeinkosten === 'number' && AB.gemeinkosten < 0) fehler.push('Abruf Gemeinkostenzuschlag: negativ');
     var K = P.kalender || {};
     ['urlaub', 'freistellung', 'krankheit', 'stundenTag', 'kundenAT', 'azSchicht'].forEach(function (f) { zahl(K[f], 'Kalender ' + f); });
+    // Teiler der Stundenrechnung: 0 ergäbe unendliche Schichten bzw. Stundensätze
+    ['stundenTag', 'kundenAT', 'azSchicht'].forEach(function (f) { if (typeof K[f] === 'number' && !(K[f] > 0)) fehler.push('Kalender ' + f + ': muss größer als 0 sein'); });
+    if (K.overhead && typeof K.overhead.stundenTag === 'number' && !(K.overhead.stundenTag > 0)) fehler.push('Kalender Overhead stundenTag: muss größer als 0 sein');
+    // Jahreszahlen sind ganze Zahlen (Abschreibung und Einsatz laufen jahresweise)
+    (P.capex || []).forEach(function (c, i) { ['vonJahr', 'bisJahr', 'einsatzBisJahr'].forEach(function (f) { if (c && typeof c[f] === 'number' && c[f] !== Math.round(c[f])) fehler.push('Investition ' + (c.name || i + 1) + ' ' + f + ': keine ganze Jahreszahl'); }); });
     zahl(K.feiertage, 'Kalender Feiertage', true); zahl(K.inflation, 'Kalender Inflation', true);
     var L = P.lohn || {};
     Object.keys(L.tarif || {}).forEach(function (lg) { zahl(L.tarif[lg], 'Tarif Lohngruppe ' + lg, true); });
@@ -1007,6 +1013,10 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     ['steigerungStandard', 'steigerungOverhead', 'praemien', 'svAG', 'uvAG', 'lohnnebengemeinkosten'].forEach(function (f) { zahl(L[f], 'Lohn ' + f); });
     if (typeof L.uvAG === 'number' && typeof L.svAG === 'number' && L.uvAG > L.svAG) fehler.push('Lohn: Unfallversicherung größer als die Sozialversicherung des Arbeitgebers');
     Object.keys((P.schichtzonen || {}).steuerfrei || {}).forEach(function (z) { zahl(P.schichtzonen.steuerfrei[z], 'Schichtzonen steuerfrei ' + z); });
+    // jede verwendete Zone braucht einen Zuschlag, sonst rechnete sie still mit 0 (gleiche Regel wie im Schema)
+    var SZ = P.schichtzonen || {}, ohneZ = {};
+    (Array.isArray(SZ.zonen) ? SZ.zonen : []).forEach(function (z) { (Array.isArray(z) ? z : []).forEach(function (x) { if (typeof x === 'string' && x && !(SZ.zuschlaege && typeof SZ.zuschlaege === 'object' && Object.prototype.hasOwnProperty.call(SZ.zuschlaege, x))) ohneZ[x] = 1; }); });
+    if (Object.keys(ohneZ).length) fehler.push('Schichtzonen: kein Zuschlag für Zone ' + Object.keys(ohneZ).sort().join(', '));
     var sms = {}; (P.schichtmodelle || []).forEach(function (m) { if (m && m.id) sms[m.id] = 1; });
     var persIds = eindeutig(P.personal, 'Personal'), geraetIds = {};
     (P.positionen || []).forEach(function (x) { if (x && x.id && x.block === 'opex') geraetIds[x.id] = 1; });
@@ -1680,6 +1690,9 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     var ach = zeitachse(P.zeitraum.sop, P.zeitraum.eop, !!o.excel), ctx = { excel: !!o.excel, excelVersion: o.excelVersion || '6.1', jahre: ach.jahre, vorjahr: {}, grob: [], fremdGeschaetzt: [], ohneSteuerfrei: [], mengen: o.mengen || null }, hinweise = pr.hinweise.slice();
     if (ctx.excel && ['6.0', '6.1'].indexOf(ctx.excelVersion) < 0) hinweise.push('Excel-Modus: Version ' + ctx.excelVersion + ' unbekannt, gerechnet wie V6.1');
     var kal = kalender(P, ach.jahre, ctx);
+    // mehr Abwesenheit als Arbeitstage: produktive Stunden wären null oder negativ, alle Kosten je Stunde sinnlos
+    var leer = ach.jahre.filter(function (j) { return !(kal[j].anwesenheit > 0); });
+    if (leer.length) return { gesperrt: true, fehler: ['Kalender: Urlaub, Freistellung, Krankheit und Feiertage übersteigen die Arbeitstage (' + leer.join(', ') + ')'], hinweise: hinweise };
     var k = P.kalender || {}, zon = P.schichtzonen || {}, schicht = {}, sms = P.schichtmodelle || [];
     var tage1 = null;
     sms.forEach(function (m, i) {
@@ -1912,6 +1925,8 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
   var K = root.PZKALK || (typeof require !== 'undefined' ? require('./kalk-kern.js') : null);
   var FORMAT = 'calc-projekt', VERSION = 1, WERKZEUG = 'calc-complete';
   var UMLAGEN = ['jahr1', 'laufzeit'], TEAMS = ['standort', 'anlauf'];
+  // Kennungen werden zu Schlüsseln (Verteilung, Pfade der Oberfläche): Namen des Objektprototyps sind tabu
+  var VERBOTEN = /^(__proto__|constructor|prototype)$/;
 
   // ───────────── Beschreibung ─────────────
   function feld(typ, text, o) { var d = { typ: typ, text: text }; Object.keys(o || {}).forEach(function (k) { d[k] = o[k]; }); return d; }
@@ -1966,10 +1981,10 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     kalender: objekt('Kalender und Inflation', {
       feiertage: JW('Feiertage auf Werktagen, ein Wert oder je Jahr (aus Land/Bundesland)'),
       urlaub: SATZ('Urlaubstage je Jahr'), freistellung: SATZ('Freistellungstage je Jahr'), krankheit: SATZ('Krankheitstage je Jahr'),
-      stundenTag: SATZ('Arbeitsstunden je Tag'), kundenAT: SATZ('Arbeitstage des Kunden je Jahr: Mittel aus dem Prozesszeitentool, sonst von Hand'),
-      azSchicht: SATZ('Arbeitszeit je Schicht in Stunden'), inflation: JW('Inflation, ein Satz oder je Jahr'),
+      stundenTag: SATZ('Arbeitsstunden je Tag', { groesser: 0 }), kundenAT: SATZ('Arbeitstage des Kunden je Jahr: Mittel aus dem Prozesszeitentool, sonst von Hand', { groesser: 0 }),
+      azSchicht: SATZ('Arbeitszeit je Schicht in Stunden', { groesser: 0 }), inflation: JW('Inflation, ein Satz oder je Jahr'),
       overhead: objekt('eigene Abwesenheiten des Overheads (FTE_OH); ohne Angabe wie beim direkten Personal', {
-        urlaub: SATZ('Urlaubstage'), freistellung: SATZ('Freistellungstage'), krankheit: SATZ('Krankheitstage'), stundenTag: SATZ('Stunden je Tag')
+        urlaub: SATZ('Urlaubstage'), freistellung: SATZ('Freistellungstage'), krankheit: SATZ('Krankheitstage'), stundenTag: SATZ('Stunden je Tag', { groesser: 0 })
       }),
       abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT()
     }),
@@ -2236,7 +2251,8 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
           pruefeFeld(x, d.eintrag, p, null);
           if (d.raum && istObj(x) && typeof x.id === 'string' && x.id) {
             var r = raeume[d.raum];
-            if (r[x.id]) melde('fehler', 'Kennung doppelt', p + ': Kennung „' + x.id + '“ gibt es schon (' + r[x.id] + ')');
+            if (VERBOTEN.test(String(x.id))) { melde('fehler', 'Kennung', p + ': Kennung „' + x.id + '“ ist reserviert und nicht erlaubt'); return; }
+            if (Object.prototype.hasOwnProperty.call(r, x.id)) melde('fehler', 'Kennung doppelt', p + ': Kennung „' + x.id + '“ gibt es schon (' + r[x.id] + ')');
             else r[x.id] = pfad + '[' + i + ']';
           } else if (d.raum && istObj(x) && zahlOk(x.id)) melde('fehler', 'Typ', p + '.id: Kennung als Text angeben');
         });
@@ -2284,7 +2300,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
       else if (w.raum === 'lose') ok = !Array.isArray(P.lose) || !!raeume.lose[w.id];   // ohne Liste: freie Bezeichnung
       else if (w.raum === 'kostenposition') ok = !!raeume.kostenposition[w.id] || w.id === 'implementierung';
       else if (w.raum === 'preise') ok = !!raeume.preise[w.id] || (w.id === 'implementierung' && /^verteilung\.implementierung\./.test(w.pfad));
-      else ok = !!raeume[w.raum][w.id];
+      else ok = Object.prototype.hasOwnProperty.call(raeume[w.raum], w.id);
       if (!ok) melde(w.stufe, 'Verweis', w.pfad + ': ' + NAMEN[w.raum] + ' „' + w.id + '“ gibt es nicht' +
         (w.stufe === 'hinweis' ? ', wirkt nicht' : ''));
     });
@@ -2293,14 +2309,14 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     var SZ = P.schichtzonen;
     if (istObj(SZ) && Array.isArray(SZ.zonen)) {
       var ohne = {};
-      SZ.zonen.forEach(function (z) { (Array.isArray(z) ? z : []).forEach(function (x) { if (typeof x === 'string' && x && !(istObj(SZ.zuschlaege) && x in SZ.zuschlaege)) ohne[x] = 1; }); });
+      SZ.zonen.forEach(function (z) { (Array.isArray(z) ? z : []).forEach(function (x) { if (typeof x === 'string' && x && !(istObj(SZ.zuschlaege) && Object.prototype.hasOwnProperty.call(SZ.zuschlaege, x))) ohne[x] = 1; }); });
       if (Object.keys(ohne).length) melde('fehler', 'Schichtzonen', 'schichtzonen: kein Zuschlag für Zone ' + Object.keys(ohne).sort().join(', '));
     }
     // Angebotswährung als ISO-Code
     if (istObj(P.angebot) && typeof P.angebot.waehrung === 'string' && !/^[A-Z]{3}$/.test(P.angebot.waehrung)) melde('hinweis', 'Währung', 'angebot.waehrung: „' + P.angebot.waehrung + '“ ist kein ISO-Code aus drei Großbuchstaben');
     // Kundenformat: Kategorien für unbekannte Kostenpositionen
     if (istObj(P.kundenformat) && istObj(P.kundenformat.kategorien)) Object.keys(P.kundenformat.kategorien).forEach(function (k) {
-      var bekannt = raeume.kostenposition[k] || K.BLOECKE.indexOf(k) >= 0 || (K.KOSTENARTEN && k in K.KOSTENARTEN) || ['personal', 'overhead', 'capex', 'position', 'implementierung'].indexOf(k) >= 0;
+      var bekannt = Object.prototype.hasOwnProperty.call(raeume.kostenposition, k) || K.BLOECKE.indexOf(k) >= 0 || (K.KOSTENARTEN && Object.prototype.hasOwnProperty.call(K.KOSTENARTEN, k)) || ['personal', 'overhead', 'capex', 'position', 'implementierung'].indexOf(k) >= 0;
       if (!bekannt) melde('hinweis', 'Verweis', 'kundenformat.kategorien.' + k + ': weder Kostenposition noch Typ oder Kostenart, wirkt nicht');
     });
     return { ok: !fehler.length, fehler: fehler, hinweise: hinweise };
@@ -2345,7 +2361,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
   function typText(d) {
     var t = { text: 'Text', textZahl: 'Text oder Zahl', bool: 'ja/nein', datum: 'Datum JJJJ-MM-TT', ganz: 'ganze Zahl', jahreswerte: 'Zahl je Jahr',
       zahlJahre: d.min === 0 ? 'Zahl ≥ 0 oder je Jahr' : 'Zahl oder Zahl je Jahr', objekt: 'Objekt', liste: 'Liste', roh: d.art === 'objekt' ? 'Objekt (frei)' : 'Liste (frei)' }[d.typ];
-    if (d.typ === 'zahl') t = d.min !== undefined && d.max !== undefined ? (d.min < 0 ? 'Zahl ' + String(d.min).replace('-', '−') + ' bis ' + d.max : 'Zahl ' + d.min + '–' + d.max) : d.min === 0 ? 'Zahl ≥ 0' : d.groesser === 0 ? 'Zahl > 0' : 'Zahl';
+    if (d.typ === 'zahl') t = d.min !== undefined && d.max !== undefined ? (d.min < 0 ? 'Zahl ' + String(d.min).replace('-', '−') + ' bis ' + d.max : 'Zahl ' + d.min + '–' + d.max) : d.groesser === 0 ? 'Zahl > 0' : d.min === 0 ? 'Zahl ≥ 0' : 'Zahl';
     if (d.typ === 'wahl') t = 'Auswahl: ' + d.werte.join(', ');
     if (d.typ === 'matrix') t = (d.wert === 'zahl' ? 'Zahlen' : 'Texte') + ' ' + d.zeilen + ' × ' + d.spalten;
     if (d.typ === 'je') t = 'je ' + (d.schluessel.werte ? d.schluessel.werte.join(', ') : d.schluessel.name);
@@ -2403,6 +2419,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
  */
 (function (root) {
   'use strict';
+  var eigen = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   var K = root.PZKALK || (typeof require !== 'undefined' ? require('./kalk-kern.js') : null);
   var VERWALTUNG = ['varianten', 'staende', 'ergebnis'];
 
@@ -2436,8 +2453,8 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     if (gleich(a, b)) return null;
     if (istObj(a) && istObj(b)) {
       var o = { t: 'o', set: {}, del: [] }, n = 0;
-      Object.keys(b).forEach(function (k) { if (!(k in a)) { o.set[k] = { t: 'v', v: copy(b[k]) }; n++; } else { var d = diff(a[k], b[k]); if (d) { o.set[k] = d; n++; } } });
-      Object.keys(a).forEach(function (k) { if (!(k in b)) { o.del.push(k); n++; } });
+      Object.keys(b).forEach(function (k) { if (!eigen(a, k)) { o.set[k] = { t: 'v', v: copy(b[k]) }; n++; } else { var d = diff(a[k], b[k]); if (d) { o.set[k] = d; n++; } } });
+      Object.keys(a).forEach(function (k) { if (!eigen(b, k)) { o.del.push(k); n++; } });
       if (!o.del.length) delete o.del;
       return n ? o : null;
     }
@@ -2476,7 +2493,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     out = out || []; pfad = pfad || '';
     if (gleich(a, b)) return out;
     if (istObj(a) && istObj(b)) {
-      var ks = Object.keys(a).concat(Object.keys(b).filter(function (k) { return !(k in a); }));
+      var ks = Object.keys(a).concat(Object.keys(b).filter(function (k) { return !eigen(a, k); }));
       ks.forEach(function (k) { if (!pfad && VERWALTUNG.indexOf(k) >= 0) return; unterschiede(a[k], b[k], pfad ? pfad + '.' + k : k, out); });
       return out;
     }
@@ -3030,7 +3047,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKUE = API;
 })(typeof window !== 'undefined' ? window : this);
 </script>
-<script>/* Risiko bei festem Angebot (KONZEPT-RECHENKERN.md Abschnitt 8, ENTSCHEIDUNGEN Nr. 6).
+<script id="js-risiko">/* Risiko bei festem Angebot (KONZEPT-RECHENKERN.md Abschnitt 8, ENTSCHEIDUNGEN Nr. 6).
  * Reine Funktionen ohne Oberfläche; Browser: window.PZKALKRISIKO (lädt nach window.PZKALK), Node: require.
  *
  * Die Risikoansicht zeigt in dieser Reihenfolge: Kipppunkte, Tornado, Szenarien (Varianten, src/varianten.js) und zuletzt die
@@ -3362,7 +3379,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKRISIKO = API;
 })(typeof window !== 'undefined' ? window : this);
 </script>
-<script>/* Monte-Carlo-Simulation der Kalkulation (KONZEPT-RECHENKERN.md Abschnitt 8, ENTSCHEIDUNGEN Nr. 6).
+<script id="js-mc">/* Monte-Carlo-Simulation der Kalkulation (KONZEPT-RECHENKERN.md Abschnitt 8, ENTSCHEIDUNGEN Nr. 6).
  * Reine Funktionen ohne Oberfläche; Browser: window.PZKALKMC (lädt nach window.PZKALK und window.PZKALKRISIKO), Node: require.
  *
  * Die Simulation prüft den pauschalen Risikosatz. Sie steht in der Risikoansicht nach Kipppunkten, Tornado und Szenarien
@@ -3864,7 +3881,8 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
 
   // Pfade in der Projektakte: Liste von Schlüsseln, z. B. ['personal', 0, 'fteNetto', '2029']
   // Schlüssel bleiben Texte („0“ greift auch in Listen); fehlende Zwischenstufen werden immer Objekte, Listen legt nur die Ansicht an.
-  function pfad(p) { return Array.isArray(p) ? p.map(String) : String(p).split('.'); }
+  // Pfade kommen aus data-p, also mittelbar aus Kennungen der Datei: Schlüssel des Objektprototyps nie lesen oder schreiben
+  function pfad(p) { var t = Array.isArray(p) ? p.map(String) : String(p).split('.'); if (t.some(function (k) { return k === '__proto__' || k === 'constructor' || k === 'prototype'; })) throw new Error('Unzulässiger Pfad: ' + t.join('.')); return t; }
   function hole(o, p) { p = pfad(p); for (var i = 0; i < p.length; i++) { if (o === null || o === undefined) return undefined; o = o[p[i]]; } return o; }
   // setze(o, p, v): legt fehlende Objekte an; v === undefined/null löscht den Schlüssel und räumt leere Objekte auf
   function setze(o, p, v) {
@@ -3952,8 +3970,12 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
   }
 
   // ───── Entwurf im Browser (überlebt das Neuladen; die Datei bleibt das Original) ─────
+  // Der Entwurf schützt vor verlorener Arbeit beim Neuladen. Scheitert das Sichern (Speicher voll, privater Modus), einmal sagen,
+  // dass nur die Datei den Stand hält, statt still Sicherheit vorzutäuschen.
+  var entwurfGewarnt = false;
   function entwurfSichern() {
-    try { localStorage.setItem(ENTWURF_KEY, JSON.stringify({ datei: SC.datei(S.P, { titel: titel() }), meta: S.meta, dirty: S.dirty, zeit: new Date().toISOString() })); } catch (e) { /* voll oder gesperrt: kein Entwurf */ }
+    try { localStorage.setItem(ENTWURF_KEY, JSON.stringify({ datei: SC.datei(S.P, { titel: titel() }), meta: S.meta, dirty: S.dirty, zeit: new Date().toISOString() })); entwurfGewarnt = false; }
+    catch (e) { if (!entwurfGewarnt && S.P) { entwurfGewarnt = true; setTimeout(function () { melde('Entwurf konnte nicht im Browser gesichert werden (Speicher voll oder gesperrt): bitte als Datei speichern'); }, 0); } }
   }
   function entwurfLesen() {
     try { var t = localStorage.getItem(ENTWURF_KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; }
@@ -4541,7 +4563,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
 
   /* Projekt & Zeitraum, Kalender & Lohn, Schichtmodelle */
   ANSICHTEN.projekt = function () {
-    var P = S.P, R = ok() ? S.R : null, pf = P.preisformel || {}, regel = P.preisregel || 'festpreis';
+    var P = S.P, R = ok() ? S.R : null, regel = P.preisregel || 'festpreis';
     var h = ansichtKopf(REG_BY.projekt, 'Kopfdaten, Laufzeit und die Regeln, nach denen Preise gebildet und freigegeben werden.');
     h += '<div class="cards">';
     h += '<div class="card"><h3>Kopfdaten</h3><div class="felder">' + feld('kopf.name', 'Projekt', 'text', { breit: true }) + feld('kopf.kunde', 'Kunde', 'text') +
@@ -4805,7 +4827,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
 
   // ───── Personal direkt ─────
   ANSICHTEN.personal = function () {
-    var P = S.P, liste = P.personal || [], sel = S.sel.personal, js = jahre(), jv = jahrSicht(), sm = {};
+    var P = S.P, liste = P.personal || [], sel = S.sel.personal, jv = jahrSicht(), sm = {};
     (P.schichtmodelle || []).forEach(function (m) { sm[m.id] = m.name || m.id; });
     var h = ansichtKopf(REG_BY.personal, 'Funktionen mit Schichtmodell, Lohnkette und Kosten je Jahr.',
       '<button type="button" class="btn" data-act="pers-neu" data-h="fremd">+ Fremdpersonal</button><button type="button" class="btn" data-act="pers-neu">+ Funktion</button>');
@@ -5184,10 +5206,10 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     }).join('') + '</div><p class="hinweis">EBITA = Umsatz − Selbstkosten ohne kalkulatorische Zinsen − Risiko − Umlagen. Maßgeblich ist der Laufzeitumsatz aus gerundeten Preisen × Planmengen.' +
       (t.zinsen ? ' Die kalkulatorischen Zinsen (' + euro(t.zinsen) + ') stecken in den Selbstkosten und damit in den Preisen, sind aber keine Aufwendungen und zählen nicht gegen das EBITA.' : '') + '</p></div>';
     // Abrufstunden zu Vollkosten (Nr. 24)
-    var AG = U.abrufGemeinkosten || {}, AB = P.abruf || {}, unter = typeof AB.gemeinkosten === 'number' && AB.gemeinkosten < AG.kalkuliert - 1e-9;
+    var AG = U.abrufGemeinkosten || {}, ABR = P.abruf || {}, unter = typeof ABR.gemeinkosten === 'number' && ABR.gemeinkosten < AG.kalkuliert - 1e-9;
     h += '<div class="card"><h3>Abrufstunden</h3><div class="felder eng">' +
       feld('abruf.gemeinkosten', 'Gemeinkostenzuschlag', 'pct', { platzhalter: zeigWert(AG.kalkuliert || 0, 'pct') + ' (kalkuliert)', erkl: 'leer: Overhead ÷ direkte Personalkosten' }) +
-      feld('abruf.begruendung', 'Begründung', 'text', { klasse: unter && !AB.begruendung ? 'fehlt' : '', platzhalter: unter ? 'Begründung fehlt' : 'nur bei kleinerem Satz' }) + '</div>' +
+      feld('abruf.begruendung', 'Begründung', 'text', { klasse: unter && !ABR.begruendung ? 'fehlt' : '', platzhalter: unter ? 'Begründung fehlt' : 'nur bei kleinerem Satz' }) + '</div>' +
       '<p class="hinweis">Abrufstunden werden zu Vollkosten bepreist: AG-Lohn der Funktion × (1 + Gemeinkostenzuschlag ' + pct(AG.satz || 0) + '), darauf die Zuschläge im Hundert. Der Zuschlag deckt Teamleitung, Disposition und Arbeitsmittel des Standorts; derselbe Satz dient für Nachträge. Ein kleinerer Satz (Teilkosten) braucht eine Begründung und steht gelb in der Überleitung.</p>' +
       '<h3 style="margin-top:14px">Regiesätze der Geräte</h3><div class="felder eng">' +
       feld('abruf.ffzAuslastung', 'Auslastung', 'pct', { platzhalter: '40', erkl: 'Anteil der Einsatzzeit, in der das Gerät genutzt wird' }) +
@@ -5219,7 +5241,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
   }
   var VT_GRUPPEN = [['personal', 'Personal direkt'], ['fremdpersonal', 'Fremdpersonal'], ['overhead', 'Overhead'], ['capex', 'Investitionen'], ['opex', 'Betrieb & Leasing'], ['miete', 'Flächen & Miete'], ['fremd', 'Fremdleistungen'], ['sopro', 'Sonderprozesse'], ['implementierung', 'Implementierung']];
   ANSICHTEN.verteilung = function () {
-    var P = S.P, R = ok() ? S.R : null, vt = P.verteilung || {}, pbs = (P.preise || []), I = P.implementierung || {}, nurOffen = !!S.filter.vtOffen;
+    var P = S.P, R = ok() ? S.R : null, vt = P.verteilung || {}, pbs = (P.preise || []), nurOffen = !!S.filter.vtOffen;
     var kp = kostenpositionen(), k = R ? kennzahlen() : null;
     var h = ansichtKopf(REG_BY.verteilung, 'Je Kostenposition die Anteile auf die Preisbausteine (Summe 100 %) und der Fixanteil. Gewichte statt Anteile (Treiber) verteilen nach Gewicht × Menge.');
     if (k) {
@@ -5390,7 +5412,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
   function gkPersonal(p) { var F = S.P.preisformel || {}; return typeof F.personalanteil === 'number' ? F.personalanteil : p.personalanteil || 0; }
   function gkFest(p) { var F = S.P.preisformel || {}; return Math.max(0, Math.min(1 - gkPersonal(p), typeof F.festanteil === 'number' ? F.festanteil : p.festanteil || 0)); }
   function preisDetail(p) {
-    var R = S.R, h = '<div class="card detail"><div class="card-kopf"><h3>' + esc(p.name) + ' · Preis</h3><div class="aktionen">' + (p.auto ? '' : '<button type="button" class="btn klein" data-go="preise" data-sel="' + esc(p.id) + '">Baustein bearbeiten</button>') + '<button type="button" class="ib" data-act="zu" data-view="preisblatt" aria-label="Detail schließen">✕</button></div></div>';
+    var h = '<div class="card detail"><div class="card-kopf"><h3>' + esc(p.name) + ' · Preis</h3><div class="aktionen">' + (p.auto ? '' : '<button type="button" class="btn klein" data-go="preise" data-sel="' + esc(p.id) + '">Baustein bearbeiten</button>') + '<button type="button" class="ib" data-act="zu" data-view="preisblatt" aria-label="Detail schließen">✕</button></div></div>';
     h += '<div class="kacheln">' + kachel('Menge Laufzeit', zahl(p.menge, p.menge % 1 ? 1 : 0), esc(p.einheit || TEXTE.art[p.art])) + kachel('Selbstkosten je Einheit', euroPreis(p.selbstkosten.jeEinheit, p), 'fix ' + euroPreis(p.selbstkosten.fixJeEinheit, p)) +
       kachel('Preis', euroPreis(p.preis, p), esc(TEXTE.regel[p.preisregel] || p.preisregel)) + kachel('Walkaway', euroPreis(p.preisWalkaway, p), 'ohne Verhandlung') + kachel('Personalanteil', pct(p.personalanteil), 'an den Selbstkosten') +
       kachel('Umsatz', euro(p.umsatz), p.imLaufzeitumsatz ? 'im Laufzeitumsatz' : 'nicht im Laufzeitumsatz', !p.imLaufzeitumsatz) + '</div>';
@@ -5482,8 +5504,8 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     // Hinweise des Kerns, die mit dem Namen einer Zeile beginnen („Lager FTE 2029: wie Vorjahr übernommen“)
     var L = [['personal', 'personal'], ['overhead', 'overhead'], ['capex', 'capex'], ['preise', 'preise'], ['positionen', null]];
     for (var a = 0; a < L.length; a++) {
-      var x = (S.P[L[a][0]] || []).filter(function (y) { return t.indexOf((y.name || y.id) + ' ') === 0; })[0];
-      if (x) return L[a][1] || x.block;
+      var zeile = (S.P[L[a][0]] || []).filter(function (y) { return t.indexOf((y.name || y.id) + ' ') === 0; })[0];
+      if (zeile) return L[a][1] || zeile.block;
     }
     return 'pruefung';
   }
@@ -5734,6 +5756,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
 
   // ───── Übergabe laden: Datei erkennen, ohne offene Kalkulation eine neue anlegen, Dialog zeigen ─────
   function ladeUebergabeDatei(file) {
+    if (zuGross(file)) return;
     var fr = new FileReader();
     fr.onload = function () {
       var d = null; try { d = JSON.parse(String(fr.result)); } catch (e) { /* unten gemeldet */ }
@@ -6108,13 +6131,34 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     },
     'mc-rechnen': function (t) {
       t.disabled = true; t.textContent = 'rechnet …';
-      setTimeout(function () {
-        var key = JSON.stringify(S.P), r;
-        try { r = MC.simuliere(S.P, null, { n: 2000, seed: 4711 }); } catch (e) { r = { gesperrt: true, fehler: [e.message] }; }
-        S.mc = { key: key, r: r }; zeichne();
-      }, 20);
+      var key = JSON.stringify(S.P), o = { n: 2000, seed: 4711 };
+      mcRechne(S.P, o, function (r) { S.mc = { key: key, r: r }; zeichne(); });
     }
   });
+  // Simulation im Hintergrund (Web Worker aus den eingebetteten Skripten von Kern, Risiko und Monte-Carlo): 2.000 Läufe dauern
+  // je nach Projekt 1–5 s und sollen die Oberfläche nicht anhalten. Ohne Worker (alter Browser, Richtlinie) wie bisher im Hauptfaden.
+  var MC_WORKER = null;
+  function mcWorker() {
+    if (MC_WORKER !== null) return MC_WORKER;
+    try {
+      var quelle = ['js-kern', 'js-risiko', 'js-mc'].map(function (id) { return document.getElementById(id).textContent; }).join('\n;\n') +
+        '\n;self.onmessage = function (e) { var r; try { r = self.PZKALKMC.simuliere(e.data.P, null, e.data.o); } catch (x) { r = { gesperrt: true, fehler: [String(x && x.message || x)] }; } self.postMessage({ nr: e.data.nr, r: r }); };';
+      MC_WORKER = new Worker(URL.createObjectURL(new Blob([quelle], { type: 'text/javascript' })));
+    } catch (e) { MC_WORKER = false; }
+    return MC_WORKER;
+  }
+  var MC_NR = 0;
+  function mcSofort(P, o, fertig) {
+    setTimeout(function () { var r; try { r = MC.simuliere(P, null, o); } catch (e) { r = { gesperrt: true, fehler: [e.message] }; } fertig(r); }, 20);
+  }
+  function mcRechne(P, o, fertig) {
+    var w = mcWorker(), nr = ++MC_NR, kopieP = JSON.parse(JSON.stringify(P));
+    if (!w) { mcSofort(kopieP, o, fertig); return; }
+    w.onmessage = function (e) { if (e.data && e.data.nr === nr) fertig(e.data.r); };
+    w.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); MC_WORKER = false; mcSofort(kopieP, o, fertig); };
+    w.postMessage({ nr: nr, P: kopieP, o: o });
+  }
+
   // Wirkung eines Ereignisses gewechselt: Faktor bzw. Betrag passt nicht mehr
   NACH_AENDERUNG.ereignis = function (P, p, v) {
     var e = hole(P, pfad(p).slice(0, -1)); if (!e) return;
@@ -6366,7 +6410,7 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     return s || null;
   }
   ANSICHTEN.angebot = function () {
-    var P = S.P, L = P.staende || [], st = angebotQuelle(), E = V.exportDaten(st || P), k = P.kopf || {};
+    var P = S.P, L = P.staende || [], st = angebotQuelle(), E = V.exportDaten(st || P);
     var h = ansichtKopf(REG_BY.angebot, 'Preisanlage für das Angebot. Maßgeblich ist ein freigegebener Stand; aus dem Arbeitsstand entsteht ein Entwurf.',
       '<button type="button" class="btn" data-act="csv-angebot">Preisanlage (CSV)</button><button type="button" class="btn" data-act="drucken">Drucken …</button>');
     h += '<div class="card no-print"><div class="felder eng"><div class="feld"><label for="ang-quelle">Grundlage</label><select id="ang-quelle" data-angq="1">' +
@@ -6533,7 +6577,15 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     else melde('Geöffnet: ' + name + (r.migriert.length ? ' (Format aktualisiert ' + r.migriert.join(', ') + ')' : ''));
   }
   // Eine Übergabe des Prozesszeitentools oder des Lagerplaners öffnet den Dialog der Übernahme (09b-uebernahme.js) statt die Kalkulation zu ersetzen
+  // Projektakten und Übergaben sind wenige hundert KB; sehr große Dateien legten den Browser beim Lesen lahm
+  var MAX_DATEI_MB = 25;
+  function zuGross(file) {
+    if (!(file.size > MAX_DATEI_MB * 1048576)) return false;
+    frage('Datei zu groß', '<p>' + esc(file.name) + ' hat ' + zahl(file.size / 1048576, 1) + ' MB. Kalkulationen und Übergaben sind deutlich kleiner; geöffnet werden Dateien bis ' + MAX_DATEI_MB + ' MB.</p>');
+    return true;
+  }
   function oeffneDatei(file) {
+    if (zuGross(file)) return;
     var fr = new FileReader();
     fr.onload = function () {
       var text = String(fr.result), d = null;
@@ -6562,6 +6614,8 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
     if (v === null || v === undefined) return '';
     if (typeof v === 'number') return isFinite(v) ? String(Math.round(v * 1e6) / 1e6).replace('.', ',') : '';
     var s = String(v);
+    // Formel-Injektion: Text, den Excel als Formel läse (= + - @ Tab), bekommt ein Hochkomma davor (OWASP CSV Injection)
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
     return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
   function csv(zeilen) { return '﻿' + zeilen.map(function (z) { return z.map(csvZelle).join(';'); }).join('\r\n') + '\r\n'; }

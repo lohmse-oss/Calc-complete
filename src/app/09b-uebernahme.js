@@ -137,6 +137,7 @@
 
   // ───── Übergabe laden: Datei erkennen, ohne offene Kalkulation eine neue anlegen, Dialog zeigen ─────
   function ladeUebergabeDatei(file) {
+    if (zuGross(file)) return;
     var fr = new FileReader();
     fr.onload = function () {
       var d = null; try { d = JSON.parse(String(fr.result)); } catch (e) { /* unten gemeldet */ }

@@ -129,13 +129,34 @@
     },
     'mc-rechnen': function (t) {
       t.disabled = true; t.textContent = 'rechnet …';
-      setTimeout(function () {
-        var key = JSON.stringify(S.P), r;
-        try { r = MC.simuliere(S.P, null, { n: 2000, seed: 4711 }); } catch (e) { r = { gesperrt: true, fehler: [e.message] }; }
-        S.mc = { key: key, r: r }; zeichne();
-      }, 20);
+      var key = JSON.stringify(S.P), o = { n: 2000, seed: 4711 };
+      mcRechne(S.P, o, function (r) { S.mc = { key: key, r: r }; zeichne(); });
     }
   });
+  // Simulation im Hintergrund (Web Worker aus den eingebetteten Skripten von Kern, Risiko und Monte-Carlo): 2.000 Läufe dauern
+  // je nach Projekt 1–5 s und sollen die Oberfläche nicht anhalten. Ohne Worker (alter Browser, Richtlinie) wie bisher im Hauptfaden.
+  var MC_WORKER = null;
+  function mcWorker() {
+    if (MC_WORKER !== null) return MC_WORKER;
+    try {
+      var quelle = ['js-kern', 'js-risiko', 'js-mc'].map(function (id) { return document.getElementById(id).textContent; }).join('\n;\n') +
+        '\n;self.onmessage = function (e) { var r; try { r = self.PZKALKMC.simuliere(e.data.P, null, e.data.o); } catch (x) { r = { gesperrt: true, fehler: [String(x && x.message || x)] }; } self.postMessage({ nr: e.data.nr, r: r }); };';
+      MC_WORKER = new Worker(URL.createObjectURL(new Blob([quelle], { type: 'text/javascript' })));
+    } catch (e) { MC_WORKER = false; }
+    return MC_WORKER;
+  }
+  var MC_NR = 0;
+  function mcSofort(P, o, fertig) {
+    setTimeout(function () { var r; try { r = MC.simuliere(P, null, o); } catch (e) { r = { gesperrt: true, fehler: [e.message] }; } fertig(r); }, 20);
+  }
+  function mcRechne(P, o, fertig) {
+    var w = mcWorker(), nr = ++MC_NR, kopieP = JSON.parse(JSON.stringify(P));
+    if (!w) { mcSofort(kopieP, o, fertig); return; }
+    w.onmessage = function (e) { if (e.data && e.data.nr === nr) fertig(e.data.r); };
+    w.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); MC_WORKER = false; mcSofort(kopieP, o, fertig); };
+    w.postMessage({ nr: nr, P: kopieP, o: o });
+  }
+
   // Wirkung eines Ereignisses gewechselt: Faktor bzw. Betrag passt nicht mehr
   NACH_AENDERUNG.ereignis = function (P, p, v) {
     var e = hole(P, pfad(p).slice(0, -1)); if (!e) return;

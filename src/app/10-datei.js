@@ -40,7 +40,15 @@
     else melde('Geöffnet: ' + name + (r.migriert.length ? ' (Format aktualisiert ' + r.migriert.join(', ') + ')' : ''));
   }
   // Eine Übergabe des Prozesszeitentools oder des Lagerplaners öffnet den Dialog der Übernahme (09b-uebernahme.js) statt die Kalkulation zu ersetzen
+  // Projektakten und Übergaben sind wenige hundert KB; sehr große Dateien legten den Browser beim Lesen lahm
+  var MAX_DATEI_MB = 25;
+  function zuGross(file) {
+    if (!(file.size > MAX_DATEI_MB * 1048576)) return false;
+    frage('Datei zu groß', '<p>' + esc(file.name) + ' hat ' + zahl(file.size / 1048576, 1) + ' MB. Kalkulationen und Übergaben sind deutlich kleiner; geöffnet werden Dateien bis ' + MAX_DATEI_MB + ' MB.</p>');
+    return true;
+  }
   function oeffneDatei(file) {
+    if (zuGross(file)) return;
     var fr = new FileReader();
     fr.onload = function () {
       var text = String(fr.result), d = null;
@@ -69,6 +77,8 @@
     if (v === null || v === undefined) return '';
     if (typeof v === 'number') return isFinite(v) ? String(Math.round(v * 1e6) / 1e6).replace('.', ',') : '';
     var s = String(v);
+    // Formel-Injektion: Text, den Excel als Formel läse (= + - @ Tab), bekommt ein Hochkomma davor (OWASP CSV Injection)
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
     return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
   function csv(zeilen) { return '﻿' + zeilen.map(function (z) { return z.map(csvZelle).join(';'); }).join('\r\n') + '\r\n'; }

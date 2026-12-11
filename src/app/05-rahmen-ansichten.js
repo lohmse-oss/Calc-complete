@@ -1,6 +1,6 @@
   /* Projekt & Zeitraum, Kalender & Lohn, Schichtmodelle */
   ANSICHTEN.projekt = function () {
-    var P = S.P, R = ok() ? S.R : null, pf = P.preisformel || {}, regel = P.preisregel || 'festpreis';
+    var P = S.P, R = ok() ? S.R : null, regel = P.preisregel || 'festpreis';
     var h = ansichtKopf(REG_BY.projekt, 'Kopfdaten, Laufzeit und die Regeln, nach denen Preise gebildet und freigegeben werden.');
     h += '<div class="cards">';
     h += '<div class="card"><h3>Kopfdaten</h3><div class="felder">' + feld('kopf.name', 'Projekt', 'text', { breit: true }) + feld('kopf.kunde', 'Kunde', 'text') +

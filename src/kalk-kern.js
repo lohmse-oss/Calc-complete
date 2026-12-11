@@ -414,7 +414,8 @@
       var ids = {};
       (liste || []).forEach(function (x, i) {
         if (!x || x.id === undefined || x.id === null || x.id === '') fehler.push(was + ' ' + (i + 1) + ': Kennung fehlt');
-        else if (ids[x.id]) fehler.push(was + ' ' + x.id + ': Kennung doppelt'); else ids[x.id] = 1;
+        else if (/^(__proto__|constructor|prototype)$/.test(String(x.id))) fehler.push(was + ' ' + x.id + ': Kennung reserviert');
+        else if (Object.prototype.hasOwnProperty.call(ids, x.id)) fehler.push(was + ' ' + x.id + ': Kennung doppelt'); else ids[x.id] = 1;
       });
       return ids;
     }
@@ -470,6 +471,11 @@
     var AB = P.abruf || {}; zahl(AB.gemeinkosten, 'Abruf Gemeinkostenzuschlag'); if (typeof AB.gemeinkosten === 'number' && AB.gemeinkosten < 0) fehler.push('Abruf Gemeinkostenzuschlag: negativ');
     var K = P.kalender || {};
     ['urlaub', 'freistellung', 'krankheit', 'stundenTag', 'kundenAT', 'azSchicht'].forEach(function (f) { zahl(K[f], 'Kalender ' + f); });
+    // Teiler der Stundenrechnung: 0 ergäbe unendliche Schichten bzw. Stundensätze
+    ['stundenTag', 'kundenAT', 'azSchicht'].forEach(function (f) { if (typeof K[f] === 'number' && !(K[f] > 0)) fehler.push('Kalender ' + f + ': muss größer als 0 sein'); });
+    if (K.overhead && typeof K.overhead.stundenTag === 'number' && !(K.overhead.stundenTag > 0)) fehler.push('Kalender Overhead stundenTag: muss größer als 0 sein');
+    // Jahreszahlen sind ganze Zahlen (Abschreibung und Einsatz laufen jahresweise)
+    (P.capex || []).forEach(function (c, i) { ['vonJahr', 'bisJahr', 'einsatzBisJahr'].forEach(function (f) { if (c && typeof c[f] === 'number' && c[f] !== Math.round(c[f])) fehler.push('Investition ' + (c.name || i + 1) + ' ' + f + ': keine ganze Jahreszahl'); }); });
     zahl(K.feiertage, 'Kalender Feiertage', true); zahl(K.inflation, 'Kalender Inflation', true);
     var L = P.lohn || {};
     Object.keys(L.tarif || {}).forEach(function (lg) { zahl(L.tarif[lg], 'Tarif Lohngruppe ' + lg, true); });
@@ -477,6 +483,10 @@
     ['steigerungStandard', 'steigerungOverhead', 'praemien', 'svAG', 'uvAG', 'lohnnebengemeinkosten'].forEach(function (f) { zahl(L[f], 'Lohn ' + f); });
     if (typeof L.uvAG === 'number' && typeof L.svAG === 'number' && L.uvAG > L.svAG) fehler.push('Lohn: Unfallversicherung größer als die Sozialversicherung des Arbeitgebers');
     Object.keys((P.schichtzonen || {}).steuerfrei || {}).forEach(function (z) { zahl(P.schichtzonen.steuerfrei[z], 'Schichtzonen steuerfrei ' + z); });
+    // jede verwendete Zone braucht einen Zuschlag, sonst rechnete sie still mit 0 (gleiche Regel wie im Schema)
+    var SZ = P.schichtzonen || {}, ohneZ = {};
+    (Array.isArray(SZ.zonen) ? SZ.zonen : []).forEach(function (z) { (Array.isArray(z) ? z : []).forEach(function (x) { if (typeof x === 'string' && x && !(SZ.zuschlaege && typeof SZ.zuschlaege === 'object' && Object.prototype.hasOwnProperty.call(SZ.zuschlaege, x))) ohneZ[x] = 1; }); });
+    if (Object.keys(ohneZ).length) fehler.push('Schichtzonen: kein Zuschlag für Zone ' + Object.keys(ohneZ).sort().join(', '));
     var sms = {}; (P.schichtmodelle || []).forEach(function (m) { if (m && m.id) sms[m.id] = 1; });
     var persIds = eindeutig(P.personal, 'Personal'), geraetIds = {};
     (P.positionen || []).forEach(function (x) { if (x && x.id && x.block === 'opex') geraetIds[x.id] = 1; });
@@ -1150,6 +1160,9 @@
     var ach = zeitachse(P.zeitraum.sop, P.zeitraum.eop, !!o.excel), ctx = { excel: !!o.excel, excelVersion: o.excelVersion || '6.1', jahre: ach.jahre, vorjahr: {}, grob: [], fremdGeschaetzt: [], ohneSteuerfrei: [], mengen: o.mengen || null }, hinweise = pr.hinweise.slice();
     if (ctx.excel && ['6.0', '6.1'].indexOf(ctx.excelVersion) < 0) hinweise.push('Excel-Modus: Version ' + ctx.excelVersion + ' unbekannt, gerechnet wie V6.1');
     var kal = kalender(P, ach.jahre, ctx);
+    // mehr Abwesenheit als Arbeitstage: produktive Stunden wären null oder negativ, alle Kosten je Stunde sinnlos
+    var leer = ach.jahre.filter(function (j) { return !(kal[j].anwesenheit > 0); });
+    if (leer.length) return { gesperrt: true, fehler: ['Kalender: Urlaub, Freistellung, Krankheit und Feiertage übersteigen die Arbeitstage (' + leer.join(', ') + ')'], hinweise: hinweise };
     var k = P.kalender || {}, zon = P.schichtzonen || {}, schicht = {}, sms = P.schichtmodelle || [];
     var tage1 = null;
     sms.forEach(function (m, i) {

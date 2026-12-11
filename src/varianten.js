@@ -20,6 +20,7 @@
  */
 (function (root) {
   'use strict';
+  var eigen = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   var K = root.PZKALK || (typeof require !== 'undefined' ? require('./kalk-kern.js') : null);
   var VERWALTUNG = ['varianten', 'staende', 'ergebnis'];
 
@@ -53,8 +54,8 @@
     if (gleich(a, b)) return null;
     if (istObj(a) && istObj(b)) {
       var o = { t: 'o', set: {}, del: [] }, n = 0;
-      Object.keys(b).forEach(function (k) { if (!(k in a)) { o.set[k] = { t: 'v', v: copy(b[k]) }; n++; } else { var d = diff(a[k], b[k]); if (d) { o.set[k] = d; n++; } } });
-      Object.keys(a).forEach(function (k) { if (!(k in b)) { o.del.push(k); n++; } });
+      Object.keys(b).forEach(function (k) { if (!eigen(a, k)) { o.set[k] = { t: 'v', v: copy(b[k]) }; n++; } else { var d = diff(a[k], b[k]); if (d) { o.set[k] = d; n++; } } });
+      Object.keys(a).forEach(function (k) { if (!eigen(b, k)) { o.del.push(k); n++; } });
       if (!o.del.length) delete o.del;
       return n ? o : null;
     }
@@ -93,7 +94,7 @@
     out = out || []; pfad = pfad || '';
     if (gleich(a, b)) return out;
     if (istObj(a) && istObj(b)) {
-      var ks = Object.keys(a).concat(Object.keys(b).filter(function (k) { return !(k in a); }));
+      var ks = Object.keys(a).concat(Object.keys(b).filter(function (k) { return !eigen(a, k); }));
       ks.forEach(function (k) { if (!pfad && VERWALTUNG.indexOf(k) >= 0) return; unterschiede(a[k], b[k], pfad ? pfad + '.' + k : k, out); });
       return out;
     }

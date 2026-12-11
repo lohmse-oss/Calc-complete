@@ -23,8 +23,8 @@
     // Hinweise des Kerns, die mit dem Namen einer Zeile beginnen („Lager FTE 2029: wie Vorjahr übernommen“)
     var L = [['personal', 'personal'], ['overhead', 'overhead'], ['capex', 'capex'], ['preise', 'preise'], ['positionen', null]];
     for (var a = 0; a < L.length; a++) {
-      var x = (S.P[L[a][0]] || []).filter(function (y) { return t.indexOf((y.name || y.id) + ' ') === 0; })[0];
-      if (x) return L[a][1] || x.block;
+      var zeile = (S.P[L[a][0]] || []).filter(function (y) { return t.indexOf((y.name || y.id) + ' ') === 0; })[0];
+      if (zeile) return L[a][1] || zeile.block;
     }
     return 'pruefung';
   }

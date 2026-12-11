@@ -128,5 +128,26 @@ ok(doku === fs.readFileSync(path.join(__dirname, '..', 'docs', 'PROJEKTAKTE.md')
 const PR = projekt(), vor = JSON.stringify(PR); K.rechne(PR, { excel: true }); K.rechne(PR);
 ok(JSON.stringify(PR) === vor, 'rechne verändert die Projektakte nicht');
 
+// ── Codeanalyse (Fuzz-Befunde): Schema und Kern sperren dieselben Fälle; reservierte Kennungen ──
+const gesperrt = (P, re) => { const R = K.rechne(P); return R.gesperrt && R.fehler.some((f) => re.test(f)); };
+for (const id of ['__proto__', 'constructor', 'prototype']) {
+  const P = mit((P) => { P.personal[0].id = id; });
+  ok(meldet(P, /reserviert/), 'Schema: Kennung ' + id + ' reserviert');
+  ok(gesperrt(P, /reserviert/), 'Kern: Kennung ' + id + ' reserviert');
+}
+ok(Object.keys(Object.prototype).length === 0, 'kein Eintrag im Objektprototyp');
+{ const P = mit((P) => { P.schichtzonen.zonen[0][0] = 'constructor'; });
+  ok(meldet(P, /kein Zuschlag für Zone constructor/), 'Schema: Zone „constructor“ ohne Zuschlag');
+  ok(gesperrt(P, /kein Zuschlag für Zone constructor/), 'Kern: Zone „constructor“ ohne Zuschlag'); }
+{ const P = mit((P) => { delete P.schichtzonen.zuschlaege[Object.keys(P.schichtzonen.zuschlaege)[0]]; });
+  ok(meldet(P, /kein Zuschlag für Zone/) && gesperrt(P, /kein Zuschlag für Zone/), 'Zone ohne Zuschlag: Schema und Kern sperren'); }
+for (const f of ['azSchicht', 'stundenTag', 'kundenAT']) {
+  const P = mit((P) => { P.kalender[f] = 0; });
+  ok(meldet(P, new RegExp(f + '.*größer als 0')) && gesperrt(P, new RegExp(f + ': muss größer als 0')), 'Kalender ' + f + ' = 0: Schema und Kern sperren');
+}
+ok(gesperrt(mit((P) => { P.kalender.urlaub = 300; }), /übersteigen die Arbeitstage/), 'Urlaub über den Arbeitstagen: Kern sperrt');
+ok(gesperrt(mit((P) => { P.capex[0].vonJahr = 2028.5; }), /keine ganze Jahreszahl/) && meldet(mit((P) => { P.capex[0].vonJahr = 2028.5; }), /ganze Zahl/), 'Jahreszahl mit Nachkomma: Schema und Kern sperren');
+ok(S.feldAn('kalender.azSchicht').groesser === 0, 'feldAn kennt die Untergrenze der Schichtlänge (Eingabeprüfung)');
+
 console.log(fails ? fails + ' von ' + n + ' Prüfungen fehlgeschlagen' : 'Schema der Projektakte: alle ' + n + ' Prüfungen bestanden');
 process.exit(fails ? 1 : 0);

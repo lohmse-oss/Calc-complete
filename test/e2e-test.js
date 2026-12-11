@@ -302,6 +302,17 @@ function seiteHilfen() {
     ok(!xss.lief && !xss.tags, 'Eingeschleustes HTML wird nicht ausgeführt (' + JSON.stringify(xss) + ')');
     ok(xss.proto === undefined, 'Keine Prototyp-Verschmutzung aus der Datei');
     ok(konsole.length === k0, 'Dateien: keine Konsolenfehler ' + konsole.slice(k0).join(' | '));
+    // CSV: Text, den Excel als Formel läse, wird entschärft
+    const J3 = JSON.parse(gespeichert), P3 = J3.projekt || J3; P3.preise[0].name = '=HYPERLINK("http://x","y")'; P3.preise[1].name = '@SUMME(1)';
+    await oeffne('formel.calc.json', JSON.stringify(J3)); await schliesse(true);
+    await pg.click('#dd-export summary');
+    const [dlc] = await Promise.all([pg.waitForEvent('download'), pg.click('#dd-export [data-act="csv-preisblatt"]')]);
+    const csvText = fs.readFileSync(await dlc.path(), 'utf8');
+    ok(csvText.includes("'=HYPERLINK") && csvText.includes("'@SUMME") && !/(^|;)"?=HYPERLINK/m.test(csvText), 'CSV: Formeln in Namen entschärft');
+    // sehr große Datei: Meldung statt Lesen
+    const gross = path.join(tmp, 'gross.calc.json'); fs.writeFileSync(gross, Buffer.alloc(26 * 1048576, 32));
+    await pg.setInputFiles('#file-open', gross); await pg.waitForTimeout(200);
+    d = await dialog(); ok(d !== null && /zu groß/.test(d), 'Datei über 25 MB: Meldung'); await schliesse(true);
     // Druckansicht der Angebotsunterlage: Bedienleisten ausgeblendet, Inhalt sichtbar
     await oeffne('rund2.calc.json', gespeichert); await schliesse(true);
     await pg.evaluate(() => E2E.geh('angebot')); await pg.emulateMedia({ media: 'print' });
@@ -310,6 +321,19 @@ function seiteHilfen() {
     const pdf = await pg.pdf({ format: 'A4' }); ok(pdf.length > 20000, 'Druck als PDF erzeugt (' + pdf.length + ' Byte)');
     await pg.emulateMedia({ media: 'screen' });
     fs.rmSync(tmp, { recursive: true, force: true });
+  }
+
+  // ── 8b Monte-Carlo im Hintergrund: Oberfläche bleibt flüssig, Ergebnis wie im Hauptfaden ──
+  {
+    await pg.evaluate(() => E2E.geh('risiko'));
+    const mc = await pg.evaluate(() => new Promise((fertig) => {
+      const S = window.KALK_TEST.S; S.mc = null; let luecke = 0, last = performance.now(); const t0 = last;
+      const tick = () => { const n = performance.now(); luecke = Math.max(luecke, n - last); last = n; if (S.mc) fertig({ luecke: Math.round(luecke), dauer: Math.round(n - t0) }); else if (n - t0 > 30000) fertig({ zeit: true }); else requestAnimationFrame(tick); };
+      document.querySelector('#main [data-act="mc-rechnen"]').click(); requestAnimationFrame(tick);
+    }));
+    ok(!mc.zeit && mc.luecke < 120, 'Monte-Carlo hält die Oberfläche nicht an (längste Pause ' + mc.luecke + ' ms bei ' + mc.dauer + ' ms Rechnung)');
+    ok(await pg.evaluate(() => JSON.stringify(window.KALK_TEST.S.mc.r) === JSON.stringify(window.PZKALKMC.simuliere(window.KALK_TEST.S.P, null, { n: 2000, seed: 4711 }))), 'Monte-Carlo im Worker = Hauptfaden');
+    ok(await pg.evaluate(() => !/rechnet …/.test(document.querySelector('#main').textContent)), 'Monte-Carlo: Ergebnis angezeigt');
   }
 
   // ── 9 Verlauf: Liste mit Sprung, Meldung mit Werten, Sonderfälle ──

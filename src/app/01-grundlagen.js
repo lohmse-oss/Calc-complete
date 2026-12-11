@@ -64,7 +64,8 @@
 
   // Pfade in der Projektakte: Liste von Schlüsseln, z. B. ['personal', 0, 'fteNetto', '2029']
   // Schlüssel bleiben Texte („0“ greift auch in Listen); fehlende Zwischenstufen werden immer Objekte, Listen legt nur die Ansicht an.
-  function pfad(p) { return Array.isArray(p) ? p.map(String) : String(p).split('.'); }
+  // Pfade kommen aus data-p, also mittelbar aus Kennungen der Datei: Schlüssel des Objektprototyps nie lesen oder schreiben
+  function pfad(p) { var t = Array.isArray(p) ? p.map(String) : String(p).split('.'); if (t.some(function (k) { return k === '__proto__' || k === 'constructor' || k === 'prototype'; })) throw new Error('Unzulässiger Pfad: ' + t.join('.')); return t; }
   function hole(o, p) { p = pfad(p); for (var i = 0; i < p.length; i++) { if (o === null || o === undefined) return undefined; o = o[p[i]]; } return o; }
   // setze(o, p, v): legt fehlende Objekte an; v === undefined/null löscht den Schlüssel und räumt leere Objekte auf
   function setze(o, p, v) {
@@ -152,8 +153,12 @@
   }
 
   // ───── Entwurf im Browser (überlebt das Neuladen; die Datei bleibt das Original) ─────
+  // Der Entwurf schützt vor verlorener Arbeit beim Neuladen. Scheitert das Sichern (Speicher voll, privater Modus), einmal sagen,
+  // dass nur die Datei den Stand hält, statt still Sicherheit vorzutäuschen.
+  var entwurfGewarnt = false;
   function entwurfSichern() {
-    try { localStorage.setItem(ENTWURF_KEY, JSON.stringify({ datei: SC.datei(S.P, { titel: titel() }), meta: S.meta, dirty: S.dirty, zeit: new Date().toISOString() })); } catch (e) { /* voll oder gesperrt: kein Entwurf */ }
+    try { localStorage.setItem(ENTWURF_KEY, JSON.stringify({ datei: SC.datei(S.P, { titel: titel() }), meta: S.meta, dirty: S.dirty, zeit: new Date().toISOString() })); entwurfGewarnt = false; }
+    catch (e) { if (!entwurfGewarnt && S.P) { entwurfGewarnt = true; setTimeout(function () { melde('Entwurf konnte nicht im Browser gesichert werden (Speicher voll oder gesperrt): bitte als Datei speichern'); }, 0); } }
   }
   function entwurfLesen() {
     try { var t = localStorage.getItem(ENTWURF_KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; }

@@ -21,6 +21,8 @@
   var K = root.PZKALK || (typeof require !== 'undefined' ? require('./kalk-kern.js') : null);
   var FORMAT = 'calc-projekt', VERSION = 1, WERKZEUG = 'calc-complete';
   var UMLAGEN = ['jahr1', 'laufzeit'], TEAMS = ['standort', 'anlauf'];
+  // Kennungen werden zu Schlüsseln (Verteilung, Pfade der Oberfläche): Namen des Objektprototyps sind tabu
+  var VERBOTEN = /^(__proto__|constructor|prototype)$/;
 
   // ───────────── Beschreibung ─────────────
   function feld(typ, text, o) { var d = { typ: typ, text: text }; Object.keys(o || {}).forEach(function (k) { d[k] = o[k]; }); return d; }
@@ -75,10 +77,10 @@
     kalender: objekt('Kalender und Inflation', {
       feiertage: JW('Feiertage auf Werktagen, ein Wert oder je Jahr (aus Land/Bundesland)'),
       urlaub: SATZ('Urlaubstage je Jahr'), freistellung: SATZ('Freistellungstage je Jahr'), krankheit: SATZ('Krankheitstage je Jahr'),
-      stundenTag: SATZ('Arbeitsstunden je Tag'), kundenAT: SATZ('Arbeitstage des Kunden je Jahr: Mittel aus dem Prozesszeitentool, sonst von Hand'),
-      azSchicht: SATZ('Arbeitszeit je Schicht in Stunden'), inflation: JW('Inflation, ein Satz oder je Jahr'),
+      stundenTag: SATZ('Arbeitsstunden je Tag', { groesser: 0 }), kundenAT: SATZ('Arbeitstage des Kunden je Jahr: Mittel aus dem Prozesszeitentool, sonst von Hand', { groesser: 0 }),
+      azSchicht: SATZ('Arbeitszeit je Schicht in Stunden', { groesser: 0 }), inflation: JW('Inflation, ein Satz oder je Jahr'),
       overhead: objekt('eigene Abwesenheiten des Overheads (FTE_OH); ohne Angabe wie beim direkten Personal', {
-        urlaub: SATZ('Urlaubstage'), freistellung: SATZ('Freistellungstage'), krankheit: SATZ('Krankheitstage'), stundenTag: SATZ('Stunden je Tag')
+        urlaub: SATZ('Urlaubstage'), freistellung: SATZ('Freistellungstage'), krankheit: SATZ('Krankheitstage'), stundenTag: SATZ('Stunden je Tag', { groesser: 0 })
       }),
       abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT()
     }),
@@ -345,7 +347,8 @@
           pruefeFeld(x, d.eintrag, p, null);
           if (d.raum && istObj(x) && typeof x.id === 'string' && x.id) {
             var r = raeume[d.raum];
-            if (r[x.id]) melde('fehler', 'Kennung doppelt', p + ': Kennung „' + x.id + '“ gibt es schon (' + r[x.id] + ')');
+            if (VERBOTEN.test(String(x.id))) { melde('fehler', 'Kennung', p + ': Kennung „' + x.id + '“ ist reserviert und nicht erlaubt'); return; }
+            if (Object.prototype.hasOwnProperty.call(r, x.id)) melde('fehler', 'Kennung doppelt', p + ': Kennung „' + x.id + '“ gibt es schon (' + r[x.id] + ')');
             else r[x.id] = pfad + '[' + i + ']';
           } else if (d.raum && istObj(x) && zahlOk(x.id)) melde('fehler', 'Typ', p + '.id: Kennung als Text angeben');
         });
@@ -393,7 +396,7 @@
       else if (w.raum === 'lose') ok = !Array.isArray(P.lose) || !!raeume.lose[w.id];   // ohne Liste: freie Bezeichnung
       else if (w.raum === 'kostenposition') ok = !!raeume.kostenposition[w.id] || w.id === 'implementierung';
       else if (w.raum === 'preise') ok = !!raeume.preise[w.id] || (w.id === 'implementierung' && /^verteilung\.implementierung\./.test(w.pfad));
-      else ok = !!raeume[w.raum][w.id];
+      else ok = Object.prototype.hasOwnProperty.call(raeume[w.raum], w.id);
       if (!ok) melde(w.stufe, 'Verweis', w.pfad + ': ' + NAMEN[w.raum] + ' „' + w.id + '“ gibt es nicht' +
         (w.stufe === 'hinweis' ? ', wirkt nicht' : ''));
     });
@@ -402,14 +405,14 @@
     var SZ = P.schichtzonen;
     if (istObj(SZ) && Array.isArray(SZ.zonen)) {
       var ohne = {};
-      SZ.zonen.forEach(function (z) { (Array.isArray(z) ? z : []).forEach(function (x) { if (typeof x === 'string' && x && !(istObj(SZ.zuschlaege) && x in SZ.zuschlaege)) ohne[x] = 1; }); });
+      SZ.zonen.forEach(function (z) { (Array.isArray(z) ? z : []).forEach(function (x) { if (typeof x === 'string' && x && !(istObj(SZ.zuschlaege) && Object.prototype.hasOwnProperty.call(SZ.zuschlaege, x))) ohne[x] = 1; }); });
       if (Object.keys(ohne).length) melde('fehler', 'Schichtzonen', 'schichtzonen: kein Zuschlag für Zone ' + Object.keys(ohne).sort().join(', '));
     }
     // Angebotswährung als ISO-Code
     if (istObj(P.angebot) && typeof P.angebot.waehrung === 'string' && !/^[A-Z]{3}$/.test(P.angebot.waehrung)) melde('hinweis', 'Währung', 'angebot.waehrung: „' + P.angebot.waehrung + '“ ist kein ISO-Code aus drei Großbuchstaben');
     // Kundenformat: Kategorien für unbekannte Kostenpositionen
     if (istObj(P.kundenformat) && istObj(P.kundenformat.kategorien)) Object.keys(P.kundenformat.kategorien).forEach(function (k) {
-      var bekannt = raeume.kostenposition[k] || K.BLOECKE.indexOf(k) >= 0 || (K.KOSTENARTEN && k in K.KOSTENARTEN) || ['personal', 'overhead', 'capex', 'position', 'implementierung'].indexOf(k) >= 0;
+      var bekannt = Object.prototype.hasOwnProperty.call(raeume.kostenposition, k) || K.BLOECKE.indexOf(k) >= 0 || (K.KOSTENARTEN && Object.prototype.hasOwnProperty.call(K.KOSTENARTEN, k)) || ['personal', 'overhead', 'capex', 'position', 'implementierung'].indexOf(k) >= 0;
       if (!bekannt) melde('hinweis', 'Verweis', 'kundenformat.kategorien.' + k + ': weder Kostenposition noch Typ oder Kostenart, wirkt nicht');
     });
     return { ok: !fehler.length, fehler: fehler, hinweise: hinweise };
@@ -454,7 +457,7 @@
   function typText(d) {
     var t = { text: 'Text', textZahl: 'Text oder Zahl', bool: 'ja/nein', datum: 'Datum JJJJ-MM-TT', ganz: 'ganze Zahl', jahreswerte: 'Zahl je Jahr',
       zahlJahre: d.min === 0 ? 'Zahl ≥ 0 oder je Jahr' : 'Zahl oder Zahl je Jahr', objekt: 'Objekt', liste: 'Liste', roh: d.art === 'objekt' ? 'Objekt (frei)' : 'Liste (frei)' }[d.typ];
-    if (d.typ === 'zahl') t = d.min !== undefined && d.max !== undefined ? (d.min < 0 ? 'Zahl ' + String(d.min).replace('-', '−') + ' bis ' + d.max : 'Zahl ' + d.min + '–' + d.max) : d.min === 0 ? 'Zahl ≥ 0' : d.groesser === 0 ? 'Zahl > 0' : 'Zahl';
+    if (d.typ === 'zahl') t = d.min !== undefined && d.max !== undefined ? (d.min < 0 ? 'Zahl ' + String(d.min).replace('-', '−') + ' bis ' + d.max : 'Zahl ' + d.min + '–' + d.max) : d.groesser === 0 ? 'Zahl > 0' : d.min === 0 ? 'Zahl ≥ 0' : 'Zahl';
     if (d.typ === 'wahl') t = 'Auswahl: ' + d.werte.join(', ');
     if (d.typ === 'matrix') t = (d.wert === 'zahl' ? 'Zahlen' : 'Texte') + ' ' + d.zeilen + ' × ' + d.spalten;
     if (d.typ === 'je') t = 'je ' + (d.schluessel.werte ? d.schluessel.werte.join(', ') : d.schluessel.name);

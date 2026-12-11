@@ -79,15 +79,15 @@ Kalender und Inflation.
 | `kalender.urlaub` | Zahl ≥ 0 |  |  | Urlaubstage je Jahr |
 | `kalender.freistellung` | Zahl ≥ 0 |  |  | Freistellungstage je Jahr |
 | `kalender.krankheit` | Zahl ≥ 0 |  |  | Krankheitstage je Jahr |
-| `kalender.stundenTag` | Zahl ≥ 0 |  |  | Arbeitsstunden je Tag |
-| `kalender.kundenAT` | Zahl ≥ 0 |  |  | Arbeitstage des Kunden je Jahr: Mittel aus dem Prozesszeitentool, sonst von Hand |
-| `kalender.azSchicht` | Zahl ≥ 0 |  |  | Arbeitszeit je Schicht in Stunden |
+| `kalender.stundenTag` | Zahl > 0 |  |  | Arbeitsstunden je Tag |
+| `kalender.kundenAT` | Zahl > 0 |  |  | Arbeitstage des Kunden je Jahr: Mittel aus dem Prozesszeitentool, sonst von Hand |
+| `kalender.azSchicht` | Zahl > 0 |  |  | Arbeitszeit je Schicht in Stunden |
 | `kalender.inflation` | Zahl oder Zahl je Jahr |  |  | Inflation, ein Satz oder je Jahr |
 | `kalender.overhead` | Objekt |  |  | eigene Abwesenheiten des Overheads (FTE_OH); ohne Angabe wie beim direkten Personal |
 | `kalender.overhead.urlaub` | Zahl ≥ 0 |  |  | Urlaubstage |
 | `kalender.overhead.freistellung` | Zahl ≥ 0 |  |  | Freistellungstage |
 | `kalender.overhead.krankheit` | Zahl ≥ 0 |  |  | Krankheitstage |
-| `kalender.overhead.stundenTag` | Zahl ≥ 0 |  |  | Stunden je Tag |
+| `kalender.overhead.stundenTag` | Zahl > 0 |  |  | Stunden je Tag |
 | `kalender.abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
 | `kalender.abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |
 | `kalender.uebersteuert` | je Feld |  |  | Begründung je übersteuertem Feld |
