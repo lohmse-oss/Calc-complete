@@ -15,8 +15,12 @@
   function eingabe(p, typ, o) {
     o = o || {};
     var v = o.wert !== undefined ? o.wert : hole(S.P, p), kl = (o.klasse || '') + (typ === 'zahl' || typ === 'pct' || typ === 'euro' || typ === 'ganz' ? ' num' : '');
+    // Prüfhinweis am Feld (U4): Rand in der Ampelfarbe; im Feld mit Beschriftung zeigt feld() den Text darunter, in Tabellen der Tooltip
+    var pf = pruefAm(p), titel = o.titel || (pf && !o.beschr ? pf.text : '');
+    if (pf) kl += ' pf-' + pf.ampel;
     var a = ' data-p="' + pAttr(p) + '" data-t="' + typ + '"' + (o.dez !== undefined ? ' data-dez="' + o.dez + '"' : '') + (o.label ? ' aria-label="' + esc(o.label) + '"' : '') +
-      (o.id ? ' id="' + esc(o.id) + '"' : '') + (o.ro ? ' disabled' : '') + (o.titel ? ' title="' + esc(o.titel) + '"' : '') + (o.nach ? ' data-nach="' + esc(o.nach) + '"' : '');
+      (o.id ? ' id="' + esc(o.id) + '"' : '') + (o.ro ? ' disabled' : '') + (titel ? ' title="' + esc(titel) + '"' : '') + (o.nach ? ' data-nach="' + esc(o.nach) + '"' : '') +
+      (pf && pf.ampel === 'rot' ? ' aria-invalid="true"' : '') + (o.beschr ? ' aria-describedby="' + esc(o.beschr) + '"' : '');
     if (typ === 'wahl') {
       var werte = o.werte || [], gleich = function (w) { return v !== undefined && v !== null && String(w[0]) === String(v); }, hat = werte.some(gleich);
       return '<select class="' + esc(kl) + '"' + a + '>' + (o.leer !== false ? '<option value=""' + (v === undefined || v === null || v === '' ? ' selected' : '') + '>' + esc(o.leer || '–') + '</option>' : '') +
@@ -34,13 +38,15 @@
   // Feld mit Beschriftung über der Eingabe
   function feld(p, label, typ, o) {
     o = o || {};
-    var id = 'f-' + pAttr(p).replace(/[^a-zA-Z0-9]/g, '-');
+    var id = 'f-' + pAttr(p).replace(/[^a-zA-Z0-9]/g, '-'), pf = pruefAm(p), hid = pf ? 'pfh-' + id.slice(2) : '';
+    var oo = mitO(o, pf ? { id: id, beschr: hid } : { id: id });
     var inner = typ === 'bool'
-      ? '<label class="check">' + eingabe(p, typ, mitO(o, { id: id })) + '<span>' + esc(o.text || label) + '</span></label>'
-      : eingabe(p, typ, mitO(o, { id: id }));
-    return '<div class="feld' + (o.breit ? ' breit' : '') + '">' + (typ === 'bool' ? '<span class="lbl">' + esc(label) + '</span>' : '<label for="' + id + '">' + esc(label) + '</label>') +
-      inner + (o.erkl ? '<span class="erkl">' + o.erkl + '</span>' : '') + '</div>';
+      ? '<label class="check">' + eingabe(p, typ, oo) + '<span>' + esc(o.text || label) + '</span></label>'
+      : eingabe(p, typ, oo);
+    return '<div class="feld' + (o.breit ? ' breit' : '') + (pf ? ' pf-feld' : '') + '">' + (typ === 'bool' ? '<span class="lbl">' + esc(label) + '</span>' : '<label for="' + id + '">' + esc(label) + '</label>') +
+      inner + (pf ? '<span class="pf-hint ' + pf.ampel + '" id="' + hid + '">' + esc(pf.text) + '</span>' : '') + (o.erkl ? '<span class="erkl">' + o.erkl + '</span>' : '') + '</div>';
   }
+  function pruefAm(p) { return S.pruefFeld ? S.pruefFeld[Array.isArray(p) ? p.join('.') : p] || null : null; }
   function mitO(a, b) { var o = {}; Object.keys(a || {}).forEach(function (k) { o[k] = a[k]; }); Object.keys(b || {}).forEach(function (k) { o[k] = b[k]; }); return o; }
   // Nur Anzeige (gerechneter Wert)
   function anzeige(label, text, o) {

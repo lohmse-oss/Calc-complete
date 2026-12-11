@@ -28,11 +28,53 @@
     }
     return 'pruefung';
   }
+  // Ort einer Prüfung (U4, ENTSCHEIDUNGEN Nr. 36): Feld (data-p) und Eintrag der Liste, damit „Gehe zu“ den Fokus setzt und das Feld
+  // den Hinweis trägt. Schemafehler beginnen mit dem Pfad („personal[0] (Lager).zulage: …“), Fehler des Kerns mit Art und Namen
+  // („Personal Lager: Lohngruppe fehlt“); Schlüsselwörter danach wählen das Feld im Detail.
+  var ORT_LISTEN = [['personal', /^(Personal|Fremdpersonal) /], ['overhead', /^Overhead /], ['capex', /^Investition /], ['positionen', /^Position /], ['preise', /^Preisbaustein /]];
+  var ORT_FELDER = [[/Lohngruppe/, 'lg'], [/Schichtmodell/, 'schichtmodell'], [/Stundensatz/, 'stundensatz'], [/Einsatzstunden/, 'stunden'], [/Brutto-FTE/, 'fteBrutto'], [/FTE/, 'fteNetto'],
+    [/Jahresgehalt/, 'jahresgehalt'], [/Zulage/, 'zulage'], [/Stückpreis|Preis je Monat/, 'preis'], [/Menge/, 'menge'], [/Abschreibung/, 'vonJahr'], [/Name|Bezeichnung/, 'name']];
+  function ortVon(t) {
+    var P = S.P, i = t.indexOf(': ');
+    if (i > 0) {
+      var pfad = t.slice(0, i).replace(/ \([^)]*\)/g, '');
+      if (/^[a-z][A-Za-z0-9_]*(\[\d+\]|\.[A-Za-z0-9_-]+)*$/.test(pfad)) {
+        var feld = pfad.replace(/\[(\d+)\]/g, '.$1'), seg = feld.split('.'), x = Array.isArray(P[seg[0]]) && /^\d+$/.test(seg[1] || '') ? P[seg[0]][+seg[1]] : null;
+        // lesbar statt Pfad: „Lager · Zulage vom Grundlohn: -1 liegt unter 0“
+        var d = SC.feldAn(feld), name = x ? String(x.name || x.id || '') : '', lbl = d && d.text ? String(d.text).split(/ \(|, /)[0] : '';
+        return { feld: feld, sel: x && x.id !== undefined ? x.id : undefined, anzeige: lbl ? (name && seg.length > 2 ? name + ' · ' : '') + lbl + t.slice(i) : undefined };
+      }
+    }
+    for (var a = 0; a < ORT_LISTEN.length; a++) {
+      var L = P[ORT_LISTEN[a][0]] || [], rest = t.replace(ORT_LISTEN[a][1], '');
+      if (rest === t && a > 0) continue;
+      for (var k = 0; k < L.length; k++) {
+        var nm = String(L[k].name || L[k].id);
+        if (rest.indexOf(nm + ':') === 0 || rest.indexOf(nm + ' ') === 0) {
+          var nach = rest.slice(nm.length), f = ORT_FELDER.filter(function (z) { return z[0].test(nach); })[0];
+          return { feld: f ? ORT_LISTEN[a][0] + '.' + k + '.' + f[1] : undefined, sel: L[k].id };
+        }
+      }
+    }
+    return {};
+  }
+  // Feld → schwerste Prüfung (rot vor gelb), für Rand und Hinweis am Feld
+  function feldKarte(liste) {
+    var m = {};
+    (liste || []).forEach(function (c) {
+      if (!c.feld || (c.ampel !== 'rot' && c.ampel !== 'gelb')) return;
+      if (!m[c.feld] || (m[c.feld].ampel === 'gelb' && c.ampel === 'rot')) m[c.feld] = c;
+    });
+    return m;
+  }
   var INFO_HINWEISE = [/wie Vorjahr übernommen$/, /^Brutto-FTE im Kern aus dem Bruttofaktor/, /^Fixanteil von Hand gesetzt/, /^Überleitung: /, /^Einsatzstunden des Fremdpersonals aus FTE geschätzt/];
   function pruefungen() {
     var P = S.P, out = [], R = S.R;
     if (!P) return out;
-    function add(ampel, text, reg, quelle) { out.push({ ampel: ampel, text: text, reg: reg || regVon(text), quelle: quelle || '' }); }
+    function add(ampel, text, reg, quelle, o) {
+      o = o || ortVon(text);
+      out.push({ ampel: ampel, text: o.anzeige || text, reg: reg || regVon(text), quelle: quelle || '', feld: o.feld, sel: o.sel, fix: o.fix });
+    }
     (S.pr && S.pr.fehler || []).forEach(function (t) { add('rot', t, null, 'Projektakte'); });
     (S.pr && S.pr.hinweise || []).forEach(function (t) { add('gelb', t, null, 'Projektakte'); });
     if (R && R.gesperrt) R.fehler.forEach(function (t) { if (!out.some(function (c) { return c.text === t; })) add('rot', t, null, 'Rechenkern'); });
@@ -41,7 +83,7 @@
       var REG_ART = { 'nicht-verteilt': 'verteilung', hand: 'preise', getrennt: 'verteilung', 'nicht-verrechnet': 'impl', menge: 'preise', offen: 'pruefung', zinsen: 'capex', bezug: 'preise', abruf: 'zuschlaege' };
       R.ueberleitung.zeilen.forEach(function (z) {
         if (z.ampel === 'gruen') return;
-        add(z.ampel, z.text + (z.art === 'abruf' ? '' : ': ' + euro(z.betrag)) + (z.begruendung && z.begruendung !== 'automatisch' ? ' – „' + z.begruendung + '“' : ''), REG_ART[z.art] || 'pruefung', 'Überleitung');
+        add(z.ampel, z.text + (z.art === 'abruf' ? '' : ': ' + euro(z.betrag)) + (z.begruendung && z.begruendung !== 'automatisch' ? ' – „' + z.begruendung + '“' : ''), REG_ART[z.art] || 'pruefung', 'Überleitung', ortUeberleitung(z));
       });
       var f = R.ueberleitung.freigabe;
       if (f.stufe === 'vertriebsleitung' || f.stufe === 'geschaeftsfuehrung') add('gelb', 'Freigabe durch die ' + FREIGABE[f.stufe] + ': ' + f.grund, 'pruefung', 'Freigabe');
@@ -52,17 +94,19 @@
     // Regeln der Oberfläche (Checkliste CU+LL als Prüfung)
     if (!hatEingaben()) return out;
     if (!(P.preise || []).length) add('gelb', 'Noch kein Preisbaustein: Ohne Preise gibt es keinen Laufzeitumsatz', 'preise', 'Regel');
-    if (typeof P.zielmarge !== 'number') add('gelb', 'Zielmarge der Gesellschaft fehlt: Die Freigabe kann Preise unter der Kalkulation nicht einstufen', 'projekt', 'Regel');
+    if (typeof P.zielmarge !== 'number') add('gelb', 'Zielmarge der Gesellschaft fehlt: Die Freigabe kann Preise unter der Kalkulation nicht einstufen', 'projekt', 'Regel', { feld: 'zielmarge' });
     var st = (P.saetze || {}).standard || {};
-    if (!K.SATZ_FELDER.some(function (f) { return st[f]; })) add('gelb', 'Standardsätze der Gesellschaft fehlen: Gewinn, Risiko und Umlagen sind 0', 'zuschlaege', 'Regel');
+    if (!K.SATZ_FELDER.some(function (f) { return st[f]; })) add('gelb', 'Standardsätze der Gesellschaft fehlen: Gewinn, Risiko und Umlagen sind 0', 'zuschlaege', 'Regel', { feld: 'saetze.standard.gewinn' });
     // Anlauf (Nr. 33): ältere Kalkulationen ohne P.anlauf rechnen mit voller Leistung ab Start
-    if (!P.anlauf && (P.personal || []).length) add('info', 'Kein Anlauf angesetzt: volle Leistung ab Start. Vorgabe für neue Kalkulationen ' + pct(K.ANLAUF_VORGABE.leistungsgrad, 0) + ' → 100 % in ' + K.ANLAUF_VORGABE.monate + ' Monaten', 'projekt', 'Regel');
+    if (!P.anlauf && (P.personal || []).length) add('info', 'Kein Anlauf angesetzt: volle Leistung ab Start. Vorgabe für neue Kalkulationen ' + pct(K.ANLAUF_VORGABE.leistungsgrad, 0) + ' → 100 % in ' + K.ANLAUF_VORGABE.monate + ' Monaten', 'projekt', 'Regel',
+      { fix: { text: 'Vorgabe ansetzen', tu: function (Q) { Q.anlauf = { leistungsgrad: K.ANLAUF_VORGABE.leistungsgrad, monate: K.ANLAUF_VORGABE.monate }; } } });
     // Risikosatz und Vorschlag der Simulation (Nr. 31): Abweichung nur mit Begründung
     var vs = (P.risiko || {}).vorschlag;
     if (vs && typeof vs.satz === 'number' && R && !R.gesperrt) {
       var rAkt = K.saetze(P, 'standard', R.jahre[0]).risiko;
       if (Math.abs(rAkt - vs.satz) >= 0.00005 && !(vs.begruendung && String(vs.begruendung).trim()))
-        add('gelb', 'Risikosatz ' + pct(rAkt, 2) + ' weicht vom Vorschlag der Simulation ab (' + pct(vs.satz, 2) + (vs.datum ? ', ' + datumDe(vs.datum) : '') + ') ohne Begründung', 'risiko', 'Regel');
+        add('gelb', 'Risikosatz ' + pct(rAkt, 2) + ' weicht vom Vorschlag der Simulation ab (' + pct(vs.satz, 2) + (vs.datum ? ', ' + datumDe(vs.datum) : '') + ') ohne Begründung', 'risiko', 'Regel',
+          { feld: 'risiko.vorschlag.begruendung', fix: { text: 'Vorschlag ' + pct(vs.satz, 2) + ' ansetzen', tu: function (Q) { Q.saetze.standard.risiko = vs.satz; } } });
     }
     // Abweichende Sätze je Kostenblock und Kostenposition (Nr. 26): Begründung, Umlagen auf 0, Handling unter den Umlagen
     function satzText(o, art) {
@@ -71,17 +115,19 @@
         .map(function (f) { return TEXTE.satz[f] + ' ' + (typeof o[f] === 'object' ? 'je Jahr' : pct(o[f], 1)); }).join(', ');
     }
     if (R && !R.gesperrt) R.saetzeAbweichungen.forEach(function (a) {
-      var blk = a.ebene === 'block', o = blk ? P.saetze[a.block] : kostenpositionQuelle(a.id) || {}, reg = blk ? 'zuschlaege' : ansichtVon(a);
+      var blk = a.ebene === 'block', o = blk ? P.saetze[a.block] : kostenpositionQuelle(a.id) || {}, reg = blk ? 'zuschlaege' : ansichtVon(a), wo = blk ? { feld: 'saetze.' + a.block + '.begruendung' } : ortPosition(a.id, 'saetze.begruendung');
       if (!blk) o = o.saetze || {};
       var wer = blk ? 'Sätze ' + TEXTE.block[a.block] + ' weichen vom Standard ab' : 'Zuschläge ' + (a.name || a.id) + ' weichen vom Kostenblock ab';
-      if (!a.begruendung) add('gelb', wer + ' (' + satzText(o, a.art) + (a.umlagenNull ? ', Umlagen 0' : '') + ') ohne Begründung', reg, 'Regel');
-      if (a.unterdeckung < -0.5) add('gelb', (blk ? TEXTE.block[a.block] : a.name || a.id) + ': Handling ' + pct(a.handling, 1) + ' deckt die Umlagen nicht, Beitrag ' + euro(a.unterdeckung), reg, 'Regel');
+      if (!a.begruendung) add('gelb', wer + ' (' + satzText(o, a.art) + (a.umlagenNull ? ', Umlagen 0' : '') + ') ohne Begründung', reg, 'Regel', wo);
+      if (a.unterdeckung < -0.5) add('gelb', (blk ? TEXTE.block[a.block] : a.name || a.id) + ': Handling ' + pct(a.handling, 1) + ' deckt die Umlagen nicht, Beitrag ' + euro(a.unterdeckung), reg, 'Regel',
+        blk ? { feld: 'saetze.' + a.block + '.handling' } : ortPosition(a.id, 'saetze.handling'));
     });
     Object.keys(P.verteilung || {}).forEach(function (id) {
       var v = P.verteilung[id]; if (!v || v.treiber || !v.anteile) return;
       var s = summe(Object.keys(v.anteile).map(function (k) { return v.anteile[k]; })) + summe(Object.keys(v.korrektur || {}).map(function (k) { return v.korrektur[k]; }));
       var x = kostenpositionen().filter(function (y) { return y.id === id; })[0];
-      if (s > 1 + 1e-6) add('rot', 'Verteilung ' + (x ? x.name : id) + ' ergibt ' + pct(s, 1) + ' statt 100 %: Kosten werden doppelt verrechnet', 'verteilung', 'Regel');
+      if (s > 1 + 1e-6) add('rot', 'Verteilung ' + (x ? x.name : id) + ' ergibt ' + pct(s, 1) + ' statt 100 %: Kosten werden doppelt verrechnet', 'verteilung', 'Regel',
+        { feld: 'verteilung.' + id + '.anteile.' + Object.keys(v.anteile)[0], fix: v.korrektur && Object.keys(v.korrektur).length ? undefined : { text: 'Anteilig auf 100 % kürzen', tu: function (Q) { anteileAufHundert(Q.verteilung[id]); } } });
     });
     (P.personal || []).forEach(function (f) {
       var pzt = f.fteBrutto !== undefined && f.fteBrutto !== null;
@@ -98,6 +144,43 @@
       add('gelb', 'Optionszeitraum: EBITA-Marge ' + pct(R.option.marge) + ' unter der Zielmarge ' + pct(P.zielmarge) + '; Preisfortschreibung der Option prüfen', 'summary', 'Regel');
     if ((P.positionen || []).some(function (p) { return p.block === 'miete'; })) add('info', 'Lessons Learned: Eine Mietkaution verursacht Avalkosten – als Position unter Betrieb oder Fremdleistungen erfassen, falls vereinbart', 'miete', 'Regel');
     return out;
+  }
+  // Ort einer Kostenposition (Personal, Overhead, Investition, Monatsposition) über ihre Kennung
+  function ortPosition(id, rest) {
+    var P = S.P, L = ['personal', 'overhead', 'capex', 'positionen'];
+    for (var a = 0; a < L.length; a++) for (var i = 0; i < (P[L[a]] || []).length; i++) if (P[L[a]][i].id === id) return { feld: L[a] + '.' + i + (rest ? '.' + rest : ''), sel: id };
+    return {};
+  }
+  // Überleitung: nicht verteilte Kosten springen in die Zeile der Verteilung; teilweise verteilte lassen sich anteilig auf 100 % ergänzen
+  function ortUeberleitung(z) {
+    if (z.art === 'nicht-verrechnet') return { feld: 'implementierung.begruendung' };
+    if (z.art !== 'nicht-verteilt' || !z.id) return {};
+    var v = (S.P.verteilung || {})[z.id], pbs = S.P.preise || [], ids = v && v.anteile ? Object.keys(v.anteile).filter(function (k) { return v.anteile[k] > 0; }) : [];
+    var o = { feld: 'verteilung.' + z.id + '.anteile.' + (ids[0] || (pbs[0] && pbs[0].id)) };
+    var su = summe(ids.map(function (k) { return v.anteile[k]; }));
+    if (ids.length && !v.treiber && !(v.korrektur && Object.keys(v.korrektur).length)) o.fix = { text: su > 1 ? 'Anteilig auf 100 % kürzen' : 'Rest anteilig verteilen', tu: function (Q) { anteileAufHundert(Q.verteilung[z.id]); } };
+    return o;
+  }
+  // Anteile einer Kostenposition im gleichen Verhältnis auf 100 % bringen (auf 6 Stellen, der Rest auf den größten Anteil)
+  function anteileAufHundert(v) {
+    var ks = Object.keys(v.anteile).filter(function (k) { return v.anteile[k] > 0; }), s = summe(ks.map(function (k) { return v.anteile[k]; }));
+    if (!s) return;
+    var groesster = ks.reduce(function (a, k) { return v.anteile[k] > v.anteile[a] ? k : a; }, ks[0]), rest = 1;
+    ks.forEach(function (k) { v.anteile[k] = Math.round(v.anteile[k] / s * 1e6) / 1e6; rest -= v.anteile[k]; });
+    v.anteile[groesster] = Math.round((v.anteile[groesster] + rest) * 1e6) / 1e6;
+  }
+  // „Beheben“: eindeutige Korrektur einer Prüfung als ein Schritt im Verlauf
+  AKTIONEN['pf-fix'] = function (t) {
+    var c = (S.pruef || [])[+t.getAttribute('data-i')];
+    if (c && c.fix) aendere(c.fix.tu, c.fix.text);
+  };
+  // Zeile einer Prüfung mit „Gehe zu“ (Fokus auf das Feld) und „Beheben“
+  function pruefZeile(c, kurz) {
+    var r = REG_BY[c.reg], i = S.pruef.indexOf(c), geh = r && r.n && c.reg !== 'pruefung', sicht = geh ? (c.feld ? 'Gehe zu' : (kurz ? 'Schritt ' : 'Zu Schritt ') + r.n) : '';
+    return '<div class="pz"><span class="dot ' + c.ampel + '"></span><div class="tx">' + esc(c.text) + '<small>' + esc(c.quelle) + (r && r.n ? ' · Schritt ' + r.n + ' ' + r.titel : '') + '</small></div>' +
+      '<div class="pz-akt">' + (c.fix ? '<button type="button" class="btn klein prim" data-act="pf-fix" data-i="' + i + '">' + esc(c.fix.text) + '</button>' : '') +
+      (geh ? '<button type="button" class="btn klein" data-go="' + c.reg + '"' + (c.sel !== undefined ? ' data-sel="' + esc(c.sel) + '"' : '') + (c.feld ? ' data-feld="' + esc(c.feld) + '"' : '') +
+        ' aria-label="' + esc(sicht + ': ' + kuerze(c.text, 80)) + '">' + sicht + '</button>' : '') + '</div></div>';
   }
   function qualitaet() {
     if (!S.P || !hatEingaben()) return { stufe: 'neutral', text: 'Noch keine Eingaben', grund: 'Preisbausteine und Kosten erfassen', anzahl: '' };
@@ -123,11 +206,7 @@
       var cs = S.pruef.filter(function (c) { return c.ampel === g[0]; });
       if (!cs.length) return;
       leer = false;
-      h += '<h3 style="margin:10px 0 6px;font-size:13px">' + esc(g[1]) + ' (' + cs.length + ')</h3><div class="pl">' + cs.map(function (c) {
-        var r = REG_BY[c.reg];
-        return '<div class="pz"><span class="dot ' + c.ampel + '"></span><div class="tx">' + esc(c.text) + '<small>' + esc(c.quelle) + (r && r.n ? ' · Schritt ' + r.n + ' ' + r.titel : '') + '</small></div>' +
-          (r && r.n && c.reg !== 'pruefung' ? '<button type="button" class="btn klein" data-go="' + c.reg + '">Zu Schritt ' + r.n + '</button>' : '') + '</div>';
-      }).join('') + '</div>';
+      h += '<h3 style="margin:10px 0 6px;font-size:13px">' + esc(g[1]) + ' (' + cs.length + ')</h3><div class="pl">' + cs.map(function (c) { return pruefZeile(c); }).join('') + '</div>';
     });
     if (leer) h += '<p class="leer-text">' + (hatEingaben() ? 'Keine Auffälligkeiten.' : 'Noch keine Eingaben.') + '</p>';
     h += '</div>';

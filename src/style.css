@@ -485,3 +485,38 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
 /* Wochenraster per Tastatur (U8) */
 .raster .rc:focus-visible { outline: 2px solid var(--blue2); outline-offset: 0; z-index: 1; }
 .raster .rc.mark { box-shadow: inset 0 0 0 2px var(--blue2); }
+
+/* Arbeitsliste bis zur Abgabe (U1) und Prüfhinweise am Feld (U4) */
+.ms { list-style: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 0 0 12px; padding: 0; }
+.ms li { display: flex; flex-direction: column; gap: 4px; padding: 8px 6px 4px; border-top: 3px solid var(--edge); font-size: 12.5px; color: var(--muted); }
+.ms li.ok { border-top-color: var(--c-ok); color: var(--text); }
+.ms li.jetzt { border-top-color: var(--c-warn); color: var(--text); font-weight: 600; }
+.ms .dot:not(.gruen):not(.gelb) { background: #fff; box-shadow: inset 0 0 0 1.5px #8a90b5; }
+.ms small { color: var(--muted); font-weight: 400; font-size: 11.5px; line-height: 1.35; }
+@media (max-width: 900px) { .ms { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ms-naechst { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 8px 10px; background: var(--abw-bg); border: 1px solid var(--abw-line); border-radius: 8px; }
+.al-h { margin: 14px 0 6px; font-size: 13px; color: var(--ink-brand); }
+.al-info { margin-top: 12px; }
+.al-info > summary { cursor: pointer; color: var(--blue2); font-weight: 600; font-size: 12.5px; }
+.al-info .pl { margin-top: 6px; }
+.pz-akt { display: flex; gap: 6px; flex: none; flex-wrap: wrap; justify-content: flex-end; }
+details.klapp > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
+details.klapp > summary::-webkit-details-marker { display: none; }
+details.klapp > summary h3 { margin: 0; }
+details.klapp > summary::before { content: '▸'; color: var(--muted); transition: transform .15s; }
+details.klapp[open] > summary::before { transform: rotate(90deg); }
+details.klapp[open] > summary { margin-bottom: 10px; }
+.nav-grp { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.grp-pkt { display: inline-flex; gap: 3px; }
+.grp-pkt i { width: 6px; height: 6px; border-radius: 50%; background: var(--side-line); }
+.grp-pkt i.rot { background: #ff7a8a; }
+.grp-pkt i.gelb { background: var(--c-warn); }
+input.pf-rot, select.pf-rot, textarea.pf-rot { border-color: var(--c-err) !important; box-shadow: inset 0 0 0 1px var(--c-err); }
+input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !important; background: #fffaf0; }
+.pf-hint { display: block; font-size: 11.5px; line-height: 1.35; margin-top: 3px; }
+.pf-hint.rot { color: var(--err); }
+.pf-hint.gelb { color: var(--warn); }
+.pf-hint.rot::before { content: 'Fehler: '; font-weight: 600; }
+.pf-hint.gelb::before { content: 'Prüfen: '; font-weight: 600; }
+.card.detail:focus { outline: 2px solid var(--brand); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { details.klapp > summary::before { transition: none; } }

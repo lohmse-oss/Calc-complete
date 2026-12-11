@@ -71,6 +71,18 @@
       var el = main.querySelector('[data-p="' + fk.replace(/"/g, '\\"') + '"]') || document.getElementById(fk);
       if (el && el !== document.activeElement) { el.focus({ preventScroll: true }); if (sel && typeof el.setSelectionRange === 'function' && el.type === 'text') try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { /* */ } }
     }
+    if (S.fokusNach) { var ziel = fokusZiel(S.fokusNach); S.fokusNach = null; if (ziel) { ziel.focus({ preventScroll: true }); ziel.scrollIntoView({ block: 'center' }); } }
+  }
+  // „Gehe zu“ (U4): das Feld der Prüfung; fehlt es (z. B. Wert je Jahr), das nächste Feld darüber im Pfad, sonst das Detail der Auswahl
+  function fokusZiel(p) {
+    var main = $('#main'), teile = String(p).split('.');
+    for (var n = teile.length; n >= 1; n--) {
+      var el = main.querySelector('[data-p="' + teile.slice(0, n).join('.').replace(/"/g, '\\"') + '"]:not([disabled])');
+      if (el) return el;
+    }
+    var d = main.querySelector('.card.detail');
+    if (d) { d.tabIndex = -1; return d; }
+    return null;
   }
   var NACH_ZEICHNEN = {};
 
@@ -138,7 +150,11 @@
     var h = '<button type="button" class="sb-brand" data-go="start"><b>Kalkulationstool</b><span class="sb-ver">v' + esc(VERSION) + '</span><span class="tag">Kosten · Preise · Angebot</span></button>';
     h += eintrag(REG_BY.start, true);
     GRUPPEN.forEach(function (g) {
-      h += '<div class="nav-grp">' + esc(g.titel) + '</div>';
+      // Fortschritt der Gruppe (U1): ein Punkt je Schritt, rot/gelb nach Prüfungen
+      var rs = REG.filter(function (r) { return r.g === g.id; }), am = S.P ? rs.map(function (r) { return schrittAmpel(r.id); }) : [];
+      var nR = am.filter(function (a) { return a === 'rot'; }).length, nG = am.filter(function (a) { return a === 'gelb'; }).length;
+      h += '<div class="nav-grp"><span>' + esc(g.titel) + '</span>' + (S.P ? '<span class="grp-pkt" aria-hidden="true">' + am.map(function (a) { return '<i class="' + (a || 'ok') + '"></i>'; }).join('') + '</span>' +
+        '<span class="sr-only">' + (nR || nG ? [nR ? nR + ' Schritte mit Fehlern' : '', nG ? nG + ' zu prüfen' : ''].filter(Boolean).join(', ') : 'ohne Befund') + '</span>' : '') + '</div>';
       REG.filter(function (r) { return r.g === g.id; }).forEach(function (r) { h += eintrag(r); });
     });
     h += '<div class="sb-sep"></div><button type="button" class="nav top" data-act="hilfe"><span class="t">Hilfe</span></button>' + eintrag(REG_BY.ueber, true);
@@ -360,6 +376,7 @@
     if (t.hasAttribute('data-go')) {
       e.preventDefault();
       if (t.closest('.qs-pop')) { $('#q').value = ''; $('#qs-pop').hidden = true; }
+      S.fokusNach = t.getAttribute('data-feld') || null;
       geheZu(t.getAttribute('data-go'), t.hasAttribute('data-sel') ? t.getAttribute('data-sel') : undefined);
       return;
     }

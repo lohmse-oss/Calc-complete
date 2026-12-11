@@ -39,6 +39,49 @@
     return hatEingaben() ? ['ok', 'Vollständig'] : ['', 'Offen'];
   }
 
+  // Arbeitsliste bis zur Abgabe (U1, ENTSCHEIDUNGEN Nr. 36): Meilensteine, dann was die Freigabe sperrt und was zu prüfen ist, jeweils in der
+  // Reihenfolge der Arbeitsschritte. Jeder Punkt springt an sein Feld; „Beheben“, wo die Korrektur eindeutig ist.
+  function meilensteine() {
+    var P = S.P, R = ok() ? S.R : null, rot = S.pruef.filter(function (c) { return c.ampel === 'rot'; });
+    var fg = (P.staende || []).filter(function (x) { return V.freigabeGueltig(x); }), jetzt = fg.length ? V.pruefsumme(stripVerwaltung(P)) : null;
+    var nk = ((P.risiko || {}).parameter || []).filter(function (x) { return x.quelle === 'nachkalkulation'; }).length, vs = (P.risiko || {}).vorschlag;
+    return [
+      { t: 'Preise kalkuliert', ok: !!(R && R.laufzeitumsatz.angebot > 0), go: R ? ((P.preise || []).length ? 'verteilung' : 'preise') : (rot[0] ? rot[0].reg : 'projekt'),
+        offen: R ? 'Noch kein Laufzeitumsatz: Preisbausteine anlegen und Kosten verteilen' : 'Die Rechnung ist gesperrt' },
+      { t: 'Keine Fehler', ok: !!R && !rot.length, go: rot[0] ? rot[0].reg : 'pruefung', offen: rot.length + (rot.length === 1 ? ' Fehler sperrt' : ' Fehler sperren') + ' die Freigabe' },
+      { t: 'Risiko bewertet', ok: !!vs, go: 'risiko', offen: 'Risikosatz noch nicht aus der Simulation abgeleitet',
+        erkl: vs ? (vs.grundlage === 'nachkalkulation' || nk ? '' : 'Spannen beruhen auf Annahmen; ein Urteil gibt es erst mit Spannen aus der Nachkalkulation') : '' },
+      { t: 'Stand eingefroren', ok: (P.staende || []).length > 0, go: 'staende', offen: 'Den Angebotsstand einfrieren' },
+      { t: 'Freigabe nach vier Augen', ok: fg.length > 0, go: 'staende', offen: 'Eine zweite Person gibt den Stand frei' },
+      { t: 'Angebot aus aktuellem Stand', ok: fg.some(function (x) { return x.pruefsumme === jetzt; }), go: fg.length ? 'angebot' : 'staende',
+        offen: fg.length ? 'Der Arbeitsstand weicht vom freigegebenen Stand ab' : 'Angebotsunterlage kommt aus dem freigegebenen Stand' }
+    ];
+  }
+  function arbeitsliste() {
+    var ms = meilensteine(), erledigt = ms.filter(function (m) { return m.ok; }).length, naechst = ms.filter(function (m) { return !m.ok; })[0];
+    var ord = function (c) { var r = REG_BY[c.reg]; return r ? REG.indexOf(r) : REG.length; };
+    var nach = function (a) { return S.pruef.filter(function (c) { return c.ampel === a; }).sort(function (x, y) { return ord(x) - ord(y); }); };
+    var rot = nach('rot'), gelb = nach('gelb'), info = nach('info');
+    var h = '<div class="card al" id="arbeitsliste"><div class="card-kopf"><h3>Bis zur Abgabe</h3><span class="chip' + (erledigt === ms.length ? ' ok' : '') + '">' + erledigt + ' von ' + ms.length + '</span></div>';
+    h += '<ol class="ms">' + ms.map(function (m) {
+      var jetzt = m === naechst;
+      return '<li class="' + (m.ok ? 'ok' : jetzt ? 'jetzt' : '') + '"><span class="dot ' + (m.ok ? 'gruen' : jetzt ? 'gelb' : '') + '" aria-hidden="true"></span><span class="ms-t">' + esc(m.t) +
+        '<span class="sr-only">' + (m.ok ? ': erledigt' : jetzt ? ': nächster Schritt' : ': offen') + '</span></span>' + (m.ok && m.erkl ? '<small>' + esc(m.erkl) + '</small>' : '') + '</li>';
+    }).join('') + '</ol>';
+    if (naechst) h += '<div class="ms-naechst"><span><b>Nächster Schritt:</b> ' + esc(naechst.offen) + '</span><button type="button" class="btn klein prim" data-go="' + naechst.go + '">' + esc(REG_BY[naechst.go] ? 'Zu ' + REG_BY[naechst.go].titel : 'Weiter') + '</button></div>';
+    else h += '<p class="hinweis">Alles erledigt: Das Angebot kommt aus dem freigegebenen Stand.</p>';
+    if (rot.length) h += '<h4 class="al-h">Sperrt die Freigabe (' + rot.length + ')</h4><div class="pl">' + rot.map(function (c) { return pruefZeile(c, true); }).join('') + '</div>';
+    if (gelb.length) h += '<h4 class="al-h">Zu prüfen (' + gelb.length + ')</h4><div class="pl">' + gelb.map(function (c) { return pruefZeile(c, true); }).join('') + '</div>';
+    if (!rot.length && !gelb.length) h += '<p class="leer-text">Keine offenen Prüfungen.</p>';
+    if (info.length) h += '<details class="al-info"><summary>Zur Kenntnis (' + info.length + ')</summary><div class="pl">' + info.map(function (c) { return pruefZeile(c, true); }).join('') + '</div></details>';
+    return h + '</div>';
+  }
+  // Fortschritt je Gruppe für die Navigation (Punkte je Schritt): rot, gelb oder bearbeitet
+  function schrittAmpel(id) {
+    var c = (S.pruef || []).filter(function (x) { return x.reg === id; });
+    return c.some(function (x) { return x.ampel === 'rot'; }) ? 'rot' : c.some(function (x) { return x.ampel === 'gelb'; }) ? 'gelb' : '';
+  }
+
   ANSICHTEN.start = function () {
     var h = '';
     if (!S.P) {
@@ -51,25 +94,26 @@
       var stand = S.gespeichertUm ? 'gespeichert ' + S.gespeichertUm : (S.meta.gespeichert ? 'Stand ' + new Date(S.meta.gespeichert).toLocaleDateString('de-DE') : 'noch nicht gespeichert');
       h += '<section class="hero"><div><h2>' + esc(titel() || 'Neue Kalkulation') + '</h2><p>' + (meta.join(' · ') || 'Kopfdaten unter ' + schritt('projekt') + ' erfassen') + '</p>' +
         '<div class="meta"><span><i class="dot ' + (q.stufe === 'neutral' ? 'info' : q.stufe) + '"></i>' + esc(q.text) + ': ' + esc(q.grund) + '</span><span>' + esc(stand) + (S.dirty ? ' · Änderungen nur im Browser' : '') + '</span></div></div>' +
-        '<div class="hero-akt">' + (R ? '<button type="button" data-go="' + (q.reg || 'pruefung') + '">' + (q.stufe === 'gruen' ? 'Zu den Prüfungen' : 'Nächster offener Punkt') + '</button>' : '') +
-        '<button type="button" data-act="oeffnen">Datei öffnen …</button><button type="button" data-act="neu">Neu</button></div></section>';
+        '<div class="hero-akt"><button type="button" data-act="oeffnen">Datei öffnen …</button><button type="button" data-act="neu">Neu</button></div></section>';
+      h += arbeitsliste();
     }
-    h += '<div class="card"><h3>Arbeitsablauf</h3><div class="flow">' + GRUPPEN.map(function (g) {
+    var ablaufOffen = !S.P || !hatEingaben();
+    h += '<details class="card klapp"' + (ablaufOffen ? ' open' : '') + '><summary><h3>Alle Arbeitsschritte</h3></summary><div class="flow">' + GRUPPEN.map(function (g) {
       var st = S.P ? gruppenStatus(g) : ['', 'Offen'];
       return '<div class="flow-row"><div class="flow-t"><b>' + esc(g.titel) + '</b><span>' + esc(g.zweck) + '</span>' + (S.P ? '<span class="chip ' + st[0] + '" style="margin-top:6px">' + st[1] + '</span>' : '') + '</div><div class="flow-tiles">' +
         REG.filter(function (r) { return r.g === g.id; }).map(function (r) {
           return '<button type="button" class="tile" data-go="' + r.id + '"><b><span class="n">' + r.n + '</span>' + esc(r.titel) + '</b><span>' + esc(S.P ? regStand(r.id) : r.kurz) + '</span></button>';
         }).join('') + '</div></div>';
-    }).join('') + '</div></div>';
-    h += '<div class="card"><h3>Rechenschema</h3><div class="schema">' +
+    }).join('') + '</div></details>';
+    h += '<details class="card klapp"><summary><h3>Rechenschema</h3></summary><div class="schema">' +
       '<div><b>1 Mengen</b>Preisbausteine mit Planmenge je Jahr; Teiljahre nach Monaten</div>' +
       '<div><b>2 Kosten</b>Personal: AG-Lohn × produktive Stunden × Brutto-FTE; Investitionen: AfA + Zinsen + Wartung − Restwert; Monatspositionen: Preis × Menge × Monate</div>' +
       '<div><b>3 Zuschläge</b>im Hundert: <code>Umsatz = Kosten ÷ (1 − Gewinn − Risiko − Umlagen)</code>, Verhandlung darauf</div>' +
       '<div><b>4 Verteilung</b>Anteile je Kostenposition auf die Preisbausteine, fix und variabel</div>' +
       '<div><b>5 Preis</b><code>Umsatz des Bausteins ÷ Menge</code> nach Preisregel, gerundet (unter 10 € auf vier Stellen, sonst auf Cent)</div>' +
       '<div><b>6 Überleitung</b><code>Laufzeitumsatz = Σ Preis × Menge</code>; EBITA = Laufzeitumsatz − Selbstkosten ohne kalkulatorische Zinsen − Risiko − Umlagen</div>' +
-      '</div><p class="hinweis">Rechenregeln: KONZEPT-RECHENKERN.md, Abschnitte 4 und 5. Standard ist die Kostenträger-Stückkostenrechnung (Entscheidungen vom 09.12.2026).</p></div>';
-    h += '<div class="card"><h3>Verfahrensanweisung</h3><ol class="va">' +
+      '</div><p class="hinweis">Rechenregeln: KONZEPT-RECHENKERN.md, Abschnitte 4 und 5. Standard ist die Kostenträger-Stückkostenrechnung (Entscheidungen vom 09.12.2026).</p></details>';
+    h += '<details class="card klapp"><summary><h3>Verfahrensanweisung</h3></summary><ol class="va">' +
       '<li><b>Kopfdaten und Laufzeit</b> erfassen, Preisregel und Zielmarge der Gesellschaft setzen (' + schritt('projekt') + ').</li>' +
       '<li><b>Übergaben</b> aus Prozesszeitentool und Lagerplaner übernehmen; jede Änderung vorher ansehen, Übersteuerungen begründen (' + schritt('uebernahme') + ').</li>' +
       '<li><b>Kalender und Lohn</b> prüfen: Feiertage des Bundeslands, Tarif je Lohngruppe im Startjahr, Steigerungen (' + schritt('kalender') + ').</li>' +
@@ -84,7 +128,7 @@
       '<li><b>Management-Summary</b> für die Entscheidungsvorlage prüfen (' + schritt('summary') + ').</li>' +
       '<li><b>Einfrieren und freigeben</b> nach vier Augen: Eine zweite Person mit der nötigen Rolle gibt den Stand frei (' + schritt('staende') + ').</li>' +
       '<li><b>Angebotsunterlage</b> aus dem freigegebenen Stand erzeugen, Kostenausweis im Format des Kunden prüfen (' + schritt('angebot') + '); als Datei speichern.</li>' +
-      '<li>Nach der Entscheidung des Kunden den <b>Ausgang</b> festhalten (' + schritt('staende') + ').</li></ol></div>';
+      '<li>Nach der Entscheidung des Kunden den <b>Ausgang</b> festhalten (' + schritt('staende') + ').</li></ol></details>';
     return h;
   };
 

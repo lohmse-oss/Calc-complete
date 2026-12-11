@@ -92,7 +92,7 @@
   function rechnen() {
     S.pr = SC.pruefe(S.P);
     try { S.R = K.rechne(S.P); } catch (e) { S.R = { gesperrt: true, fehler: ['Rechenkern: ' + e.message], hinweise: [] }; }
-    S.pruef = pruefungen();
+    S.pruef = pruefungen(); S.pruefFeld = feldKarte(S.pruef);
   }
   function ok() { return S.R && !S.R.gesperrt; }
   function jahre() { return ok() ? S.R.jahre : jahreAusZeitraum(); }

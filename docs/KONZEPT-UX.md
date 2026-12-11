@@ -321,3 +321,8 @@ Stammdaten mit eingeschaltetem Schalter (Menü, Dialog, Überschreiben, Mietnebe
 Besetzung sowie die FTE des ersten Jahres mit dem Anteil des Anlaufs. Eine ältere Akte ohne Anlauf zeigt stattdessen einen
 Hinweis und einen Knopf, der die Vorgabe in einem Schritt ansetzt. Die E2E-Prüfung (Abschnitt 12) deckt Vorgabe, Wirkung,
 Feldprüfung und Rückgängig ab.
+
+**Arbeitsliste und Prüfungen am Ort** (U1, U4; ENTSCHEIDUNGEN Nr. 36). Die Startseite einer geöffneten Kalkulation ist eine
+Arbeitsliste bis zur Abgabe: Meilensteine mit nächstem Schritt, darunter Fehler und Hinweise in der Reihenfolge der Schritte.
+Jede Prüfung trägt Feld und Eintrag (`feld`, `sel`). „Gehe zu“ setzt den Fokus auf das Feld, das Feld zeigt Rand und Hinweis,
+„Beheben“ gibt es nur für eindeutige Korrekturen. Die Prüfungsseite nutzt dieselben Zeilen.

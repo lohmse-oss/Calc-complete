@@ -996,7 +996,7 @@
 
     // Überleitung vom kalkulierten Umsatz (alle Kosten mit Zuschlägen, Angebot) zum Laufzeitumsatz, mit Ampel (Abschnitt 5.4)
     var zeilen = [], kalk = 0, zinsenJ = {}, I = P.implementierung || {};
-    function zeile(text, betrag, ampel, art, begruendung) { if (Math.abs(betrag) >= 0.005) zeilen.push({ text: text, betrag: betrag, ebita: betrag, ampel: ampel, art: art, begruendung: begruendung || '' }); }
+    function zeile(text, betrag, ampel, art, begruendung, id) { if (Math.abs(betrag) >= 0.005) zeilen.push({ text: text, betrag: betrag, ebita: betrag, ampel: ampel, art: art, begruendung: begruendung || '', id: id }); }
     BLOECKE.forEach(function (b) { jahre.forEach(function (j) { kalk += bloecke[b][j].umsatzMitV; }); });
     jahre.forEach(function (j) { zinsenJ[j] = ctx.excel ? sum(cx.map(function (c) { return c.zinsen[j]; })) : 0; });
     if (ctx.excel) {
@@ -1007,7 +1007,7 @@
     C.rest.forEach(function (r) {
       var keine = !ctx.excel && r.id === 'implementierung' && I.verrechnung === 'keine';
       if (keine) zeile('Implementierung bewusst nicht verrechnet', -r.umsatzMitV, I.begruendung ? 'gelb' : 'rot', 'nicht-verrechnet', I.begruendung);
-      else zeile(r.name + (r.zugeordnet ? ': ' + pct(r.anteil) + ' keinem Preisbaustein zugeordnet' : ' ist keinem Preisbaustein zugeordnet'), -r.umsatzMitV, 'rot', 'nicht-verteilt');
+      else zeile(r.name + (r.zugeordnet ? ': ' + pct(r.anteil) + ' keinem Preisbaustein zugeordnet' : ' ist keinem Preisbaustein zugeordnet'), -r.umsatzMitV, 'rot', 'nicht-verteilt', '', r.id);
     });
     var GETRENNT = { abruf: ['Kosten auf eine Abrufposition verteilt; Abruf wird über den Stundensatz abgerechnet', 'rot'], unverbindlich: ['unverbindliche Menge, nicht im Laufzeitumsatz', 'gelb'],
       alternative: ['Kosten auf eine nicht aktive Alternative verteilt', 'rot'], option: ['Option, nicht im Laufzeitumsatz', 'gelb'] };

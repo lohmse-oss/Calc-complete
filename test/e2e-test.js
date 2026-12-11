@@ -569,6 +569,50 @@ function seiteHilfen() {
     ok(!(await pg.evaluate(() => window.KALK_TEST.S.P.anlauf)) && await pg.evaluate(() => window.KALK_TEST.S.R.laufzeitumsatz.angebot) === lz0, 'K3: Rückgängig bis ohne Anlauf, Preise wie zuvor');
   }
 
+  // ── 13 Arbeitsliste bis zur Abgabe (U1) und Prüfhinweise am Feld (U4) ──
+  {
+    await pg.click('#dd-datei summary'); await pg.click('#dd-datei [data-act="beispiel"]'); await pg.waitForTimeout(150);
+    if (await pg.evaluate(() => document.querySelector('#dlg').open)) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(150); }
+    await pg.evaluate(seiteHilfen);
+    // Befunde aus einer Datei: Zielmarge fehlt, Verteilung über 100 %, Zulage negativ (die Eingabe ließe das nicht zu)
+    const vtId = await pg.evaluate(() => { const T = window.KALK_TEST; let id; T.aendere((P) => { delete P.zielmarge; id = Object.keys(P.verteilung).find((k) => P.verteilung[k].anteile && !P.verteilung[k].korrektur); const v = P.verteilung[id]; v.anteile[Object.keys(v.anteile)[0]] += 0.2; P.personal[0].zulage = -1; }, 'Befunde'); return id; });
+    await pg.evaluate(() => E2E.geh('start'));
+    const al = await pg.evaluate(() => ({ da: !!document.querySelector('#arbeitsliste'), ms: document.querySelectorAll('#arbeitsliste .ms li').length, ok: document.querySelectorAll('#arbeitsliste .ms li.ok').length,
+      jetzt: (document.querySelector('#arbeitsliste .ms li.jetzt') || {}).textContent || '', zeilen: document.querySelectorAll('#arbeitsliste .pz').length, klapp: !document.querySelector('details.klapp').open }));
+    ok(al.da && al.ms === 6 && al.ok === 1 && /Keine Fehler/.test(al.jetzt) && al.zeilen >= 3 && al.klapp, 'U1: Arbeitsliste mit 6 Meilensteinen, nächster „Keine Fehler“, Schritte eingeklappt (' + JSON.stringify(al) + ')');
+    const ord = await pg.evaluate(() => [...document.querySelectorAll('#arbeitsliste .pl')[0].querySelectorAll('.pz small')].map((x) => +(/Schritt (\d+)/.exec(x.textContent) || [0, 99])[1]));
+    ok(ord.length && ord.every((n, i) => !i || n >= ord[i - 1]), 'U1: Fehler in der Reihenfolge der Arbeitsschritte (' + ord.join(',') + ')');
+    ok(await pg.evaluate(() => document.querySelectorAll('#nav .grp-pkt i.rot').length >= 2 && document.querySelectorAll('#nav .grp-pkt i.gelb').length >= 1), 'U1: Punkte je Gruppe in der Navigation');
+    ok(await pg.evaluate(() => /Lager · Zulage vom Grundlohn: -1/.test(document.querySelector('#arbeitsliste').textContent)), 'U4: Schemafehler lesbar statt Pfad');
+    // Gehe zu: Feld im Detail einer Liste
+    await pg.click('#arbeitsliste [data-feld="personal.0.zulage"]'); await pg.evaluate(() => E2E.warte());
+    const z = await pg.evaluate(() => { const a = document.activeElement; const h = a && document.getElementById(a.getAttribute('aria-describedby') || '-'); return { view: window.KALK_TEST.S.view, p: a && a.getAttribute('data-p'), inv: a && a.getAttribute('aria-invalid'), rand: a && a.classList.contains('pf-rot'), hint: h && h.textContent }; });
+    ok(z.view === 'personal' && z.p === 'personal.0.zulage' && z.inv === 'true' && z.rand && /Zulage/.test(z.hint || ''), 'U4: Gehe zu öffnet das Detail, Fokus auf dem Feld, roter Rand und Hinweis (' + JSON.stringify(z) + ')');
+    await pg.evaluate(() => E2E.geh('start'));
+    await pg.click('#arbeitsliste [data-feld="zielmarge"]'); await pg.evaluate(() => E2E.warte());
+    const zm = await pg.evaluate(() => { const a = document.activeElement; return { p: a && a.getAttribute('data-p'), gelb: a && a.classList.contains('pf-gelb'), inv: a && a.getAttribute('aria-invalid') }; });
+    ok(zm.p === 'zielmarge' && zm.gelb && zm.inv === null, 'U4: Gelb am Feld ohne aria-invalid (' + JSON.stringify(zm) + ')');
+    await pg.evaluate(async () => { await E2E.setze(document.activeElement, { wert: '8' }); });
+    ok(await pg.evaluate(() => !document.querySelector('#main [data-p="zielmarge"]').classList.contains('pf-gelb') && !document.querySelector('#main .pf-hint')), 'U4: Hinweis am Feld verschwindet mit der Eingabe');
+    // Beheben: Verteilung anteilig auf 100 %
+    await pg.evaluate(() => E2E.geh('start'));
+    const u0 = await pg.evaluate(() => window.KALK_TEST.S.undo.length);
+    const fx = await pg.$$('#arbeitsliste [data-act="pf-fix"]');
+    ok(fx.length >= 1, 'U4: Beheben angeboten');
+    await pg.click('#arbeitsliste [data-act="pf-fix"]'); await pg.evaluate(() => E2E.warte());
+    const nach = await pg.evaluate((id) => { const S = window.KALK_TEST.S, a = S.P.verteilung[id].anteile; return { s: Object.values(a).reduce((x, y) => x + y, 0), u: S.undo.length, rest: S.pruef.filter((c) => /Teamleiter|Verteilung/.test(c.text) && c.ampel === 'rot').length }; }, vtId);
+    ok(Math.abs(nach.s - 1) < 1e-9 && nach.u === u0 + 1 && nach.rest === 0, 'U4: Beheben bringt die Verteilung auf 100 % in einem Schritt (' + JSON.stringify(nach) + ')');
+    await pg.evaluate(() => E2E.taste('z'));
+    ok(await pg.evaluate((id) => Object.values(window.KALK_TEST.S.P.verteilung[id].anteile).reduce((x, y) => x + y, 0) > 1.1, vtId), 'U4: Rückgängig stellt die Verteilung zurück');
+    // Prüfungsseite: dieselben Zeilen mit Gehe zu
+    await pg.evaluate(() => E2E.geh('pruefung'));
+    ok(await pg.evaluate(() => document.querySelectorAll('#main [data-feld]').length >= 3), 'U4: Prüfungsseite mit Gehe zu');
+    // Ohne Fehler und Hinweise: nächster Meilenstein ist das Risiko
+    await pg.evaluate(() => { window.KALK_TEST.aendere((P) => { P.personal[0].zulage = 0; P.zielmarge = 0.08; const v = Object.values(P.verteilung).find((x) => x.anteile && Object.values(x.anteile).reduce((a, b) => a + b, 0) > 1.0001); if (v) { const k = Object.keys(v.anteile)[0]; v.anteile[k] -= 0.2; } ['capex', 'opex'].forEach((b) => { if (P.saetze[b]) P.saetze[b].begruendung = 'Test'; }); }, 'aufräumen'); return E2E.geh('start'); });
+    const j2 = await pg.evaluate(() => (document.querySelector('#arbeitsliste .ms li.jetzt') || {}).textContent || '');
+    ok(/Risiko bewertet/.test(j2), 'U1: ohne Befunde ist der nächste Schritt die Risikobewertung (' + j2 + ')');
+  }
+
   ok(!konsole.length, 'Keine Konsolenfehler: ' + konsole.slice(0, 5).join(' | '));
   await browser.close();
 

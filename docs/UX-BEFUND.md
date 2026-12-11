@@ -93,3 +93,17 @@ Jeder umgesetzte Punkt bekommt Prüfungen im E2E-Test und eine Messung „vorher
 Tests: E2E Abschnitt 10 (Abweichung in Richtung und Betrag gegen den Kern, Dialog, Basen ohne Stand und „aus“; Ausfüllen,
 Fortschreiben, Einfügen über zwei Reihen, fehlerhafter Bereich, je ein Rückgängig-Schritt; Raster per Tastatur mit Bereich und
 Rückgängig).
+
+### Block 3 (11.12.2026): U1 mit U4
+
+| Nr. | Umgesetzt | vorher → nachher |
+|---|---|---|
+| U1 | Die Startseite ist eine **Arbeitsliste „Bis zur Abgabe“**. Oben stehen sechs Meilensteine: Preise kalkuliert, keine Fehler, Risiko bewertet, Stand eingefroren, Freigabe nach vier Augen, Angebot aus aktuellem Stand. Der nächste offene Meilenstein ist markiert und hat einen Sprungknopf. Darunter folgen, was die Freigabe sperrt (Rot) und was zu prüfen ist (Gelb), jeweils in der Reihenfolge der Arbeitsschritte. Infos sind eingeklappt. Kacheln, Rechenschema und Verfahrensanweisung sind aufklappbar; bei einer neuen Kalkulation ist der Arbeitsablauf offen. Die Navigation zeigt je Gruppe einen Punkt je Schritt (rot, gelb, ohne Befund) mit Text für Screenreader. | Was fehlt noch? Kacheln und Prüfungsseite absuchen → eine Liste mit nächstem Schritt |
+| U4 | Jede Prüfung kennt ihren **Ort**: Feld und Eintrag der Liste. Quellen sind der Pfad der Schemaprüfung, Art und Name in Fehlern des Kerns oder die Regel selbst. **„Gehe zu“** öffnet die Ansicht und das Detail und setzt den Fokus auf das Feld. Das Feld trägt den Rand in der Ampelfarbe, den Hinweis darunter (`aria-describedby`, bei Rot `aria-invalid`), in Tabellen als Tooltip. **„Beheben“** gibt es, wo die Korrektur eindeutig ist, je als ein Rückgängig-Schritt: Verteilung anteilig auf 100 % (über oder unter 100 %), Vorschlag der Simulation als Risikosatz ansetzen, Anlauf-Vorgabe ansetzen. Schemafehler sind lesbar („Lager · Zulage vom Grundlohn: -1 liegt unter 0“ statt `personal[0] (Lager).zulage`). | Prüfung → „Zu Schritt 6“ → Eintrag suchen → Feld suchen: 3–4 Schritte → 1 Klick, Fokus im Feld |
+
+Tests: E2E Abschnitt 13:
+- Meilensteine und nächster Schritt; Reihenfolge der Fehler; Punkte in der Navigation; lesbarer Schemafehler.
+- Gehe zu in ein Listendetail mit Fokus, Rand, Hinweis und `aria-invalid`.
+- Gelb ohne `aria-invalid`; Hinweis verschwindet nach der Eingabe.
+- Beheben in einem Schritt mit Rückgängig.
+- Prüfungsseite mit Gehe zu; ohne Befunde ist „Risiko bewertet“ der nächste Schritt.
