@@ -103,12 +103,14 @@
   // aendere(fn, text): fn ändert S.P; Rückgängig hält den Stand davor fest
   // Jeder Schritt merkt sich den Ort (Ansicht und Auswahl), an dem er entstand: Rückgängig und Wiederholen springen dorthin,
   // auch wenn die Änderung die Ansicht gewechselt hat (z. B. Kostenblock einer Position).
+  // Verlauf: je Änderung der Stand davor (p), ein Text, der Ort (Ansicht und Auswahl) und die Uhrzeit. Rückgängig und Wiederholen
+  // springen an den Ort der Änderung, damit sichtbar ist, was sich zurückstellt.
   function aendere(fn, text) {
     var vor = JSON.stringify(S.P), wo = ort();
     fn(S.P);
     var nach = JSON.stringify(S.P);
     if (nach === vor) return false;
-    S.undo.push({ p: vor, text: text || '', ort: wo }); if (S.undo.length > 200) S.undo.shift();
+    S.undo.push({ p: vor, text: text || '', ort: wo, zeit: Date.now() }); if (S.undo.length > 200) S.undo.shift();
     S.redo = []; S.dirty = nach !== S.gespeichertP;
     nachAenderung();
     return true;
@@ -120,14 +122,25 @@
     S.view = o.view; if (o.sel !== undefined) S.sel[o.view] = o.sel;
     if (location.hash !== '#/' + o.view) history.replaceState(null, '', '#/' + o.view);
   }
-  function verlaufSchritt(von, nach, wort) {
-    var u = von.pop(); if (!u) return;
-    nach.push({ p: JSON.stringify(S.P), text: u.text, ort: ort() }); S.P = JSON.parse(u.p);
-    S.dirty = u.p !== S.gespeichertP; springe(u.ort);
-    nachAenderung(); melde(wort + (u.text ? ': ' + u.text : ''));
+  // ort: wo die Änderung begann (Ziel von Rückgängig); nachOrt: wo ihr Ergebnis zu sehen war (Ziel von Wiederholen), z. B. die neu
+  // angelegte Zeile. Die Aktionen wählen eine neue Zeile erst nach aendere aus, daher wird nachOrt beim ersten Rückgängig gemerkt.
+  function verlaufSchritt(von, nach, zurueck) {
+    var u = von.pop(); if (!u) return null;
+    if (zurueck && !u.nachOrt && u.ort) u.nachOrt = { view: u.ort.view, sel: S.sel[u.ort.view] };
+    nach.push({ p: JSON.stringify(S.P), text: u.text, ort: u.ort, nachOrt: u.nachOrt, zeit: u.zeit }); S.P = JSON.parse(u.p);
+    S.dirty = u.p !== S.gespeichertP;
+    return u;
   }
-  function rueckgaengig() { verlaufSchritt(S.undo, S.redo, 'Rückgängig'); }
-  function wiederholen() { verlaufSchritt(S.redo, S.undo, 'Wiederholt'); }
+  // n < 0: n Schritte zurück, n > 0: n Schritte vor; gezeichnet und gemeldet wird einmal am Ende
+  function verlaufGehe(n) {
+    var k = Math.abs(n), u = null, z = 0;
+    for (var i = 0; i < k; i++) { var x = n < 0 ? verlaufSchritt(S.undo, S.redo, true) : verlaufSchritt(S.redo, S.undo, false); if (!x) break; u = x; z++; }
+    if (!u) return;
+    springe(n < 0 ? u.ort : u.nachOrt || u.ort); nachAenderung();
+    melde((n < 0 ? 'Rückgängig' : 'Wiederholt') + (z > 1 ? ' (' + z + ' Schritte)' : '') + (u.text ? ': ' + u.text : ''));
+  }
+  function rueckgaengig() { verlaufGehe(-1); }
+  function wiederholen() { verlaufGehe(1); }
   function lade(P, meta, quelle) {
     S.P = P; S.meta = { titel: (meta && meta.titel) || '', gespeichert: (meta && meta.gespeichert) || '', datei: (meta && meta.datei) || '' };
     S.undo = []; S.redo = []; S.sel = {}; S.offen = {}; S.dirty = false; S.gespeichertUm = null; S.gespeichertP = JSON.stringify(P);

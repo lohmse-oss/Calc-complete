@@ -78,6 +78,23 @@
   }
   window.addEventListener('popstate', function () { var v = (location.hash || '').replace(/^#\/?/, ''); S.view = REG_BY[v] ? v : 'start'; zeichne(); });
 
+  // Verlauf als Liste: oben die rückgängig gemachten Schritte (wiederholbar), dann der aktuelle Stand, darunter die früheren Stände.
+  // Ein Klick stellt den Stand nach dieser Änderung her (mehrere Schritte auf einmal).
+  function zeichneVerlauf() {
+    var U = S.undo, Rd = S.redo, MAX = 60, h = '', uhr = function (t) { return t ? new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : ''; };
+    var zeile = function (e, n, kl) {
+      var r = e.ort && REG_BY[e.ort.view];
+      return '<button type="button" role="menuitem" class="vl ' + kl + '" data-act="verlauf" data-n="' + n + '"' + (n === 0 ? ' aria-current="true" disabled' : '') + '><b>' + esc(e.text || 'Änderung') + '</b><span>' + esc([r ? r.titel : '', uhr(e.zeit)].filter(Boolean).join(' · ')) + '</span></button>';
+    };
+    if (Rd.length) { h += '<div class="vl-kopf">Wiederholen bis …</div>'; for (var i = Math.max(0, Rd.length - MAX); i < Rd.length; i++) h += zeile(Rd[i], Rd.length - i, 'vor'); }
+    h += '<div class="vl-kopf">' + (U.length ? 'Aktueller Stand und zurück bis …' : 'Aktueller Stand') + '</div>';
+    for (var k = U.length - 1; k >= Math.max(0, U.length - MAX); k--) h += zeile(U[k], -(U.length - 1 - k), k === U.length - 1 ? 'jetzt' : 'zurueck');
+    if (U.length > MAX) h += '<div class="vl-kopf">… ' + (U.length - MAX) + ' ältere Schritte</div>';
+    else h += '<button type="button" role="menuitem" class="vl zurueck' + (U.length ? '' : ' jetzt') + '" data-act="verlauf" data-n="' + (-U.length) + '"' + (U.length ? '' : ' aria-current="true" disabled') + '><b>' + (S.undo.length >= 200 ? 'Ältester gespeicherter Schritt' : 'Ausgangsstand') + '</b><span>vor der ersten Änderung</span></button>';
+    $('#vl-menu').innerHTML = h;
+  }
+  $('#dd-verlauf').addEventListener('toggle', function () { if (this.open) zeichneVerlauf(); });
+
   function zeichneKopf() {
     var r = REG_BY[S.view] || REG_BY.start;
     $('#h-titel').innerHTML = r.n ? '<span class="num">' + r.n + '</span>' + esc(r.titel) : esc(r.titel);
@@ -85,6 +102,7 @@
     $('#proj').innerHTML = S.P ? esc(t || 'Neue Kalkulation') + (k.kunde ? ' · ' + esc(k.kunde) : '') : '';
     $('#proj').title = S.P ? 'Projektbezeichnung ändern (Klick)' : '';
     $('#btn-undo').hidden = !S.undo.length; $('#btn-redo').hidden = !S.redo.length;
+    var dv = $('#dd-verlauf'); dv.hidden = !S.undo.length && !S.redo.length; if (dv.hidden) dv.open = false; else if (dv.open) zeichneVerlauf();
     $('#btn-undo').title = 'Rückgängig' + (S.undo.length && S.undo[S.undo.length - 1].text ? ': ' + S.undo[S.undo.length - 1].text : '') + ' (Strg+Z)';
     var js = jahre(), sl = $('#jahr-sel'), soll = ['lz'].concat(js).join(',');
     if (sl.getAttribute('data-js') !== soll) {
@@ -94,10 +112,12 @@
     sl.value = String(S.jahr);
     var sv = $('#saved');
     if (!S.P) { sv.textContent = ''; sv.className = 'saved'; }
-    else if (S.dirty) { sv.textContent = 'Nicht gespeichert · Entwurf im Browser'; sv.className = 'saved dirty'; }
+    else if (S.dirty) { sv.textContent = 'Nicht gespeichert'; sv.className = 'saved dirty'; }
     else if (S.gespeichertUm) { sv.textContent = 'Gespeichert ' + S.gespeichertUm; sv.className = 'saved'; }
     else { sv.textContent = S.meta.datei ? 'Geöffnet: ' + S.meta.datei : 'Unverändert'; sv.className = 'saved'; }
-    sv.title = sv.textContent;
+    sv.title = S.P && S.dirty ? 'Nicht als Datei gespeichert; ein Entwurf liegt im Browser' : sv.textContent;
+    // schmale Fenster blenden den Vermerk aus: der Speichern-Knopf trägt den Zustand mit (Punkt und Tooltip)
+    var bs = $('#btn-save'); bs.classList.toggle('dirty', !!(S.P && S.dirty)); bs.title = (sv.title ? sv.title + ' – ' : '') + 'Kalkulation als Datei speichern (.calc.json, Strg+S)';
   }
 
   function zeichneNav() {
@@ -224,6 +244,7 @@
     if (r.fehler) { el.classList.add('fehl'); melde(r.fehler); return; }
     el.classList.remove('fehl');
     var p = el.getAttribute('data-p'), vl = el.getAttribute('data-vl'), lbl = el.getAttribute('aria-label') || (el.id && $('label[for="' + el.id + '"]') ? $('label[for="' + el.id + '"]').textContent : '');
+    var alt = hole(S.P, p); if ((alt === undefined || alt === null) && vl && typeof hole(S.P, vl) === 'number') alt = hole(S.P, vl);
     aendere(function (P) {
       if (vl) {
         var m = hole(P, vl);
@@ -233,9 +254,21 @@
       }
       setze(P, p, r.wert);
       if (el.hasAttribute('data-nach')) NACH_AENDERUNG[el.getAttribute('data-nach')](P, p, r.wert);
-    }, lbl ? lbl + ' geändert' : '');
+    }, lbl ? lbl.trim() + ': ' + wertText(el, alt) + ' → ' + wertText(el, r.wert) : '');
   });
   var NACH_AENDERUNG = {};
+  // Wert für Verlauf und Meldung, wie ihn das Feld zeigt: Prozent mit %, Euro mit €, Auswahl mit ihrem Text, leer als „leer“
+  function wertText(el, v) {
+    var t = el.getAttribute('data-t') || (el.type === 'checkbox' ? 'bool' : 'text');
+    if (v === undefined || v === null || v === '') return el.placeholder && /\d/.test(el.placeholder) && /^(pct|zahl|euro|ganz)$/.test(t) ? el.placeholder + (t === 'pct' ? ' %' : t === 'euro' ? ' €' : '') + ' (Vorgabe)' : 'leer';
+    if (t === 'bool' || typeof v === 'boolean') return v ? 'ja' : 'nein';
+    if (typeof v === 'object') return 'je Jahr';
+    if (t === 'wahl' && el.options) { for (var i = 0; i < el.options.length; i++) if (el.options[i].value === String(v)) return el.options[i].textContent.trim(); return String(v); }
+    if (t === 'datum') return datumDe(v);
+    var w = zeigWert(v, t);
+    if (t === 'textlang' || t === 'text') w = kuerze(String(w), 40);
+    return w + (t === 'pct' ? ' %' : t === 'euro' ? ' €' : '');
+  }
   // Enter übernimmt die Eingabe wie Tab
   document.addEventListener('keydown', function (e) {
     var el = e.target;
@@ -267,7 +300,7 @@
     if (f) { e.preventDefault(); f(t, e); }
   });
   var AKTIONEN = {
-    undo: rueckgaengig, redo: wiederholen,
+    undo: rueckgaengig, redo: wiederholen, verlauf: function (t) { var n = +t.getAttribute('data-n'); if (n) verlaufGehe(n); },
     leiste: function () { var s = $('#shell'); s.classList.toggle('status-zu'); try { localStorage.setItem(LEISTE_KEY, s.classList.contains('status-zu') ? 'zu' : 'auf'); } catch (e) { /* */ } zeichneKennzahlen(); },
     sel: function (t) { var v = t.getAttribute('data-view') || S.view, id = t.getAttribute('data-id'); S.sel[v] = S.sel[v] === id && t.hasAttribute('data-toggle') ? undefined : id; zeichne(); },
     zu: function (t) { S.sel[t.getAttribute('data-view') || S.view] = undefined; zeichne(); }

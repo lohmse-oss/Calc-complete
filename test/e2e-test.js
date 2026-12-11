@@ -9,7 +9,8 @@
  * 5 Verlauf: Grenze von 200 Schritten, Neu leert den Verlauf, „ungespeichert“ nach Rückgängig zum gespeicherten Stand.
  * 6 Ablauf ohne Beispiel: leere Kalkulation bis Preisanlage.
  * 7 Darstellung und Zeit je Ansicht bei 1.440, 1.024 und 390 px.
- * 8 Dateien: Speichern → Öffnen byte-gleich, fehlerhafte Dateien, Schemafehler, eingeschleustes HTML, Prototyp-Verschmutzung, Druck. */
+ * 8 Dateien: Speichern → Öffnen byte-gleich, fehlerhafte Dateien, Schemafehler, eingeschleustes HTML, Prototyp-Verschmutzung, Druck.
+ * 9 Verlauf: Liste mit Sprung über mehrere Schritte, Meldung mit altem und neuem Wert, Variante, Stand, Fokus im Feld, Entwurf. */
 const path = require('path'), fs = require('fs'), assert = require('assert');
 let chromium;
 try { ({ chromium } = require('playwright')); } catch (e) { console.log('Playwright fehlt: E2E-Test übersprungen'); process.exit(0); }
@@ -309,6 +310,80 @@ function seiteHilfen() {
     const pdf = await pg.pdf({ format: 'A4' }); ok(pdf.length > 20000, 'Druck als PDF erzeugt (' + pdf.length + ' Byte)');
     await pg.emulateMedia({ media: 'screen' });
     fs.rmSync(tmp, { recursive: true, force: true });
+  }
+
+  // ── 9 Verlauf: Liste mit Sprung, Meldung mit Werten, Sonderfälle ──
+  {
+    const akte = () => pg.evaluate(() => E2E.akte());
+    const st = () => pg.evaluate(() => { const S = window.KALK_TEST.S; return { undo: S.undo.length, redo: S.redo.length, view: S.view, dirty: S.dirty, text: S.undo.length ? S.undo[S.undo.length - 1].text : '' }; });
+    const toast = () => pg.textContent('#toast');
+    await pg.click('#dd-datei summary'); await pg.click('#dd-datei [data-act="beispiel"]'); await pg.waitForTimeout(150);
+    if (await pg.evaluate(() => document.querySelector('#dlg').open)) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(150); }
+    const A = [await akte()], orte = [];
+    for (const v of ['projekt', 'kalender', 'zuschlaege']) {
+      const r = await pg.evaluate(async (v) => { await E2E.geh(v); const el = E2E.felder().find((e) => /^(pct|zahl|euro|ganz)$/.test(e.getAttribute('data-t'))); await E2E.setze(el, E2E.neuerWert(el)); return el.getAttribute('aria-label') || el.getAttribute('data-p'); }, v);
+      A.push(await akte()); orte.push(v);
+      const s = await st();
+      ok(/: .+ → .+/.test(s.text), 'Verlauf nennt alten und neuen Wert (' + s.text + ')');
+    }
+    ok((await st()).undo === 3, 'Drei Änderungen im Verlauf');
+    await pg.evaluate(() => E2E.geh('start'));
+    // Liste: drei Stände + Ausgangsstand, der neueste ist der aktuelle
+    await pg.click('#dd-verlauf summary'); await pg.waitForTimeout(50);
+    const liste = await pg.evaluate(() => Array.from(document.querySelectorAll('#vl-menu button.vl')).map((b) => ({ n: +b.getAttribute('data-n'), jetzt: b.classList.contains('jetzt'), text: b.textContent })));
+    ok(liste.length === 4 && liste[0].jetzt && liste[0].n === 0 && liste[3].n === -3 && /Ausgangsstand/.test(liste[3].text), 'Verlaufsliste: aktueller Stand oben, Ausgangsstand unten (' + liste.map((x) => x.n).join(',') + ')');
+    ok(/Zuschläge/.test(liste[0].text) && /Projekt/.test(liste[2].text), 'Verlaufsliste nennt die Ansicht');
+    await pg.click('#vl-menu [data-n="-3"]'); await pg.waitForTimeout(100);
+    let s = await st();
+    ok(await akte() === A[0] && s.undo === 0 && s.redo === 3 && s.view === orte[0], 'Sprung zum Ausgangsstand: Akte wie vorher, Ansicht der ersten Änderung (' + s.view + ')');
+    ok(/3 Schritte/.test(await toast()), 'Meldung nennt die Zahl der Schritte');
+    ok(!s.dirty, 'Ausgangsstand ist nicht ungespeichert');
+    await pg.click('#dd-verlauf summary'); await pg.waitForTimeout(50);
+    ok(await pg.evaluate(() => document.querySelectorAll('#vl-menu button.vl.vor').length) === 3, 'Rückgängig gemachte Schritte stehen als „Wiederholen bis“ in der Liste');
+    await pg.click('#vl-menu [data-n="2"]'); await pg.waitForTimeout(100);
+    s = await st(); ok(await akte() === A[2] && s.undo === 2 && s.redo === 1 && s.view === orte[1], 'Sprung vor um zwei Schritte');
+    await pg.click('#dd-verlauf summary'); await pg.click('#vl-menu [data-n="1"]'); await pg.waitForTimeout(100);
+    ok(await akte() === A[3], 'Sprung zum neuesten Stand');
+    await pg.click('#dd-verlauf summary'); await pg.click('#vl-menu [data-n="-1"]'); await pg.waitForTimeout(100);
+    ok(await akte() === A[2] && (await st()).redo === 1, 'Sprung einen Schritt zurück');
+    await pg.evaluate(() => E2E.taste('y')); ok(await akte() === A[3], 'Strg+Y nach dem Sprung');
+    // Variante sichern und übernehmen: je ein Schritt
+    await pg.evaluate(() => E2E.geh('varianten'));
+    await pg.evaluate(async () => { const el = document.querySelector('#main input[data-hebel]:not([data-hebel="name"])'); el.value = '5'; el.dispatchEvent(new Event('change', { bubbles: true })); await E2E.warte(); });
+    const u0 = (await st()).undo, V0 = await akte();
+    await pg.evaluate(async () => { document.querySelector('#main [data-act="vr-sichern"]').click(); await E2E.warte(); });
+    const V1 = await akte();
+    await pg.evaluate(async () => { document.querySelector('#main [data-act="vr-uebernehmen"][data-k="0"]').click(); await E2E.warte(); });
+    await pg.click('#dlg button.prim'); await pg.waitForTimeout(100);
+    const V2 = await akte();
+    ok(V1 !== V0 && V2 !== V1 && (await st()).undo === u0 + 2, 'Variante sichern und übernehmen: je ein Schritt');
+    await pg.evaluate(() => E2E.taste('z')); ok(await akte() === V1, 'Rückgängig nach Übernahme der Variante: Arbeitsstand wie vorher');
+    await pg.evaluate(() => E2E.taste('z')); ok(await akte() === V0, 'Rückgängig nach Sichern: Variante weg');
+    // Stand einfrieren: ein Schritt
+    await pg.evaluate(() => E2E.geh('staende'));
+    const F0 = await akte();
+    await pg.evaluate(async () => { const b = document.querySelector('#main [data-act="st-frieren"]'); if (b) { b.click(); await E2E.warte(); } });
+    ok(await akte() !== F0 && JSON.parse(await akte()).staende.length >= 1, 'Stand eingefroren');
+    await pg.evaluate(() => E2E.taste('z')); ok(await akte() === F0, 'Rückgängig nimmt das Einfrieren zurück');
+    // Fokus im Eingabefeld: Strg+Z gehört dem Feld, nicht dem Projekt
+    await pg.evaluate(() => E2E.geh('projekt'));
+    const f0 = await akte(), uF = (await st()).undo;
+    const sel = await pg.evaluate(() => { const el = E2E.felder().find((e) => e.getAttribute('data-t') === 'text'); el.id = el.id || 'e2e-fokus'; return '#' + el.id; });
+    await pg.click(sel); await pg.keyboard.type('XYZ'); await pg.keyboard.press('Control+z');
+    ok(await akte() === f0 && (await st()).undo === uF, 'Strg+Z im Feld mit ungespeicherter Eingabe: Projekt unberührt');
+    await pg.keyboard.press('Control+a'); await pg.keyboard.press('Delete');
+    await pg.evaluate((s) => document.querySelector(s).blur(), sel); await pg.waitForTimeout(80);
+    if ((await st()).undo > uF) await pg.evaluate(() => E2E.taste('z'));
+    ok(await akte() === f0, 'Feld zurückgesetzt');
+    // Entwurf nach Neuladen: Akte bleibt, ungespeichert, Verlauf beginnt neu
+    await pg.evaluate(async () => { await E2E.geh('kalender'); const el = E2E.felder().find((e) => e.getAttribute('data-t') === 'zahl'); await E2E.setze(el, E2E.neuerWert(el)); });
+    const E0 = await akte();
+    await pg.reload(); await pg.waitForTimeout(300);
+    if (await pg.evaluate(() => document.querySelector('#dlg').open)) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(150); }
+    await pg.evaluate(seiteHilfen);
+    s = await st();
+    ok(await akte() === E0 && s.dirty && s.undo === 0, 'Entwurf nach Neuladen: Akte gleich, ungespeichert, Verlauf leer (' + JSON.stringify(s) + ')');
+    ok(await pg.evaluate(() => document.querySelector('#dd-verlauf').hidden), 'Ohne Verlauf keine Verlaufsliste');
   }
 
   ok(!konsole.length, 'Keine Konsolenfehler: ' + konsole.slice(0, 5).join(' | '));

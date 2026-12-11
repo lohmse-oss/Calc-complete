@@ -17,6 +17,10 @@
   <span class="proj" id="proj"></span>
   <button class="hb ico" data-act="undo" id="btn-undo" type="button" hidden aria-label="Rückgängig" title="Letzte Änderung rückgängig machen (Strg+Z)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
   <button class="hb ico" data-act="redo" id="btn-redo" type="button" hidden aria-label="Wiederholen" title="Rückgängig gemachte Änderung wiederholen (Strg+Umschalt+Z)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+  <details class="dd" id="dd-verlauf" hidden>
+    <summary class="hb ico" aria-haspopup="menu" aria-label="Verlauf der Änderungen" title="Verlauf: zu einem früheren Stand springen"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></summary>
+    <div class="dd-menu vl-menu" role="menu" id="vl-menu"></div>
+  </details>
   <label class="jahr" title="Jahr für die Spalten „Kosten“, „FTE“ und die Lohnkette; „Laufzeit“ summiert alle Jahre"><span class="jl">Jahr</span> <select id="jahr-sel" aria-label="Jahr"></select></label>
   <div class="qs">
     <input type="search" id="q" placeholder="Suchen (Taste /) …" aria-label="Arbeitsschritte, Preisbausteine und Kostenpositionen durchsuchen" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="qs-pop">

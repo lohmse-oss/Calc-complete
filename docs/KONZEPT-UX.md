@@ -195,8 +195,12 @@ damit ein neuer Schritt keine Nummern im Text verschiebt.
 
 **Bedienung.** Jede Eingabe schreibt sofort in die Projektakte, der Kern rechnet neu (unter 1 ms), Kennzahlen und Prüfungen
 folgen. Leere Jahre gelten wie das Vorjahr (Platzhalter zeigt den geltenden Wert), Abweichungen sind orange markiert.
-Rückgängig und Wiederholen (Strg+Z/Y) über alle Änderungen; Suche (Taste /) über Schritte und Zeilen; Jahresauswahl in der
-Kopfzeile für Kosten- und FTE-Spalten.
+Rückgängig und Wiederholen (Strg+Z, Strg+Umschalt+Z oder Strg+Y) über alle Änderungen; beide springen an den Ort der
+Änderung (Rückgängig dorthin, wo sie begann, Wiederholen dorthin, wo ihr Ergebnis zu sehen war). Der Verlauf in der Kopfzeile
+listet die letzten Schritte mit Feld, altem und neuem Wert („Gewinn Personal: 6 % (Vorgabe) → 7 %“), Ansicht und Uhrzeit;
+ein Klick stellt den Stand nach diesem Schritt her, auch über mehrere Schritte. Steht der Cursor in einem Feld mit noch nicht
+übernommener Eingabe, gehört Strg+Z dem Feld. „Nicht gespeichert“ verschwindet, wenn Rückgängig zum gespeicherten Stand
+zurückführt. Suche (Taste /) über Schritte und Zeilen; Jahresauswahl in der Kopfzeile für Kosten- und FTE-Spalten.
 
 **Datei.** Gespeichert wird die Projektakte mit Hülle und Formatversion als `.calc.json` (Strg+S). Öffnen per Menü oder
 Ziehen auf das Fenster; ungültige Dateien melden den Grund. Bis zum Speichern hält der Browser einen Entwurf, der das

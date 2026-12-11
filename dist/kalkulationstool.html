@@ -58,9 +58,9 @@ body.sb-zu .main { margin-left: 0; }
 .sb-backdrop { position: fixed; inset: 0; background: rgba(15,20,50,.45); z-index: 35; }
 
 header.top { background: var(--brand); color: #fff; display: flex; align-items: center; gap: 8px; min-height: var(--hdr-h); padding: 0 16px; flex-wrap: nowrap; border-bottom: 3px solid var(--c-warn); box-shadow: 0 2px 12px rgba(25,34,89,.18); position: relative; z-index: 30; }
-header.top h1 { font-size: 16px; margin: 0 4px 0 2px; font-weight: 700; white-space: nowrap; flex: 0 0 auto; }
+header.top h1 { font-size: 16px; margin: 0 4px 0 2px; font-weight: 700; white-space: nowrap; flex: 0 1 auto; min-width: 90px; overflow: hidden; text-overflow: ellipsis; }
 header.top h1 .num { color: var(--side-mute); font-weight: 600; margin-right: 6px; }
-header.top .proj { color: var(--side-ink); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px; min-width: min(110px, 12vw); flex: 0 1 auto; cursor: text; border-radius: 4px; padding: 2px 4px; }
+header.top .proj { color: var(--side-ink); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px; min-width: min(110px, 12vw); flex: 0 8 auto; cursor: text; border-radius: 4px; padding: 2px 4px; }
 header.top .proj:hover { background: var(--side-dark); }
 header.top .proj input { width: 260px; height: 26px; border: 1px solid var(--side-line); background: var(--side-dark); color: #fff; border-radius: 4px; padding: 0 6px; }
 header.top .spacer { flex: 1; }
@@ -358,6 +358,7 @@ dialog#dlg::backdrop { background: rgba(15,20,50,.45); }
 .dlg-liste { margin: 0; padding-left: 18px; max-height: 50vh; overflow: auto; font-size: 13px; }
 
 /* Breakpoints */
+@media (max-width: 1599px) { header.top input#q { width: 170px; } header.top .jl { display: none; } }
 @media (max-width: 1420px) { header.top { padding: 0 12px; } header.top input#q { width: 150px; } header.top .proj { max-width: 220px; } }
 @media (max-width: 1279px) { :root { --kpi-w: 280px; } header.top .saved, header.top .jl { display: none; } header.top input#q { width: 120px; } .flow-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .schema { grid-template-columns: repeat(3, minmax(0, 1fr)); } .zwei { grid-template-columns: 1fr; } }
 @media (max-width: 1024px) { :root { --sb: 0px; } .sidebar { width: 248px; transform: translateX(-100%); } body.sb-auf .sidebar { transform: none; box-shadow: 0 0 40px rgba(0,0,0,.4); } .main { margin-left: 0; } header.top { padding: 8px 12px; } .flow-row { grid-template-columns: 1fr; } .hero { grid-template-columns: 1fr; } .hero-akt { justify-content: flex-start; } ol.va { columns: 1; } }
@@ -454,6 +455,17 @@ main { container-type: inline-size; }
 /* Verteilung: Aktionsspalte bleibt beim seitlichen Scrollen rechts stehen */
 table.vt tr > :last-child { position: sticky; right: 0; z-index: 1; background: var(--card, #fff); box-shadow: -6px 0 6px -6px rgba(20,26,60,.25); }
 table.vt thead tr > :last-child { background: inherit; }
+/* Verlauf der Änderungen (Kopfzeile) */
+#dd-verlauf .dd-menu { left: 0; right: auto; min-width: 340px; max-width: 460px; max-height: 70vh; overflow: auto; }
+#dd-verlauf summary.ico { list-style: none; }
+#dd-verlauf summary.ico::-webkit-details-marker { display: none; }
+.vl-menu .vl-kopf { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 8px 10px 4px; }
+.vl-menu button.vl b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vl-menu button.vl.vor { opacity: .72; }
+.vl-menu button.vl.jetzt { background: var(--hover); box-shadow: inset 3px 0 0 var(--blue2); cursor: default; }
+/* Ungespeichert am Speichern-Knopf; der Textvermerk entfällt unter 1.366 px zugunsten von Titel und Verlauf */
+header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; margin-left: 2px; vertical-align: middle; }
+@media (max-width: 1365px) { header.top .saved { display: none; } }
 </style>
 </head>
 <body>
@@ -467,6 +479,10 @@ table.vt thead tr > :last-child { background: inherit; }
   <span class="proj" id="proj"></span>
   <button class="hb ico" data-act="undo" id="btn-undo" type="button" hidden aria-label="Rückgängig" title="Letzte Änderung rückgängig machen (Strg+Z)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
   <button class="hb ico" data-act="redo" id="btn-redo" type="button" hidden aria-label="Wiederholen" title="Rückgängig gemachte Änderung wiederholen (Strg+Umschalt+Z)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+  <details class="dd" id="dd-verlauf" hidden>
+    <summary class="hb ico" aria-haspopup="menu" aria-label="Verlauf der Änderungen" title="Verlauf: zu einem früheren Stand springen"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></summary>
+    <div class="dd-menu vl-menu" role="menu" id="vl-menu"></div>
+  </details>
   <label class="jahr" title="Jahr für die Spalten „Kosten“, „FTE“ und die Lohnkette; „Laufzeit“ summiert alle Jahre"><span class="jl">Jahr</span> <select id="jahr-sel" aria-label="Jahr"></select></label>
   <div class="qs">
     <input type="search" id="q" placeholder="Suchen (Taste /) …" aria-label="Arbeitsschritte, Preisbausteine und Kostenpositionen durchsuchen" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="qs-pop">
@@ -3887,12 +3903,14 @@ table.vt thead tr > :last-child { background: inherit; }
   // aendere(fn, text): fn ändert S.P; Rückgängig hält den Stand davor fest
   // Jeder Schritt merkt sich den Ort (Ansicht und Auswahl), an dem er entstand: Rückgängig und Wiederholen springen dorthin,
   // auch wenn die Änderung die Ansicht gewechselt hat (z. B. Kostenblock einer Position).
+  // Verlauf: je Änderung der Stand davor (p), ein Text, der Ort (Ansicht und Auswahl) und die Uhrzeit. Rückgängig und Wiederholen
+  // springen an den Ort der Änderung, damit sichtbar ist, was sich zurückstellt.
   function aendere(fn, text) {
     var vor = JSON.stringify(S.P), wo = ort();
     fn(S.P);
     var nach = JSON.stringify(S.P);
     if (nach === vor) return false;
-    S.undo.push({ p: vor, text: text || '', ort: wo }); if (S.undo.length > 200) S.undo.shift();
+    S.undo.push({ p: vor, text: text || '', ort: wo, zeit: Date.now() }); if (S.undo.length > 200) S.undo.shift();
     S.redo = []; S.dirty = nach !== S.gespeichertP;
     nachAenderung();
     return true;
@@ -3904,14 +3922,25 @@ table.vt thead tr > :last-child { background: inherit; }
     S.view = o.view; if (o.sel !== undefined) S.sel[o.view] = o.sel;
     if (location.hash !== '#/' + o.view) history.replaceState(null, '', '#/' + o.view);
   }
-  function verlaufSchritt(von, nach, wort) {
-    var u = von.pop(); if (!u) return;
-    nach.push({ p: JSON.stringify(S.P), text: u.text, ort: ort() }); S.P = JSON.parse(u.p);
-    S.dirty = u.p !== S.gespeichertP; springe(u.ort);
-    nachAenderung(); melde(wort + (u.text ? ': ' + u.text : ''));
+  // ort: wo die Änderung begann (Ziel von Rückgängig); nachOrt: wo ihr Ergebnis zu sehen war (Ziel von Wiederholen), z. B. die neu
+  // angelegte Zeile. Die Aktionen wählen eine neue Zeile erst nach aendere aus, daher wird nachOrt beim ersten Rückgängig gemerkt.
+  function verlaufSchritt(von, nach, zurueck) {
+    var u = von.pop(); if (!u) return null;
+    if (zurueck && !u.nachOrt && u.ort) u.nachOrt = { view: u.ort.view, sel: S.sel[u.ort.view] };
+    nach.push({ p: JSON.stringify(S.P), text: u.text, ort: u.ort, nachOrt: u.nachOrt, zeit: u.zeit }); S.P = JSON.parse(u.p);
+    S.dirty = u.p !== S.gespeichertP;
+    return u;
   }
-  function rueckgaengig() { verlaufSchritt(S.undo, S.redo, 'Rückgängig'); }
-  function wiederholen() { verlaufSchritt(S.redo, S.undo, 'Wiederholt'); }
+  // n < 0: n Schritte zurück, n > 0: n Schritte vor; gezeichnet und gemeldet wird einmal am Ende
+  function verlaufGehe(n) {
+    var k = Math.abs(n), u = null, z = 0;
+    for (var i = 0; i < k; i++) { var x = n < 0 ? verlaufSchritt(S.undo, S.redo, true) : verlaufSchritt(S.redo, S.undo, false); if (!x) break; u = x; z++; }
+    if (!u) return;
+    springe(n < 0 ? u.ort : u.nachOrt || u.ort); nachAenderung();
+    melde((n < 0 ? 'Rückgängig' : 'Wiederholt') + (z > 1 ? ' (' + z + ' Schritte)' : '') + (u.text ? ': ' + u.text : ''));
+  }
+  function rueckgaengig() { verlaufGehe(-1); }
+  function wiederholen() { verlaufGehe(1); }
   function lade(P, meta, quelle) {
     S.P = P; S.meta = { titel: (meta && meta.titel) || '', gespeichert: (meta && meta.gespeichert) || '', datei: (meta && meta.datei) || '' };
     S.undo = []; S.redo = []; S.sel = {}; S.offen = {}; S.dirty = false; S.gespeichertUm = null; S.gespeichertP = JSON.stringify(P);
@@ -4151,6 +4180,23 @@ table.vt thead tr > :last-child { background: inherit; }
   }
   window.addEventListener('popstate', function () { var v = (location.hash || '').replace(/^#\/?/, ''); S.view = REG_BY[v] ? v : 'start'; zeichne(); });
 
+  // Verlauf als Liste: oben die rückgängig gemachten Schritte (wiederholbar), dann der aktuelle Stand, darunter die früheren Stände.
+  // Ein Klick stellt den Stand nach dieser Änderung her (mehrere Schritte auf einmal).
+  function zeichneVerlauf() {
+    var U = S.undo, Rd = S.redo, MAX = 60, h = '', uhr = function (t) { return t ? new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : ''; };
+    var zeile = function (e, n, kl) {
+      var r = e.ort && REG_BY[e.ort.view];
+      return '<button type="button" role="menuitem" class="vl ' + kl + '" data-act="verlauf" data-n="' + n + '"' + (n === 0 ? ' aria-current="true" disabled' : '') + '><b>' + esc(e.text || 'Änderung') + '</b><span>' + esc([r ? r.titel : '', uhr(e.zeit)].filter(Boolean).join(' · ')) + '</span></button>';
+    };
+    if (Rd.length) { h += '<div class="vl-kopf">Wiederholen bis …</div>'; for (var i = Math.max(0, Rd.length - MAX); i < Rd.length; i++) h += zeile(Rd[i], Rd.length - i, 'vor'); }
+    h += '<div class="vl-kopf">' + (U.length ? 'Aktueller Stand und zurück bis …' : 'Aktueller Stand') + '</div>';
+    for (var k = U.length - 1; k >= Math.max(0, U.length - MAX); k--) h += zeile(U[k], -(U.length - 1 - k), k === U.length - 1 ? 'jetzt' : 'zurueck');
+    if (U.length > MAX) h += '<div class="vl-kopf">… ' + (U.length - MAX) + ' ältere Schritte</div>';
+    else h += '<button type="button" role="menuitem" class="vl zurueck' + (U.length ? '' : ' jetzt') + '" data-act="verlauf" data-n="' + (-U.length) + '"' + (U.length ? '' : ' aria-current="true" disabled') + '><b>' + (S.undo.length >= 200 ? 'Ältester gespeicherter Schritt' : 'Ausgangsstand') + '</b><span>vor der ersten Änderung</span></button>';
+    $('#vl-menu').innerHTML = h;
+  }
+  $('#dd-verlauf').addEventListener('toggle', function () { if (this.open) zeichneVerlauf(); });
+
   function zeichneKopf() {
     var r = REG_BY[S.view] || REG_BY.start;
     $('#h-titel').innerHTML = r.n ? '<span class="num">' + r.n + '</span>' + esc(r.titel) : esc(r.titel);
@@ -4158,6 +4204,7 @@ table.vt thead tr > :last-child { background: inherit; }
     $('#proj').innerHTML = S.P ? esc(t || 'Neue Kalkulation') + (k.kunde ? ' · ' + esc(k.kunde) : '') : '';
     $('#proj').title = S.P ? 'Projektbezeichnung ändern (Klick)' : '';
     $('#btn-undo').hidden = !S.undo.length; $('#btn-redo').hidden = !S.redo.length;
+    var dv = $('#dd-verlauf'); dv.hidden = !S.undo.length && !S.redo.length; if (dv.hidden) dv.open = false; else if (dv.open) zeichneVerlauf();
     $('#btn-undo').title = 'Rückgängig' + (S.undo.length && S.undo[S.undo.length - 1].text ? ': ' + S.undo[S.undo.length - 1].text : '') + ' (Strg+Z)';
     var js = jahre(), sl = $('#jahr-sel'), soll = ['lz'].concat(js).join(',');
     if (sl.getAttribute('data-js') !== soll) {
@@ -4167,10 +4214,12 @@ table.vt thead tr > :last-child { background: inherit; }
     sl.value = String(S.jahr);
     var sv = $('#saved');
     if (!S.P) { sv.textContent = ''; sv.className = 'saved'; }
-    else if (S.dirty) { sv.textContent = 'Nicht gespeichert · Entwurf im Browser'; sv.className = 'saved dirty'; }
+    else if (S.dirty) { sv.textContent = 'Nicht gespeichert'; sv.className = 'saved dirty'; }
     else if (S.gespeichertUm) { sv.textContent = 'Gespeichert ' + S.gespeichertUm; sv.className = 'saved'; }
     else { sv.textContent = S.meta.datei ? 'Geöffnet: ' + S.meta.datei : 'Unverändert'; sv.className = 'saved'; }
-    sv.title = sv.textContent;
+    sv.title = S.P && S.dirty ? 'Nicht als Datei gespeichert; ein Entwurf liegt im Browser' : sv.textContent;
+    // schmale Fenster blenden den Vermerk aus: der Speichern-Knopf trägt den Zustand mit (Punkt und Tooltip)
+    var bs = $('#btn-save'); bs.classList.toggle('dirty', !!(S.P && S.dirty)); bs.title = (sv.title ? sv.title + ' – ' : '') + 'Kalkulation als Datei speichern (.calc.json, Strg+S)';
   }
 
   function zeichneNav() {
@@ -4297,6 +4346,7 @@ table.vt thead tr > :last-child { background: inherit; }
     if (r.fehler) { el.classList.add('fehl'); melde(r.fehler); return; }
     el.classList.remove('fehl');
     var p = el.getAttribute('data-p'), vl = el.getAttribute('data-vl'), lbl = el.getAttribute('aria-label') || (el.id && $('label[for="' + el.id + '"]') ? $('label[for="' + el.id + '"]').textContent : '');
+    var alt = hole(S.P, p); if ((alt === undefined || alt === null) && vl && typeof hole(S.P, vl) === 'number') alt = hole(S.P, vl);
     aendere(function (P) {
       if (vl) {
         var m = hole(P, vl);
@@ -4306,9 +4356,21 @@ table.vt thead tr > :last-child { background: inherit; }
       }
       setze(P, p, r.wert);
       if (el.hasAttribute('data-nach')) NACH_AENDERUNG[el.getAttribute('data-nach')](P, p, r.wert);
-    }, lbl ? lbl + ' geändert' : '');
+    }, lbl ? lbl.trim() + ': ' + wertText(el, alt) + ' → ' + wertText(el, r.wert) : '');
   });
   var NACH_AENDERUNG = {};
+  // Wert für Verlauf und Meldung, wie ihn das Feld zeigt: Prozent mit %, Euro mit €, Auswahl mit ihrem Text, leer als „leer“
+  function wertText(el, v) {
+    var t = el.getAttribute('data-t') || (el.type === 'checkbox' ? 'bool' : 'text');
+    if (v === undefined || v === null || v === '') return el.placeholder && /\d/.test(el.placeholder) && /^(pct|zahl|euro|ganz)$/.test(t) ? el.placeholder + (t === 'pct' ? ' %' : t === 'euro' ? ' €' : '') + ' (Vorgabe)' : 'leer';
+    if (t === 'bool' || typeof v === 'boolean') return v ? 'ja' : 'nein';
+    if (typeof v === 'object') return 'je Jahr';
+    if (t === 'wahl' && el.options) { for (var i = 0; i < el.options.length; i++) if (el.options[i].value === String(v)) return el.options[i].textContent.trim(); return String(v); }
+    if (t === 'datum') return datumDe(v);
+    var w = zeigWert(v, t);
+    if (t === 'textlang' || t === 'text') w = kuerze(String(w), 40);
+    return w + (t === 'pct' ? ' %' : t === 'euro' ? ' €' : '');
+  }
   // Enter übernimmt die Eingabe wie Tab
   document.addEventListener('keydown', function (e) {
     var el = e.target;
@@ -4340,7 +4402,7 @@ table.vt thead tr > :last-child { background: inherit; }
     if (f) { e.preventDefault(); f(t, e); }
   });
   var AKTIONEN = {
-    undo: rueckgaengig, redo: wiederholen,
+    undo: rueckgaengig, redo: wiederholen, verlauf: function (t) { var n = +t.getAttribute('data-n'); if (n) verlaufGehe(n); },
     leiste: function () { var s = $('#shell'); s.classList.toggle('status-zu'); try { localStorage.setItem(LEISTE_KEY, s.classList.contains('status-zu') ? 'zu' : 'auf'); } catch (e) { /* */ } zeichneKennzahlen(); },
     sel: function (t) { var v = t.getAttribute('data-view') || S.view, id = t.getAttribute('data-id'); S.sel[v] = S.sel[v] === id && t.hasAttribute('data-toggle') ? undefined : id; zeichne(); },
     zu: function (t) { S.sel[t.getAttribute('data-view') || S.view] = undefined; zeichne(); }

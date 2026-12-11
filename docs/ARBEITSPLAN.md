@@ -128,3 +128,18 @@ Gefunden und behoben:
 | Risiko-Ansicht 296 ms beim ersten Zeichnen | spürbare Verzögerung | Kipppunkte per eingeschlossener Sekante statt Halbierung: 404 → 121 Durchrechnungen, Ergebnis gleich (≤ 4·10⁻¹⁰); jetzt 73 ms |
 
 Bleibt als Hinweis: Bei 390 px scrollen Satzmatrix, Verteilung und Kipppunkte seitlich (bewusst; Tabellen mit vielen Spalten).
+
+### Phase 2 – erledigt
+
+| Punkt | Ergebnis |
+|---|---|
+| Eigenschaftstest | jede der 510 Feldänderungen: Rückgängig byte-gleich, Strg+Umschalt+Z und Strg+Y byte-gleich (Phase 1, Abschnitt 1) |
+| Ketten | 60 Zufallsänderungen über alle Ansichten, ganz zurück und wieder vor (Abschnitt 4) |
+| Sonderfälle | Übernahme als ein Schritt (`test:ui`); Variante sichern und übernehmen, Stand einfrieren, Fokus im Feld mit offener Eingabe, Entwurf nach Neuladen, Grenze 200, Neu/Öffnen leert (Abschnitte 5, 8, 9) |
+| Verlauf als Liste | Knopf neben Rückgängig/Wiederholen: Schritte mit Feld, altem → neuem Wert, Ansicht, Uhrzeit; Klick springt über mehrere Schritte (eine Meldung, ein Neuzeichnen) |
+| Meldung | „Rückgängig: Urlaub: 30 → 28“; leere Felder zeigen den geltenden Vorgabewert |
+| Ort | Rückgängig springt zum Beginn der Änderung, Wiederholen zu ihrem Ergebnis (z. B. die neu angelegte Zeile) |
+| ungespeichert | folgt dem gespeicherten Stand; Punkt am Speichern-Knopf, auch wenn der Vermerk in schmalen Fenstern entfällt |
+
+Nebenbei: Kopfzeile bei 1.280–1.440 px entlastet (Titel kürzt sich zuletzt, Suchfeld schmaler, Vermerk kürzer); E2E jetzt
+1.343 Prüfungen. Bewusst nicht umgesetzt: Verlauf über das Neuladen hinaus (der Entwurf hält die Akte, nicht den Verlauf).
