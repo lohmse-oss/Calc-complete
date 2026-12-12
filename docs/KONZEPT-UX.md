@@ -331,6 +331,16 @@ mit Sprung zu den Preisbausteinen. Fehlt der Stundensatz, trägt das Feld den ro
 Spitze des Jahres. Die E2E-Prüfung (Abschnitt 16) deckt Anlegen, Wirkung, geleerten Monat, Prüfhinweis, Regel je Lohngruppe,
 Felddurchlauf mit Rückgängig, Barrierefreiheit und Entfernen ab.
 
+**Light und Voll** (U11, ENTSCHEIDUNGEN Nr. 38). Ein Umschalter im Kopf wählt den Umfang; die Wahl gilt je Browser, neue Nutzer
+starten in Light. Light blendet aus: die Schritte Sonderprozesse und Varianten & Verhandlung, die Schichtmodelle, wenn alle Funktionen
+des eigenen Personals mit Brutto-FTE und Schichtzuschlag aus der Übergabe kommen, Ereignisse der Simulation, den Kostenausweis im
+Format des Kunden (Open Book), Sätze je Jahr und je Kostenposition (die Satzmatrix bleibt mit Schnellwahl), den Optionszeitraum,
+Mengenbänder, Lose sowie Saisonprofil und Spitzen. Nutzt die Kalkulation eine dieser Funktionen, bleibt sie sichtbar und trägt die
+Marke „in Light ausgeblendet, hier genutzt“; ein Schritt mit Fehlern oder Hinweisen bleibt in der Navigation. Über Suche oder Adresse
+ist ein ausgeblendeter Schritt erreichbar und zeigt oben „Voll anzeigen“. Umschalten ändert die Akte nicht und ist kein Schritt im
+Verlauf; Rechnung, Prüfungen und Arbeitsliste sind gleich. Die E2E-Prüfung (Abschnitt 17) deckt Umschalten, ausgeblendete und genutzte
+Funktionen, Aufruf über die Adresse, Barrierefreiheit und den Start in Light ab; die übrigen Abschnitte laufen in Voll.
+
 **Arbeitsliste und Prüfungen am Ort** (U1, U4; ENTSCHEIDUNGEN Nr. 36). Die Startseite einer geöffneten Kalkulation ist eine
 Arbeitsliste bis zur Abgabe: Meilensteine mit nächstem Schritt, darunter Fehler und Hinweise in der Reihenfolge der Schritte.
 Jede Prüfung trägt Feld und Eintrag (`feld`, `sel`). „Gehe zu“ setzt den Fokus auf das Feld, das Feld zeigt Rand und Hinweis,

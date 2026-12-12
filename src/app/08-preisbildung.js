@@ -70,7 +70,7 @@
   // Zuschläge im Detail einer Kostenposition: Schnellwahl, Handling, eigene Sätze, Begründung, geltende Sätze und Wirkung
   function zuschlagBox(liste, i) {
     var P = S.P, x = P[liste][i], block = blockVon(liste, x), o = x.saetze || {}, art = K.satzArt(o) || 'std', b = [liste, i, 'saetze'], js = jahre(), jv = jahrSicht();
-    if (!js.length || !block) return '';
+    if (!js.length || !block || (istLight() && !hatWert(x.saetze))) return '';
     var eff = K.saetze(P, block, jv, x.saetze), ref = K.saetze(P, block, jv), id = 'sa-' + String(x.id).replace(/[^a-zA-Z0-9]/g, '-');
     var a = ok() ? S.R.saetzeAbweichungen.filter(function (y) { return y.ebene === 'position' && y.id === x.id; })[0] : null;
     var h = '<h3 style="margin-top:14px">Zuschläge</h3><div class="felder eng"><div class="feld"><label for="' + id + '">Schnellwahl</label>' + satzWahl(b.join('.'), block, art, true, x.name || x.id, id) + '</div>';
@@ -108,7 +108,7 @@
         return '<td class="z satz' + (abwF ? ' abw' : '') + '">' + eingabe(['saetze', b, f], 'pct', { label: TEXTE.satzLang[f] + ' ' + name, platzhalter: std ? '' : zeigWert(ref[f] || 0, 'pct'), titel: abwF ? 'Abweichung vom Standard ' + pct(ref[f] || 0, 2) : '' }) + '</td>';
       }).join('');
       var wahl = std ? '<span class="dim">Stammdaten</span>' : satzWahl('saetze.' + b, b, art, false, TEXTE.block[b]);
-      wahl += '<button type="button" class="ib jw" data-act="satz-jahre" data-b="' + b + '" aria-expanded="' + (offen === b) + '" aria-label="Sätze je Jahr ' + esc(name) + '" title="Sätze je Jahr">⋯</button>';
+      if (zeige('satzJahre')) wahl += '<button type="button" class="ib jw" data-act="satz-jahre" data-b="' + b + '" aria-expanded="' + (offen === b) + '" aria-label="Sätze je Jahr ' + esc(name) + '" title="Sätze je Jahr">⋯</button>';
       if (hand) wahl += '<span class="hand-satz">Handling ' + eingabe(['saetze', b, 'handling'], 'pct', { label: 'Handling ' + TEXTE.block[b] }) + '</span>';
       var w = a && R ? K.wirkungSaetze(P, { block: b }) : null;
       h += '<tr class="' + (std ? 'std' : '') + (a || s.begruendung ? ' mit-beg' : '') + '"><td class="name">' + (std ? 'Standard der Gesellschaft' : esc(TEXTE.block[b])) + (B && !std && !B[b].kosten ? '<span class="sub">keine Kosten</span>' : '') + '</td><td class="wahl">' + wahl + '</td>' + zellen +

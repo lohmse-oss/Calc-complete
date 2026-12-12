@@ -628,6 +628,22 @@ Nr. 34 wartet auf PR #96, Nr. 35 auf den Pilot.
   - die bestehenden Werkzeuge zusammenlegen statt neu aufbauen
   - Etappe 1 nur als Vorstufe des vereinten Werkzeugs
 
+### 38 Schlanke Texte und Light-Modus (U9, U11)
+
+- **U9 Erklärtexte:**
+  - **Entscheidung:** Erläuterungen unter Feldern werden ein ⓘ neben der Beschriftung. Der Text erscheint beim Zeigen und bei
+    Tastaturfokus und ist über `aria-describedby` angebunden. Kopftexte werden auf einen Satz gekürzt, der Rest kommt in die Hilfe des
+    Schritts. Sichtbar bleiben Regeln, die Geld oder Freigabe betreffen, und die Prüfhinweise am Feld (U4).
+  - **Verworfen:** ein Schalter, der alle Texte ein- und ausblendet; nur redaktionell kürzen.
+- **U11 Light-Modus:**
+  - **Entscheidung:** zwei Stufen, „Light“ und „Voll“. Umgeschaltet wird im Kopf, die Wahl wird je Browser gemerkt, und neue Nutzer
+    starten in „Light“.
+  - Light blendet Sonderfunktionen aus (Liste in ARBEITSPLAN.md, U11). Ausgeblendet heißt nicht gelöscht: Eine Funktion mit Werten
+    bleibt sichtbar und ist markiert. Rechnung, Prüfungen und Arbeitsliste sind in beiden Stufen gleich.
+  - Der Anlauf (K3) bleibt in Light sichtbar. Saisonprofil und Spitzen (K2) blendet Light aus, außer die Kalkulation nutzt sie schon.
+  - **Verworfen:** drei Stufen; vier Stufen wie im Prozesszeitentool; Start in „Voll“.
+- **U10** ist mit Nr. 37 entschieden.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

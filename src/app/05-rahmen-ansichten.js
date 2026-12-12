@@ -8,7 +8,7 @@
     var jahrText = R ? R.jahre.map(function (j) { return '<span class="chip">' + j + ' · ' + zahl(R.monate[j], 1) + ' Mon.</span>'; }).join(' ') : '<span class="dim">–</span>';
     h += '<div class="card"><h3>Laufzeit</h3><div class="felder">' + feld('zeitraum.sop', 'Start (SOP)', 'datum') + feld('zeitraum.eop', 'Ende', 'datum') +
       feld('zeitraum.vergabe', 'Vergabe (Information)', 'datum') +
-      feld('zeitraum.optionBis', 'Option bis (über das Ende hinaus)', 'datum', { erkl: 'Verlängerung, die der Kunde ziehen kann: getrennt bewertet, nicht im Laufzeitumsatz (Management-Summary)' }) + '</div>' +
+      (zeige('option') ? feld('zeitraum.optionBis', 'Option bis (über das Ende hinaus)', 'datum', { erkl: 'Verlängerung, die der Kunde ziehen kann: getrennt bewertet, nicht im Laufzeitumsatz (Management-Summary)' }) + lightMarke('option') : '') + '</div>' +
       '<div class="feld breit" style="margin-top:10px"><span class="lbl">Projektjahre' + (R ? ' · ' + zahl(R.laufzeitMonate, 1) + ' Monate' : '') + '</span><div style="display:flex;gap:6px;flex-wrap:wrap">' + jahrText + '</div>' +
       '<span class="erkl">Erstes Jahr auf eine Nachkommastelle abgerundet, letztes aufgerundet (wie die Mappe).</span></div></div>';
     h += anlaufKarte(P, R);

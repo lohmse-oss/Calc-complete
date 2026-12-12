@@ -53,21 +53,23 @@
         feld(b.concat('geraet'), 'Gerät für den Regiesatz', 'wahl', { werte: (P.positionen || []).filter(function (x) { return x.block === 'opex'; }).concat(P.capex || []).map(function (x) { return [x.id, x.name || x.id]; }), leer: 'keins', erkl: 'statt einer Funktion: Abruf eines Geräts (z. B. Stapler) mit dem Regiesatz zu Vollkosten' }) : '') +
       '</div><h3 style="margin-top:14px">Alternativen, Optionen, Lose</h3><div class="felder eng">' +
       feld(b.concat('gruppe'), 'Alternativgruppe', 'text') + feld(b.concat('aktiv'), 'Aktiv in der Gruppe', 'bool', { text: 'aktive Alternative' }) +
-      feld(b.concat('option'), 'Option', 'bool', { text: 'nicht im Laufzeitumsatz' }) + feld(b.concat('los'), 'Los oder Bereich', 'text') + '</div>';
-    h += saisonBox(P, p, i);
-    // Mengenbänder
-    var bd = p.baender || [], bp = kt && kt.baender || [];
-    h += '<h3 style="margin-top:14px">Mengenbänder</h3>' + (bd.length ? '<div class="tw"><table class="tb"><thead><tr><th class="z">von (Anteil Planmenge)</th><th class="z">bis</th><th class="z">Bandpreis</th><th class="z">Selbstkosten/Einheit</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
-      bd.map(function (x, k) { var r = bp[k] || {}; return '<tr><td class="z">' + eingabe(b.concat('baender', k, 'von'), 'pct', { klasse: 'zelle', label: 'Band ' + (k + 1) + ' von' }) + '</td><td class="z">' + eingabe(b.concat('baender', k, 'bis'), 'pct', { klasse: 'zelle', label: 'Band ' + (k + 1) + ' bis' }) + '</td>' +
-        '<td class="z">' + euroPreis(r.preis, kt) + '</td><td class="z">' + euroPreis(r.selbstkostenJeEinheit, kt) + '</td><td class="c"><button type="button" class="ib weg" data-act="band-weg" data-i="' + i + '" data-k="' + k + '" aria-label="Band löschen">✕</button></td></tr>'; }).join('') +
-      '</tbody></table></div>' : '<p class="hinweis">Keine Bänder: ein Preis für jede Menge.</p>') + '<button type="button" class="btn klein" style="margin-top:8px" data-act="band-neu" data-i="' + i + '">+ Band</button>';
+      feld(b.concat('option'), 'Option', 'bool', { text: 'nicht im Laufzeitumsatz' }) + (zeige('lose') ? feld(b.concat('los'), 'Los oder Bereich', 'text') : '') + '</div>';
+    if (zeige('saison')) h += saisonBox(P, p, i);
+    if (zeige('baender')) {
+      // Mengenbänder
+      var bd = p.baender || [], bp = kt && kt.baender || [];
+      h += '<h3 style="margin-top:14px">Mengenbänder' + lightMarke('baender') + '</h3>' + (bd.length ? '<div class="tw"><table class="tb"><thead><tr><th class="z">von (Anteil Planmenge)</th><th class="z">bis</th><th class="z">Bandpreis</th><th class="z">Selbstkosten/Einheit</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
+        bd.map(function (x, k) { var r = bp[k] || {}; return '<tr><td class="z">' + eingabe(b.concat('baender', k, 'von'), 'pct', { klasse: 'zelle', label: 'Band ' + (k + 1) + ' von' }) + '</td><td class="z">' + eingabe(b.concat('baender', k, 'bis'), 'pct', { klasse: 'zelle', label: 'Band ' + (k + 1) + ' bis' }) + '</td>' +
+          '<td class="z">' + euroPreis(r.preis, kt) + '</td><td class="z">' + euroPreis(r.selbstkostenJeEinheit, kt) + '</td><td class="c"><button type="button" class="ib weg" data-act="band-weg" data-i="' + i + '" data-k="' + k + '" aria-label="Band löschen">✕</button></td></tr>'; }).join('') +
+        '</tbody></table></div>' : '<p class="hinweis">Keine Bänder: ein Preis für jede Menge.</p>') + '<button type="button" class="btn klein" style="margin-top:8px" data-act="band-neu" data-i="' + i + '">+ Band</button>';
+    }
     h += '</div>';
     return h;
   }
   // Saisonprofil (K2, ENTSCHEIDUNGEN Nr. 32): 12 relative Monatsfaktoren; Spitzen und ihre Kosten stehen beim Personal
   var MONATE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
   function saisonBox(P, p, i) {
-    var b = ['preise', i], sa = p.saison, h = '<h3 style="margin-top:14px" id="saison-' + esc(p.id) + '">Saisonprofil</h3>';
+    var b = ['preise', i], sa = p.saison, h = '<h3 style="margin-top:14px" id="saison-' + esc(p.id) + '">Saisonprofil' + lightMarke('saison') + '</h3>';
     if (!Array.isArray(sa)) return h + '<p class="hinweis">Gleichmäßig über das Jahr. Mit einem Profil rechnet der Kern die Spitzen-FTE und ihre Kosten (Personal → Saisonspitzen).</p>' +
       '<button type="button" class="btn klein" data-act="saison-neu" data-i="' + i + '">+ Saisonprofil</button>';
     var mw = summe(sa.map(function (x) { return typeof x === 'number' ? x : 0; })) / 12 || 1;

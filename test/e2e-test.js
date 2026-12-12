@@ -91,7 +91,7 @@ function seiteHilfen() {
   pg.on('console', (m) => { if (m.type() === 'error') konsole.push(m.text()); });
   pg.on('pageerror', (e) => konsole.push(e.message));
   await pg.addInitScript(() => { window.KALK_TEST = {}; });
-  await pg.goto(URL); await pg.evaluate(() => localStorage.clear()); await pg.reload();
+  await pg.goto(URL); await pg.evaluate(() => { localStorage.clear(); localStorage.setItem('kalk-stufe', 'voll'); }); await pg.reload();   // Light: Abschnitt 17
   await pg.click('#main [data-act="beispiel"]'); await pg.waitForTimeout(150);
   await pg.evaluate(seiteHilfen);
   const AUSGANG = await pg.evaluate(() => E2E.akte());
@@ -712,6 +712,64 @@ function seiteHilfen() {
     ok(await pg.evaluate(() => { const S = window.KALK_TEST.S; return S.P.preise[0].saison === undefined && !S.R.spitze.aktiv; }), 'K2: Profil entfernt, keine Spitzenrechnung');
     await pg.evaluate(() => E2E.taste('z'));
     ok(await pg.evaluate(() => (window.KALK_TEST.S.P.preise[0].saison || []).length === 12), 'K2: Rückgängig stellt das Profil wieder her');
+  }
+
+  // ── 17 Light-Modus (U11, ENTSCHEIDUNGEN Nr. 38) ──
+  {
+    await pg.click('#dd-datei summary'); await pg.click('#dd-datei [data-act="beispiel"]'); await pg.waitForTimeout(150);
+    if (await pg.evaluate(() => document.querySelector('#dlg').open)) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(150); }
+    const vor = await pg.evaluate(() => ({ akte: E2E.akte(), undo: window.KALK_TEST.S.undo.length, u: window.KALK_TEST.S.R.laufzeitumsatz.angebot }));
+    await pg.click('#stufe [data-s="light"]'); await pg.waitForTimeout(100);
+    const nach = await pg.evaluate(() => ({ akte: E2E.akte(), undo: window.KALK_TEST.S.undo.length, u: window.KALK_TEST.S.R.laufzeitumsatz.angebot, ls: localStorage.getItem('kalk-stufe'), pr: document.querySelector('#stufe [data-s="light"]').getAttribute('aria-pressed') }));
+    ok(nach.ls === 'light' && nach.pr === 'true' && nach.akte === vor.akte && nach.undo === vor.undo && nach.u === vor.u, 'U11: Umschalten gemerkt, kein Schritt im Verlauf, Akte und Rechnung gleich');
+    const nav = await pg.evaluate(() => Array.from(document.querySelectorAll('#nav [data-go]')).map((b) => b.getAttribute('data-go')));
+    ok(!nav.includes('sopro') && !nav.includes('varianten') && nav.includes('schicht') && nav.includes('risiko'), 'U11: Light blendet Sonderprozesse und Varianten aus, Schichtmodelle bleiben ohne Übergabe (' + nav.join(',') + ')');
+    for (const v of VIEWS) { await pg.evaluate((v) => E2E.geh(v), v); const t = await pg.textContent('#main'); ok(!t.includes('konnte nicht gezeichnet werden') && !/\bNaN\b/.test(t), 'U11 Light: ' + v + ' zeichnet'); }
+    const aus = await pg.evaluate(async () => {
+      const r = {};
+      await E2E.geh('risiko'); r.ev = !!document.querySelector('[data-act="ev-neu"]');
+      await E2E.geh('angebot'); r.kf = !!document.querySelector('#main [data-p^="kundenformat."]'); r.kfHinweis = /In Light ausgeblendet/.test(document.querySelector('#main').textContent);
+      await E2E.geh('zuschlaege'); r.jw = !!document.querySelector('[data-act="satz-jahre"]');
+      await E2E.geh('projekt'); r.opt = !!document.querySelector('[data-p="zeitraum.optionBis"]');
+      await E2E.geh('personal'); if (!document.querySelector('#main .card.detail')) { document.querySelector('#main tr.wahl').click(); await E2E.warte(); }
+      r.los = !!document.querySelector('#main [data-p$=".los"]'); r.zb = /Zuschläge/.test(Array.from(document.querySelectorAll('#main .card.detail h3')).map((h) => h.textContent).join('|')); r.sp = !!document.querySelector('#spitze-karte');
+      await E2E.geh('preise'); if (!document.querySelector('#main .card.detail')) { document.querySelector('#main tr.wahl').click(); await E2E.warte(); }
+      r.saison = !!document.querySelector('[data-act="saison-neu"]'); r.band = !!document.querySelector('[data-act="band-neu"]');
+      return r;
+    });
+    ok(!aus.ev && !aus.kf && aus.kfHinweis && !aus.jw && !aus.opt && !aus.los && !aus.zb && !aus.sp && !aus.saison && !aus.band, 'U11: Light blendet Ereignisse, Kundenformat, Sätze je Jahr und Position, Option, Lose, Saison und Bänder aus (' + JSON.stringify(aus) + ')');
+    // genutzt: bleibt sichtbar und trägt die Marke
+    await pg.evaluate(async () => { window.KALK_TEST.aendere((P) => { P.preise[0].saison = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1.1, 1.2, 1.3]; P.risiko = P.risiko || {}; P.risiko.ereignisse = [{ name: 'Test', wahrscheinlichkeit: 0.1, wirkung: 'kosten', betrag: 1000 }]; P.positionen.push({ id: 'sp-x', name: 'Sonder', block: 'sopro', preisMonat: 10, menge: 1 }); }, 'Light-Test'); await E2E.warte(); });
+    const mit = await pg.evaluate(async () => {
+      const r = {}; r.nav = Array.from(document.querySelectorAll('#nav [data-go]')).map((b) => b.getAttribute('data-go')).includes('sopro');
+      await E2E.geh('risiko'); r.ev = !!document.querySelector('[data-act="ev-neu"]') && !!document.querySelector('#main .chip.lm');
+      await E2E.geh('preise'); if (!document.querySelector('#main .card.detail')) { document.querySelector('#main tr.wahl').click(); await E2E.warte(); }
+      r.saison = document.querySelectorAll('#main table.saison input[data-p]').length === 12 && !!document.querySelector('#main .chip.lm');
+      await E2E.geh('personal'); r.sp = !!document.querySelector('#spitze-karte .chip.lm');
+      await E2E.geh('sopro'); r.marke = !!document.querySelector('#main .lb .chip.lm');
+      return r;
+    });
+    ok(mit.nav && mit.ev && mit.saison && mit.sp && mit.marke, 'U11: genutzte Funktionen bleiben in Light sichtbar und markiert (' + JSON.stringify(mit) + ')');
+    await pg.evaluate(() => E2E.taste('z'));
+    // ausgeblendeter Schritt über die Adresse: Hinweis mit Umschalter
+    await pg.evaluate(() => E2E.geh('varianten'));
+    ok(await pg.evaluate(() => /in Light ausgeblendet/.test(document.querySelector('#main .lb').textContent) && Array.from(document.querySelectorAll('#nav [data-go]')).some((b) => b.getAttribute('data-go') === 'varianten')), 'U11: Schritt über die Adresse erreichbar, mit Hinweis');
+    if (await pg.evaluate(() => typeof axe !== 'undefined')) {
+      await pg.emulateMedia({ reducedMotion: 'reduce' });
+      for (const v of ['start', 'varianten', 'angebot']) {
+        await pg.evaluate((v) => E2E.geh(v), v); await pg.waitForTimeout(80);
+        const vs = await pg.evaluate(async () => (await axe.run(document, { resultTypes: ['violations'] })).violations.filter((x) => x.impact === 'serious' || x.impact === 'critical').map((x) => x.id + ' (' + x.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(', ') + ')'));
+        ok(!vs.length, 'U11 Barrierefreiheit Light ' + v + ': ' + vs.join(', '));
+      }
+      await pg.emulateMedia({ reducedMotion: 'no-preference' });
+    }
+    await pg.evaluate(() => E2E.geh('varianten'));
+    await pg.click('#main .lb [data-act="stufe"]'); await pg.waitForTimeout(100);
+    ok(await pg.evaluate(() => window.KALK_TEST.S.stufe === 'voll' && !document.querySelector('#main .lb') && localStorage.getItem('kalk-stufe') === 'voll'), 'U11: „Voll anzeigen“ schaltet um');
+    // neue Nutzer starten in Light
+    const pn = await ctx.newPage(); await pn.goto(URL); await pn.evaluate(() => localStorage.removeItem('kalk-stufe')); await pn.reload(); await pn.waitForTimeout(150);
+    ok(await pn.evaluate(() => document.querySelector('#stufe [data-s="light"]').getAttribute('aria-pressed') === 'true'), 'U11: ohne gemerkte Wahl Start in Light');
+    await pn.evaluate(() => localStorage.setItem('kalk-stufe', 'voll')); await pn.close();
   }
 
   ok(!konsole.length, 'Keine Konsolenfehler: ' + konsole.slice(0, 5).join(' | '));

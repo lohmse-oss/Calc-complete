@@ -77,9 +77,10 @@
           '<td>' + eingabe(b.concat('begruendung'), 'text', { klasse: 'zelle' + (L[i].begruendung ? '' : ' fehl-leer'), label: p.label + ' Begründung', platzhalter: 'Quelle der Spanne' }) + '</td>' +
           '<td class="c"><button type="button" class="btn klein" data-act="rk-vorschlag" data-id="' + esc(p.id) + '" title="Spanne des Projekts entfernen">Vorschlag</button></td></tr>';
       }).join('') + '</tbody></table></div><p class="hinweis">Vorschläge liegen symmetrisch um den Plan. Spannen aus der Nachkalkulation laufender Projekte kommen mit den Stammdaten der Gesellschaft; erst mit ihnen gibt die Simulation ein Urteil über den Risikosatz.</p></div>';
-    // Ereignisse
+    // Ereignisse (in Light nur, wenn genutzt)
     var E = (P.risiko && P.risiko.ereignisse) || [];
-    h += '<div class="card"><div class="card-kopf"><h3>Ereignisse</h3><div class="aktionen"><button type="button" class="btn klein" data-act="ev-neu">+ Ereignis</button></div></div>' +
+    if (zeige('ereignisse')) {
+    h += '<div class="card"><div class="card-kopf"><h3>Ereignisse' + lightMarke('ereignisse') + '</h3><div class="aktionen"><button type="button" class="btn klein" data-act="ev-neu">+ Ereignis</button></div></div>' +
       (E.length ? '<div class="tw"><table class="tb"><thead><tr><th>Ereignis</th><th class="z">Wahrscheinlichkeit</th><th>Wirkung</th><th class="z">Faktor / Betrag je Jahr</th><th class="z">ab</th><th class="z">bis</th><th>Begründung</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
         E.map(function (e, k) {
           var b = ['risiko', 'ereignisse', k];
@@ -90,6 +91,7 @@
             '<td>' + eingabe(b.concat('begruendung'), 'text', { klasse: 'zelle' + (e.begruendung ? '' : ' fehl-leer'), label: 'Begründung', platzhalter: 'Quelle der Schätzung' }) + '</td>' +
             '<td class="c"><button type="button" class="ib weg" data-act="ev-weg" data-k="' + k + '" aria-label="Ereignis löschen">✕</button></td></tr>';
         }).join('') + '</tbody></table></div>' : '<p class="hinweis">Keine Ereignisse. Typisch: längerer Anlauf, Mengeneinbruch, vorzeitige Kündigung mit nicht erstattetem Restbuchwert.</p>') + '</div>';
+    }
     // Monte-Carlo
     var mc = S.mc && S.mc.key === RK_CACHE.key ? S.mc.r : null;
     h += '<div class="card"><div class="card-kopf"><h3>Simulation (Monte-Carlo)</h3><div class="aktionen"><button type="button" class="btn prim" data-act="mc-rechnen">' + (mc ? 'Neu rechnen' : 'Simulation rechnen') + ' (2.000 Läufe)</button></div></div>';

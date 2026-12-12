@@ -552,6 +552,17 @@ table.tb.saison td.sz { height: 34px; vertical-align: bottom; border-bottom: 1px
 .sz-b.hoch { background: var(--s1); }
 table.tb.spitze select.zelle { min-width: 140px; }
 td.nw { white-space: nowrap; }
+/* Umfang der Ansicht (U11): Light / Voll im Kopf */
+.stufe { display: inline-flex; border: 1px solid var(--side-line); border-radius: 6px; overflow: hidden; height: var(--ctl-h); flex: 0 0 auto; }
+.stufe button { border: 0; background: var(--side-dark); color: var(--side-ink); padding: 0 10px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.stufe button + button { border-left: 1px solid var(--side-line); }
+.stufe button:hover { background: #192259; }
+.stufe button.on { background: #fff; color: var(--ink-brand); }
+.stufe button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+.chip.lm { background: var(--info-bg); color: var(--info-ink); font-weight: 500; font-size: 11px; vertical-align: middle; }
+.lb { margin: 0 0 12px; }
+div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(--rc); padding: 8px 12px; display: flex; gap: 10px; align-items: center; }
+@media print { .stufe { display: none; } }
 </style>
 </head>
 <body>
@@ -569,6 +580,7 @@ td.nw { white-space: nowrap; }
     <summary class="hb ico" aria-haspopup="menu" aria-label="Verlauf der Änderungen" title="Verlauf: zu einem früheren Stand springen"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></summary>
     <div class="dd-menu vl-menu" role="menu" id="vl-menu"></div>
   </details>
+  <div class="stufe" id="stufe" role="group" aria-label="Umfang der Ansicht" title="Light blendet Sonderfunktionen aus; genutzte bleiben sichtbar"><button type="button" data-act="stufe" data-s="light" aria-pressed="true">Light</button><button type="button" data-act="stufe" data-s="voll" aria-pressed="false">Voll</button></div>
   <label class="jahr" title="Jahr für die Spalten „Kosten“, „FTE“ und die Lohnkette; „Laufzeit“ summiert alle Jahre"><span class="jl">Jahr</span> <select id="jahr-sel" aria-label="Jahr"></select></label>
   <div class="qs">
     <input type="search" id="q" placeholder="Suchen (Taste /) …" aria-label="Arbeitsschritte, Preisbausteine und Kostenpositionen durchsuchen" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="qs-pop">
@@ -4595,7 +4607,7 @@ td.nw { white-space: nowrap; }
     var t = titel(), k = S.P && S.P.kopf || {};
     $('#proj').innerHTML = S.P ? esc(t || 'Neue Kalkulation') + (k.kunde ? ' · ' + esc(k.kunde) : '') : '';
     $('#proj').title = S.P ? 'Projektbezeichnung ändern (Klick)' : '';
-    $('#btn-undo').hidden = !S.undo.length; $('#btn-redo').hidden = !S.redo.length;
+    $('#btn-undo').hidden = !S.undo.length; $('#btn-redo').hidden = !S.redo.length; zeichneStufe();
     var dv = $('#dd-verlauf'); dv.hidden = !S.undo.length && !S.redo.length; if (dv.hidden) dv.open = false; else if (dv.open) zeichneVerlauf();
     $('#btn-undo').title = 'Rückgängig' + (S.undo.length && S.undo[S.undo.length - 1].text ? ': ' + S.undo[S.undo.length - 1].text : '') + ' (Strg+Z)';
     var js = jahre(), sl = $('#jahr-sel'), soll = ['lz'].concat(js).join(',');
@@ -4626,11 +4638,11 @@ td.nw { white-space: nowrap; }
     h += eintrag(REG_BY.start, true);
     GRUPPEN.forEach(function (g) {
       // Fortschritt der Gruppe (U1): ein Punkt je Schritt, rot/gelb nach Prüfungen
-      var rs = REG.filter(function (r) { return r.g === g.id; }), am = S.P ? rs.map(function (r) { return schrittAmpel(r.id); }) : [];
+      var rs = REG.filter(function (r) { return r.g === g.id && schrittSichtbar(r.id); }), am = S.P ? rs.map(function (r) { return schrittAmpel(r.id); }) : [];
       var nR = am.filter(function (a) { return a === 'rot'; }).length, nG = am.filter(function (a) { return a === 'gelb'; }).length;
       h += '<div class="nav-grp"><span>' + esc(g.titel) + '</span>' + (S.P ? '<span class="grp-pkt" aria-hidden="true">' + am.map(function (a) { return '<i class="' + (a || 'ok') + '"></i>'; }).join('') + '</span>' +
         '<span class="sr-only">' + (nR || nG ? [nR ? nR + ' Schritte mit Fehlern' : '', nG ? nG + ' zu prüfen' : ''].filter(Boolean).join(', ') : 'ohne Befund') + '</span>' : '') + '</div>';
-      REG.filter(function (r) { return r.g === g.id; }).forEach(function (r) { h += eintrag(r); });
+      rs.forEach(function (r) { h += eintrag(r); });
     });
     h += '<div class="sb-sep"></div><button type="button" class="nav top" data-act="hilfe"><span class="t">Hilfe</span></button>' + eintrag(REG_BY.ueber, true);
     h += '<div class="sb-foot">Kalkulation und Preisbildung, lokal im Browser · Version ' + esc(VERSION) + '</div>';
@@ -5107,11 +5119,79 @@ td.nw { white-space: nowrap; }
   $('#main').addEventListener('scroll', function () { if (wkFeld) platziere(wkFeld); }, { passive: true });
   window.addEventListener('resize', verbergeWirkung);
 
+  /* Umfang der Ansicht (U11, ENTSCHEIDUNGEN Nr. 38): „Light“ blendet Sonderfunktionen aus, „Voll“ zeigt alles. Die Wahl gilt je Browser
+   * (localStorage), neue Nutzer starten in Light. Ausgeblendet heißt nicht gelöscht: Nutzt die Kalkulation eine Funktion schon, bleibt
+   * sie sichtbar und trägt die Marke „in Light ausgeblendet, hier genutzt“. Rechnung, Prüfungen und Arbeitsliste sind gleich. */
+  var STUFE_KEY = 'kalk-stufe';
+  S.stufe = 'light';
+  try { if (localStorage.getItem(STUFE_KEY) === 'voll') S.stufe = 'voll'; } catch (e) { /* */ }
+  function istLight() { return S.stufe === 'light'; }
+  function hatWert(v) {
+    if (v === undefined || v === null || v === '') return false;
+    if (Array.isArray(v)) return v.length > 0;
+    if (typeof v === 'object') return Object.keys(v).length > 0;
+    return true;
+  }
+  // Funktion → genutzt in der Akte P
+  var LIGHT = {
+    schicht: function (P) {
+      // nötig, solange eine Funktion des eigenen Personals nicht aus der Übergabe kommt (Grobkalkulation) oder keine Funktion da ist
+      var e = (P.personal || []).filter(function (f) { return f.herkunft !== 'fremd'; });
+      return !e.length || e.some(function (f) { return !hatWert(f.fteBrutto) || !hatWert(f.schichtzuschlag); });
+    },
+    sopro: function (P) { return (P.positionen || []).some(function (x) { return x.block === 'sopro'; }); },
+    varianten: function (P) { return hatWert(P.varianten); },
+    kundenformat: function (P) { var k = P.kundenformat || {}; return Object.keys(k).some(function (x) { return hatWert(k[x]); }); },
+    ereignisse: function (P) { var r = P.risiko || {}; return hatWert(r.ereignisse) || hatWert(r.korrelationen); },
+    satzJahre: function (P) {
+      var s = P.saetze || {};
+      return Object.keys(s).some(function (b) { return Object.keys(s[b] || {}).some(function (f) { return s[b][f] !== null && typeof s[b][f] === 'object'; }); });
+    },
+    satzPosition: function (P) { return ['personal', 'overhead', 'capex', 'positionen'].some(function (l) { return (P[l] || []).some(function (x) { return hatWert(x.saetze); }); }); },
+    option: function (P) { return hatWert((P.zeitraum || {}).optionBis); },
+    baender: function (P) { return (P.preise || []).some(function (p) { return hatWert(p.baender); }); },
+    lose: function (P) {
+      return hatWert(P.lose) || ['personal', 'overhead', 'capex', 'positionen', 'preise'].some(function (l) { return (P[l] || []).some(function (x) { return hatWert(x.los); }); });
+    },
+    saison: function (P) { return (P.preise || []).some(function (p) { return Array.isArray(p.saison); }) || hatWert(P.spitze); }
+  };
+  // Schritte, die Light ausblendet (mit der Funktion, die sie trägt)
+  var LIGHT_SCHRITTE = { schicht: 'schicht', sopro: 'sopro', varianten: 'varianten' };
+  function genutzt(k) { return !!S.P && !!LIGHT[k] && LIGHT[k](S.P); }
+  function zeige(k) { return !istLight() || genutzt(k); }
+  function lightMarke(k) {
+    return istLight() && genutzt(k) ? ' <span class="chip lm" title="Diese Funktion blendet Light aus; die Kalkulation nutzt sie, deshalb bleibt sie sichtbar">in Light ausgeblendet, hier genutzt</span>' : '';
+  }
+  function schrittSichtbar(id) {
+    var k = LIGHT_SCHRITTE[id];
+    if (!k || zeige(k)) return true;
+    return S.view === id || (S.pruef || []).some(function (c) { return c.reg === id && (c.ampel === 'rot' || c.ampel === 'gelb'); });
+  }
+  // Hinweis oben in einem Schritt, den Light ausblendet (Aufruf über Suche oder Adresse); genutzt: Marke statt Hinweis
+  function lightBanner(id) {
+    var k = LIGHT_SCHRITTE[id];
+    if (!k || !istLight()) return '';
+    if (genutzt(k)) return '<p class="lb">' + lightMarke(k) + '</p>';
+    return '<div class="lb" role="note">Dieser Schritt ist in Light ausgeblendet. <button type="button" class="btn klein" data-act="stufe" data-s="voll">Voll anzeigen</button></div>';
+  }
+  function zeichneStufe() {
+    $$('#stufe button').forEach(function (b) { var an = b.getAttribute('data-s') === S.stufe; b.classList.toggle('on', an); b.setAttribute('aria-pressed', String(an)); });
+  }
+  // Umschalten ist kein Schritt im Verlauf (die Akte ändert sich nicht)
+  AKTIONEN.stufe = function (t) {
+    var s = t.getAttribute('data-s') === 'voll' ? 'voll' : 'light';
+    if (s === S.stufe) return;
+    S.stufe = s;
+    try { localStorage.setItem(STUFE_KEY, s); } catch (e) { /* */ }
+    melde(s === 'voll' ? 'Voll: alle Funktionen sichtbar' : 'Light: Sonderfunktionen ausgeblendet, genutzte bleiben sichtbar');
+    zeichne();
+  };
+
   /* Startseite (Hero, Arbeitsablauf, Rechenschema, Verfahrensanweisung), Seite „Über“ und Hilfe. */
   function ansichtKopf(r, text, aktionen) {
     var g = GRUPPEN.filter(function (x) { return x.id === r.g; })[0];
     return '<div class="ak"><div><div class="eyebrow">' + (g ? esc(g.titel) + ' · Schritt ' + r.n : '') + '</div><h2>' + esc(r.titel) + '</h2>' + (text ? '<p>' + text + '</p>' : '') + '</div>' +
-      (aktionen ? '<div class="aktionen">' + aktionen + '</div>' : '') + '</div>';
+      (aktionen ? '<div class="aktionen">' + aktionen + '</div>' : '') + '</div>' + lightBanner(r.id);
   }
   // Kurzer Stand je Arbeitsschritt (Kachel auf der Startseite)
   function regStand(id) {
@@ -5271,7 +5351,7 @@ td.nw { white-space: nowrap; }
     var jahrText = R ? R.jahre.map(function (j) { return '<span class="chip">' + j + ' · ' + zahl(R.monate[j], 1) + ' Mon.</span>'; }).join(' ') : '<span class="dim">–</span>';
     h += '<div class="card"><h3>Laufzeit</h3><div class="felder">' + feld('zeitraum.sop', 'Start (SOP)', 'datum') + feld('zeitraum.eop', 'Ende', 'datum') +
       feld('zeitraum.vergabe', 'Vergabe (Information)', 'datum') +
-      feld('zeitraum.optionBis', 'Option bis (über das Ende hinaus)', 'datum', { erkl: 'Verlängerung, die der Kunde ziehen kann: getrennt bewertet, nicht im Laufzeitumsatz (Management-Summary)' }) + '</div>' +
+      (zeige('option') ? feld('zeitraum.optionBis', 'Option bis (über das Ende hinaus)', 'datum', { erkl: 'Verlängerung, die der Kunde ziehen kann: getrennt bewertet, nicht im Laufzeitumsatz (Management-Summary)' }) + lightMarke('option') : '') + '</div>' +
       '<div class="feld breit" style="margin-top:10px"><span class="lbl">Projektjahre' + (R ? ' · ' + zahl(R.laufzeitMonate, 1) + ' Monate' : '') + '</span><div style="display:flex;gap:6px;flex-wrap:wrap">' + jahrText + '</div>' +
       '<span class="erkl">Erstes Jahr auf eine Nachkommastelle abgerundet, letztes aufgerundet (wie die Mappe).</span></div></div>';
     h += anlaufKarte(P, R);
@@ -5538,21 +5618,23 @@ td.nw { white-space: nowrap; }
         feld(b.concat('geraet'), 'Gerät für den Regiesatz', 'wahl', { werte: (P.positionen || []).filter(function (x) { return x.block === 'opex'; }).concat(P.capex || []).map(function (x) { return [x.id, x.name || x.id]; }), leer: 'keins', erkl: 'statt einer Funktion: Abruf eines Geräts (z. B. Stapler) mit dem Regiesatz zu Vollkosten' }) : '') +
       '</div><h3 style="margin-top:14px">Alternativen, Optionen, Lose</h3><div class="felder eng">' +
       feld(b.concat('gruppe'), 'Alternativgruppe', 'text') + feld(b.concat('aktiv'), 'Aktiv in der Gruppe', 'bool', { text: 'aktive Alternative' }) +
-      feld(b.concat('option'), 'Option', 'bool', { text: 'nicht im Laufzeitumsatz' }) + feld(b.concat('los'), 'Los oder Bereich', 'text') + '</div>';
-    h += saisonBox(P, p, i);
-    // Mengenbänder
-    var bd = p.baender || [], bp = kt && kt.baender || [];
-    h += '<h3 style="margin-top:14px">Mengenbänder</h3>' + (bd.length ? '<div class="tw"><table class="tb"><thead><tr><th class="z">von (Anteil Planmenge)</th><th class="z">bis</th><th class="z">Bandpreis</th><th class="z">Selbstkosten/Einheit</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
-      bd.map(function (x, k) { var r = bp[k] || {}; return '<tr><td class="z">' + eingabe(b.concat('baender', k, 'von'), 'pct', { klasse: 'zelle', label: 'Band ' + (k + 1) + ' von' }) + '</td><td class="z">' + eingabe(b.concat('baender', k, 'bis'), 'pct', { klasse: 'zelle', label: 'Band ' + (k + 1) + ' bis' }) + '</td>' +
-        '<td class="z">' + euroPreis(r.preis, kt) + '</td><td class="z">' + euroPreis(r.selbstkostenJeEinheit, kt) + '</td><td class="c"><button type="button" class="ib weg" data-act="band-weg" data-i="' + i + '" data-k="' + k + '" aria-label="Band löschen">✕</button></td></tr>'; }).join('') +
-      '</tbody></table></div>' : '<p class="hinweis">Keine Bänder: ein Preis für jede Menge.</p>') + '<button type="button" class="btn klein" style="margin-top:8px" data-act="band-neu" data-i="' + i + '">+ Band</button>';
+      feld(b.concat('option'), 'Option', 'bool', { text: 'nicht im Laufzeitumsatz' }) + (zeige('lose') ? feld(b.concat('los'), 'Los oder Bereich', 'text') : '') + '</div>';
+    if (zeige('saison')) h += saisonBox(P, p, i);
+    if (zeige('baender')) {
+      // Mengenbänder
+      var bd = p.baender || [], bp = kt && kt.baender || [];
+      h += '<h3 style="margin-top:14px">Mengenbänder' + lightMarke('baender') + '</h3>' + (bd.length ? '<div class="tw"><table class="tb"><thead><tr><th class="z">von (Anteil Planmenge)</th><th class="z">bis</th><th class="z">Bandpreis</th><th class="z">Selbstkosten/Einheit</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
+        bd.map(function (x, k) { var r = bp[k] || {}; return '<tr><td class="z">' + eingabe(b.concat('baender', k, 'von'), 'pct', { klasse: 'zelle', label: 'Band ' + (k + 1) + ' von' }) + '</td><td class="z">' + eingabe(b.concat('baender', k, 'bis'), 'pct', { klasse: 'zelle', label: 'Band ' + (k + 1) + ' bis' }) + '</td>' +
+          '<td class="z">' + euroPreis(r.preis, kt) + '</td><td class="z">' + euroPreis(r.selbstkostenJeEinheit, kt) + '</td><td class="c"><button type="button" class="ib weg" data-act="band-weg" data-i="' + i + '" data-k="' + k + '" aria-label="Band löschen">✕</button></td></tr>'; }).join('') +
+        '</tbody></table></div>' : '<p class="hinweis">Keine Bänder: ein Preis für jede Menge.</p>') + '<button type="button" class="btn klein" style="margin-top:8px" data-act="band-neu" data-i="' + i + '">+ Band</button>';
+    }
     h += '</div>';
     return h;
   }
   // Saisonprofil (K2, ENTSCHEIDUNGEN Nr. 32): 12 relative Monatsfaktoren; Spitzen und ihre Kosten stehen beim Personal
   var MONATE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
   function saisonBox(P, p, i) {
-    var b = ['preise', i], sa = p.saison, h = '<h3 style="margin-top:14px" id="saison-' + esc(p.id) + '">Saisonprofil</h3>';
+    var b = ['preise', i], sa = p.saison, h = '<h3 style="margin-top:14px" id="saison-' + esc(p.id) + '">Saisonprofil' + lightMarke('saison') + '</h3>';
     if (!Array.isArray(sa)) return h + '<p class="hinweis">Gleichmäßig über das Jahr. Mit einem Profil rechnet der Kern die Spitzen-FTE und ihre Kosten (Personal → Saisonspitzen).</p>' +
       '<button type="button" class="btn klein" data-act="saison-neu" data-i="' + i + '">+ Saisonprofil</button>';
     var mw = summe(sa.map(function (x) { return typeof x === 'number' ? x : 0; })) / 12 || 1;
@@ -5629,7 +5711,7 @@ td.nw { white-space: nowrap; }
     h += '</tbody>' + (R && liste.length ? '<tfoot><tr><td colspan="3">Summe</td><td class="z">' + zahl(summe(R.personal.map(function (r) { return r.jahre[jv] && r.jahre[jv].fteNetto; })), 2) + '</td><td class="z">' +
       zahl(summe(R.personal.map(function (r) { return r.jahre[jv] && r.jahre[jv].fteBrutto; })), 2) + '</td><td></td><td class="z">' + euro(summeKosten(R.personal)) + '</td><td></td></tr></tfoot>' : '') + '</table></div>' +
       '<p class="hinweis">LG = Lohngruppe. FTE je Jahr; „wie Vorjahr“ ist der Standard. Zeile wählen für Verlauf, Lohnkette und Rechenweg; das Jahr wählt die Kopfzeile.</p></div>';
-    h += spitzenKarte(P, R);
+    if (zeige('saison')) h += spitzenKarte(P, R);
     var i = liste.findIndex(function (f) { return f.id === sel; });
     if (i >= 0) h += persDetail(i);
     return h;
@@ -5638,7 +5720,7 @@ td.nw { white-space: nowrap; }
   function spitzenKarte(P, R) {
     var eigen = (P.personal || []).filter(function (f) { return f.herkunft !== 'fremd'; });
     if (!eigen.length) return '';
-    var h = '<div class="card" id="spitze-karte"><h3>Saisonspitzen</h3>';
+    var h = '<div class="card" id="spitze-karte"><h3>Saisonspitzen' + lightMarke('saison') + '</h3>';
     if (!(P.preise || []).some(function (p) { return Array.isArray(p.saison); })) {
       return h + '<p class="hinweis">Ohne Saisonprofil rechnet die Kalkulation mit dem Jahresmittel. Ein Profil am Preisbaustein ergibt Spitzen-FTE und ihre Kosten.</p>' +
         '<button type="button" class="btn klein" data-go="preise">Zu den Preisbausteinen</button></div>';
@@ -5671,7 +5753,7 @@ td.nw { white-space: nowrap; }
       feld(b.concat('schichtmodell'), 'Schichtmodell', 'wahl', { werte: (P.schichtmodelle || []).map(function (m) { return [m.id, m.name || m.id]; }), leer: 'keins' });
     if (!fremd) h += feld(b.concat('lg'), 'Lohngruppe', 'wahl', { werte: lgs, leer: 'wählen', nach: 'lgZahl' }) + feld(b.concat('zulage'), 'Zulage vom Grundlohn', 'pct');
     else h += feld(b.concat('dienstleister'), 'Dienstleister', 'text') + feld(b.concat('zuschlag'), 'Zuschlag auf den Stundensatz', 'pct', { erkl: 'Steuerung, Overhead des Dienstleisters' });
-    h += feld(b.concat('los'), 'Los oder Bereich', 'text') + '</div><div class="felder" style="margin-top:10px">';
+    h += (zeige('lose') ? feld(b.concat('los'), 'Los oder Bereich', 'text') : '') + '</div><div class="felder" style="margin-top:10px">';
     if (fremd) h += verlauf(b.concat('stundensatz'), 'Stundensatz des Dienstleisters', 'euro', { einheit: '€/h', dez: 2 }) + verlauf(b.concat('steigerung'), 'Steigerung des Stundensatzes', 'pct') +
       verlauf(b.concat('stunden'), 'Einsatzstunden je Jahr', 'zahl', { einheit: 'h', erkl: 'aus der Abdeckungsrechnung; leer: aus FTE geschätzt' });
     h += verlauf(b.concat('fteNetto'), 'FTE netto je Tag', 'zahl') + verlauf(b.concat('fteBrutto'), 'Brutto-FTE (Abdeckungsrechnung)', 'zahl', { erkl: 'mit Planung aus dem Prozesszeitentool; leer: Bruttofaktor aus dem Schichtmodell (Grobkalkulation)' });
@@ -5734,7 +5816,7 @@ td.nw { white-space: nowrap; }
     if (i >= 0) {
       var f = liste[i], b = ['overhead', i], r = rVon('overhead', f.id), L = P.lohn || {};
       h += '<div class="card detail">' + detailKopf(f.name || f.id, 'overhead', 'oh-weg', i) + '<div class="felder">' + feld(b.concat('name'), 'Funktion', 'text') +
-        feld(b.concat('jahresgehalt'), 'Jahresgehalt (Startjahr)', 'euro', { dez: 0 }) + feld(b.concat('zuschlag'), 'Zuschlag auf das Gehalt', 'pct') + feld(b.concat('los'), 'Los oder Bereich', 'text') +
+        feld(b.concat('jahresgehalt'), 'Jahresgehalt (Startjahr)', 'euro', { dez: 0 }) + feld(b.concat('zuschlag'), 'Zuschlag auf das Gehalt', 'pct') + (zeige('lose') ? feld(b.concat('los'), 'Los oder Bereich', 'text') : '') +
         verlauf(b.concat('fte'), 'FTE', 'zahl') + '</div>' + zuschlagBox('overhead', i) +
         (r ? '<details class="rw" open><summary>Rechenweg ' + jv + '</summary><div class="rechenweg">Kosten = Jahresgehalt × (1 + Steigerung ' + pct(L.steigerungOverhead || 0) + ')<sup>Jahre</sup> × (1 + Zuschlag ' + pct(f.zuschlag || 0) + ') × (1 + SV-AG ' + pct(L.svAG || 0) + ') × FTE <code>' + zahl(r.ressource[jv], 2) + '</code> × <code>' + zahl(S.R.monate[jv], 1) + '/12</code> = <b>' + euro(r.kosten[jv]) + '</b></div></details>' : '') + '</div>';
     }
@@ -5764,7 +5846,7 @@ td.nw { white-space: nowrap; }
         feld(b.concat('preis'), 'Stückpreis', 'euro', { dez: 2 }) + feld(b.concat('menge'), 'Menge', 'zahl', { platzhalter: '1' }) +
         feld(b.concat('vonJahr'), 'Abschreibung ab', 'wahl', { werte: jo, leer: 'wählen', nach: 'jahrZahl' }) + feld(b.concat('bisJahr'), 'Abschreibung bis', 'wahl', { werte: jo, leer: 'wählen', nach: 'jahrZahl' }) +
         feld(b.concat('einsatzBisJahr'), 'Einsatz bis (Wartung)', 'wahl', { werte: jo, leer: 'Ende der Laufzeit', nach: 'jahrZahl' }) + feld(b.concat('restwert'), 'Restwert am Ende', 'euro', { dez: 0 }) +
-        feld(b.concat('zinsen'), 'Zinsen', 'bool', { text: 'kalkulatorische Zinsen rechnen' }) + feld(b.concat('los'), 'Los oder Bereich', 'text') + '</div>' + abgleichBox('capex', i) + zuschlagBox('capex', i);
+        feld(b.concat('zinsen'), 'Zinsen', 'bool', { text: 'kalkulatorische Zinsen rechnen' }) + (zeige('lose') ? feld(b.concat('los'), 'Los oder Bereich', 'text') : '') + '</div>' + abgleichBox('capex', i) + zuschlagBox('capex', i);
       if (r) h += '<h3 style="margin-top:14px">Zeitstrahl</h3><div class="tw"><table class="tb"><thead><tr><th>Jahr</th><th class="z">Abschreibung</th><th class="z">Wartung</th><th class="z">Zinsen</th><th class="z">Restwert</th><th class="z">Kosten</th></tr></thead><tbody>' +
         js.map(function (j) { var z = r.jahre[j]; return '<tr><td>' + j + '</td><td class="z">' + euro(z.afa) + '</td><td class="z">' + euro(z.wartung) + '</td><td class="z">' + euro(z.zinsen) + '</td><td class="z">' + (z.restwert ? '− ' + euro(z.restwert) : euro(0)) + '</td><td class="z">' + euro(r.kosten[j]) + '</td></tr>'; }).join('') +
         '</tbody></table></div><p class="hinweis">Kosten = Abschreibung + Wartung + Zinsen − Restwert (anteilig je Monat der Abschreibung). Wert ' + euro(r.wert) + ' über ' + zahl(r.monate, 1) + ' Monate.</p>';
@@ -5803,7 +5885,7 @@ td.nw { white-space: nowrap; }
         (opex ? feld(b.concat('art'), 'Art', 'wahl', { werte: werteVon(TEXTE.opexArt, K.OPEX_ARTEN), leer: 'ohne' }) : '') +
         feld(b.concat('block'), 'Kostenblock', 'wahl', { werte: werteVon(TEXTE.block, K.POS_BLOECKE), leer: false, nach: 'blockWechsel' }) +
         feld(b.concat('preisMonat'), 'Preis je Monat', 'euro', { dez: 2 }) + feld(b.concat('inflation'), 'Inflation', 'bool', { text: 'Preis steigt mit der Inflation' }) +
-        (vorlauf ? feld(b.concat('vorlaufMonate'), 'Vorlauf vor SOP', 'zahl', { einheit: 'Mon.', platzhalter: 'Standard' }) : '') + feld(b.concat('los'), 'Los oder Bereich', 'text') +
+        (vorlauf ? feld(b.concat('vorlaufMonate'), 'Vorlauf vor SOP', 'zahl', { einheit: 'Mon.', platzhalter: 'Standard' }) : '') + (zeige('lose') ? feld(b.concat('los'), 'Los oder Bereich', 'text') : '') +
         verlauf(b.concat('menge'), 'Menge', 'zahl', { standard: 1, erkl: 'leer im Startjahr: 1' }) + '</div>' + abgleichBox('positionen', o.i) + zuschlagBox('positionen', o.i) +
         (r ? '<div class="kacheln" style="margin-top:12px">' + jahre().map(function (j) { return kachel(String(j), euro(r.kosten[j]), zahl(r.ressource[j], 2).replace(/,00$/, '') + ' × ' + zahl(S.R.monate[j], 1) + ' Mon.', j === jv); }).join('') + '</div>' +
           '<p class="hinweis">Kosten = Preis je Monat' + (x.inflation ? ' (ab dem zweiten Jahr mit Inflation)' : '') + ' × Menge × Monate im Jahr.</p>' : '') + '</div>';
@@ -5924,7 +6006,7 @@ td.nw { white-space: nowrap; }
   // Zuschläge im Detail einer Kostenposition: Schnellwahl, Handling, eigene Sätze, Begründung, geltende Sätze und Wirkung
   function zuschlagBox(liste, i) {
     var P = S.P, x = P[liste][i], block = blockVon(liste, x), o = x.saetze || {}, art = K.satzArt(o) || 'std', b = [liste, i, 'saetze'], js = jahre(), jv = jahrSicht();
-    if (!js.length || !block) return '';
+    if (!js.length || !block || (istLight() && !hatWert(x.saetze))) return '';
     var eff = K.saetze(P, block, jv, x.saetze), ref = K.saetze(P, block, jv), id = 'sa-' + String(x.id).replace(/[^a-zA-Z0-9]/g, '-');
     var a = ok() ? S.R.saetzeAbweichungen.filter(function (y) { return y.ebene === 'position' && y.id === x.id; })[0] : null;
     var h = '<h3 style="margin-top:14px">Zuschläge</h3><div class="felder eng"><div class="feld"><label for="' + id + '">Schnellwahl</label>' + satzWahl(b.join('.'), block, art, true, x.name || x.id, id) + '</div>';
@@ -5962,7 +6044,7 @@ td.nw { white-space: nowrap; }
         return '<td class="z satz' + (abwF ? ' abw' : '') + '">' + eingabe(['saetze', b, f], 'pct', { label: TEXTE.satzLang[f] + ' ' + name, platzhalter: std ? '' : zeigWert(ref[f] || 0, 'pct'), titel: abwF ? 'Abweichung vom Standard ' + pct(ref[f] || 0, 2) : '' }) + '</td>';
       }).join('');
       var wahl = std ? '<span class="dim">Stammdaten</span>' : satzWahl('saetze.' + b, b, art, false, TEXTE.block[b]);
-      wahl += '<button type="button" class="ib jw" data-act="satz-jahre" data-b="' + b + '" aria-expanded="' + (offen === b) + '" aria-label="Sätze je Jahr ' + esc(name) + '" title="Sätze je Jahr">⋯</button>';
+      if (zeige('satzJahre')) wahl += '<button type="button" class="ib jw" data-act="satz-jahre" data-b="' + b + '" aria-expanded="' + (offen === b) + '" aria-label="Sätze je Jahr ' + esc(name) + '" title="Sätze je Jahr">⋯</button>';
       if (hand) wahl += '<span class="hand-satz">Handling ' + eingabe(['saetze', b, 'handling'], 'pct', { label: 'Handling ' + TEXTE.block[b] }) + '</span>';
       var w = a && R ? K.wirkungSaetze(P, { block: b }) : null;
       h += '<tr class="' + (std ? 'std' : '') + (a || s.begruendung ? ' mit-beg' : '') + '"><td class="name">' + (std ? 'Standard der Gesellschaft' : esc(TEXTE.block[b])) + (B && !std && !B[b].kosten ? '<span class="sub">keine Kosten</span>' : '') + '</td><td class="wahl">' + wahl + '</td>' + zellen +
@@ -6988,9 +7070,10 @@ td.nw { white-space: nowrap; }
           '<td>' + eingabe(b.concat('begruendung'), 'text', { klasse: 'zelle' + (L[i].begruendung ? '' : ' fehl-leer'), label: p.label + ' Begründung', platzhalter: 'Quelle der Spanne' }) + '</td>' +
           '<td class="c"><button type="button" class="btn klein" data-act="rk-vorschlag" data-id="' + esc(p.id) + '" title="Spanne des Projekts entfernen">Vorschlag</button></td></tr>';
       }).join('') + '</tbody></table></div><p class="hinweis">Vorschläge liegen symmetrisch um den Plan. Spannen aus der Nachkalkulation laufender Projekte kommen mit den Stammdaten der Gesellschaft; erst mit ihnen gibt die Simulation ein Urteil über den Risikosatz.</p></div>';
-    // Ereignisse
+    // Ereignisse (in Light nur, wenn genutzt)
     var E = (P.risiko && P.risiko.ereignisse) || [];
-    h += '<div class="card"><div class="card-kopf"><h3>Ereignisse</h3><div class="aktionen"><button type="button" class="btn klein" data-act="ev-neu">+ Ereignis</button></div></div>' +
+    if (zeige('ereignisse')) {
+    h += '<div class="card"><div class="card-kopf"><h3>Ereignisse' + lightMarke('ereignisse') + '</h3><div class="aktionen"><button type="button" class="btn klein" data-act="ev-neu">+ Ereignis</button></div></div>' +
       (E.length ? '<div class="tw"><table class="tb"><thead><tr><th>Ereignis</th><th class="z">Wahrscheinlichkeit</th><th>Wirkung</th><th class="z">Faktor / Betrag je Jahr</th><th class="z">ab</th><th class="z">bis</th><th>Begründung</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
         E.map(function (e, k) {
           var b = ['risiko', 'ereignisse', k];
@@ -7001,6 +7084,7 @@ td.nw { white-space: nowrap; }
             '<td>' + eingabe(b.concat('begruendung'), 'text', { klasse: 'zelle' + (e.begruendung ? '' : ' fehl-leer'), label: 'Begründung', platzhalter: 'Quelle der Schätzung' }) + '</td>' +
             '<td class="c"><button type="button" class="ib weg" data-act="ev-weg" data-k="' + k + '" aria-label="Ereignis löschen">✕</button></td></tr>';
         }).join('') + '</tbody></table></div>' : '<p class="hinweis">Keine Ereignisse. Typisch: längerer Anlauf, Mengeneinbruch, vorzeitige Kündigung mit nicht erstattetem Restbuchwert.</p>') + '</div>';
+    }
     // Monte-Carlo
     var mc = S.mc && S.mc.key === RK_CACHE.key ? S.mc.r : null;
     h += '<div class="card"><div class="card-kopf"><h3>Simulation (Monte-Carlo)</h3><div class="aktionen"><button type="button" class="btn prim" data-act="mc-rechnen">' + (mc ? 'Neu rechnen' : 'Simulation rechnen') + ' (2.000 Läufe)</button></div></div>';
@@ -7416,7 +7500,8 @@ td.nw { white-space: nowrap; }
   document.addEventListener('change', function (e) { var el = e.target; if (el.getAttribute && el.getAttribute('data-angq')) { S.sel.angebot = el.value; zeichne(); } });
   function kostenausweisKarte() {
     var P = S.P, R = ok() ? S.R : null, KF = P.kundenformat || {};
-    var h = '<div class="card no-print"><h3>Kostenausweis im Format des Kunden (Open Book)</h3>' +
+    if (!zeige('kundenformat')) return '<div class="card no-print"><h3>Kostenausweis im Format des Kunden (Open Book)</h3><p class="hinweis">In Light ausgeblendet. <button type="button" class="btn klein" data-act="stufe" data-s="voll">Voll anzeigen</button></p></div>';
+    var h = '<div class="card no-print"><h3>Kostenausweis im Format des Kunden (Open Book)' + lightMarke('kundenformat') + '</h3>' +
       '<p class="hinweis" style="margin-top:0">Offen (Entscheidung 10): Ob Selbstkosten oder Sätze des Kunden ausgewiesen werden, ist noch nicht festgelegt. Bis dahin hier je Angebot wählen; die Differenz zum Preis bleibt in der Überleitung sichtbar.</p><div class="felder">' +
       feld('kundenformat.ausweis', 'Regel des Ausweises', 'wahl', { werte: werteVon(TEXTE.ausweis, K.AUSWEIS), leer: 'Selbstkosten (Standard)' }) + feld('kundenformat.ohneZuordnung', 'Kategorie ohne Zuordnung', 'text', { platzhalter: 'Sonstiges' }) + '</div>' +
       '<h3 style="margin-top:12px">Kategorie des Kunden je Kostenart</h3><div class="felder eng">' + Object.keys(K.KOSTENARTEN).map(function (a) {

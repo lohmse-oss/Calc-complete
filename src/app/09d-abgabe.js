@@ -174,7 +174,8 @@
   document.addEventListener('change', function (e) { var el = e.target; if (el.getAttribute && el.getAttribute('data-angq')) { S.sel.angebot = el.value; zeichne(); } });
   function kostenausweisKarte() {
     var P = S.P, R = ok() ? S.R : null, KF = P.kundenformat || {};
-    var h = '<div class="card no-print"><h3>Kostenausweis im Format des Kunden (Open Book)</h3>' +
+    if (!zeige('kundenformat')) return '<div class="card no-print"><h3>Kostenausweis im Format des Kunden (Open Book)</h3><p class="hinweis">In Light ausgeblendet. <button type="button" class="btn klein" data-act="stufe" data-s="voll">Voll anzeigen</button></p></div>';
+    var h = '<div class="card no-print"><h3>Kostenausweis im Format des Kunden (Open Book)' + lightMarke('kundenformat') + '</h3>' +
       '<p class="hinweis" style="margin-top:0">Offen (Entscheidung 10): Ob Selbstkosten oder Sätze des Kunden ausgewiesen werden, ist noch nicht festgelegt. Bis dahin hier je Angebot wählen; die Differenz zum Preis bleibt in der Überleitung sichtbar.</p><div class="felder">' +
       feld('kundenformat.ausweis', 'Regel des Ausweises', 'wahl', { werte: werteVon(TEXTE.ausweis, K.AUSWEIS), leer: 'Selbstkosten (Standard)' }) + feld('kundenformat.ohneZuordnung', 'Kategorie ohne Zuordnung', 'text', { platzhalter: 'Sonstiges' }) + '</div>' +
       '<h3 style="margin-top:12px">Kategorie des Kunden je Kostenart</h3><div class="felder eng">' + Object.keys(K.KOSTENARTEN).map(function (a) {

@@ -26,7 +26,7 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   pg.on('pageerror', (e) => fehler.push(e.message));
   await pg.addInitScript(() => { window.KALK_TEST = {}; });
   await pg.goto(URL);
-  await pg.evaluate(() => localStorage.clear());
+  await pg.evaluate(() => { localStorage.clear(); localStorage.setItem('kalk-stufe', 'voll'); });   // alle Funktionen; Light prüft der E2E-Test
   await pg.reload();
   const st = () => pg.evaluate(() => { const s = window.KALK_TEST.S; return { view: s.view, dirty: s.dirty, undo: s.undo.length, angebot: s.R && s.R.laufzeitumsatz ? s.R.laufzeitumsatz.angebot : null, pruef: s.pruef.map((c) => c.ampel + ' ' + c.reg + ' ' + c.text) }; });
   const geh = async (v) => { await pg.evaluate((v) => { location.hash = '#/' + v; window.dispatchEvent(new PopStateEvent('popstate')); }, v); await pg.waitForTimeout(60); };
@@ -433,7 +433,7 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   // Stammdaten eingeschaltet (nur im Test): Menü, Dialog, Mietnebenkosten
   const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 860 } }), pg2 = await ctx2.newPage();
   pg2.on('pageerror', (e) => fehler.push('Stammdaten: ' + e.message));
-  await pg2.addInitScript(() => { window.KALK_TEST = { stammdaten: true }; localStorage.clear(); });
+  await pg2.addInitScript(() => { window.KALK_TEST = { stammdaten: true }; localStorage.clear(); localStorage.setItem('kalk-stufe', 'voll'); });
   await pg2.goto(URL);
   ok(!!(await pg2.$('#dd-datei [data-act="sd-laden"]')) && !!(await pg2.$('#dd-datei [data-act="sd-vorlage"]')), 'Schalter an: Menüpunkte Stammdaten');
   await pg2.click('#main [data-act="beispiel"]'); await pg2.waitForTimeout(150);

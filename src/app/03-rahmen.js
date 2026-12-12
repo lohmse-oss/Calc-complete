@@ -120,7 +120,7 @@
     var t = titel(), k = S.P && S.P.kopf || {};
     $('#proj').innerHTML = S.P ? esc(t || 'Neue Kalkulation') + (k.kunde ? ' · ' + esc(k.kunde) : '') : '';
     $('#proj').title = S.P ? 'Projektbezeichnung ändern (Klick)' : '';
-    $('#btn-undo').hidden = !S.undo.length; $('#btn-redo').hidden = !S.redo.length;
+    $('#btn-undo').hidden = !S.undo.length; $('#btn-redo').hidden = !S.redo.length; zeichneStufe();
     var dv = $('#dd-verlauf'); dv.hidden = !S.undo.length && !S.redo.length; if (dv.hidden) dv.open = false; else if (dv.open) zeichneVerlauf();
     $('#btn-undo').title = 'Rückgängig' + (S.undo.length && S.undo[S.undo.length - 1].text ? ': ' + S.undo[S.undo.length - 1].text : '') + ' (Strg+Z)';
     var js = jahre(), sl = $('#jahr-sel'), soll = ['lz'].concat(js).join(',');
@@ -151,11 +151,11 @@
     h += eintrag(REG_BY.start, true);
     GRUPPEN.forEach(function (g) {
       // Fortschritt der Gruppe (U1): ein Punkt je Schritt, rot/gelb nach Prüfungen
-      var rs = REG.filter(function (r) { return r.g === g.id; }), am = S.P ? rs.map(function (r) { return schrittAmpel(r.id); }) : [];
+      var rs = REG.filter(function (r) { return r.g === g.id && schrittSichtbar(r.id); }), am = S.P ? rs.map(function (r) { return schrittAmpel(r.id); }) : [];
       var nR = am.filter(function (a) { return a === 'rot'; }).length, nG = am.filter(function (a) { return a === 'gelb'; }).length;
       h += '<div class="nav-grp"><span>' + esc(g.titel) + '</span>' + (S.P ? '<span class="grp-pkt" aria-hidden="true">' + am.map(function (a) { return '<i class="' + (a || 'ok') + '"></i>'; }).join('') + '</span>' +
         '<span class="sr-only">' + (nR || nG ? [nR ? nR + ' Schritte mit Fehlern' : '', nG ? nG + ' zu prüfen' : ''].filter(Boolean).join(', ') : 'ohne Befund') + '</span>' : '') + '</div>';
-      REG.filter(function (r) { return r.g === g.id; }).forEach(function (r) { h += eintrag(r); });
+      rs.forEach(function (r) { h += eintrag(r); });
     });
     h += '<div class="sb-sep"></div><button type="button" class="nav top" data-act="hilfe"><span class="t">Hilfe</span></button>' + eintrag(REG_BY.ueber, true);
     h += '<div class="sb-foot">Kalkulation und Preisbildung, lokal im Browser · Version ' + esc(VERSION) + '</div>';

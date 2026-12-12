@@ -546,3 +546,14 @@ table.tb.saison td.sz { height: 34px; vertical-align: bottom; border-bottom: 1px
 .sz-b.hoch { background: var(--s1); }
 table.tb.spitze select.zelle { min-width: 140px; }
 td.nw { white-space: nowrap; }
+/* Umfang der Ansicht (U11): Light / Voll im Kopf */
+.stufe { display: inline-flex; border: 1px solid var(--side-line); border-radius: 6px; overflow: hidden; height: var(--ctl-h); flex: 0 0 auto; }
+.stufe button { border: 0; background: var(--side-dark); color: var(--side-ink); padding: 0 10px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.stufe button + button { border-left: 1px solid var(--side-line); }
+.stufe button:hover { background: #192259; }
+.stufe button.on { background: #fff; color: var(--ink-brand); }
+.stufe button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+.chip.lm { background: var(--info-bg); color: var(--info-ink); font-weight: 500; font-size: 11px; vertical-align: middle; }
+.lb { margin: 0 0 12px; }
+div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(--rc); padding: 8px 12px; display: flex; gap: 10px; align-items: center; }
+@media print { .stufe { display: none; } }

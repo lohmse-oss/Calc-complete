@@ -191,7 +191,8 @@ Umsetzung Block 4, Teil 2 (K2 Saisonprofile mit Spitzenregel je Lohngruppe, Anla
 ## Weitere Punkte aus der Durchsicht (12.12.2026)
 
 Anmerkungen des Auftraggebers, aufgenommen als U9–U11. Befund und Vorschlag stehen hier; die Vorschläge werden vor der Umsetzung
-einzeln zur Entscheidung vorgelegt.
+einzeln zur Entscheidung vorgelegt. Entschieden am 12.12.2026: ENTSCHEIDUNGEN.md Nr. 38 (U9, U11 wie vorgeschlagen; in Light ist
+der Anlauf sichtbar, Saisonprofil und Spitzen nur, wenn genutzt) und Nr. 37 (U10).
 
 ### U9 – Erklärtexte schlanker, als Tooltip
 
@@ -272,7 +273,7 @@ Ersetzt durch die Etappen unten (ENTSCHEIDUNGEN Nr. 37).
 | Block 1–3 | U2, U6, U8 · K1, K3 · U1, U4 | erledigt |
 | Block 4 | U3 Wirkung am Feld, U7 Schnellstart (a, c) | erledigt |
 | Block 4 | K2 Monatsprofile mit Spitzenregel je Lohngruppe; Anlauf je Monat | erledigt |
-| Block 5 | U11 Light-Modus, U9 Erklärtexte als Tooltip | als Nächstes (vorher Entscheidungen U9–U11 vorlegen) |
+| Block 5 | U11 Light-Modus, U9 Erklärtexte als Tooltip (entschieden: Nr. 38) | in Arbeit |
 | Block 6 | U5 eine Kostenansicht statt sechs Ressourcenseiten | offen |
 | Block 7 | U7 (b) Grobkalkulation; Vorlage zur Herkunft der Richtwerte vorher | offen |
 | Schnittstelle | Nr. 34 Prozesszeiten in der Übergabe | nach PR #96 |
