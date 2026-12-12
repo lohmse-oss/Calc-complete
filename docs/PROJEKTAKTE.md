@@ -386,6 +386,7 @@ Preisbausteine (Kostenträger).
 | `preise[].bezug.aufschlag` | Zahl |  |  | Aufschlag je Einheit |
 | `preise[].funktion` | Text |  | `personal` | Funktion für den Stundensatz bei Abruf |
 | `preise[].geraet` | Text |  | `kostenposition` | Gerät (Monatsposition oder Investition) für den Regiesatz bei Abruf |
+| `preise[].saison` | Liste |  |  | Saisonprofil: 12 Monatsfaktoren Januar bis Dezember, relativ (ENTSCHEIDUNGEN Nr. 32); ohne Angabe gleichmäßig |
 | `preise[].baender` | Liste |  |  | Mengenbänder als Anteil der Planmenge |
 | `preise[].baender[].von` | Zahl ≥ 0 | ja |  | Untergrenze |
 | `preise[].baender[].bis` | Zahl ≥ 0 | ja |  | Obergrenze |
@@ -451,6 +452,21 @@ Angebotswährung für die OtO-Werte.
 | `angebot.waehrung` | Text |  |  | Währung (ISO-Code, z. B. USD) |
 | `angebot.kurs` | Zahl > 0 |  |  | Wechselkurs, Einheiten der Währung je € |
 
+### `spitze`
+
+Abdeckung der Saisonspitze des eigenen Personals (ENTSCHEIDUNGEN Nr. 32); Vorgabe Fremdpersonal.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `spitze` | Objekt |  |  | Abdeckung der Saisonspitze des eigenen Personals (ENTSCHEIDUNGEN Nr. 32); Vorgabe Fremdpersonal |
+| `spitze.art` | Auswahl: fremd, ueberstunden, befristet |  |  | Abdeckung der Spitze: Fremdpersonal zum Stundensatz, Überstunden mit Zuschlag, befristete Einstellung |
+| `spitze.stundensatz` | Zahl ≥ 0 |  |  | Stundensatz des Fremdpersonals für die Spitze (steigt wie der Tarif der Lohngruppe) |
+| `spitze.zuschlag` | Zahl ≥ 0 |  |  | Überstundenzuschlag vom Grundlohn, ohne Angabe 25 % |
+| `spitze.lohngruppen` | je Lohngruppe |  |  | Regel je Lohngruppe, übersteuert die Vorgabe |
+| `spitze.lohngruppen.*.art` | Auswahl: fremd, ueberstunden, befristet |  |  | Abdeckung der Spitze: Fremdpersonal zum Stundensatz, Überstunden mit Zuschlag, befristete Einstellung |
+| `spitze.lohngruppen.*.stundensatz` | Zahl ≥ 0 |  |  | Stundensatz des Fremdpersonals für die Spitze (steigt wie der Tarif der Lohngruppe) |
+| `spitze.lohngruppen.*.zuschlag` | Zahl ≥ 0 |  |  | Überstundenzuschlag vom Grundlohn, ohne Angabe 25 % |
+
 ### `anlauf`
 
 Anlaufkurve des direkten Personals (ENTSCHEIDUNGEN Nr. 33): Leistungsgrad steigt ab SOP linear auf 100 %; ohne Angabe kein Anlauf, neue Kalkulationen setzen 80 % in 3 Monaten.
@@ -469,7 +485,7 @@ Risiko: Spannen, Ereignisse und Korrelationen für Kipppunkte, Tornado und Monte
 |---|---|---|---|---|
 | `risiko` | Objekt |  |  | Risiko: Spannen, Ereignisse und Korrelationen für Kipppunkte, Tornado und Monte-Carlo (src/risiko.js) |
 | `risiko.parameter` | Liste |  |  | Spannen, die den Vorschlag ersetzen (gleiche Kennung) oder ergänzen |
-| `risiko.parameter[].id` | Text | ja |  | Parameter: `menge.alle`, `menge.pb.<Preisbaustein>`, `tarif`, `personal`, `krankheit`, `inflation`, `block.<Kostenblock>`, `capex`, `fremdsatz`, `anlauf` |
+| `risiko.parameter[].id` | Text | ja |  | Parameter: `menge.alle`, `menge.pb.<Preisbaustein>`, `tarif`, `personal`, `krankheit`, `inflation`, `block.<Kostenblock>`, `capex`, `fremdsatz`, `anlauf`, `saison` |
 | `risiko.parameter[].lo` | Zahl | ja |  | untere Grenze: Faktor (1 = Plan), Prozentpunkte als Anteil (Tarif, Inflation) oder Tage (Krankheit) |
 | `risiko.parameter[].hi` | Zahl | ja |  | obere Grenze, gleiche Einheit |
 | `risiko.parameter[].modus` | Zahl |  |  | häufigster Wert, ohne Angabe der Planwert |

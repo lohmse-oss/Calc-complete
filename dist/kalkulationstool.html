@@ -544,6 +544,14 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
 .ss-weg.empf { border-color: var(--s1-l); background: var(--soft); }
 .ss-weg.aus { opacity: .75; border-style: dashed; }
 .ss-weg .felder { margin-top: 6px; }
+/* Saisonprofil (K2): Eingabe je Monat, darunter Balken relativ zum Mittel (15 px = Mittel, höchstens 30 px) */
+table.tb.saison td, table.tb.saison th { padding-left: 3px; padding-right: 3px; }
+table.tb.saison input.zelle { min-width: 46px; }
+table.tb.saison td.sz { height: 34px; vertical-align: bottom; border-bottom: 1px solid #c9cce0; }
+.sz-b { display: block; width: 60%; margin: 0 auto; min-height: 1px; background: var(--s1-l); border-radius: 3px 3px 0 0; }
+.sz-b.hoch { background: var(--s1); }
+table.tb.spitze select.zelle { min-width: 140px; }
+td.nw { white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -637,6 +645,8 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
   var POS_BLOECKE = ['opex', 'fremd', 'miete', 'sopro'];
   var OPEX_ARTEN = ['leasing', 'verbrauch'];   // Leasing geht in den OtO-Wert „Leasing p. a.“, Verbräuche nicht
   var HERKUNFT = ['eigen', 'fremd'];
+  var SPITZE_ARTEN = ['fremd', 'ueberstunden', 'befristet'];   // Abdeckung der Saisonspitze (Nr. 32), Vorgabe fremd
+  var SPITZE_VORGABE = { art: 'fremd', zuschlag: 0.25, grenzeUeberstunden: 0.2 };
   var AUSWEIS = ['selbstkosten', 'kundensaetze'];
   var KOSTENARTEN = { personal: 'Personal', fremdpersonal: 'Fremdpersonal', capex: 'Investitionen', opex: 'Betriebskosten', fremd: 'Fremdleistung',
     miete: 'Miete', sopro: 'Sonderprozesse', implementierung: 'Implementierung' };
@@ -827,10 +837,10 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
           netto = ctx.excel ? num(jahresWert(f.fteNetto, j, i ? zeilen[ach.jahre[i - 1]].fteNetto : 0)) : num(wertJahr(ctx, f.fteNetto, j, 0, f.name + ' FTE'));
           brutto = netto * (1 + bf);
         }
-        var af = ctx.anlauf ? ctx.anlauf.faktor[j] : 1;
-        if (af !== 1) { brutto *= af; if (netto !== null) netto *= af; }
+        var af = ctx.anlauf ? ctx.anlauf.faktor[j] : 1, mb = ctx.saison && ctx.saison.aktiv ? monatsBedarf(ctx.saison, f.id, j) : null, sf = mb ? mb.besetzung : 1;
+        if (af * sf !== 1) { brutto *= af * sf; if (netto !== null) netto *= af * sf; }
         var k = ag * kal[j].prodStunden * brutto * ach.monate[j] / 12;
-        zeilen[j] = { anlaufFaktor: af, grundlohn: grund, sozialloehne: soz, praemien: praem, schichtzuschlag: sz, steuerfrei: sfSatz, svFrei: svFrei, svErsparnis: svFrei * svFreiSatz,
+        zeilen[j] = { anlaufFaktor: af, saisonFaktor: sf, monat: mb, grundlohn: grund, sozialloehne: soz, praemien: praem, schichtzuschlag: sz, steuerfrei: sfSatz, svFrei: svFrei, svErsparnis: svFrei * svFreiSatz,
           produktivlohn: prod, agLohnStunde: ag, bruttofaktor: bf, fteNetto: netto, fteBrutto: brutto, kosten: k };
         kosten[j] = k; ressource[j] = brutto; stundensatz[j] = ag;
       });
@@ -881,7 +891,112 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
     if (!(g > 0 && g < 1 && d > 0)) return out;
     out.aktiv = true;
     var F = function (t) { t = Math.min(Math.max(t, 0), d); return d / (1 - g) * Math.log((g + (1 - g) * t / d) / g) - t; }, t0 = 0;
+    out.F = F;
     ach.jahre.forEach(function (j) { var m = ach.monate[j], e = F(t0 + m) - F(t0); out.faktor[j] = m > 0 ? 1 + e / m : 1; out.mehrMonate += e; t0 += m; });
+    return out;
+  }
+
+  // Saisonprofile und Spitzen (ENTSCHEIDUNGEN Nr. 32). Je Preisbaustein 12 Monatsfaktoren (Januar bis Dezember, relativ; der Kern
+  // normiert sie je Projektjahr auf den Mittelwert der Monate im Vertrag, gewichtet mit den Tagen). Das Profil einer Funktion des
+  // eigenen Personals ist das Mittel der Profile ihrer Preisbausteine, gewichtet mit den Anteilen der Verteilung (ohne Profil: flach).
+  // Mit Anlauf zählt dessen Mehrbedarf je Monat dazu (1 / Leistungsgrad, Nr. 33). Die Besetzung bleibt der Jahreswert (Mittel der Monate);
+  // der Bedarf über der Besetzung ist die Spitze, abgedeckt nach der Regel der Lohngruppe. Unter der Besetzung bleibt das eigene Personal
+  // bezahlt (es ist in der Jahresrechnung enthalten). Fremdpersonal folgt mit seinen Stunden der Menge und hat keine Spitze.
+  // Ohne Saisonprofil und im Excel-Modus bleibt alles wie bisher (Jahre, Anlauf als Jahresnäherung).
+  function hatSaison(p) { return !!p && Array.isArray(p.saison) && p.saison.length === 12; }
+  function monatsGewichte(P, ach) {
+    var a = datum(P.zeitraum.sop), e = datum(P.zeitraum.eop), G = {};
+    ach.jahre.forEach(function (j) {
+      G[j] = [];
+      for (var m = 0; m < 12; m++) {
+        var von = new Date(Date.UTC(j, m, 1)), bis = new Date(Date.UTC(j, m + 1, 0)), tage = bis.getUTCDate();
+        var v = a > von ? a : von, b = e < bis ? e : bis;
+        G[j].push(b >= v ? (tageZwischen(v, b) + 1) / tage : 0);
+      }
+    });
+    return G;
+  }
+  function saisonKontext(P, ach, ctx) {
+    var out = { aktiv: false };
+    if (ctx.excel || !(P.preise || []).some(hatSaison)) return out;
+    var G = monatsGewichte(P, ach), prof = {}, plan = {}, A = {};
+    (P.preise || []).forEach(function (p) {
+      plan[p.id] = abrechnungsmengen(p, ctx, ach);
+      if (!hatSaison(p)) return;
+      prof[p.id] = {};
+      ach.jahre.forEach(function (j) {
+        var w = G[j], sw = 0, sp = 0;
+        for (var m = 0; m < 12; m++) { sw += w[m]; sp += w[m] * num(p.saison[m]); }
+        prof[p.id][j] = sp > 0 ? p.saison.map(function (x) { return num(x) * sw / sp; }) : null;
+      });
+    });
+    // Anlauf je Monat: Mittel von 1 / L(t) über den Monat, t in Monaten ab SOP
+    var t = 0, An = ctx.anlauf;
+    ach.jahre.forEach(function (j) {
+      A[j] = [];
+      for (var m = 0; m < 12; m++) { var w = G[j][m]; A[j].push(An && An.aktiv && w > 0 ? 1 + (An.F(t + w) - An.F(t)) / w : 1); t += w; }
+    });
+    out = { aktiv: true, gewichte: G, profile: prof, anlaufMonat: A, plan: plan, vt: P.verteilung || {} };
+    return out;
+  }
+  // Profil einer Kostenposition im Jahr j (Mittel 1 über die Monate im Vertrag) oder null (flach)
+  function profilVon(S, id, j) {
+    var v = S.vt[id];
+    if (!v || geschluesselt(v)) return null;
+    var a = anteileJahr(v, S.plan, j), s = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], sa = 0, mit = false;
+    Object.keys(a).forEach(function (pb) {
+      var q = num(a[pb]); if (!(q > 0)) return;
+      var pr = S.profile[pb] && S.profile[pb][j]; sa += q; if (pr) mit = true;
+      for (var m = 0; m < 12; m++) s[m] += q * (pr ? pr[m] : 1);
+    });
+    return mit && sa > 0 ? s.map(function (x) { return x / sa; }) : null;
+  }
+  // Bedarf je Monat relativ zur Besetzung (Mittel 1) und Faktor der Besetzung gegenüber der Jahresnäherung des Anlaufs
+  function monatsBedarf(S, id, j) {
+    var w = S.gewichte[j], A = S.anlaufMonat[j], pr = profilVon(S, id, j), sw = 0, sa = 0, sb = 0, b = [];
+    for (var m = 0; m < 12; m++) { var x = (pr ? pr[m] : 1) * A[m]; b.push(x); sw += w[m]; sa += w[m] * A[m]; sb += w[m] * x; }
+    if (!(sb > 0)) return null;
+    return { profil: pr, relativ: b.map(function (x, m) { return w[m] > 0 ? x * sw / sb : 0; }), besetzung: sa > 0 ? sb / sa : 1 };
+  }
+  function spitzenRegel(P, lg) {
+    var Sp = P.spitze || {}, r = ((Sp.lohngruppen || {})[lg]) || {};
+    var art = r.art || Sp.art || SPITZE_VORGABE.art;
+    var satz = r.stundensatz !== undefined && r.stundensatz !== null ? r.stundensatz : Sp.stundensatz;
+    var z = r.zuschlag !== undefined && r.zuschlag !== null ? r.zuschlag : (Sp.zuschlag !== undefined && Sp.zuschlag !== null ? Sp.zuschlag : SPITZE_VORGABE.zuschlag);
+    return { art: art, stundensatz: typeof satz === 'number' ? satz : null, zuschlag: num(z), eigen: !!(Sp.lohngruppen || {})[lg] };
+  }
+  // Kosten der Spitze je Jahr: Stunden über der Besetzung × Satz der Regel. Fremdpersonal: Stundensatz der Regel, steigt wie der
+  // Tarif der Lohngruppe; Überstunden: AG-Lohn je Stunde + Zuschlag auf den Grundlohn (mit SV-AG); befristete Einstellung: AG-Lohn je
+  // Stunde (Monate wie das eigene Personal, ohne Zuschlag)
+  function spitzeKosten(P, rg, z, z0, stunden) {
+    var L = P.lohn || {};
+    if (rg.art === 'ueberstunden') return stunden * (z.agLohnStunde + z.grundlohn * rg.zuschlag * (1 + num(L.svAG)));
+    if (rg.art === 'befristet') return stunden * z.agLohnStunde;
+    if (rg.stundensatz === null) return stunden * z.agLohnStunde;   // Platzhalter, die Prüfung meldet den fehlenden Satz
+    return stunden * rg.stundensatz * (z0.grundlohn > 0 ? z.grundlohn / z0.grundlohn : 1);
+  }
+  function spitzen(P, ach, kal, pers, ctx) {
+    var S = ctx.saison, out = { aktiv: !!S.aktiv, je: [], jahre: {}, kostenSumme: 0, ohneSatz: [], ueberGrenze: [] };
+    ach.jahre.forEach(function (j) { out.jahre[j] = 0; });
+    if (!S.aktiv) return out;
+    (P.personal || []).forEach(function (f, i) {
+      var x = pers[i]; if (!x || x.herkunft === 'fremd') return;
+      var rg = spitzenRegel(P, f.lg), e = { id: x.id, name: x.name, lg: f.lg, art: rg.art, regel: rg, jahre: {}, kosten: 0, spitzeFte: 0, quote: 0 }, mit = false;
+      ach.jahre.forEach(function (j, k) {
+        var z = x.jahre[j], mb = z && z.monat;
+        if (!mb) { e.jahre[j] = { fteMonate: 0, spitzeFte: 0, stunden: 0, kosten: 0, quote: 0 }; return; }
+        var fm = 0, mx = 0, w = S.gewichte[j];
+        for (var m = 0; m < 12; m++) { var u = Math.max(0, mb.relativ[m] - 1); fm += w[m] * u; if (w[m] > 0) mx = Math.max(mx, u); }
+        fm *= z.fteBrutto; var h = fm * kal[j].prodStunden / 12, kk = h > 0 ? spitzeKosten(P, rg, z, x.jahre[ach.jahre[0]], h) : 0;
+        e.jahre[j] = { fteMonate: fm, spitzeFte: mx * z.fteBrutto, stunden: h, kosten: kk, quote: mx, profil: mb.profil, relativ: mb.relativ };
+        z.spitze = e.jahre[j]; z.kosten += kk; x.kosten[j] += kk;
+        e.kosten += kk; e.spitzeFte = Math.max(e.spitzeFte, mx * z.fteBrutto); e.quote = Math.max(e.quote, mx); out.jahre[j] += kk;
+        if (h > 0) mit = true;
+      });
+      out.kostenSumme += e.kosten; out.je.push(e);
+      if (mit && rg.art === 'fremd' && rg.stundensatz === null) out.ohneSatz.push(x.name);
+      if (mit && rg.art === 'ueberstunden' && e.quote > num(SPITZE_VORGABE.grenzeUeberstunden)) out.ueberGrenze.push(x.name + ' (' + pct(e.quote) + ')');
+    });
     return out;
   }
 
@@ -1055,6 +1170,20 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
       var An = P.anlauf; zahl(An.leistungsgrad, 'Anlauf Leistungsgrad'); zahl(An.monate, 'Anlauf Monate');
       if (typeof An.leistungsgrad === 'number' && !(An.leistungsgrad > 0 && An.leistungsgrad <= 1)) fehler.push('Anlauf: Leistungsgrad zu Beginn muss über 0 und höchstens 100 % sein');
       if (typeof An.monate === 'number' && An.monate < 0) fehler.push('Anlauf: Monate dürfen nicht negativ sein');
+    }
+    (P.preise || []).forEach(function (p) {
+      if (p.saison === undefined || p.saison === null) return;
+      var n = 'Preisbaustein ' + (p.name || p.id);
+      if (!Array.isArray(p.saison) || p.saison.length !== 12 || p.saison.some(function (x) { return typeof x !== 'number' || !isFinite(x) || x < 0; })) fehler.push(n + ': Saisonprofil braucht 12 Monatsfaktoren ab 0');
+      else if (!(sum(p.saison) > 0)) fehler.push(n + ': Saisonprofil ist überall 0');
+    });
+    if (P.spitze) {
+      var Sp = P.spitze, regs = [['Spitzen', Sp]];
+      Object.keys(Sp.lohngruppen || {}).forEach(function (lg) { regs.push(['Spitzen LG ' + lg, Sp.lohngruppen[lg] || {}]); });
+      regs.forEach(function (r) {
+        if (r[1].art !== undefined && r[1].art !== null && SPITZE_ARTEN.indexOf(r[1].art) < 0) fehler.push(r[0] + ': Regel „' + r[1].art + '“ unbekannt (' + SPITZE_ARTEN.join(', ') + ')');
+        ['stundensatz', 'zuschlag'].forEach(function (k) { if (typeof r[1][k] === 'number' && r[1][k] < 0) fehler.push(r[0] + ': ' + k + ' darf nicht negativ sein'); });
+      });
     }
     if (!Z.sop || !Z.eop) fehler.push('Zeitraum: SOP und EOP fehlen');
     else {
@@ -1808,7 +1937,8 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
     });
     if (!num(jahresWert(k.feiertage, ach.jahre[0], 0))) hinweise.push('Keine Feiertage hinterlegt: Bundesland/Land fehlt, die Anwesenheit ist zu hoch');
     ctx.anlauf = anlaufKurve(P, ach, ctx);
-    var pers = personal(P, ach, kal, schicht, ctx), oh = overhead(P, ach, ctx), cx = capex(P, ach, ctx), pos = positionen(P, ach, ctx), imp = implementierung(P, ach, ctx, kal, pers, hinweise);
+    ctx.saison = saisonKontext(P, ach, ctx);
+    var pers = personal(P, ach, kal, schicht, ctx), sp = spitzen(P, ach, kal, pers, ctx), oh = overhead(P, ach, ctx), cx = capex(P, ach, ctx), pos = positionen(P, ach, ctx), imp = implementierung(P, ach, ctx, kal, pers, hinweise);
     var alle = [].concat(pers, oh, cx, pos, imp);
 
     // Zuschläge je Position und Block (Preisbildung)
@@ -1880,6 +2010,8 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
       preise = KT.liste.map(function (p) { return { id: p.id, name: p.name, umsatz: p.umsatzKalkuliert, menge: p.menge, preis: p.preisKalkuliert, preisFix: p.preisFix, preisVariabel: p.preisVariabel }; });
       if (ctx.fremdGeschaetzt.length) hinweise.push('Einsatzstunden des Fremdpersonals aus FTE geschätzt: ' + ctx.fremdGeschaetzt.join(', ') + '. Mit Planung kommen die Abdeckungsstunden aus dem Prozesszeitentool');
       if (ctx.grob.length) hinweise.push('Brutto-FTE im Kern aus dem Bruttofaktor gerechnet (Grobkalkulation): ' + ctx.grob.join(', ') + '. Mit Planung kommen sie aus dem Prozesszeitentool');
+      if (sp.ohneSatz.length) hinweise.push('Spitze ohne Stundensatz für Fremdpersonal: ' + sp.ohneSatz.join(', ') + '. Gerechnet mit dem eigenen AG-Lohn; Stundensatz unter „Spitzen“ angeben');
+      if (sp.ueberGrenze.length) hinweise.push('Spitze über Überstunden mehr als ' + pct(SPITZE_VORGABE.grenzeUeberstunden) + ' über der Besetzung: ' + sp.ueberGrenze.join(', '));
       if (ctx.ohneSteuerfrei.length) hinweise.push('Steuerfreier Anteil der Schichtzuschläge fehlt: ' + ctx.ohneSteuerfrei.join(', ') + '. Sozialversicherung auf den ganzen Zuschlag; das Prozesszeitentool liefert den Anteil mit der nächsten Übergabe');
       if (num((P.kapital || {}).roce)) hinweise.push('ROCE-Satz ist hinterlegt, wird aber nicht mehr gerechnet (Entscheidung E1)');
       Object.keys(ctx.vorjahr).forEach(function (l) { hinweise.push(l + ' ' + ctx.vorjahr[l].join(', ') + ': wie Vorjahr übernommen'); });
@@ -1889,12 +2021,16 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
     return { jahre: ach.jahre, monate: ach.monate, laufzeitMonate: ach.laufzeitMonate, kalender: kal, schicht: schicht, personal: pers, overhead: oh, capex: cx, positionen: pos, implementierung: imp,
       bloecke: bloecke, gv: gv, oto: oto, kostentraeger: KT.liste, laufzeitumsatz: KT.laufzeitumsatz, ueberleitung: KT.ueberleitung, cbd: KT.cbd, szenario: KT.szenario, verteilungSchluessel: KT.schluessel,
       saetzeAbweichungen: satzAbweichungen(P, ach, alle), regiesaetze: regiesaetze(P, ach, alle), option: ctx.excel || o.ohneOption ? null : optionszeitraum(P, ach, KT),
-      anlauf: anlaufErgebnis(ctx.anlauf, pers, ach), preise: preise, hinweise: hinweise, fehler: [], gesperrt: false };
+      anlauf: anlaufErgebnis(ctx.anlauf, pers, ach), spitze: sp, preise: preise, hinweise: hinweise, fehler: [], gesperrt: false };
   }
   // Mehrkosten des Anlaufs: Kosten des direkten Personals × (1 − 1 / Faktor) je Jahr
   function anlaufErgebnis(A, pers, ach) {
     var mk = {}, s = 0;
-    ach.jahre.forEach(function (j) { var f = A.faktor[j], x = 0; if (f !== 1) pers.forEach(function (p) { x += p.kosten[j] * (1 - 1 / f); }); mk[j] = x; s += x; });
+    ach.jahre.forEach(function (j) {
+      var f = A.faktor[j], x = 0;
+      if (f !== 1) pers.forEach(function (p) { var z = p.jahre[j] || {}; x += (p.kosten[j] - (z.spitze ? z.spitze.kosten : 0)) * (1 - 1 / f); });
+      mk[j] = x; s += x;
+    });
     return { leistungsgrad: A.leistungsgrad, monate: A.monate, aktiv: A.aktiv, faktor: A.faktor, mehrMonate: A.mehrMonate, mehrkosten: mk, mehrkostenSumme: s };
   }
 
@@ -2008,7 +2144,7 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
     o = o || {}; return preisIndex(P, zeitachse(P.zeitraum.sop, P.zeitraum.eop, !!o.excel), regel, personalanteil, festanteil);
   }
 
-  var API = { ANLAUF_VORGABE: ANLAUF_VORGABE, rechne: rechne, pruefe: pruefe, saetze: saetze, satzArt: satzArt, wirkungSaetze: wirkungSaetze, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
+  var API = { ANLAUF_VORGABE: ANLAUF_VORGABE, SPITZE_ARTEN: SPITZE_ARTEN, SPITZE_VORGABE: SPITZE_VORGABE, monatsGewichte: monatsGewichte, rechne: rechne, pruefe: pruefe, saetze: saetze, satzArt: satzArt, wirkungSaetze: wirkungSaetze, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
     STELLEN_GRENZE: STELLEN_GRENZE, SV_GRENZE_STUNDE: SV_GRENZE_STUNDE, hoechstsatz3b: hoechstsatz3b, BLOECKE: BLOECKE, ARTEN: ARTEN, STATUS: STATUS, REGELN: REGELN, HERKUNFT: HERKUNFT, AUSWEIS: AUSWEIS, KOSTENARTEN: KOSTENARTEN,
     VERRECHNUNG: VERRECHNUNG, POS_BLOECKE: POS_BLOECKE, OPEX_ARTEN: OPEX_ARTEN, SATZ_FELDER: SATZ_FELDER, MARGEN: MARGEN };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALK = API;
@@ -2204,6 +2340,7 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
       }),
       funktion: T('Funktion für den Stundensatz bei Abruf', { verweis: 'personal' }),
       geraet: T('Gerät (Monatsposition oder Investition) für den Regiesatz bei Abruf', { verweis: 'kostenposition' }),
+      saison: liste('Saisonprofil: 12 Monatsfaktoren Januar bis Dezember, relativ (ENTSCHEIDUNGEN Nr. 32); ohne Angabe gleichmäßig', SATZ('Monatsfaktor')),
       baender: liste('Mengenbänder als Anteil der Planmenge', objekt('Band', { von: SATZ('Untergrenze', { pflicht: true }), bis: SATZ('Obergrenze', { pflicht: true }) }))
     }), { raum: 'preise' }),
     verteilung: je('Verteilung je Kostenposition (Kennung) auf die Preisbausteine; `implementierung` für die Implementierung',
@@ -2231,13 +2368,24 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
     angebot: objekt('Angebotswährung für die OtO-Werte', {
       waehrung: T('Währung (ISO-Code, z. B. USD)'), kurs: Z('Wechselkurs, Einheiten der Währung je €', { groesser: 0 })
     }),
+    spitze: objekt('Abdeckung der Saisonspitze des eigenen Personals (ENTSCHEIDUNGEN Nr. 32); Vorgabe Fremdpersonal', mit({
+        art: feld('wahl', 'Abdeckung der Spitze: Fremdpersonal zum Stundensatz, Überstunden mit Zuschlag, befristete Einstellung', { werte: K.SPITZE_ARTEN }),
+        stundensatz: SATZ('Stundensatz des Fremdpersonals für die Spitze (steigt wie der Tarif der Lohngruppe)'),
+        zuschlag: SATZ('Überstundenzuschlag vom Grundlohn, ohne Angabe 25 %')
+      }, {
+        lohngruppen: je('Regel je Lohngruppe, übersteuert die Vorgabe', { art: 'text', name: 'Lohngruppe' }, objekt('Regel der Lohngruppe', {
+        art: feld('wahl', 'Abdeckung der Spitze: Fremdpersonal zum Stundensatz, Überstunden mit Zuschlag, befristete Einstellung', { werte: K.SPITZE_ARTEN }),
+        stundensatz: SATZ('Stundensatz des Fremdpersonals für die Spitze (steigt wie der Tarif der Lohngruppe)'),
+        zuschlag: SATZ('Überstundenzuschlag vom Grundlohn, ohne Angabe 25 %')
+      }))
+      })),
     anlauf: objekt('Anlaufkurve des direkten Personals (ENTSCHEIDUNGEN Nr. 33): Leistungsgrad steigt ab SOP linear auf 100 %; ohne Angabe kein Anlauf, neue Kalkulationen setzen 80 % in 3 Monaten', {
       leistungsgrad: ANTEIL('Leistungsgrad zu Beginn, z. B. 0,8', { groesser: 0 }),
       monate: Z('Monate bis 100 %; 0 = kein Anlauf', { min: 0, max: 60 })
     }),
     risiko: objekt('Risiko: Spannen, Ereignisse und Korrelationen für Kipppunkte, Tornado und Monte-Carlo (src/risiko.js)', {
       parameter: liste('Spannen, die den Vorschlag ersetzen (gleiche Kennung) oder ergänzen', objekt('Spanne', {
-        id: T('Parameter: `menge.alle`, `menge.pb.<Preisbaustein>`, `tarif`, `personal`, `krankheit`, `inflation`, `block.<Kostenblock>`, `capex`, `fremdsatz`, `anlauf`', { pflicht: true }),
+        id: T('Parameter: `menge.alle`, `menge.pb.<Preisbaustein>`, `tarif`, `personal`, `krankheit`, `inflation`, `block.<Kostenblock>`, `capex`, `fremdsatz`, `anlauf`, `saison`', { pflicht: true }),
         lo: Z('untere Grenze: Faktor (1 = Plan), Prozentpunkte als Anteil (Tarif, Inflation) oder Tage (Krankheit)', { pflicht: true }),
         hi: Z('obere Grenze, gleiche Einheit', { pflicht: true }),
         modus: Z('häufigster Wert, ohne Angabe der Planwert'),
@@ -3223,7 +3371,8 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
     'block.opex': { label: 'Betriebskosten (Leasing, Energie)', gruppe: 'Sachkosten', art: 'faktor', spanne: 0.15 },
     capex: { label: 'Investitionspreise', gruppe: 'Sachkosten', art: 'faktor', spanne: 0.1 },
     fremdsatz: { label: 'Stundensatz Fremdpersonal', gruppe: 'Personal', art: 'faktor', spanne: 0.05 },
-    anlauf: { label: 'Dauer des Anlaufs', gruppe: 'Personal', art: 'faktor', spanne: 0.5 }
+    anlauf: { label: 'Dauer des Anlaufs', gruppe: 'Personal', art: 'faktor', spanne: 0.5 },
+    saison: { label: 'Ausprägung der Saisonspitze', gruppe: 'Personal', art: 'faktor', spanne: 0.5 }
   };
   function mengenBausteine(P) {
     return (P.preise || []).filter(function (p) { return MENGEN_ARTEN.indexOf(p.art || 'stueck') >= 0 && (p.status || 'plan') === 'plan' && !p.option; });
@@ -3254,8 +3403,10 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
     if (bl.miete) add('block.miete');
     if (bl.opex) add('block.opex');
     if ((P.capex || []).length) add('capex');
-    if ((P.personal || []).some(function (f) { return f.herkunft === 'fremd'; })) add('fremdsatz');
+    var spSatz = P.spitze && [P.spitze].concat(Object.keys(P.spitze.lohngruppen || {}).map(function (lg) { return P.spitze.lohngruppen[lg] || {}; })).some(function (r) { return ok(r.stundensatz); });
+    if ((P.personal || []).some(function (f) { return f.herkunft === 'fremd'; }) || spSatz) add('fremdsatz');
     if (P.anlauf && P.anlauf.leistungsgrad > 0 && P.anlauf.leistungsgrad < 1 && P.anlauf.monate > 0 && (P.personal || []).length) add('anlauf');
+    if ((P.preise || []).some(function (p) { return Array.isArray(p.saison) && p.saison.length === 12; }) && (P.personal || []).some(function (f) { return f.herkunft !== 'fremd'; })) add('saison');
     return out;
   }
   function schief(p) {
@@ -3357,7 +3508,17 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
     } else if (t[0] === 'block') (c.positionen || []).forEach(function (q) { if (q.block === t[1]) q.preisMonat = skaliere(q.preisMonat, v); });
     else if (p.id === 'capex') (c.capex || []).forEach(function (q) { q.preis = skaliere(q.preis, v); if (q.restwert !== undefined) q.restwert = skaliere(q.restwert, v); });
     else if (p.id === 'anlauf') { if (c.anlauf && ok(c.anlauf.monate)) c.anlauf.monate = Math.max(0, c.anlauf.monate * v); }
-    else if (p.id === 'fremdsatz') (c.personal || []).forEach(function (f) { if (f.herkunft === 'fremd') f.stundensatz = skaliere(f.stundensatz, v); });
+    // Saison: Abstand jedes Monatsfaktors vom Mittel des Profils × v (v = 0 flach, 2 doppelt so ausgeprägt), nie unter 0
+    else if (p.id === 'saison') (c.preise || []).forEach(function (q) {
+      if (!Array.isArray(q.saison) || q.saison.length !== 12) return;
+      var m = q.saison.reduce(function (a, x) { return a + (ok(x) ? x : 0); }, 0) / 12;
+      q.saison = q.saison.map(function (x) { return Math.max(0, m + ((ok(x) ? x : 0) - m) * v); });
+    });
+    else if (p.id === 'fremdsatz') {
+      (c.personal || []).forEach(function (f) { if (f.herkunft === 'fremd') f.stundensatz = skaliere(f.stundensatz, v); });
+      // auch der Stundensatz der Spitzenabdeckung durch Fremdpersonal (Nr. 32)
+      if (c.spitze) [c.spitze].concat(Object.keys(c.spitze.lohngruppen || {}).map(function (lg) { return c.spitze.lohngruppen[lg] || {}; })).forEach(function (r) { if (ok(r.stundensatz)) r.stundensatz *= v; });
+    }
   }
   // gibt zusätzliche Kosten zurück
   function wendeEreignis(c, m, e, B) {
@@ -4275,6 +4436,7 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
     block: { personal: 'Personal', fremdpersonal: 'Fremdpersonal', capex: 'Investitionen', opex: 'Betrieb & Leasing', fremd: 'Fremdleistungen', miete: 'Flächen & Miete', sopro: 'Sonderprozesse', implementierung: 'Implementierung' },
     art: { stueck: 'je Stück', stunde: 'je Stunde', monat: 'je Monat', jahr: 'je Jahr', einmal: 'einmalig', aufwand: 'nach Aufwand' },
     status: { plan: 'Planmenge', abruf: 'Abruf', unverbindlich: 'unverbindlich' },
+    spitze: { fremd: 'Fremdpersonal', ueberstunden: 'Überstunden', befristet: 'befristet einstellen' },
     regel: { festpreis: 'Festpreis über die Laufzeit', jahr: 'Preis je Jahr', gleitklausel: 'Gleitklausel', kunde: 'Kundenformel' },
     verrechnung: { einmalpreis: 'Einmalpreis', umlage: 'Umlage auf die laufenden Preise', keine: 'keine Verrechnung (mit Begründung)' },
     umlage: { jahr1: 'im ersten Jahr', laufzeit: 'anteilig über die Laufzeit' },
@@ -5139,7 +5301,7 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
         pct(K.ANLAUF_VORGABE.leistungsgrad, 0) + ' → 100 % in ' + K.ANLAUF_VORGABE.monate + ' Monaten.</p>' +
         '<button type="button" class="btn" data-act="anlauf-vorgabe">Anlauf ' + pct(K.ANLAUF_VORGABE.leistungsgrad, 0) + ' → 100 % in ' + K.ANLAUF_VORGABE.monate + ' Monaten ansetzen</button></div>';
     }
-    h += '<div class="felder">' + feld('anlauf.leistungsgrad', 'Leistungsgrad zum Start', 'pct', { platzhalter: '100 %', erkl: 'steigt linear auf 100 %; 100 % heißt kein Anlauf' }) +
+    h += '<div class="felder">' + feld('anlauf.leistungsgrad', 'Leistungsgrad zum Start', 'pct', { platzhalter: '100', erkl: 'steigt linear auf 100 %; 100 % heißt kein Anlauf' }) +
       feld('anlauf.monate', 'Dauer bis 100 %', 'zahl', { einheit: 'Mon.', platzhalter: '0' }) + '</div>';
     if (A && A.aktiv && R.jahre.length) {
       var j0 = R.jahre[0], f0 = A.faktor[j0] || 1, fte = 0;
@@ -5377,6 +5539,7 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
       '</div><h3 style="margin-top:14px">Alternativen, Optionen, Lose</h3><div class="felder eng">' +
       feld(b.concat('gruppe'), 'Alternativgruppe', 'text') + feld(b.concat('aktiv'), 'Aktiv in der Gruppe', 'bool', { text: 'aktive Alternative' }) +
       feld(b.concat('option'), 'Option', 'bool', { text: 'nicht im Laufzeitumsatz' }) + feld(b.concat('los'), 'Los oder Bereich', 'text') + '</div>';
+    h += saisonBox(P, p, i);
     // Mengenbänder
     var bd = p.baender || [], bp = kt && kt.baender || [];
     h += '<h3 style="margin-top:14px">Mengenbänder</h3>' + (bd.length ? '<div class="tw"><table class="tb"><thead><tr><th class="z">von (Anteil Planmenge)</th><th class="z">bis</th><th class="z">Bandpreis</th><th class="z">Selbstkosten/Einheit</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
@@ -5386,6 +5549,29 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
     h += '</div>';
     return h;
   }
+  // Saisonprofil (K2, ENTSCHEIDUNGEN Nr. 32): 12 relative Monatsfaktoren; Spitzen und ihre Kosten stehen beim Personal
+  var MONATE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+  function saisonBox(P, p, i) {
+    var b = ['preise', i], sa = p.saison, h = '<h3 style="margin-top:14px" id="saison-' + esc(p.id) + '">Saisonprofil</h3>';
+    if (!Array.isArray(sa)) return h + '<p class="hinweis">Gleichmäßig über das Jahr. Mit einem Profil rechnet der Kern die Spitzen-FTE und ihre Kosten (Personal → Saisonspitzen).</p>' +
+      '<button type="button" class="btn klein" data-act="saison-neu" data-i="' + i + '">+ Saisonprofil</button>';
+    var mw = summe(sa.map(function (x) { return typeof x === 'number' ? x : 0; })) / 12 || 1;
+    h += '<div class="tw"><table class="tb saison"><thead><tr>' + MONATE.map(function (m) { return '<th class="z">' + m + '</th>'; }).join('') + '</tr></thead><tbody><tr>' +
+      sa.map(function (x, m) { return '<td class="z">' + eingabe(b.concat('saison', m), 'zahl', { klasse: 'zelle', dez: 2, label: 'Monatsfaktor ' + MONATE[m], nach: 'saisonWert' }) + '</td>'; }).join('') + '</tr><tr aria-hidden="true">' +
+      sa.map(function (x) { var r = (typeof x === 'number' ? x : 0) / mw; return '<td class="sz"><span class="sz-b' + (r > 1.005 ? ' hoch' : '') + '" style="height:' + Math.min(30, Math.round(r * 15)) + 'px"></span></td>'; }).join('') +
+      '</tr></tbody></table></div>';
+    // betroffene Funktionen des eigenen Personals (Anteil in der Verteilung)
+    var betr = (P.personal || []).filter(function (f) { var v = (P.verteilung || {})[f.id]; return f.herkunft !== 'fremd' && v && v.anteile && v.anteile[p.id] > 0; });
+    h += '<p class="hinweis">Relativ: 1,2 heißt 20 % über einem Monat mit 1; der Kern normiert je Jahr auf die Monate im Vertrag. ' +
+      (betr.length ? 'Wirkt auf ' + betr.map(function (f) { return esc(f.name || f.id) + ' (' + pct(P.verteilung[f.id].anteile[p.id], 0) + ')'; }).join(', ') + '.' : 'Keine Funktion des eigenen Personals ist diesem Preisbaustein zugeordnet.') + '</p>' +
+      '<div class="aktionen"><button type="button" class="btn klein" data-go="personal" data-sel="" data-feld="spitze.art">Spitzen ansehen</button><button type="button" class="btn klein weg" data-act="saison-weg" data-i="' + i + '">Profil entfernen</button></div>';
+    return h;
+  }
+  AKTIONEN['saison-neu'] = function (t) { var i = +t.getAttribute('data-i'); aendere(function (P) { P.preise[i].saison = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]; }, 'Saisonprofil angelegt'); };
+  AKTIONEN['saison-weg'] = function (t) { var i = +t.getAttribute('data-i'); aendere(function (P) { delete P.preise[i].saison; }, 'Saisonprofil entfernt'); };
+  // ein geleerter Monat gilt als 1 (die Liste behält 12 Einträge)
+  NACH_AENDERUNG.saisonWert = function (P, p, v) { if (v !== undefined && v !== null) return; var q = pfad(p), a = hole(P, q.slice(0, -1)); if (Array.isArray(a) && a.length < 12) a.splice(+q[q.length - 1], 0, 1); };
+
   AKTIONEN['pb-neu'] = function () {
     var id;
     aendere(function (P) {
@@ -5443,10 +5629,40 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
     h += '</tbody>' + (R && liste.length ? '<tfoot><tr><td colspan="3">Summe</td><td class="z">' + zahl(summe(R.personal.map(function (r) { return r.jahre[jv] && r.jahre[jv].fteNetto; })), 2) + '</td><td class="z">' +
       zahl(summe(R.personal.map(function (r) { return r.jahre[jv] && r.jahre[jv].fteBrutto; })), 2) + '</td><td></td><td class="z">' + euro(summeKosten(R.personal)) + '</td><td></td></tr></tfoot>' : '') + '</table></div>' +
       '<p class="hinweis">LG = Lohngruppe. FTE je Jahr; „wie Vorjahr“ ist der Standard. Zeile wählen für Verlauf, Lohnkette und Rechenweg; das Jahr wählt die Kopfzeile.</p></div>';
+    h += spitzenKarte(P, R);
     var i = liste.findIndex(function (f) { return f.id === sel; });
     if (i >= 0) h += persDetail(i);
     return h;
   };
+  // Saisonspitzen (K2, ENTSCHEIDUNGEN Nr. 32): Abdeckung je Lohngruppe, Spitzen-FTE und Mehrkosten
+  function spitzenKarte(P, R) {
+    var eigen = (P.personal || []).filter(function (f) { return f.herkunft !== 'fremd'; });
+    if (!eigen.length) return '';
+    var h = '<div class="card" id="spitze-karte"><h3>Saisonspitzen</h3>';
+    if (!(P.preise || []).some(function (p) { return Array.isArray(p.saison); })) {
+      return h + '<p class="hinweis">Ohne Saisonprofil rechnet die Kalkulation mit dem Jahresmittel. Ein Profil am Preisbaustein ergibt Spitzen-FTE und ihre Kosten.</p>' +
+        '<button type="button" class="btn klein" data-go="preise">Zu den Preisbausteinen</button></div>';
+    }
+    var SpR = R && R.spitze, lgs = [];
+    eigen.forEach(function (f) { var lg = f.lg === undefined || f.lg === null ? '' : String(f.lg); if (lgs.indexOf(lg) < 0) lgs.push(lg); });
+    h += '<div class="felder eng">' + feld('spitze.art', 'Abdeckung (Vorgabe)', 'wahl', { werte: werteVon(TEXTE.spitze, K.SPITZE_ARTEN), leer: TEXTE.spitze[K.SPITZE_VORGABE.art], erkl: 'für alle Lohngruppen, je Lohngruppe änderbar' }) +
+      feld('spitze.stundensatz', 'Stundensatz Fremdpersonal', 'euro', { einheit: '€/h', dez: 2, erkl: 'steigt wie der Tarif der Lohngruppe' }) +
+      feld('spitze.zuschlag', 'Überstundenzuschlag', 'pct', { platzhalter: zahl(K.SPITZE_VORGABE.zuschlag * 100, 0), erkl: 'vom Grundlohn' }) + '</div>';
+    h += '<div class="tw" style="margin-top:10px"><table class="tb spitze"><thead><tr><th>LG</th><th>Funktionen</th><th>Abdeckung</th><th class="z">Satz</th><th class="z">Spitzen-FTE</th><th class="z">über Besetzung</th><th class="z">Mehrkosten Laufzeit</th></tr></thead><tbody>' +
+      lgs.map(function (lg) {
+        var b = ['spitze', 'lohngruppen', lg], je = SpR ? SpR.je.filter(function (e) { return String(e.lg === undefined || e.lg === null ? '' : e.lg) === lg; }) : [];
+        var r = je[0] && je[0].regel, fte = summe(je.map(function (e) { return e.spitzeFte; })), q = Math.max.apply(null, [0].concat(je.map(function (e) { return e.quote; }))), k = summe(je.map(function (e) { return e.kosten; }));
+        var namen = eigen.filter(function (f) { return String(f.lg === undefined || f.lg === null ? '' : f.lg) === lg; }).map(function (f) { return esc(f.name || f.id); }).join(', ');
+        var art = r ? r.art : K.SPITZE_VORGABE.art, lbl = 'LG ' + (lg || '–');
+        return '<tr><td class="name nw">' + esc(lbl) + '</td><td>' + namen + '</td>' +
+          '<td>' + (lg ? eingabe(b.concat('art'), 'wahl', { klasse: 'zelle', werte: werteVon(TEXTE.spitze, K.SPITZE_ARTEN), leer: 'wie Vorgabe', label: 'Abdeckung ' + lbl }) : esc(TEXTE.spitze[art])) + '</td>' +
+          '<td class="z">' + (lg && art === 'fremd' ? eingabe(b.concat('stundensatz'), 'euro', { klasse: 'zelle', dez: 2, label: 'Stundensatz ' + lbl, platzhalter: typeof (P.spitze || {}).stundensatz === 'number' ? zahl(P.spitze.stundensatz, 2) : 'fehlt' }) :
+            lg && art === 'ueberstunden' ? eingabe(b.concat('zuschlag'), 'pct', { klasse: 'zelle', label: 'Überstundenzuschlag ' + lbl, platzhalter: zahl(((P.spitze || {}).zuschlag !== undefined ? P.spitze.zuschlag : K.SPITZE_VORGABE.zuschlag) * 100, 0) }) : '–') + '</td>' +
+          '<td class="z">' + (SpR ? zahl(fte, 2) : '–') + '</td><td class="z">' + (SpR ? '+' + pct(q, 1) : '–') + '</td><td class="z">' + (SpR ? euro(k) : '–') + '</td></tr>';
+      }).join('') + '</tbody>' + (SpR ? '<tfoot><tr><td colspan="6">Summe</td><td class="z">' + euro(SpR.kostenSumme) + '</td></tr></tfoot>' : '') + '</table></div>' +
+      '<p class="hinweis">Die Besetzung bleibt der Jahreswert. Der Bedarf darüber (Saison, mit Anlauf je Monat) wird nach der Regel abgedeckt; die Kosten stehen bei der Funktion. Spitzen-FTE im stärksten Monat.</p></div>';
+    return h;
+  }
   function persDetail(i) {
     var P = S.P, f = P.personal[i], b = ['personal', i], r = rVon('personal', f.id), js = jahre(), jv = jahrSicht(), fremd = f.herkunft === 'fremd';
     var lgs = Object.keys((P.lohn || {}).tarif || {}).map(function (lg) { return [lg, 'LG ' + lg]; });
@@ -5478,7 +5694,8 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
           ((S.P.lohn || {}).abwesenheitBasis === 'grundlohn' ? 'Soziallöhne = Grundlohn' : 'Soziallöhne = (Grundlohn + Schichtzuschlag + Prämien)') + ' × Quote bezahlte Abwesenheit ' + pct(kal.quoteBezahlteAbwesenheit) + '<br>' +
           (z.svErsparnis ? 'Keine Sozialversicherung auf den steuerfreien Zuschlag: ' + pct(z.steuerfrei, 2) + ' × ' + (z.grundlohn > K.SV_GRENZE_STUNDE ? 'Grenze ' + euro(K.SV_GRENZE_STUNDE, 2) : 'Grundlohn ' + euro(z.grundlohn, 2)) + ' = <code>' + euro(z.svFrei, 2) + '/h</code> beitragsfrei, spart <code>' + euro(z.svErsparnis, 2) + '/h</code> (SV-Satz ohne Unfallversicherung)<br>' : '') +
           'Kosten ' + jv + ' = AG-Lohn <code>' + euro(z.agLohnStunde, 2) + '/h</code> × produktive Stunden <code>' + zahl(kal.prodStunden, 0) + ' h</code> × Brutto-FTE <code>' + zahl(z.fteBrutto, 2) + '</code> × <code>' + zahl(S.R.monate[jv], 1) + '/12</code> Monate = <b>' + euro(z.kosten) + '</b><br>' +
-          esc(bf) + '</div></details>';
+          esc(bf) + (z.spitze && z.spitze.kosten ? '<br>Spitze ' + jv + ': <code>' + zahl(z.spitze.fteMonate, 2) + '</code> FTE-Monate über der Besetzung (stärkster Monat +' + pct(z.spitze.quote, 1) + ') = <code>' + zahl(z.spitze.stunden, 0) + ' h</code>, ' +
+            esc(TEXTE.spitze[(S.R.spitze.je.filter(function (e) { return e.id === f.id; })[0] || {}).art] || '') + ' = <b>' + euro(z.spitze.kosten) + '</b> (in den Kosten enthalten)' : '') + '</div></details>';
       } else if (fremd && z) {
         h += '<details class="rw" open><summary>Rechenweg ' + jv + '</summary><div class="rechenweg">Kosten ' + jv + ' = Stundensatz <code>' + euro(z.stundensatz, 2) + '</code> × (1 + Zuschlag <code>' + pct(z.zuschlag) + '</code>) × Einsatzstunden <code>' + zahl(z.stunden, 0) + ' h</code> = <b>' + euro(z.kosten) + '</b>' +
           (r.quelleStunden === 'fte' ? '<br>Einsatzstunden aus FTE × produktive Stunden geschätzt; mit Planung kommen die Abdeckungsstunden aus dem Prozesszeitentool.' : '') + '</div></details>';
@@ -6157,7 +6374,12 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
     (S.pr && S.pr.fehler || []).forEach(function (t) { add('rot', t, null, 'Projektakte'); });
     (S.pr && S.pr.hinweise || []).forEach(function (t) { add('gelb', t, null, 'Projektakte'); });
     if (R && R.gesperrt) R.fehler.forEach(function (t) { if (!out.some(function (c) { return c.text === t; })) add('rot', t, null, 'Rechenkern'); });
-    (R && R.hinweise || []).forEach(function (t) { add(INFO_HINWEISE.some(function (r) { return r.test(t); }) ? 'info' : 'gelb', t, null, 'Rechenkern'); });
+    (R && R.hinweise || []).forEach(function (t) {
+      // Spitze (Nr. 32): ohne Stundensatz wäre die Spitze zu billig gerechnet
+      if (/^Spitze ohne Stundensatz/.test(t)) return add('rot', t, 'personal', 'Rechenkern', { feld: 'spitze.stundensatz' });
+      if (/^Spitze über Überstunden/.test(t)) return add('gelb', t, 'personal', 'Rechenkern', { feld: 'spitze.art' });
+      add(INFO_HINWEISE.some(function (r) { return r.test(t); }) ? 'info' : 'gelb', t, null, 'Rechenkern');
+    });
     if (R && !R.gesperrt) {
       var REG_ART = { 'nicht-verteilt': 'verteilung', hand: 'preise', getrennt: 'verteilung', 'nicht-verrechnet': 'impl', menge: 'preise', offen: 'pruefung', zinsen: 'capex', bezug: 'preise', abruf: 'zuschlaege' };
       R.ueberleitung.zeilen.forEach(function (z) {

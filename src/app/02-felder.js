@@ -89,6 +89,7 @@
     block: { personal: 'Personal', fremdpersonal: 'Fremdpersonal', capex: 'Investitionen', opex: 'Betrieb & Leasing', fremd: 'Fremdleistungen', miete: 'Flächen & Miete', sopro: 'Sonderprozesse', implementierung: 'Implementierung' },
     art: { stueck: 'je Stück', stunde: 'je Stunde', monat: 'je Monat', jahr: 'je Jahr', einmal: 'einmalig', aufwand: 'nach Aufwand' },
     status: { plan: 'Planmenge', abruf: 'Abruf', unverbindlich: 'unverbindlich' },
+    spitze: { fremd: 'Fremdpersonal', ueberstunden: 'Überstunden', befristet: 'befristet einstellen' },
     regel: { festpreis: 'Festpreis über die Laufzeit', jahr: 'Preis je Jahr', gleitklausel: 'Gleitklausel', kunde: 'Kundenformel' },
     verrechnung: { einmalpreis: 'Einmalpreis', umlage: 'Umlage auf die laufenden Preise', keine: 'keine Verrechnung (mit Begründung)' },
     umlage: { jahr1: 'im ersten Jahr', laufzeit: 'anteilig über die Laufzeit' },

@@ -511,12 +511,38 @@ Alle Punkte wurden einzeln vorgelegt und entschieden.
 - **Verworfen:**
   - nur Jahre (bisher)
   - vollständige Monatsrechnung, weil der Umbau zu groß wäre
+- **Umsetzung (Dezember 2026):**
+  - `preise[].saison`: 12 relative Monatsfaktoren (Januar bis Dezember). Der Kern normiert sie je Projektjahr auf den Mittelwert der
+    Monate im Vertrag, gewichtet mit den Tagen; ein Teiljahr zählt nur seine Monate.
+  - Das Profil einer Funktion des eigenen Personals ist das Mittel der Profile ihrer Preisbausteine, gewichtet mit den Anteilen der
+    Verteilung. Ein Preisbaustein ohne Profil zählt flach; geschlüsselte Verteilungen zählen flach.
+  - Die Besetzung bleibt der Jahreswert. Der Bedarf über der Besetzung ist die Spitze: FTE-Monate = Brutto-FTE × Σ max(0, Bedarf − 1),
+    Stunden = FTE-Monate × produktive Stunden ÷ 12. Unter der Besetzung bleibt das eigene Personal bezahlt; das ist schon in der
+    Jahresrechnung enthalten.
+  - `spitze`: Regel als Vorgabe (`art`, `stundensatz`, `zuschlag`) und je Lohngruppe (`spitze.lohngruppen`).
+    - **Fremdpersonal** (Vorgabe): Stunden × Stundensatz; der Satz steigt wie der Tarif der Lohngruppe. Ohne Stundensatz rechnet der Kern
+      mit dem eigenen AG-Lohn als Platzhalter, und die Prüfung meldet **rot**, weil die Spitze sonst zu billig wäre.
+    - **Überstunden:** Stunden × (AG-Lohn + Zuschlag × Grundlohn × (1 + SV-AG)); Vorgabe 25 %. Liegt der stärkste Monat mehr als 20 % über
+      der Besetzung, meldet die Prüfung gelb, weil das mit Überstunden kaum zu leisten ist.
+    - **Befristete Einstellung:** Stunden × AG-Lohn.
+  - Die Kosten der Spitze stehen bei der Funktion und laufen mit ihr durch Zuschläge und Verteilung. Fremdpersonal folgt mit seinen
+    Stunden der Menge und hat keine Spitze.
+  - **Anlauf je Monat** (Nr. 33): Mit Profil zählt der Mehrbedarf des Anlaufs je Monat (Mittel von 1/L über den Monat) in den Bedarf.
+    Ein flaches Profil lässt die Besetzung wie die Jahresnäherung; der Bedarf der ersten Monate über dem Jahresmittel wird Spitze.
+    Ohne Profil bleibt die Jahresnäherung.
+  - Ältere Akten ohne Profil und der Excel-Modus rechnen wie bisher.
+  - Risikoparameter „Ausprägung der Saisonspitze“ (Faktor ±50 % auf den Abstand jedes Monats vom Mittel) erscheint nur mit Profil. Der
+    Parameter „Stundensatz Fremdpersonal“ wirkt auch auf den Satz der Spitze.
+  - **Fall A** mit dem Profil 0,8 / 0,8 / 0,9 / 1 … 1 / 1,1 / 1,2 / 1,4 auf „Kommission Palette“: Lager +15,1 % im stärksten Monat
+    (0,82 Spitzen-FTE), Stapler +37,7 % (1,35). Mehrkosten über die Laufzeit: 44.153 € mit Fremdpersonal zu 38 €/h, 46.070 € mit
+    Überstunden, 38.821 € mit befristeter Einstellung; der Laufzeitumsatz steigt um 55.859 €. Flaches Profil mit Anlauf 80 % → 100 % in
+    3 Monaten: 10.773 € Spitze im Anlauf.
 
 ### 33 Anlaufkurve (K3)
 
 - **Entscheidung:** Der Leistungsgrad steigt ab Start linear. Die Vorgabe ist **80 % → 100 % in 3 Monaten**; sie ist je
   Projekt änderbar. Ein geringerer Leistungsgrad erhöht die FTE im Anlauf. Die Kurve wird Parameter im Risikomodul.
-- Zuerst kommt eine Jahresnäherung; mit Nr. 32 rechnet die Kurve je Monat.
+- Zuerst kommt eine Jahresnäherung; mit Nr. 32 rechnet die Kurve je Monat, sobald ein Saisonprofil gesetzt ist.
 - **Umsetzung:**
   - `anlauf: { leistungsgrad, monate }` in der Projektakte. Im Jahr mit Anlauf rechnet der Kern einen Faktor
     1 + Mehrbedarf ÷ Monate des Jahres. Der Mehrbedarf in Monaten voller Besetzung ist ∫ (1/L(t) − 1) dt

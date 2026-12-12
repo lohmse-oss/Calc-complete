@@ -34,10 +34,40 @@
     h += '</tbody>' + (R && liste.length ? '<tfoot><tr><td colspan="3">Summe</td><td class="z">' + zahl(summe(R.personal.map(function (r) { return r.jahre[jv] && r.jahre[jv].fteNetto; })), 2) + '</td><td class="z">' +
       zahl(summe(R.personal.map(function (r) { return r.jahre[jv] && r.jahre[jv].fteBrutto; })), 2) + '</td><td></td><td class="z">' + euro(summeKosten(R.personal)) + '</td><td></td></tr></tfoot>' : '') + '</table></div>' +
       '<p class="hinweis">LG = Lohngruppe. FTE je Jahr; „wie Vorjahr“ ist der Standard. Zeile wählen für Verlauf, Lohnkette und Rechenweg; das Jahr wählt die Kopfzeile.</p></div>';
+    h += spitzenKarte(P, R);
     var i = liste.findIndex(function (f) { return f.id === sel; });
     if (i >= 0) h += persDetail(i);
     return h;
   };
+  // Saisonspitzen (K2, ENTSCHEIDUNGEN Nr. 32): Abdeckung je Lohngruppe, Spitzen-FTE und Mehrkosten
+  function spitzenKarte(P, R) {
+    var eigen = (P.personal || []).filter(function (f) { return f.herkunft !== 'fremd'; });
+    if (!eigen.length) return '';
+    var h = '<div class="card" id="spitze-karte"><h3>Saisonspitzen</h3>';
+    if (!(P.preise || []).some(function (p) { return Array.isArray(p.saison); })) {
+      return h + '<p class="hinweis">Ohne Saisonprofil rechnet die Kalkulation mit dem Jahresmittel. Ein Profil am Preisbaustein ergibt Spitzen-FTE und ihre Kosten.</p>' +
+        '<button type="button" class="btn klein" data-go="preise">Zu den Preisbausteinen</button></div>';
+    }
+    var SpR = R && R.spitze, lgs = [];
+    eigen.forEach(function (f) { var lg = f.lg === undefined || f.lg === null ? '' : String(f.lg); if (lgs.indexOf(lg) < 0) lgs.push(lg); });
+    h += '<div class="felder eng">' + feld('spitze.art', 'Abdeckung (Vorgabe)', 'wahl', { werte: werteVon(TEXTE.spitze, K.SPITZE_ARTEN), leer: TEXTE.spitze[K.SPITZE_VORGABE.art], erkl: 'für alle Lohngruppen, je Lohngruppe änderbar' }) +
+      feld('spitze.stundensatz', 'Stundensatz Fremdpersonal', 'euro', { einheit: '€/h', dez: 2, erkl: 'steigt wie der Tarif der Lohngruppe' }) +
+      feld('spitze.zuschlag', 'Überstundenzuschlag', 'pct', { platzhalter: zahl(K.SPITZE_VORGABE.zuschlag * 100, 0), erkl: 'vom Grundlohn' }) + '</div>';
+    h += '<div class="tw" style="margin-top:10px"><table class="tb spitze"><thead><tr><th>LG</th><th>Funktionen</th><th>Abdeckung</th><th class="z">Satz</th><th class="z">Spitzen-FTE</th><th class="z">über Besetzung</th><th class="z">Mehrkosten Laufzeit</th></tr></thead><tbody>' +
+      lgs.map(function (lg) {
+        var b = ['spitze', 'lohngruppen', lg], je = SpR ? SpR.je.filter(function (e) { return String(e.lg === undefined || e.lg === null ? '' : e.lg) === lg; }) : [];
+        var r = je[0] && je[0].regel, fte = summe(je.map(function (e) { return e.spitzeFte; })), q = Math.max.apply(null, [0].concat(je.map(function (e) { return e.quote; }))), k = summe(je.map(function (e) { return e.kosten; }));
+        var namen = eigen.filter(function (f) { return String(f.lg === undefined || f.lg === null ? '' : f.lg) === lg; }).map(function (f) { return esc(f.name || f.id); }).join(', ');
+        var art = r ? r.art : K.SPITZE_VORGABE.art, lbl = 'LG ' + (lg || '–');
+        return '<tr><td class="name nw">' + esc(lbl) + '</td><td>' + namen + '</td>' +
+          '<td>' + (lg ? eingabe(b.concat('art'), 'wahl', { klasse: 'zelle', werte: werteVon(TEXTE.spitze, K.SPITZE_ARTEN), leer: 'wie Vorgabe', label: 'Abdeckung ' + lbl }) : esc(TEXTE.spitze[art])) + '</td>' +
+          '<td class="z">' + (lg && art === 'fremd' ? eingabe(b.concat('stundensatz'), 'euro', { klasse: 'zelle', dez: 2, label: 'Stundensatz ' + lbl, platzhalter: typeof (P.spitze || {}).stundensatz === 'number' ? zahl(P.spitze.stundensatz, 2) : 'fehlt' }) :
+            lg && art === 'ueberstunden' ? eingabe(b.concat('zuschlag'), 'pct', { klasse: 'zelle', label: 'Überstundenzuschlag ' + lbl, platzhalter: zahl(((P.spitze || {}).zuschlag !== undefined ? P.spitze.zuschlag : K.SPITZE_VORGABE.zuschlag) * 100, 0) }) : '–') + '</td>' +
+          '<td class="z">' + (SpR ? zahl(fte, 2) : '–') + '</td><td class="z">' + (SpR ? '+' + pct(q, 1) : '–') + '</td><td class="z">' + (SpR ? euro(k) : '–') + '</td></tr>';
+      }).join('') + '</tbody>' + (SpR ? '<tfoot><tr><td colspan="6">Summe</td><td class="z">' + euro(SpR.kostenSumme) + '</td></tr></tfoot>' : '') + '</table></div>' +
+      '<p class="hinweis">Die Besetzung bleibt der Jahreswert. Der Bedarf darüber (Saison, mit Anlauf je Monat) wird nach der Regel abgedeckt; die Kosten stehen bei der Funktion. Spitzen-FTE im stärksten Monat.</p></div>';
+    return h;
+  }
   function persDetail(i) {
     var P = S.P, f = P.personal[i], b = ['personal', i], r = rVon('personal', f.id), js = jahre(), jv = jahrSicht(), fremd = f.herkunft === 'fremd';
     var lgs = Object.keys((P.lohn || {}).tarif || {}).map(function (lg) { return [lg, 'LG ' + lg]; });
@@ -69,7 +99,8 @@
           ((S.P.lohn || {}).abwesenheitBasis === 'grundlohn' ? 'Soziallöhne = Grundlohn' : 'Soziallöhne = (Grundlohn + Schichtzuschlag + Prämien)') + ' × Quote bezahlte Abwesenheit ' + pct(kal.quoteBezahlteAbwesenheit) + '<br>' +
           (z.svErsparnis ? 'Keine Sozialversicherung auf den steuerfreien Zuschlag: ' + pct(z.steuerfrei, 2) + ' × ' + (z.grundlohn > K.SV_GRENZE_STUNDE ? 'Grenze ' + euro(K.SV_GRENZE_STUNDE, 2) : 'Grundlohn ' + euro(z.grundlohn, 2)) + ' = <code>' + euro(z.svFrei, 2) + '/h</code> beitragsfrei, spart <code>' + euro(z.svErsparnis, 2) + '/h</code> (SV-Satz ohne Unfallversicherung)<br>' : '') +
           'Kosten ' + jv + ' = AG-Lohn <code>' + euro(z.agLohnStunde, 2) + '/h</code> × produktive Stunden <code>' + zahl(kal.prodStunden, 0) + ' h</code> × Brutto-FTE <code>' + zahl(z.fteBrutto, 2) + '</code> × <code>' + zahl(S.R.monate[jv], 1) + '/12</code> Monate = <b>' + euro(z.kosten) + '</b><br>' +
-          esc(bf) + '</div></details>';
+          esc(bf) + (z.spitze && z.spitze.kosten ? '<br>Spitze ' + jv + ': <code>' + zahl(z.spitze.fteMonate, 2) + '</code> FTE-Monate über der Besetzung (stärkster Monat +' + pct(z.spitze.quote, 1) + ') = <code>' + zahl(z.spitze.stunden, 0) + ' h</code>, ' +
+            esc(TEXTE.spitze[(S.R.spitze.je.filter(function (e) { return e.id === f.id; })[0] || {}).art] || '') + ' = <b>' + euro(z.spitze.kosten) + '</b> (in den Kosten enthalten)' : '') + '</div></details>';
       } else if (fremd && z) {
         h += '<details class="rw" open><summary>Rechenweg ' + jv + '</summary><div class="rechenweg">Kosten ' + jv + ' = Stundensatz <code>' + euro(z.stundensatz, 2) + '</code> × (1 + Zuschlag <code>' + pct(z.zuschlag) + '</code>) × Einsatzstunden <code>' + zahl(z.stunden, 0) + ' h</code> = <b>' + euro(z.kosten) + '</b>' +
           (r.quelleStunden === 'fte' ? '<br>Einsatzstunden aus FTE × produktive Stunden geschätzt; mit Planung kommen die Abdeckungsstunden aus dem Prozesszeitentool.' : '') + '</div></details>';

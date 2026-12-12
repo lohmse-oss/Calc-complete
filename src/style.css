@@ -538,3 +538,11 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
 .ss-weg.empf { border-color: var(--s1-l); background: var(--soft); }
 .ss-weg.aus { opacity: .75; border-style: dashed; }
 .ss-weg .felder { margin-top: 6px; }
+/* Saisonprofil (K2): Eingabe je Monat, darunter Balken relativ zum Mittel (15 px = Mittel, höchstens 30 px) */
+table.tb.saison td, table.tb.saison th { padding-left: 3px; padding-right: 3px; }
+table.tb.saison input.zelle { min-width: 46px; }
+table.tb.saison td.sz { height: 34px; vertical-align: bottom; border-bottom: 1px solid #c9cce0; }
+.sz-b { display: block; width: 60%; margin: 0 auto; min-height: 1px; background: var(--s1-l); border-radius: 3px 3px 0 0; }
+.sz-b.hoch { background: var(--s1); }
+table.tb.spitze select.zelle { min-width: 140px; }
+td.nw { white-space: nowrap; }

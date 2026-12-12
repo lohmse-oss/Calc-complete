@@ -185,7 +185,8 @@ Umsetzung Block 2 (K1 Risikosatz aus der Simulation, K3 Anlaufkurve): erledigt, 
 
 Umsetzung Block 3 (U1 Arbeitsliste bis zur Abgabe, U4 Prüfhinweise am Feld mit Gehe zu und Beheben): erledigt, siehe UX-BEFUND.md Abschnitt 5.
 
-Umsetzung Block 4, Teil 1 (U3 Wirkung am Zahlenfeld, U7 Schnellstart a und c): erledigt, siehe UX-BEFUND.md Abschnitt 5. Offen in Block 4: K2 Monatsprofile.
+Umsetzung Block 4, Teil 1 (U3 Wirkung am Zahlenfeld, U7 Schnellstart a und c): erledigt, siehe UX-BEFUND.md Abschnitt 5.
+Umsetzung Block 4, Teil 2 (K2 Saisonprofile mit Spitzenregel je Lohngruppe, Anlauf je Monat): erledigt, siehe ENTSCHEIDUNGEN.md Nr. 32.
 
 ## Weitere Punkte aus der Durchsicht (12.12.2026)
 
@@ -270,8 +271,8 @@ Ersetzt durch die Etappen unten (ENTSCHEIDUNGEN Nr. 37).
 |---|---|---|
 | Block 1–3 | U2, U6, U8 · K1, K3 · U1, U4 | erledigt |
 | Block 4 | U3 Wirkung am Feld, U7 Schnellstart (a, c) | erledigt |
-| Block 4 | K2 Monatsprofile mit Spitzenregel je Lohngruppe; Anlauf je Monat | als Nächstes |
-| Block 5 | U11 Light-Modus, U9 Erklärtexte als Tooltip | offen |
+| Block 4 | K2 Monatsprofile mit Spitzenregel je Lohngruppe; Anlauf je Monat | erledigt |
+| Block 5 | U11 Light-Modus, U9 Erklärtexte als Tooltip | als Nächstes (vorher Entscheidungen U9–U11 vorlegen) |
 | Block 6 | U5 eine Kostenansicht statt sechs Ressourcenseiten | offen |
 | Block 7 | U7 (b) Grobkalkulation; Vorlage zur Herkunft der Richtwerte vorher | offen |
 | Schnittstelle | Nr. 34 Prozesszeiten in der Übergabe | nach PR #96 |

@@ -322,6 +322,15 @@ Besetzung sowie die FTE des ersten Jahres mit dem Anteil des Anlaufs. Eine älte
 Hinweis und einen Knopf, der die Vorgabe in einem Schritt ansetzt. Die E2E-Prüfung (Abschnitt 12) deckt Vorgabe, Wirkung,
 Feldprüfung und Rückgängig ab.
 
+**Saisonprofil und Spitzen** (K2, ENTSCHEIDUNGEN Nr. 32). Im Detail eines Preisbausteins legt „+ Saisonprofil“ zwölf Monatsfelder an
+(flach mit 1). Unter den Feldern zeigen Balken jeden Monat relativ zum Mittel; Monate über dem Mittel sind kräftiger. Darunter steht,
+auf welche Funktionen das Profil mit welchem Anteil wirkt. Ein geleerter Monat gilt als 1, damit die zwölf Werte bleiben. In „Personal
+direkt“ zeigt die Karte „Saisonspitzen“ die Vorgabe (Abdeckung, Stundensatz Fremdpersonal, Überstundenzuschlag) und je Lohngruppe
+Regel, Satz, Spitzen-FTE im stärksten Monat, Abstand zur Besetzung und Mehrkosten über die Laufzeit. Ohne Profil steht dort ein Hinweis
+mit Sprung zu den Preisbausteinen. Fehlt der Stundensatz, trägt das Feld den roten Prüfhinweis. Der Rechenweg einer Funktion nennt die
+Spitze des Jahres. Die E2E-Prüfung (Abschnitt 16) deckt Anlegen, Wirkung, geleerten Monat, Prüfhinweis, Regel je Lohngruppe,
+Felddurchlauf mit Rückgängig, Barrierefreiheit und Entfernen ab.
+
 **Arbeitsliste und Prüfungen am Ort** (U1, U4; ENTSCHEIDUNGEN Nr. 36). Die Startseite einer geöffneten Kalkulation ist eine
 Arbeitsliste bis zur Abgabe: Meilensteine mit nächstem Schritt, darunter Fehler und Hinweise in der Reihenfolge der Schritte.
 Jede Prüfung trägt Feld und Eintrag (`feld`, `sel`). „Gehe zu“ setzt den Fokus auf das Feld, das Feld zeigt Rand und Hinweis,

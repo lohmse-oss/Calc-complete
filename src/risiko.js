@@ -47,7 +47,8 @@
     'block.opex': { label: 'Betriebskosten (Leasing, Energie)', gruppe: 'Sachkosten', art: 'faktor', spanne: 0.15 },
     capex: { label: 'Investitionspreise', gruppe: 'Sachkosten', art: 'faktor', spanne: 0.1 },
     fremdsatz: { label: 'Stundensatz Fremdpersonal', gruppe: 'Personal', art: 'faktor', spanne: 0.05 },
-    anlauf: { label: 'Dauer des Anlaufs', gruppe: 'Personal', art: 'faktor', spanne: 0.5 }
+    anlauf: { label: 'Dauer des Anlaufs', gruppe: 'Personal', art: 'faktor', spanne: 0.5 },
+    saison: { label: 'Ausprägung der Saisonspitze', gruppe: 'Personal', art: 'faktor', spanne: 0.5 }
   };
   function mengenBausteine(P) {
     return (P.preise || []).filter(function (p) { return MENGEN_ARTEN.indexOf(p.art || 'stueck') >= 0 && (p.status || 'plan') === 'plan' && !p.option; });
@@ -78,8 +79,10 @@
     if (bl.miete) add('block.miete');
     if (bl.opex) add('block.opex');
     if ((P.capex || []).length) add('capex');
-    if ((P.personal || []).some(function (f) { return f.herkunft === 'fremd'; })) add('fremdsatz');
+    var spSatz = P.spitze && [P.spitze].concat(Object.keys(P.spitze.lohngruppen || {}).map(function (lg) { return P.spitze.lohngruppen[lg] || {}; })).some(function (r) { return ok(r.stundensatz); });
+    if ((P.personal || []).some(function (f) { return f.herkunft === 'fremd'; }) || spSatz) add('fremdsatz');
     if (P.anlauf && P.anlauf.leistungsgrad > 0 && P.anlauf.leistungsgrad < 1 && P.anlauf.monate > 0 && (P.personal || []).length) add('anlauf');
+    if ((P.preise || []).some(function (p) { return Array.isArray(p.saison) && p.saison.length === 12; }) && (P.personal || []).some(function (f) { return f.herkunft !== 'fremd'; })) add('saison');
     return out;
   }
   function schief(p) {
@@ -181,7 +184,17 @@
     } else if (t[0] === 'block') (c.positionen || []).forEach(function (q) { if (q.block === t[1]) q.preisMonat = skaliere(q.preisMonat, v); });
     else if (p.id === 'capex') (c.capex || []).forEach(function (q) { q.preis = skaliere(q.preis, v); if (q.restwert !== undefined) q.restwert = skaliere(q.restwert, v); });
     else if (p.id === 'anlauf') { if (c.anlauf && ok(c.anlauf.monate)) c.anlauf.monate = Math.max(0, c.anlauf.monate * v); }
-    else if (p.id === 'fremdsatz') (c.personal || []).forEach(function (f) { if (f.herkunft === 'fremd') f.stundensatz = skaliere(f.stundensatz, v); });
+    // Saison: Abstand jedes Monatsfaktors vom Mittel des Profils × v (v = 0 flach, 2 doppelt so ausgeprägt), nie unter 0
+    else if (p.id === 'saison') (c.preise || []).forEach(function (q) {
+      if (!Array.isArray(q.saison) || q.saison.length !== 12) return;
+      var m = q.saison.reduce(function (a, x) { return a + (ok(x) ? x : 0); }, 0) / 12;
+      q.saison = q.saison.map(function (x) { return Math.max(0, m + ((ok(x) ? x : 0) - m) * v); });
+    });
+    else if (p.id === 'fremdsatz') {
+      (c.personal || []).forEach(function (f) { if (f.herkunft === 'fremd') f.stundensatz = skaliere(f.stundensatz, v); });
+      // auch der Stundensatz der Spitzenabdeckung durch Fremdpersonal (Nr. 32)
+      if (c.spitze) [c.spitze].concat(Object.keys(c.spitze.lohngruppen || {}).map(function (lg) { return c.spitze.lohngruppen[lg] || {}; })).forEach(function (r) { if (ok(r.stundensatz)) r.stundensatz *= v; });
+    }
   }
   // gibt zusätzliche Kosten zurück
   function wendeEreignis(c, m, e, B) {

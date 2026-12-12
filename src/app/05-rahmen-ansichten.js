@@ -38,7 +38,7 @@
         pct(K.ANLAUF_VORGABE.leistungsgrad, 0) + ' → 100 % in ' + K.ANLAUF_VORGABE.monate + ' Monaten.</p>' +
         '<button type="button" class="btn" data-act="anlauf-vorgabe">Anlauf ' + pct(K.ANLAUF_VORGABE.leistungsgrad, 0) + ' → 100 % in ' + K.ANLAUF_VORGABE.monate + ' Monaten ansetzen</button></div>';
     }
-    h += '<div class="felder">' + feld('anlauf.leistungsgrad', 'Leistungsgrad zum Start', 'pct', { platzhalter: '100 %', erkl: 'steigt linear auf 100 %; 100 % heißt kein Anlauf' }) +
+    h += '<div class="felder">' + feld('anlauf.leistungsgrad', 'Leistungsgrad zum Start', 'pct', { platzhalter: '100', erkl: 'steigt linear auf 100 %; 100 % heißt kein Anlauf' }) +
       feld('anlauf.monate', 'Dauer bis 100 %', 'zahl', { einheit: 'Mon.', platzhalter: '0' }) + '</div>';
     if (A && A.aktiv && R.jahre.length) {
       var j0 = R.jahre[0], f0 = A.faktor[j0] || 1, fte = 0;

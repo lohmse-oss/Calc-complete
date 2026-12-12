@@ -78,7 +78,12 @@
     (S.pr && S.pr.fehler || []).forEach(function (t) { add('rot', t, null, 'Projektakte'); });
     (S.pr && S.pr.hinweise || []).forEach(function (t) { add('gelb', t, null, 'Projektakte'); });
     if (R && R.gesperrt) R.fehler.forEach(function (t) { if (!out.some(function (c) { return c.text === t; })) add('rot', t, null, 'Rechenkern'); });
-    (R && R.hinweise || []).forEach(function (t) { add(INFO_HINWEISE.some(function (r) { return r.test(t); }) ? 'info' : 'gelb', t, null, 'Rechenkern'); });
+    (R && R.hinweise || []).forEach(function (t) {
+      // Spitze (Nr. 32): ohne Stundensatz wäre die Spitze zu billig gerechnet
+      if (/^Spitze ohne Stundensatz/.test(t)) return add('rot', t, 'personal', 'Rechenkern', { feld: 'spitze.stundensatz' });
+      if (/^Spitze über Überstunden/.test(t)) return add('gelb', t, 'personal', 'Rechenkern', { feld: 'spitze.art' });
+      add(INFO_HINWEISE.some(function (r) { return r.test(t); }) ? 'info' : 'gelb', t, null, 'Rechenkern');
+    });
     if (R && !R.gesperrt) {
       var REG_ART = { 'nicht-verteilt': 'verteilung', hand: 'preise', getrennt: 'verteilung', 'nicht-verrechnet': 'impl', menge: 'preise', offen: 'pruefung', zinsen: 'capex', bezug: 'preise', abruf: 'zuschlaege' };
       R.ueberleitung.zeilen.forEach(function (z) {

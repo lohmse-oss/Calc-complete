@@ -674,6 +674,46 @@ function seiteHilfen() {
     ok(await pg.evaluate(() => (window.KALK_TEST.S.P.capex || []).length + (window.KALK_TEST.S.P.positionen || []).length > 0), 'U7: Übernahme füllt die neue Kalkulation');
   }
 
+  // ── 16 Saisonprofil und Spitzen (K2, ENTSCHEIDUNGEN Nr. 32) ──
+  {
+    await pg.click('#dd-datei summary'); await pg.click('#dd-datei [data-act="beispiel"]'); await pg.waitForTimeout(150);
+    if (await pg.evaluate(() => document.querySelector('#dlg').open)) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(150); }
+    const R0 = await pg.evaluate(() => window.KALK_TEST.S.R.laufzeitumsatz.angebot);
+    await pg.evaluate(async () => { await E2E.geh('personal'); });
+    ok(await pg.evaluate(() => /Ohne Saisonprofil/.test(document.querySelector('#spitze-karte').textContent)), 'K2: ohne Profil Hinweis in der Personalansicht');
+    await pg.evaluate(async () => { await E2E.geh('preise'); document.querySelector('#main tr.wahl').click(); await E2E.warte(); document.querySelector('[data-act="saison-neu"]').click(); await E2E.warte(); });
+    ok(await pg.evaluate(() => { const S = window.KALK_TEST.S; return S.P.preise[0].saison.length === 12 && S.R.spitze.aktiv && S.R.spitze.kostenSumme === 0; }), 'K2: Profil angelegt, flach ohne Spitze');
+    ok(await pg.evaluate(() => document.querySelectorAll('#main table.saison input[data-p]').length === 12), 'K2: 12 Monatsfelder');
+    await pg.evaluate(async () => { const el = document.querySelector('#main [data-p="preise.0.saison.11"]'); await E2E.setze(el, { wert: '1,5' }); });
+    const sp = await pg.evaluate(() => { const S = window.KALK_TEST.S; return { k: S.R.spitze.kostenSumme, u: S.R.laufzeitumsatz.angebot, rot: S.pruef.some((c) => c.ampel === 'rot' && c.feld === 'spitze.stundensatz') }; });
+    ok(sp.k > 0 && sp.u > R0 && sp.rot, 'K2: Spitze im Dezember kostet, Preis steigt, fehlender Stundensatz rot (' + JSON.stringify(sp) + ')');
+    await pg.evaluate(async () => { const el = document.querySelector('#main [data-p="preise.0.saison.10"]'); await E2E.setze(el, { wert: '' }); });
+    ok(await pg.evaluate(() => { const a = window.KALK_TEST.S.P.preise[0].saison; return a.length === 12 && a[10] === 1 && a[11] === 1.5; }), 'K2: geleerter Monat gilt als 1, Liste bleibt bei 12');
+    await durchlauf('preise (Saison)', true);
+    await pg.evaluate(async () => { await E2E.geh('personal'); });
+    ok(await pg.evaluate(() => { const el = document.querySelector('#spitze-karte [data-p="spitze.stundensatz"]'); return !!el && el.classList.contains('pf-rot'); }), 'K2: Stundensatz-Feld trägt den roten Hinweis');
+    await pg.evaluate(async () => { const el = document.querySelector('#spitze-karte [data-p="spitze.stundensatz"]'); await E2E.setze(el, { wert: '38' }); });
+    ok(await pg.evaluate(() => !window.KALK_TEST.S.pruef.some((c) => c.feld === 'spitze.stundensatz')), 'K2: mit Stundensatz kein Hinweis');
+    const lgSel = await pg.evaluate(() => { const el = document.querySelector('#spitze-karte select[data-p^="spitze.lohngruppen."]'); return el && el.getAttribute('data-p'); });
+    ok(!!lgSel, 'K2: Regel je Lohngruppe wählbar');
+    await pg.evaluate(async (p) => { const el = document.querySelector('#spitze-karte [data-p="' + p + '"]'); await E2E.setze(el, { wert: 'ueberstunden' }); }, lgSel);
+    ok(await pg.evaluate((p) => { const lg = p.split('.')[2]; return window.KALK_TEST.S.R.spitze.je.some((e) => String(e.lg) === lg && e.art === 'ueberstunden') && !!document.querySelector('#spitze-karte [data-p="spitze.lohngruppen.' + lg + '.zuschlag"]'); }, lgSel), 'K2: Überstunden je Lohngruppe mit Zuschlagsfeld');
+    await durchlauf('personal (Spitzen)', false);
+    if (await pg.evaluate(() => typeof axe !== 'undefined')) {
+      await pg.emulateMedia({ reducedMotion: 'reduce' });
+      for (const v of ['personal', 'preise']) {
+        await pg.evaluate(async (v) => { await E2E.geh(v); if (v === 'preise' && !document.querySelector('#main .card.detail')) { document.querySelector('#main tr.wahl').click(); await E2E.warte(); } }, v); await pg.waitForTimeout(80);
+        const vs = await pg.evaluate(async () => (await axe.run(document, { resultTypes: ['violations'] })).violations.filter((x) => x.impact === 'serious' || x.impact === 'critical').map((x) => x.id + ' (' + x.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(', ') + ')'));
+        ok(!vs.length, 'K2 Barrierefreiheit ' + v + ': ' + vs.join(', '));
+      }
+      await pg.emulateMedia({ reducedMotion: 'no-preference' });
+    }
+    await pg.evaluate(async () => { await E2E.geh('preise'); if (!document.querySelector('#main .card.detail')) { document.querySelector('#main tr.wahl').click(); await E2E.warte(); } document.querySelector('[data-act="saison-weg"]').click(); await E2E.warte(); });
+    ok(await pg.evaluate(() => { const S = window.KALK_TEST.S; return S.P.preise[0].saison === undefined && !S.R.spitze.aktiv; }), 'K2: Profil entfernt, keine Spitzenrechnung');
+    await pg.evaluate(() => E2E.taste('z'));
+    ok(await pg.evaluate(() => (window.KALK_TEST.S.P.preise[0].saison || []).length === 12), 'K2: Rückgängig stellt das Profil wieder her');
+  }
+
   ok(!konsole.length, 'Keine Konsolenfehler: ' + konsole.slice(0, 5).join(' | '));
   await browser.close();
 

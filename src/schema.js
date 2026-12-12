@@ -188,6 +188,7 @@
       }),
       funktion: T('Funktion für den Stundensatz bei Abruf', { verweis: 'personal' }),
       geraet: T('Gerät (Monatsposition oder Investition) für den Regiesatz bei Abruf', { verweis: 'kostenposition' }),
+      saison: liste('Saisonprofil: 12 Monatsfaktoren Januar bis Dezember, relativ (ENTSCHEIDUNGEN Nr. 32); ohne Angabe gleichmäßig', SATZ('Monatsfaktor')),
       baender: liste('Mengenbänder als Anteil der Planmenge', objekt('Band', { von: SATZ('Untergrenze', { pflicht: true }), bis: SATZ('Obergrenze', { pflicht: true }) }))
     }), { raum: 'preise' }),
     verteilung: je('Verteilung je Kostenposition (Kennung) auf die Preisbausteine; `implementierung` für die Implementierung',
@@ -215,13 +216,24 @@
     angebot: objekt('Angebotswährung für die OtO-Werte', {
       waehrung: T('Währung (ISO-Code, z. B. USD)'), kurs: Z('Wechselkurs, Einheiten der Währung je €', { groesser: 0 })
     }),
+    spitze: objekt('Abdeckung der Saisonspitze des eigenen Personals (ENTSCHEIDUNGEN Nr. 32); Vorgabe Fremdpersonal', mit({
+        art: feld('wahl', 'Abdeckung der Spitze: Fremdpersonal zum Stundensatz, Überstunden mit Zuschlag, befristete Einstellung', { werte: K.SPITZE_ARTEN }),
+        stundensatz: SATZ('Stundensatz des Fremdpersonals für die Spitze (steigt wie der Tarif der Lohngruppe)'),
+        zuschlag: SATZ('Überstundenzuschlag vom Grundlohn, ohne Angabe 25 %')
+      }, {
+        lohngruppen: je('Regel je Lohngruppe, übersteuert die Vorgabe', { art: 'text', name: 'Lohngruppe' }, objekt('Regel der Lohngruppe', {
+        art: feld('wahl', 'Abdeckung der Spitze: Fremdpersonal zum Stundensatz, Überstunden mit Zuschlag, befristete Einstellung', { werte: K.SPITZE_ARTEN }),
+        stundensatz: SATZ('Stundensatz des Fremdpersonals für die Spitze (steigt wie der Tarif der Lohngruppe)'),
+        zuschlag: SATZ('Überstundenzuschlag vom Grundlohn, ohne Angabe 25 %')
+      }))
+      })),
     anlauf: objekt('Anlaufkurve des direkten Personals (ENTSCHEIDUNGEN Nr. 33): Leistungsgrad steigt ab SOP linear auf 100 %; ohne Angabe kein Anlauf, neue Kalkulationen setzen 80 % in 3 Monaten', {
       leistungsgrad: ANTEIL('Leistungsgrad zu Beginn, z. B. 0,8', { groesser: 0 }),
       monate: Z('Monate bis 100 %; 0 = kein Anlauf', { min: 0, max: 60 })
     }),
     risiko: objekt('Risiko: Spannen, Ereignisse und Korrelationen für Kipppunkte, Tornado und Monte-Carlo (src/risiko.js)', {
       parameter: liste('Spannen, die den Vorschlag ersetzen (gleiche Kennung) oder ergänzen', objekt('Spanne', {
-        id: T('Parameter: `menge.alle`, `menge.pb.<Preisbaustein>`, `tarif`, `personal`, `krankheit`, `inflation`, `block.<Kostenblock>`, `capex`, `fremdsatz`, `anlauf`', { pflicht: true }),
+        id: T('Parameter: `menge.alle`, `menge.pb.<Preisbaustein>`, `tarif`, `personal`, `krankheit`, `inflation`, `block.<Kostenblock>`, `capex`, `fremdsatz`, `anlauf`, `saison`', { pflicht: true }),
         lo: Z('untere Grenze: Faktor (1 = Plan), Prozentpunkte als Anteil (Tarif, Inflation) oder Tage (Krankheit)', { pflicht: true }),
         hi: Z('obere Grenze, gleiche Einheit', { pflicht: true }),
         modus: Z('häufigster Wert, ohne Angabe der Planwert'),

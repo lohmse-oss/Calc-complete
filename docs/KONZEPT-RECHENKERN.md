@@ -376,6 +376,14 @@ Rechenregeln der Umsetzung:
   - `R.anlauf` zeigt Faktor, Mehrbedarf in Monaten und Mehrkosten je Jahr.
   - Ohne Angabe und im Excel-Modus gibt es keinen Anlauf.
 
+- **Saison und Spitzen** (ENTSCHEIDUNGEN Nr. 32): Mit `preise[].saison` (12 Monatsfaktoren) hat jede Funktion des eigenen Personals einen
+  Bedarf je Monat (Profile ihrer Preisbausteine nach Anteilen der Verteilung, mit Anlauf je Monat).
+  - Die Besetzung bleibt der Jahreswert; der Bedarf darüber ist die Spitze und wird nach `spitze` (Fremdpersonal, Überstunden,
+    befristete Einstellung, je Lohngruppe wählbar) bezahlt.
+  - Die Kosten der Spitze stehen in den Kosten der Funktion (`jahre[j].spitze`).
+  - `R.spitze` zeigt je Funktion Regel, Spitzen-FTE im stärksten Monat, Abstand zur Besetzung, Stunden und Kosten je Jahr.
+  - Ohne Profil und im Excel-Modus gibt es keine Spitze.
+
 - **Treiber:** Die Ressource einer Kostenposition (Brutto-FTE, FTE im Overhead, Stück bei Investitionen, Menge bei Monatspositionen)
   folgt dem Treibervolumen Σ Gewicht × Menge. Sie wird in ganzen Stufen gerundet (Standard: 1 bei Personal und Investitionen, stetig
   bei Monatspositionen) und fällt nie unter die Mindestbesetzung. Kostenfaktor = gestufte Ressource bei neuer Menge ÷ gestufte

@@ -54,6 +54,7 @@
       '</div><h3 style="margin-top:14px">Alternativen, Optionen, Lose</h3><div class="felder eng">' +
       feld(b.concat('gruppe'), 'Alternativgruppe', 'text') + feld(b.concat('aktiv'), 'Aktiv in der Gruppe', 'bool', { text: 'aktive Alternative' }) +
       feld(b.concat('option'), 'Option', 'bool', { text: 'nicht im Laufzeitumsatz' }) + feld(b.concat('los'), 'Los oder Bereich', 'text') + '</div>';
+    h += saisonBox(P, p, i);
     // Mengenbänder
     var bd = p.baender || [], bp = kt && kt.baender || [];
     h += '<h3 style="margin-top:14px">Mengenbänder</h3>' + (bd.length ? '<div class="tw"><table class="tb"><thead><tr><th class="z">von (Anteil Planmenge)</th><th class="z">bis</th><th class="z">Bandpreis</th><th class="z">Selbstkosten/Einheit</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
@@ -63,6 +64,29 @@
     h += '</div>';
     return h;
   }
+  // Saisonprofil (K2, ENTSCHEIDUNGEN Nr. 32): 12 relative Monatsfaktoren; Spitzen und ihre Kosten stehen beim Personal
+  var MONATE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+  function saisonBox(P, p, i) {
+    var b = ['preise', i], sa = p.saison, h = '<h3 style="margin-top:14px" id="saison-' + esc(p.id) + '">Saisonprofil</h3>';
+    if (!Array.isArray(sa)) return h + '<p class="hinweis">Gleichmäßig über das Jahr. Mit einem Profil rechnet der Kern die Spitzen-FTE und ihre Kosten (Personal → Saisonspitzen).</p>' +
+      '<button type="button" class="btn klein" data-act="saison-neu" data-i="' + i + '">+ Saisonprofil</button>';
+    var mw = summe(sa.map(function (x) { return typeof x === 'number' ? x : 0; })) / 12 || 1;
+    h += '<div class="tw"><table class="tb saison"><thead><tr>' + MONATE.map(function (m) { return '<th class="z">' + m + '</th>'; }).join('') + '</tr></thead><tbody><tr>' +
+      sa.map(function (x, m) { return '<td class="z">' + eingabe(b.concat('saison', m), 'zahl', { klasse: 'zelle', dez: 2, label: 'Monatsfaktor ' + MONATE[m], nach: 'saisonWert' }) + '</td>'; }).join('') + '</tr><tr aria-hidden="true">' +
+      sa.map(function (x) { var r = (typeof x === 'number' ? x : 0) / mw; return '<td class="sz"><span class="sz-b' + (r > 1.005 ? ' hoch' : '') + '" style="height:' + Math.min(30, Math.round(r * 15)) + 'px"></span></td>'; }).join('') +
+      '</tr></tbody></table></div>';
+    // betroffene Funktionen des eigenen Personals (Anteil in der Verteilung)
+    var betr = (P.personal || []).filter(function (f) { var v = (P.verteilung || {})[f.id]; return f.herkunft !== 'fremd' && v && v.anteile && v.anteile[p.id] > 0; });
+    h += '<p class="hinweis">Relativ: 1,2 heißt 20 % über einem Monat mit 1; der Kern normiert je Jahr auf die Monate im Vertrag. ' +
+      (betr.length ? 'Wirkt auf ' + betr.map(function (f) { return esc(f.name || f.id) + ' (' + pct(P.verteilung[f.id].anteile[p.id], 0) + ')'; }).join(', ') + '.' : 'Keine Funktion des eigenen Personals ist diesem Preisbaustein zugeordnet.') + '</p>' +
+      '<div class="aktionen"><button type="button" class="btn klein" data-go="personal" data-sel="" data-feld="spitze.art">Spitzen ansehen</button><button type="button" class="btn klein weg" data-act="saison-weg" data-i="' + i + '">Profil entfernen</button></div>';
+    return h;
+  }
+  AKTIONEN['saison-neu'] = function (t) { var i = +t.getAttribute('data-i'); aendere(function (P) { P.preise[i].saison = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]; }, 'Saisonprofil angelegt'); };
+  AKTIONEN['saison-weg'] = function (t) { var i = +t.getAttribute('data-i'); aendere(function (P) { delete P.preise[i].saison; }, 'Saisonprofil entfernt'); };
+  // ein geleerter Monat gilt als 1 (die Liste behält 12 Einträge)
+  NACH_AENDERUNG.saisonWert = function (P, p, v) { if (v !== undefined && v !== null) return; var q = pfad(p), a = hole(P, q.slice(0, -1)); if (Array.isArray(a) && a.length < 12) a.splice(+q[q.length - 1], 0, 1); };
+
   AKTIONEN['pb-neu'] = function () {
     var id;
     aendere(function (P) {

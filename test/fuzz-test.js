@@ -18,6 +18,7 @@ const kopie = (x) => JSON.parse(JSON.stringify(x));
 
 const BASIS = [
   ['A', require('./fall-a.js').projekt()],
+  ['A-Saison', (() => { const P = require('./fall-a.js').projekt(); P.anlauf = { leistungsgrad: 0.8, monate: 3 }; P.preise[0].saison = [0.8, 0.8, 0.9, 1, 1, 1, 1, 1, 1, 1.1, 1.2, 1.4]; P.preise[1].saison = [1.2, 1, 1, 1, 0.9, 0.9, 0.9, 1, 1, 1, 1.1, 1.3]; P.spitze = { stundensatz: 38, zuschlag: 0.25, lohngruppen: { 7: { art: 'ueberstunden' } } }; return P; })()],
   ['B', require('./fall-b.js').projekt()],
   ['C', require('./daten/fall-c-projekt.json')],
   ['D1', require('./fall-d.js').fall('D1').P],

@@ -237,5 +237,80 @@ const ca = mitAnlauf(0.8, 3); MC.wende(ca, {}, pva, 1.5);
 ok(ca.anlauf.monate === 4.5 && ca.anlauf.leistungsgrad === 0.8, 'Anlauf: Risikoparameter streckt die Dauer');
 }
 
+// ── K2 Saisonprofile und Spitzen (ENTSCHEIDUNGEN Nr. 32) ──
+{
+const PROF = [0.8, 0.8, 0.9, 1, 1, 1, 1, 1, 1, 1.1, 1.2, 1.4];
+const mitSaison = (f) => { const P = projekt(); P.preise.find((p) => p.id === 'pb1').saison = PROF.slice(); if (f) f(P); return P; };
+const mittel = (a) => summe(a) / a.length;
+// Erwartung unabhängig vom Kern: Profil je Funktion = Σ Anteil × Profil/Mittel(Monate im Vertrag) ÷ Σ Anteil, Spitze = Σ max(0, s − 1)
+const profilFunktion = (P, id, monate) => {
+  const a = P.verteilung[id].anteile, sa = summe(Object.values(a));
+  return Array.from({ length: 12 }, (_, m) => summe(Object.keys(a).map((pb) => {
+    const pr = (P.preise.find((p) => p.id === pb) || {}).saison; if (!pr) return a[pb];
+    const mw = mittel(monate.map((k) => pr[k])); return a[pb] * pr[m] / mw;
+  })) / sa);
+};
+const ueber = (s, monate) => summe(monate.map((m) => Math.max(0, s[m] - 1)));
+const alle12 = [...Array(12).keys()], h1 = [0, 1, 2, 3, 4, 5];
+ok(S.spitze && S.spitze.aktiv === false && S.spitze.kostenSumme === 0, 'Spitze: ohne Saisonprofil keine Spitzenrechnung (ältere Akten unverändert)');
+ok(S.personal.every((p) => J.every((j) => !p.jahre[j].spitze && p.jahre[j].saisonFaktor === 1)), 'Spitze: ohne Profil Besetzung wie bisher');
+const P1 = mitSaison(), R1 = K.rechne(P1);
+ok(!R1.gesperrt && R1.spitze.aktiv && R1.spitze.je.length === 2, 'Spitze: aktiv, je Funktion des eigenen Personals');
+const lag = R1.personal.find((x) => x.id === 'p-lager'), lag0 = S.personal.find((x) => x.id === 'p-lager'), sl = profilFunktion(P1, 'p-lager', alle12);
+near(lag.jahre[2029].saisonFaktor, 1, 'Spitze: ohne Anlauf bleibt die Besetzung der Jahreswert');
+near(lag.jahre[2029].fteBrutto, lag0.jahre[2029].fteBrutto, 'Spitze: Brutto-FTE unverändert');
+near(lag.jahre[2029].spitze.fteMonate, lag.jahre[2029].fteBrutto * ueber(sl, alle12), 'Spitze: FTE-Monate = Brutto-FTE × Σ max(0, Profil − 1)', 1e-9);
+near(lag.jahre[2029].spitze.spitzeFte, lag.jahre[2029].fteBrutto * (Math.max(...sl) - 1), 'Spitze: Spitzen-FTE im stärksten Monat', 1e-9);
+near(sl[11], (0.4 * 1.4 / mittel(PROF) + 0.6) / 1, 'Spitze: Profil der Funktion nach Anteilen gemischt (pb2 ohne Profil flach)', 1e-12);
+const sl30 = profilFunktion(P1, 'p-lager', h1);
+near(lag.jahre[2030].spitze.fteMonate, lag.jahre[2030].fteBrutto * ueber(sl30, h1), 'Spitze: Teiljahr normiert über die Monate im Vertrag (Januar bis Juni)', 1e-9);
+const h29 = lag.jahre[2029].spitze.fteMonate * R1.kalender[2029].prodStunden / 12;
+near(lag.jahre[2029].spitze.stunden, h29, 'Spitze: Stunden = FTE-Monate × produktive Stunden ÷ 12');
+near(lag.jahre[2029].spitze.kosten, h29 * lag.jahre[2029].agLohnStunde, 'Spitze: Fremdpersonal ohne Stundensatz mit AG-Lohn (Platzhalter)');
+ok(R1.spitze.ohneSatz.length === 2 && R1.hinweise.some((h) => /^Spitze ohne Stundensatz/.test(h)), 'Spitze: fehlender Stundensatz gemeldet');
+near(lag.kosten[2029], lag0.kosten[2029] + lag.jahre[2029].spitze.kosten, 'Spitze: Kosten der Funktion + Kosten der Spitze');
+near(R1.spitze.kostenSumme, summe(R1.spitze.je.map((e) => e.kosten)), 'Spitze: Summe über die Funktionen');
+ok(R1.laufzeitumsatz.angebot > S.laufzeitumsatz.angebot, 'Spitze: Mehrkosten erhöhen die Preise');
+const R2 = K.rechne(mitSaison((P) => { P.spitze = { stundensatz: 40 }; }));
+const lg2 = R2.personal.find((x) => x.id === 'p-lager');
+near(lg2.jahre[2029].spitze.kosten, h29 * 40 * lg2.jahre[2029].grundlohn / lg2.jahre[2028].grundlohn, 'Spitze: Fremdpersonal zum Stundensatz, steigt wie der Tarif');
+ok(!R2.spitze.ohneSatz.length, 'Spitze: mit Stundensatz kein Hinweis');
+const R3 = K.rechne(mitSaison((P) => { P.spitze = { art: 'ueberstunden', zuschlag: 0.3 }; })), lg3 = R3.personal.find((x) => x.id === 'p-lager').jahre[2029];
+near(lg3.spitze.kosten, h29 * (lg3.agLohnStunde + lg3.grundlohn * 0.3 * (1 + P1.lohn.svAG)), 'Spitze: Überstunden = AG-Lohn + Zuschlag auf den Grundlohn mit SV-AG');
+ok(R3.spitze.ueberGrenze.some((t) => /^Stapler/.test(t)) && R3.hinweise.some((h) => /über Überstunden mehr als 20/.test(h)), 'Spitze: Überstunden über 20 % gemeldet');
+const R4 = K.rechne(mitSaison((P) => { P.spitze = { stundensatz: 40, lohngruppen: { 7: { art: 'befristet' } } }; }));
+const st4 = R4.personal.find((x) => x.id === 'p-stapler').jahre[2029], e4 = R4.spitze.je.find((e) => e.id === 'p-stapler');
+near(st4.spitze.kosten, st4.spitze.stunden * st4.agLohnStunde, 'Spitze: befristete Einstellung zum AG-Lohn');
+ok(e4.art === 'befristet' && R4.spitze.je.find((e) => e.id === 'p-lager').art === 'fremd', 'Spitze: Regel je Lohngruppe übersteuert die Vorgabe');
+const RFl = K.rechne(mitSaison((P) => { P.preise.find((p) => p.id === 'pb1').saison = Array(12).fill(2); }));
+ok(RFl.spitze.aktiv && RFl.spitze.kostenSumme === 0 && Math.abs(RFl.laufzeitumsatz.angebot - S.laufzeitumsatz.angebot) < 1e-6, 'Spitze: flaches Profil ohne Anlauf ändert nichts');
+const RFr = K.rechne((() => { const P = mitFremd(); P.preise.find((p) => p.id === 'pb1').saison = PROF.slice(); P.verteilung['f-leih'] = { anteile: { pb1: 1 } }; return P; })());
+ok(!RFr.spitze.je.some((e) => e.id === 'f-leih') && RFr.personal.find((x) => x.id === 'f-leih').kosten[2029] === RF.personal.find((x) => x.id === 'f-leih').kosten[2029], 'Spitze: Fremdpersonal folgt der Menge, keine Spitze');
+ok(!K.rechne(mitSaison(), { excel: true }).spitze.aktiv, 'Spitze: im Excel-Modus aus');
+// Anlauf je Monat: mit Profil zählt der Mehrbedarf der Anlaufmonate über der Besetzung als Spitze
+const RAf = K.rechne(mitSaison((P) => { P.anlauf = { leistungsgrad: 0.8, monate: 3 }; P.preise.find((p) => p.id === 'pb1').saison = Array(12).fill(1); }));
+const RA0 = K.rechne((() => { const P = projekt(); P.anlauf = { leistungsgrad: 0.8, monate: 3 }; return P; })());
+const la = RAf.personal.find((x) => x.id === 'p-lager'), la0 = RA0.personal.find((x) => x.id === 'p-lager');
+near(la.jahre[2028].saisonFaktor, 1, 'Anlauf je Monat: flaches Profil, Besetzung wie die Jahresnäherung', 1e-12);
+near(la.jahre[2028].fteBrutto, la0.jahre[2028].fteBrutto, 'Anlauf je Monat: Brutto-FTE wie die Jahresnäherung', 1e-9);
+const Fa = (t) => { t = Math.min(Math.max(t, 0), 3); return 3 / 0.2 * Math.log((0.8 + 0.2 * t / 3) / 0.8) - t; };
+const Am = alle12.map((m) => 1 + Fa(m + 1) - Fa(m)), mA = mittel(Am);
+near(la.jahre[2028].spitze.fteMonate, la.jahre[2028].fteBrutto / RAf.anlauf.faktor[2028] * summe(Am.map((a) => Math.max(0, a - mA))), 'Anlauf je Monat: Spitze aus 1 / Leistungsgrad je Monat', 1e-6);
+ok(la.jahre[2029].spitze.kosten === 0 && la.jahre[2028].spitze.kosten > 0, 'Anlauf je Monat: Spitze nur in den Anlaufmonaten');
+near(RAf.anlauf.mehrkostenSumme, RA0.anlauf.mehrkostenSumme, 'Anlauf je Monat: Mehrkosten des Anlaufs ohne die Spitze', 1e-6);
+// Prüfung
+const fe = (f) => K.pruefe(mitSaison(f)).fehler;
+ok(fe((P) => { P.preise[0].saison = [1, 1]; }).some((t) => /Saisonprofil braucht 12/.test(t)) && fe((P) => { P.preise[0].saison[3] = -1; }).some((t) => /Saisonprofil braucht 12/.test(t)) &&
+  fe((P) => { P.preise[0].saison = Array(12).fill(0); }).some((t) => /überall 0/.test(t)) && fe((P) => { P.spitze = { art: 'x' }; }).some((t) => /Spitzen: Regel „x“/.test(t)) &&
+  fe((P) => { P.spitze = { lohngruppen: { 6: { stundensatz: -1 } } }; }).some((t) => /Spitzen LG 6: stundensatz/.test(t)) && !fe().length, 'Spitze: ungültige Profile und Regeln gesperrt');
+// Risiko
+const pvs = MC.parameterVorschlag(mitSaison()).find((p) => p.id === 'saison');
+ok(pvs && !MC.parameterVorschlag(projekt()).some((p) => p.id === 'saison'), 'Spitze: Risikoparameter nur mit Saisonprofil');
+const cs = mitSaison(); MC.wende(cs, {}, pvs, 0); const cs2 = mitSaison(); MC.wende(cs2, {}, pvs, 2);
+ok(cs.preise[0].saison.every((x) => Math.abs(x - mittel(PROF)) < 1e-12) && Math.abs(cs2.preise[0].saison[11] - (mittel(PROF) + 2 * (1.4 - mittel(PROF)))) < 1e-12, 'Spitze: Risikoparameter skaliert die Ausprägung');
+const cf = mitSaison((P) => { P.spitze = { stundensatz: 40 }; }); MC.wende(cf, {}, MC.parameterVorschlag(cf).find((p) => p.id === 'fremdsatz'), 1.1);
+ok(Math.abs(cf.spitze.stundensatz - 44) < 1e-9, 'Spitze: Stundensatz der Spitze im Risikoparameter Fremdpersonal');
+}
+
 console.log(fails ? fails + ' von ' + n + ' Prüfungen fehlgeschlagen' : 'Erweiterungen: alle ' + n + ' Prüfungen bestanden');
 process.exit(fails ? 1 : 0);
