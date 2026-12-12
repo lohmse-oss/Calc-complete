@@ -274,6 +274,85 @@ der Anlauf sichtbar, Saisonprofil und Spitzen nur, wenn genutzt) und Nr. 37 (U10
 
 Ersetzt durch die Etappen unten (ENTSCHEIDUNGEN Nr. 37).
 
+## Fremdeinschätzung vom 12.12.2026 (geprüft)
+
+Eine andere KI hat Rechenkern und Oberfläche bewertet: 6 kritische Kernbefunde, 8 Plausibilitätslücken, 5 UX- und 5 Eingabebefunde,
+dazu ein Zielbild mit sechs Arbeitsräumen. Jede Aussage ist gegen Code und Messung geprüft (Referenzfall A, Playwright bei
+1.280–1.920 px). Die Originaldatei ist nicht eingecheckt; Befunde und Urteile stehen hier.
+
+**Eigene Lücke:** Die Codeanalyse (Phase 3) und die Wertung des Rechenkerns (Phase 5) haben R1–R4 und U12 nicht gefunden. Die Tests
+prüfen die OtO-Werte nur gegen V6.1 im Excel-Modus und keine schnelle Tastatureingabe.
+
+### Urteile
+
+| Neu | Quelle | Befund | Urteil | Beleg |
+|---|---|---|---|---|
+| R1 | K-01 | OtO-Werte der Summary aus Blocksummen statt Laufzeitumsatz und Überleitung | zutreffend | Fall A, Preis von Hand −10 % auf Baustein 1: OtO-Umsatz × Laufzeit 3.698.536 €, Laufzeitumsatz 3.529.488 €; EBITA 364.164 € gegen 195.116 €. Implementierung „keine Verrechnung“: EBITA 364.164 € gegen 94.453 €. Ohne Verteilung: OtO unverändert, Überleitung −3,06 Mio. €. Die Summary zeigt beide Werte auf derselben Karte. Gross Profit mit den Standardsätzen HV + BU (`otoWerte`, `src/kalk-kern.js:514`). |
+| R2 | K-02 | FTE des Fremdpersonals im Teiljahr zu niedrig | zutreffend | `src/kalk-kern.js:1384` teilt Teiljahresstunden durch volle Jahresstunden; `src/varianten.js:118` rechnet richtig. Wirkt auf FTE gesamt, Umsatz je FTE und Vollkosten-Stundensatz. |
+| R3 | K-06 | Kurze Schichttage ergeben 0 Schichten und 0 € Personal | zutreffend | Fall A, Modell des Staplers mit 3 h an fünf Tagen: Bruttofaktor −1, Brutto-FTE 0, Kosten 0 €, kein Fehler (`Math.round(s / az)`, `src/kalk-kern.js:159`). |
+| R4 | K-05 | `0.500` wird als 500 gelesen | zutreffend | `liesZahl`, `src/app/01-grundlagen.js:40`. Im Prozentfeld wird aus 0,5 % so 500 %. |
+| R5 | P-01 | Fehlende Abschreibungsjahre und negative Werte sperren nicht | zutreffend | Investition ohne `vonJahr`/`bisJahr`: 0 €, kein Hinweis. Negative Planmenge, FTE, Tarif und Positionsmenge: kein Fehler in Kern und Schema. |
+| R6 | K-03 | Mehr Krankheit macht Personal mit Übergabe billiger | teilweise | Prämisse „billiger“ falsch: 10 → 20 Krankheitstage kosten mit Brutto-FTE aus der Übergabe +341 €, ohne Übergabe +62.543 €. Der Kern stimmt (das Prozesszeitentool ist führend), im Risikolauf ist der Parameter aber nahezu wirkungslos und unterschätzt das Risiko. |
+| R7 | K-04 | Stufen im Mengen-Szenario | teilweise | Bei Menge 0 unterschreiten die Kosten die Mindestbesetzung (r0 = 5,02 FTE, Mindestbesetzung 2: Kosten wie 1,67 FTE). Der Sprung bei −1 % Menge (6 → 5 Personen, −16,7 %) ist gewollt. Der vorgeschlagene Delta-Ansatz verschlechtert Menge 0 auf 1,02 FTE und wird nicht übernommen. |
+| R8 | P-03 | Abschreibung länger als der Vertrag ohne Hinweis | zutreffend | `bisJahr` 2034 bei Vertrag bis 2030: 30 Monate Abschreibung, 100 % im Vertrag, kein Hinweis. |
+| R9 | P-04 | Wochenstunden im Implementierungsteam fest 40 h | zutreffend | `teamSatz`, `src/kalk-kern.js:464`, `:472`. Wirkung klein, je Teamzeile überschreibbar. |
+| R10 | P-07 | Anlauf doppelt mit Übergabe möglich | teilweise | Der Anlauf skaliert Brutto-FTE aus der Übergabe. Doppelt nur, wenn die Planung im Prozesszeitentool den Anlauf schon enthält (dort über Szenarien möglich). |
+| R11 | P-08 | Bandpreise mit fünf Stützstellen | teilweise | `src/kalk-kern.js:1079`. Mit Stufen kann das Maximum der Stückkosten zwischen zwei Stützstellen liegen; nicht gemessen. |
+| R12 | P-06 | Obergrenze im Risikosatz-Vorschlag nur aus Standardsätzen | teilweise | `src/monte-carlo.js:245`. Nur bei Sätzen je Block oder Jahr mit Summe nahe 100 %; dann meldet der Vorschlag „Kalkulation gesperrt“, ohne Absturz. |
+| R13 | P-02 | Wartung über das Abschreibungsende hinaus | teilweise | Der Kern folgt Nr. 17 („solange die Anlage im Einsatz ist, unabhängig von der Abschreibungsdauer“). Falsch ist der Schematext von `einsatzBisJahr` („sonst bis zum Ende der Abschreibung“). Der Kern bleibt, der Text wird berichtigt. |
+| R14 | P-05 | Plan-EBITA und Risikobasis laufen auseinander | teilweise | Prämisse falsch: Am Planpunkt gleich, gemessen bei Preis von Hand ×1, ×0,9, ×0,7 (Differenz 0 €). Innerhalb der Szenarien rechnet das Risikomodul Umlagen umsatzproportional, die Überleitung als Betrag. Das ist eine Fachfrage. |
+| U12 | E-01 | Schnelle Eingabe geht beim Neuzeichnen verloren | zutreffend, Ursache anders | Playwright ohne Pause zwischen Taste und Tab: Satzmatrix, 7. Eingabe landet wieder in „Gewinn“; Kalender, „12“ in 2030 wird zu „112“ in 2029. Mit 30 ms Abstand fehlerfrei. Der Fokus wird wiederhergestellt (`src/app/03-rahmen.js:52`, `:72`), aber ein noch nicht übernommener Wert im aktiven Feld wird überschrieben. |
+| U13 | E-03 | Enter bleibt im Feld | zutreffend | `src/app/03-rahmen.js:358`. |
+| U14 | U-02 | Schritt-Titel doppelt (Kopfzeile und Seitenkopf) | zutreffend | Seitenkopf 77 px, bei schmaler Breite 117 px. |
+| U15 | E-05 | Restprozente in der Verteilung von Hand | teilweise | Prämisse überholt: „Offene verteilen“ (Schlüssel, gleich, wie Position), je Zeile „gleich“ und „lösen“ gibt es seit Task 32. Es fehlt „Rest auf 100 %“ je Zeile. |
+| U16 | U-05 | Formulare zu hoch | teilweise | Projekt 1.138 px, Kalender 1.420 px (nach U9). Die versprochenen „~40 % weniger“ sind nicht belegt. |
+| U17 | U-01 | Kennzahlenleiste nimmt Breite, Tabellen scrollen seitlich | teilweise | Prämisse „greift permanent ab 1.366–1.440 px“ falsch: Die enge Darstellung gilt bis Arbeitsbreite 780 px (bei 1.366 px sind es 818 px). Seitlich scrollen bei 1.366 px Tabellen in 6 Ansichten, bei 1.440 px in 4. Übersehen: Die Leiste lässt sich schon einklappen (›); dann scrollt bei 1.366 und 1.440 px nur noch eine Tabelle (Kalender). Eingeklappt sind die Kennzahlen aber nicht mehr sichtbar. |
+| U18 | U-03 | 22 Schritte, Positionen auf vier Seiten | zutreffend | Deckt sich mit U5 (Block 6). Neu ist die Bündelung über die Kosten hinaus (Kalender, Lohn und Schicht; Personal und Overhead). |
+| U19 | U-04 | Detail unter der Tabelle | teilweise | Zutreffend für alle Listen. Einzelne Felder sind schon in der Tabelle bearbeitbar (FTE je Jahr, Mengen). Das seitliche Detail steht bereits in U5. |
+| U20 | E-02 | Werkzeugleiste der Jahreswerte erscheint bei jedem Fokus | zutreffend | `src/app/03b-jahreswerte.js:108`. Sie verdeckt die Zeile darunter. Abwägung: Ohne automatisches Erscheinen wird sie schwer auffindbar (U6). |
+| U21 | E-04 | Statuszeile unter jedem Jahresfeld | zutreffend | 18 px je Verlaufszeile. „Geändert“ darf nicht nur farbig markiert werden (Barrierefreiheit). |
+| – | Anhang | Stärken und Schwächen, Eignung je Einsatzfall | nicht prüfbar | Wertungen ohne Messung. Die Schwächen decken sich mit U5, U17 und U18. |
+| – | Anhang | Zielbild sechs Arbeitsräume | Vorschlag | Geht über U5 hinaus; fließt als Entscheidungsvorlage in Block 6. Monte-Carlo „eingeklappt“ leistet Light (U11) teilweise schon. |
+
+### Folgen für Etappe 1
+
+- **Block 5a – Rechenfehler** (vor allen weiteren Oberflächenänderungen, keine Grundsatzentscheidung nötig):
+  - R1 OtO im Standard aus Laufzeitumsatz und Überleitung (Angebot und Walkaway); Gross Profit aus den Umlagen HV und BU der
+    Blöcke. Excel-Modus unverändert (Abnahme gegen V6.1).
+  - R2 FTE des Fremdpersonals mit den Stunden des Teiljahrs (wie `varianten.js`).
+  - R3 Belegter Tag mindestens eine Schicht; Wochenarbeitszeit aus den belegten Stunden. Fehler, wenn eine Funktion mit Bedarf 0
+    Leistungsstunden hat. Excel-Modus prüfen und, wenn V6.1 genauso rundet, dort unverändert.
+  - R4 Tausenderpunkt nur mit führender Ziffer 1–9.
+  - U12 Ein noch nicht übernommener Wert im aktiven Feld bleibt beim Neuzeichnen erhalten (Wert und Auswahl übertragen).
+  - R5 Abschreibungsjahre Pflicht; negative Mengen, FTE, Stunden, Tarife und Preise sind Fehler (Kern und Schema `min: 0`).
+  - R6 Risikolauf: Krankheit skaliert Brutto-FTE aus der Übergabe mit Anwesenheit Plan ÷ Anwesenheit Szenario.
+  - R7 Mindestbesetzung im Mengen-Szenario einhalten: Faktor mindestens Mindestbesetzung ÷ r0.
+  - **Prüfung:** Regressionstests je Punkt, wie in der Fremdeinschätzung vorgeschlagen: Fall A mit Preis von Hand und
+    „keine Verrechnung“ gegen die Überleitung, Teiljahr mit Fremdpersonal gegen `varianten.js`, Krankheit mit Übergabe teurer,
+    Stufen bei Menge 0 und um eine Stufe, `liesZahl` (`0.500` → 0,5, `1.500` → 1.500, `1.500,50` → 1.500,5), Schichtmodell
+    mit 3 h/Tag > 0 €. Dazu ein E2E-Test für schnelle Eingabe ohne Pause. Golden-Tests gegen V6.1 bleiben grün.
+- **Block 5b – Hinweise und kleine Eingabehilfen:**
+  - R8 gelber Hinweis bei Abschreibung über das Vertragsende ohne Restwert.
+  - R9 Wochenstunden im Implementierungsteam aus dem Kalender (Overhead: eigener Kalender).
+  - R10 gelber Hinweis bei aktivem Anlauf und Brutto-FTE aus der Übergabe.
+  - R11 Sprungstellen der Treiber als zusätzliche Stützstellen der Bandpreise.
+  - R12 Obergrenze aus den höchsten Sätzen über Jahre und Blöcke.
+  - R13 Schematext von `einsatzBisJahr` nach Nr. 17.
+  - U13 Enter springt in Tabellen eine Zeile tiefer, Umschalt+Enter eine höher; außerhalb von Tabellen wie Tab.
+  - U14 Seitenkopf ohne doppelten Titel: Kopfzeile trägt den Titel, darunter eine Zeile mit Satz und Aktionen.
+  - U15 „Rest auf 100 %“ je Zeile der Verteilung.
+- **Entscheidungsvorlagen vor Block 6** (einzeln vorzulegen):
+  - R14 Umlagen im Risikolauf: umsatzproportional (heute) oder als Betrag wie in der Überleitung.
+  - U17 Kennzahlen: waagerechte Leiste unter dem Kopf statt rechter Spalte, oder rechte Spalte unter 1.500 px eingeklappt mit
+    den drei wichtigsten Kennzahlen im Kopf.
+  - U18 Navigation: Arbeitsräume (Vorschlag: sechs) statt 22 Schritte, mit U5 als Kern.
+  - U20 Werkzeugleiste der Jahreswerte: nur über Symbol am Feld und Tastenkürzel, oder weiter beim Fokus, aber neben dem Feld.
+  - U21 Statuszeile unter Jahresfeldern: ersetzen durch Zeichen am Feld mit Tooltip, oder behalten.
+  - U16 Dichte: Karten- und Feldabstände enger, Messung vorher und nachher; waagerechte Feldzeilen nur, wenn die Messung es trägt.
+- **Block 6** wird U5 mit den Entscheidungen zu U17–U21 und U19 (Detail seitlich, häufige Felder in der Tabelle).
+- **Abnahme vor dem Pilot** (ergänzt): 1.366 × 768 und 1.440 × 900 ohne seitliches Scrollen in den Standardtabellen;
+  Tastaturdurchlauf ohne Maus (5 Positionen anlegen, verteilen, Excel-Bereich einfügen).
+
 ## Etappen (ENTSCHEIDUNGEN Nr. 37)
 
 ### Etappe 1 – vollwertiges eigenständiges Kalkulationstool
@@ -284,10 +363,13 @@ Ersetzt durch die Etappen unten (ENTSCHEIDUNGEN Nr. 37).
 | Block 4 | U3 Wirkung am Feld, U7 Schnellstart (a, c) | erledigt |
 | Block 4 | K2 Monatsprofile mit Spitzenregel je Lohngruppe; Anlauf je Monat | erledigt |
 | Block 5 | U11 Light-Modus, U9 Erklärtexte als Tooltip (entschieden: Nr. 38) | erledigt |
-| Block 6 | U5 eine Kostenansicht statt sechs Ressourcenseiten | offen |
+| Block 5a | Rechenfehler aus der Fremdeinschätzung: R1–R7, U12 | offen |
+| Block 5b | Hinweise und Eingabehilfen: R8–R13, U13–U15 | offen |
+| Vorlagen | R14, U16, U17, U18, U20, U21 einzeln zur Entscheidung | vor Block 6 |
+| Block 6 | U5 eine Kostenansicht statt sechs Ressourcenseiten, mit den Entscheidungen zu U16–U21 | offen |
 | Block 7 | U7 (b) Grobkalkulation; Vorlage zur Herkunft der Richtwerte vorher | offen |
 | Schnittstelle | Nr. 34 Prozesszeiten in der Übergabe | nach PR #96 |
-| Pilot | ein reales Angebot vollständig in der Kalkulation, Kurzanleitung, Befunde beheben | offen |
+| Pilot | ein reales Angebot vollständig in der Kalkulation, Kurzanleitung, Befunde beheben; vorher Abnahme Breite 1.366/1.440 px und Tastaturdurchlauf | offen |
 | Abschluss | Excel-Modus auslagern (Nr. 35) | nach dem Pilot |
 
 - **Nicht in Etappe 1:** Stammdaten je Gesellschaft. Sie sind technisch vorgesehen und abgeschaltet und kommen mit Etappe 2.
