@@ -635,6 +635,10 @@ Nr. 34 wartet auf PR #96, Nr. 35 auf den Pilot.
     Tastaturfokus und ist über `aria-describedby` angebunden. Kopftexte werden auf einen Satz gekürzt, der Rest kommt in die Hilfe des
     Schritts. Sichtbar bleiben Regeln, die Geld oder Freigabe betreffen, und die Prüfhinweise am Feld (U4).
   - **Verworfen:** ein Schalter, der alle Texte ein- und ausblendet; nur redaktionell kürzen.
+  - **Umsetzung:** `tipp()` in `src/app/02-felder.js`. Das ⓘ ist ein Knopf („Erläuterung zu …“), der Text ein `role="tooltip"`,
+    den Knopf und Eingaben über `aria-describedby` nennen. Sichtbar beim Zeigen und bei Tastaturfokus; ein Klick hält ihn offen
+    (Touch), Esc oder ein Klick daneben schließt ihn. Erläuterungen unter Anzeigewerten bleiben sichtbar, weil sie Werte tragen.
+    Messung und Einzelheiten: ARBEITSPLAN.md, U9.
 - **U11 Light-Modus:**
   - **Entscheidung:** zwei Stufen, „Light“ und „Voll“. Umgeschaltet wird im Kopf, die Wahl wird je Browser gemerkt, und neue Nutzer
     starten in „Light“.

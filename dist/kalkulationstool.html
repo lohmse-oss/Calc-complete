@@ -167,6 +167,17 @@ footer#app-footer { flex: none; display: flex; align-items: center; justify-cont
 .feld.breit { grid-column: 1 / -1; }
 .feld > label, .feld > .lbl { font-size: 12px; color: var(--muted); font-weight: 600; }
 .feld .erkl { font-size: 11.5px; color: var(--muted); }
+/* U9: Erläuterung als ⓘ neben der Beschriftung, Text als Tooltip (Zeigen, Tastaturfokus, Klick; Esc schließt) */
+.feld > .lk { position: relative; display: flex; align-items: center; gap: 5px; min-width: 0; }
+.feld > .lk > label, .feld > .lk > .lbl { font-size: 12px; color: var(--muted); font-weight: 600; min-width: 0; }
+.tipp { flex: none; width: 15px; height: 15px; padding: 0; border: 1px solid #9aa0bf; border-radius: 50%; background: #fff; color: var(--muted); font: italic 700 10px/13px Georgia, serif; cursor: help; }
+.tipp:hover, .tipp.offen, .tipp:focus-visible { border-color: var(--blue2); color: var(--blue2); background: #eef0fb; }
+.tipp-text { display: none; position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: max-content; max-width: 300px; padding: 7px 10px; border-radius: 6px; background: #1f2a5c; color: #fff; font-size: 12px; font-weight: 400; line-height: 1.4; box-shadow: 0 6px 18px rgba(25,34,89,.25); }
+.tipp-text::before { content: ''; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
+.tipp-text.rechts { left: auto; right: 0; }
+.tipp:hover + .tipp-text, .tipp:focus-visible + .tipp-text, .tipp.offen + .tipp-text, .tipp-text:hover { display: block; }
+.tipp.zu + .tipp-text { display: none; }
+@media print { .tipp, .tipp-text { display: none !important; } }
 .feld input[type=text], .feld input[type=date], .feld select, .feld textarea, input.zelle, select.zelle { height: 30px; padding: 0 8px; border: 1px solid #c9cce0; border-radius: 6px; background: #fff; min-width: 0; width: 100%; }
 .feld textarea { height: auto; min-height: 56px; padding: 6px 8px; resize: vertical; }
 .feld input.num, input.zelle.num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -4394,16 +4405,24 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     var einheit = o.einheit || (typ === 'pct' ? '%' : typ === 'euro' ? '€' : '');
     return einheit ? '<span class="einheit' + (einheit.length > 2 ? ' lang' : '') + '">' + inp + '<span>' + esc(einheit) + '</span></span>' : inp;
   }
+  // Erläuterung als ⓘ neben der Beschriftung (U9, Nr. 38): sichtbar beim Zeigen und bei Tastaturfokus, Esc schließt,
+  // Klick hält sie offen (Touch). Die Eingabe bindet den Text über aria-describedby an.
+  function tipp(tid, text, label) {
+    return '<button type="button" class="tipp" aria-label="Erläuterung zu ' + esc(label) + '" aria-describedby="' + tid + '" aria-expanded="false">i</button>' +
+      '<span class="tipp-text" role="tooltip" id="' + tid + '">' + text + '</span>';
+  }
+  function beschrVon() { return [].slice.call(arguments).filter(Boolean).join(' '); }
   // Feld mit Beschriftung über der Eingabe
   function feld(p, label, typ, o) {
     o = o || {};
-    var id = 'f-' + pAttr(p).replace(/[^a-zA-Z0-9]/g, '-'), pf = pruefAm(p), hid = pf ? 'pfh-' + id.slice(2) : '';
-    var oo = mitO(o, pf ? { id: id, beschr: hid } : { id: id });
+    var id = 'f-' + pAttr(p).replace(/[^a-zA-Z0-9]/g, '-'), pf = pruefAm(p), hid = pf ? 'pfh-' + id.slice(2) : '', tid = o.erkl ? 'erk-' + id.slice(2) : '';
+    var oo = mitO(o, { id: id, beschr: beschrVon(o.beschr, hid, tid) || undefined });
     var inner = typ === 'bool'
       ? '<label class="check">' + eingabe(p, typ, oo) + '<span>' + esc(o.text || label) + '</span></label>'
       : eingabe(p, typ, oo);
-    return '<div class="feld' + (o.breit ? ' breit' : '') + (pf ? ' pf-feld' : '') + '">' + (typ === 'bool' ? '<span class="lbl">' + esc(label) + '</span>' : '<label for="' + id + '">' + esc(label) + '</label>') +
-      inner + (pf ? '<span class="pf-hint ' + pf.ampel + '" id="' + hid + '">' + esc(pf.text) + '</span>' : '') + (o.erkl ? '<span class="erkl">' + o.erkl + '</span>' : '') + '</div>';
+    var kopf = typ === 'bool' ? '<span class="lbl">' + esc(label) + '</span>' : '<label for="' + id + '">' + esc(label) + '</label>';
+    return '<div class="feld' + (o.breit ? ' breit' : '') + (pf ? ' pf-feld' : '') + '">' + (tid ? '<div class="lk">' + kopf + tipp(tid, o.erkl, label) + '</div>' : kopf) +
+      inner + (pf ? '<span class="pf-hint ' + pf.ampel + '" id="' + hid + '">' + esc(pf.text) + '</span>' : '') + '</div>';
   }
   function pruefAm(p) { return S.pruefFeld ? S.pruefFeld[Array.isArray(p) ? p.join('.') : p] || null : null; }
   function mitO(a, b) { var o = {}; Object.keys(a || {}).forEach(function (k) { o[k] = a[k]; }); Object.keys(b || {}).forEach(function (k) { o[k] = b[k]; }); return o; }
@@ -4417,7 +4436,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
   // ein gesetzter Wert, der vom Vorjahr abweicht, ist markiert. Ein einzelner Wert (Zahl) gilt für alle Jahre.
   function verlauf(p, label, typ, o) {
     o = o || {};
-    var m = hole(S.P, p), js = jahre(), d = o.standard !== undefined ? o.standard : null;
+    var m = hole(S.P, p), js = jahre(), d = o.standard !== undefined ? o.standard : null, tid = o.erkl ? 'erk-v-' + pAttr(p).replace(/[^a-zA-Z0-9]/g, '-') : '';
     if (!js.length) return anzeige(label, '<span class="dim">Zuerst die Laufzeit festlegen</span>');
     var zellen = js.map(function (j, i) {
       var gesetzt = m !== null && typeof m === 'object' ? m[j] : (i === 0 ? m : undefined);
@@ -4427,11 +4446,12 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
       var vm = i === 0 ? (gesetzt === undefined || gesetzt === null ? (d !== null ? 'Standard' : 'nicht gesetzt') : 'Startwert') : (gesetzt === undefined || gesetzt === null ? 'wie Vorjahr' : (abw ? 'geändert' : 'gleich'));
       return '<div class="vj' + (abw ? ' abw' : '') + '"><span class="jl">' + j + (S.R && S.R.monate && S.R.monate[j] && S.R.monate[j] < 12 ? ' (' + zahl(S.R.monate[j], 1) + ' Mon.)' : '') + '</span>' +
         '<input type="text" inputmode="decimal" data-p="' + pAttr(pfad(p).concat([String(j)])) + '" data-t="' + typ + '" data-vl="' + pAttr(p) + '" data-j0="' + js[0] + '"' + (o.dez !== undefined ? ' data-dez="' + o.dez + '"' : '') +
-        ' aria-label="' + esc(label + ' ' + j) + '" value="' + esc(gesetzt === undefined || gesetzt === null ? '' : zeigWert(gesetzt, typ, o)) + '" placeholder="' + esc(gilt === null || gilt === undefined ? '' : zeigWert(gilt, typ, o)) + '" autocomplete="off">' +
+        ' aria-label="' + esc(label + ' ' + j) + '"' + (tid ? ' aria-describedby="' + tid + '"' : '') + ' value="' + esc(gesetzt === undefined || gesetzt === null ? '' : zeigWert(gesetzt, typ, o)) + '" placeholder="' + esc(gilt === null || gilt === undefined ? '' : zeigWert(gilt, typ, o)) + '" autocomplete="off">' +
         '<span class="vm">' + vm + '</span></div>';
     }).join('');
-    return '<div class="feld' + (o.breit !== false ? ' breit' : '') + '"><span class="lbl">' + esc(label) + (o.einheit ? ' in ' + esc(o.einheit) : (typ === 'pct' ? ' in %' : '')) + '</span>' +
-      '<div class="verlauf" style="--vj:' + Math.min(js.length, 10) + '">' + zellen + '</div>' + (o.erkl ? '<span class="erkl">' + o.erkl + '</span>' : '') + '</div>';
+    var lt = label + (o.einheit ? ' in ' + o.einheit : (typ === 'pct' ? ' in %' : '')), kopf = '<span class="lbl">' + esc(lt) + '</span>';
+    return '<div class="feld' + (o.breit !== false ? ' breit' : '') + '">' + (tid ? '<div class="lk">' + kopf + tipp(tid, o.erkl, label) + '</div>' : kopf) +
+      '<div class="verlauf" style="--vj:' + Math.min(js.length, 10) + '">' + zellen + '</div></div>';
   }
   // Wert einer Verlaufszeile kurz: „4 → 3 ab 2029“
   function verlaufKurz(m, typ, o) {
@@ -4485,6 +4505,28 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     if (R && R.ereignisse) R.ereignisse.forEach(function (e) { if (e.preise) e.preise = e.preise.filter(function (x) { return x !== id; }); });
   }
 
+  // Tooltips der Erläuterungen: Klick hält offen, Esc schließt, Ausrichtung nach rechts, wenn der Platz fehlt
+  function tippLage(b) {
+    var t = b.nextElementSibling, m = document.querySelector('main'); if (!t || !m) return;
+    t.classList.toggle('rechts', b.getBoundingClientRect().left + 300 > m.getBoundingClientRect().right - 8);
+  }
+  function tippeZu(ausser) { $$('.tipp.offen').forEach(function (b) { if (b !== ausser) { b.classList.remove('offen'); b.setAttribute('aria-expanded', 'false'); } }); }
+  document.addEventListener('mouseover', function (e) { var b = e.target.closest && e.target.closest('.tipp'); if (b) tippLage(b); });
+  document.addEventListener('focusin', function (e) { if (e.target.classList && e.target.classList.contains('tipp')) tippLage(e.target); });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.tipp');
+    tippeZu(b);
+    if (!b) return;
+    var auf = !b.classList.contains('offen');
+    b.classList.toggle('offen', auf); b.classList.remove('zu'); b.setAttribute('aria-expanded', auf ? 'true' : 'false'); tippLage(b);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    tippeZu(null);
+    $$('.tipp:hover, .tipp:focus').forEach(function (b) { b.classList.add('zu'); });
+  });
+  ['mouseout', 'focusout'].forEach(function (ev) { document.addEventListener(ev, function (e) { if (e.target.classList && e.target.classList.contains('tipp')) e.target.classList.remove('zu'); }); });
+
   /* Rahmen: Arbeitsschritte (Seitenleiste), Kopfzeile, Kennzahlenleiste, Fußzeile, Suche, Menüs und die gemeinsamen Ereignisse.
    * Gemeinsames Design der drei Werkzeuge: docs/OBERFLAECHE.md im Prozessplaner. */
   var GRUPPEN = [
@@ -4498,7 +4540,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
   // Register (Arbeitsschritte), durchgehend nummeriert. hilfe steht über den Kennzahlen.
   var REG = [
     { id: 'projekt', g: 'rahmen', titel: 'Projekt & Zeitraum', kurz: 'Kopfdaten, Laufzeit, Preisregel, Zielmarge', hilfe: 'Kopfdaten und Laufzeit festlegen. SOP und Ende bestimmen die Projektjahre; Teiljahre werden nach Monaten gerechnet. Die Preisregel gilt für alle Preisbausteine, sofern ein Baustein keine eigene hat.' },
-    { id: 'uebernahme', g: 'rahmen', titel: 'Übernahme & Abgleich', kurz: 'Prozesszeitentool, Lagerplaner, Herkunft, Übersteuerungen', hilfe: 'Übergaben aus dem Prozesszeitentool (Personal) und dem Lagerplaner (Halle, Stückliste, Flurförderzeuge) laden. Vor dem Übernehmen zeigt ein Dialog jede Änderung. Werte, die in der Kalkulation abweichen, sind übersteuert: Sie bleiben bei einer neuen Übernahme und brauchen eine Begründung.' },
+    { id: 'uebernahme', g: 'rahmen', titel: 'Übernahme & Abgleich', kurz: 'Prozesszeitentool, Lagerplaner, Herkunft, Übersteuerungen', hilfe: 'Die Kalkulation pflegt, was nur sie kennt. Übergaben aus dem Prozesszeitentool (Personal) und dem Lagerplaner (Halle, Stückliste, Flurförderzeuge) laden. Vor dem Übernehmen zeigt ein Dialog jede Änderung. Werte, die in der Kalkulation abweichen, sind übersteuert: Sie bleiben bei einer neuen Übernahme und brauchen eine Begründung.' },
     { id: 'kalender', g: 'rahmen', titel: 'Kalender & Lohn', kurz: 'Abwesenheiten, Inflation, Tarif, Lohnnebenkosten', hilfe: 'Feiertage, Urlaub und Krankheit bestimmen die produktiven Stunden und die Soziallöhne. Der Tarif je Lohngruppe gilt im Startjahr und steigt mit der Lohnsteigerung.' },
     { id: 'schicht', g: 'rahmen', titel: 'Schichtmodelle', kurz: 'Wochenraster, Leistungsstunden, Zuschlag', hilfe: 'Belegte Stunden im Wochenraster anklicken oder mit gedrückter Maustaste ziehen. Daraus folgen Leistungsstunden, Bruttofaktor (Grobkalkulation) und der gewichtete Schichtzuschlag.' },
     { id: 'preise', g: 'leistung', titel: 'Preisbausteine & Mengen', kurz: 'Abrechnungsart, Mengen je Jahr, Status', hilfe: 'Jeder Preisbaustein ist ein Kostenträger. Planmengen je Jahr eintragen; leere Jahre gelten wie das Vorjahr. Abruf, unverbindliche Mengen und Optionen stehen nicht im Laufzeitumsatz.' },
@@ -4510,14 +4552,14 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     { id: 'fremd', g: 'ressourcen', titel: 'Fremdleistungen', kurz: 'Reinigung, Wachdienst, Dienstleister', hilfe: 'Leistungen Dritter als Monatsposition. Fremdpersonal mit Stundensatz steht unter Personal direkt (Herkunft Fremdpersonal).' },
     { id: 'sopro', g: 'ressourcen', titel: 'Sonderprozesse', kurz: 'zusätzliche Prozesse je Monat', hilfe: 'Sonderprozesse als Monatsposition mit eigenem Kostenblock und eigenen Sätzen.' },
     { id: 'impl', g: 'ressourcen', titel: 'Implementierung', kurz: 'Projektierungsphase, Teams, Verrechnung', hilfe: 'Miete und Betrieb laufen in der Projektierungsphase vor SOP an, dazu Implementierungsteams. Standard ist ein Einmalpreis; eine Umlage auf die Preise oder keine Verrechnung braucht eine Begründung.' },
-    { id: 'zuschlaege', g: 'preisbildung', titel: 'Zuschläge', kurz: 'Satzmatrix und Wasserfall', hilfe: 'Zuschläge im Hundert: Umsatz = Kosten ÷ (1 − Gewinn − Risiko − Umlagen). Leere Felder gelten wie der Standard der Gesellschaft; Abweichungen sind markiert und brauchen eine Begründung.' },
-    { id: 'verteilung', g: 'preisbildung', titel: 'Verteilung', kurz: 'Kostenpositionen auf Preisbausteine', hilfe: 'Je Kostenposition die Anteile auf die Preisbausteine (Zeilensumme 100 %) und den Fixanteil. Rot: nicht oder nicht ganz verteilt – dieser Umsatz fehlt in den Preisen.' },
-    { id: 'preisblatt', g: 'preisbildung', titel: 'Preisblatt', kurz: 'Preise, fix/variabel, Preis-Mengen-Kurve', hilfe: 'Preise je Baustein aus Kosten, Zuschlägen und Verteilung, gerundet (unter 10 € auf vier Stellen, sonst auf Cent). Die Kurve zeigt, wie sich der kalkulierte Preis bei anderer Menge ändert.' },
+    { id: 'zuschlaege', g: 'preisbildung', titel: 'Zuschläge', kurz: 'Satzmatrix und Wasserfall', hilfe: 'Zuschläge im Hundert: Umsatz = Kosten ÷ (1 − Gewinn − Risiko − Umlagen). Leere Felder gelten wie der Standard der Gesellschaft (COCKPIT der Mappe); die Schnellwahl setzt eine ganze Zeile. Abweichungen sind orange markiert und brauchen eine Begründung.' },
+    { id: 'verteilung', g: 'preisbildung', titel: 'Verteilung', kurz: 'Kostenpositionen auf Preisbausteine', hilfe: 'Je Kostenposition die Anteile auf die Preisbausteine (Zeilensumme 100 %) und den Fixanteil. Gewichte statt Anteile (Treiber) verteilen nach Gewicht × Menge. Rot: nicht oder nicht ganz verteilt – dieser Umsatz fehlt in den Preisen.' },
+    { id: 'preisblatt', g: 'preisbildung', titel: 'Preisblatt', kurz: 'Preise, fix/variabel, Preis-Mengen-Kurve', hilfe: 'Preise je Baustein aus Kosten, Zuschlägen und Verteilung, gerundet (unter 10 € auf vier Stellen, sonst auf Cent). Fix und variabel zeigen, welcher Teil bei anderer Menge bleibt; die Kurve zeigt, wie sich der kalkulierte Preis dann ändert.' },
     { id: 'risiko', g: 'bewertung', titel: 'Risiko & Szenarien', kurz: 'Kipppunkte, Tornado, Spannen, Ereignisse, Monte-Carlo', hilfe: 'Kipppunkte zeigen, ab welchem Wert eines Parameters die Zielmarge bzw. das Ergebnis kippt. Der Tornado ordnet die Parameter nach Wirkung. Spannen und Ereignisse lassen sich je Projekt setzen; die Simulation prüft, ob der Risikosatz reicht. Ein Urteil gibt es erst mit Spannen aus der Nachkalkulation.' },
     { id: 'varianten', g: 'bewertung', titel: 'Varianten & Verhandlung', kurz: 'Hebel, Vergleich, Verhandlungsspielraum', hilfe: 'Eine Variante ist eine Änderung gegenüber dem Arbeitsstand (Mengen, Tarif, Inflation, Sätze, Personal, Miete). Die Tabelle stellt sie nebeneinander. Der Verhandlungsspielraum reicht vom Angebot bis zum Walkaway; darunter beginnt die Freigabe durch Vertriebsleitung oder Geschäftsführung.' },
     { id: 'pruefung', g: 'abgabe', titel: 'Prüfungen & Überleitung', kurz: 'Ampel, Überleitung, Freigabestufe', hilfe: 'Rote Punkte sperren die Freigabe. Die Überleitung erklärt jeden Euro zwischen kalkuliertem Umsatz und Laufzeitumsatz (Preis × Menge).' },
     { id: 'summary', g: 'abgabe', titel: 'Management-Summary', kurz: 'OtO-Werte, GuV je Jahr, FTE, Vollkosten-Stundensatz, Option', hilfe: 'Die Werte für die Entscheidungsvorlage (OtO): Umsatz und EBITA p. a., Investitionen, Leasing, FTE, Vollkosten-Stundensatz, Regiesätze und der Optionszeitraum. Druckbar.' },
-    { id: 'staende', g: 'abgabe', titel: 'Stände & Freigabe', kurz: 'Einfrieren, vier Augen, Angebotsrunden, Ausgang', hilfe: 'Abgegeben wird ein eingefrorener Stand, nie der Arbeitsstand. Freigeben kann nur eine zweite Person mit der Rolle, die die Freigabestufe verlangt. Stände lassen sich vergleichen (Angebotsrunden). Nach der Entscheidung des Kunden den Ausgang festhalten.' },
+    { id: 'staende', g: 'abgabe', titel: 'Stände & Freigabe', kurz: 'Einfrieren, vier Augen, Angebotsrunden, Ausgang', hilfe: 'Abgegeben wird ein eingefrorener Stand, nie der Arbeitsstand. Einfrieren hält Eingaben, Kennzahlen und Freigabestufe mit Prüfsumme fest. Freigeben kann nur eine zweite Person mit der Rolle, die die Freigabestufe verlangt. Stände lassen sich vergleichen (Angebotsrunden). Nach der Entscheidung des Kunden den Ausgang festhalten.' },
     { id: 'angebot', g: 'abgabe', titel: 'Angebotsunterlage', kurz: 'Preisanlage, Kostenausweis, Druck', hilfe: 'Preisanlage aus einem freigegebenen Stand (mit Vermerk) oder als Entwurf aus dem Arbeitsstand. Der Kostenausweis im Format des Kunden (Open Book) ordnet die Kosten seinen Kategorien zu.' }
   ];
   REG.forEach(function (r, i) { r.n = i + 1; });
@@ -5398,7 +5440,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
 
   ANSICHTEN.kalender = function () {
     var P = S.P, R = ok() ? S.R : null, js = jahre(), L = P.lohn || {}, j0 = js[0];
-    var h = ansichtKopf(REG_BY.kalender, 'Abwesenheiten bestimmen die produktiven Stunden und die Soziallöhne; der Tarif je Lohngruppe gilt im Startjahr.');
+    var h = ansichtKopf(REG_BY.kalender, 'Abwesenheiten bestimmen die produktiven Stunden und die Soziallöhne.');
     h += '<div class="cards"><div class="card"><h3>Kalender</h3><div class="felder eng">' +
       feld('kalender.urlaub', 'Urlaub', 'zahl', { einheit: 'Tage', platzhalter: '30' }) + feld('kalender.freistellung', 'Freistellung', 'zahl', { einheit: 'Tage', platzhalter: '0' }) +
       feld('kalender.krankheit', 'Krankheit', 'zahl', { einheit: 'Tage', platzhalter: '10' }) + feld('kalender.stundenTag', 'Stunden je Tag', 'zahl', { einheit: 'h', platzhalter: '8' }) +
@@ -5458,7 +5500,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
   }
   ANSICHTEN.schicht = function () {
     var P = S.P, R = ok() ? S.R : null, ms = P.schichtmodelle || [], zf = zonenFarben(), zonen = (P.schichtzonen || {}).zonen;
-    var h = ansichtKopf(REG_BY.schicht, 'Belegte Stunden je Wochentag. Daraus rechnet der Kern Schichten, Leistungsstunden und den gewichteten Schichtzuschlag.',
+    var h = ansichtKopf(REG_BY.schicht, 'Belegte Stunden je Wochentag; daraus folgen Schichten, Leistungsstunden und der gewichtete Schichtzuschlag.',
       '<button type="button" class="btn" data-act="sm-neu">+ Schichtmodell</button>');
     if (!ms.length) return h + '<div class="card"><p class="leer-text">Noch kein Schichtmodell. Mit Planung kommen die Modelle aus der Betriebsplanung des Prozesszeitentools.</p></div>';
     ms.forEach(function (m, i) {
@@ -5573,7 +5615,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
 
   ANSICHTEN.preise = function () {
     var P = S.P, js = jahre(), liste = P.preise || [], sel = S.sel.preise, R = ok() ? S.R : null;
-    var h = ansichtKopf(REG_BY.preise, 'Jeder Preisbaustein ist ein Kostenträger. Mengen je Jahr; ein leeres Jahr gilt wie das Vorjahr.',
+    var h = ansichtKopf(REG_BY.preise, 'Jeder Preisbaustein ist ein Kostenträger mit Mengen je Jahr.',
       '<button type="button" class="btn" data-act="pb-neu">+ Preisbaustein</button>');
     var zeigJahre = js.length <= 6;
     h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th>Abrechnung</th><th>Status</th>' +
@@ -5905,7 +5947,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
   ANSICHTEN.impl = function () {
     var P = S.P, I = P.implementierung || {}, R = ok() ? S.R : null, imp = R && R.implementierung[0], team = I.team || [];
     var fkt = (P.personal || []).concat(P.overhead || []).map(function (f) { return [f.id, f.name || f.id]; });
-    var h = ansichtKopf(REG_BY.impl, 'Projektierungsphase vor SOP: Miete und Betrieb laufen an, Teams bauen auf. Verrechnet wird standardmäßig als Einmalpreis.');
+    var h = ansichtKopf(REG_BY.impl, 'In der Projektierungsphase vor SOP laufen Miete und Betrieb an und die Teams bauen auf.');
     h += '<div class="cards"><div class="card"><h3>Projektierungsphase und Verrechnung</h3><div class="felder">' +
       feld('implementierung.monate', 'Projektierungsmonate vor SOP', 'zahl', { einheit: 'Mon.' }) +
       feld('implementierung.monateBlock.opex', 'Monate für Betrieb', 'zahl', { einheit: 'Mon.', platzhalter: zeigWert(I.monate, 'zahl') || 'wie oben' }) +
@@ -6029,7 +6071,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
   ANSICHTEN.zuschlaege = function () {
     var P = S.P, R = ok() ? S.R : null, B = R ? blockSummen() : null, js = jahre(), jv = jahrSicht(), offen = S.offen.satzJahre, AB = {};
     (R ? R.saetzeAbweichungen : []).forEach(function (a) { if (a.ebene === 'block') AB[a.block] = a; });
-    var h = ansichtKopf(REG_BY.zuschlaege, 'Zuschläge im Hundert je Kostenblock wie im COCKPIT der Mappe. Leere Felder gelten wie der Standard der Gesellschaft; die Schnellwahl setzt eine ganze Zeile. Abweichungen sind orange und brauchen eine Begründung.');
+    var h = ansichtKopf(REG_BY.zuschlaege, 'Zuschläge im Hundert je Kostenblock; Abweichungen vom Standard der Gesellschaft brauchen eine Begründung.');
     var spalten = K.SATZ_FELDER.length + 3;
     h += '<div class="card"><h3>Satzmatrix' + (js.length > 1 ? ' <span class="dim">' + jv + '</span>' : '') + '</h3><div class="tw"><table class="tb matrix"><thead><tr><th>Kostenblock</th><th>Schnellwahl</th>' +
       K.SATZ_FELDER.map(function (f) { return '<th class="z" title="' + esc(TEXTE.satzLang[f]) + '">' + esc(f === 'verhandlung' ? 'Verh.' : TEXTE.satz[f]) + '</th>'; }).join('') +
@@ -6140,7 +6182,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
   ANSICHTEN.verteilung = function () {
     var P = S.P, R = ok() ? S.R : null, vt = P.verteilung || {}, pbs = (P.preise || []), nurOffen = !!S.filter.vtOffen;
     var kp = kostenpositionen(), k = R ? kennzahlen() : null;
-    var h = ansichtKopf(REG_BY.verteilung, 'Je Kostenposition die Anteile auf die Preisbausteine (Summe 100 %) und der Fixanteil. Gewichte statt Anteile (Treiber) verteilen nach Gewicht × Menge.');
+    var h = ansichtKopf(REG_BY.verteilung, 'Je Kostenposition die Anteile auf die Preisbausteine (Summe 100 %) und der Fixanteil.');
     if (k) {
       var anteil = k.kalkuliert ? k.luecke / k.kalkuliert : 0;
       h += '<div class="luecke' + (k.luecke > 0.5 ? '' : ' ok') + '"><span class="dot ' + (k.luecke > 0.5 ? 'rot' : 'gruen') + '"></span><span>' + (k.luecke > 0.5 ? '<b>' + euro(k.luecke) + '</b> (' + pct(anteil) + ' des kalkulierten Umsatzes) stecken in keinem Preis' : 'Alle Kosten stecken in Preisen') + '</span>' +
@@ -6286,7 +6328,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
   // ───── Preisblatt ─────
   ANSICHTEN.preisblatt = function () {
     var R = ok() ? S.R : null, sel = S.sel.preisblatt;
-    var h = ansichtKopf(REG_BY.preisblatt, 'Preise je Baustein aus Kosten, Zuschlägen und Verteilung, gerundet: unter 10 € auf vier Stellen, sonst auf Cent. Fix und variabel zeigen, welcher Teil bei anderer Menge bleibt.',
+    var h = ansichtKopf(REG_BY.preisblatt, 'Preise je Baustein aus Kosten, Zuschlägen und Verteilung.',
       '<button type="button" class="btn" data-act="csv-preisblatt">Als CSV</button>');
     if (!R) return h + '<div class="card"><p class="leer-text">Rechnung gesperrt, siehe Prüfungen.</p></div>';
     var L = R.laufzeitumsatz, liste = R.kostentraeger;
@@ -6576,7 +6618,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
 
   ANSICHTEN.pruefung = function () {
     var R = ok() ? S.R : null, q = qualitaet();
-    var h = ansichtKopf(REG_BY.pruefung, 'Automatische Prüfungen statt Checkliste: Rot sperrt die Freigabe, Gelb ist zu prüfen. Die Überleitung erklärt den Unterschied zwischen kalkuliertem Umsatz und Laufzeitumsatz.');
+    var h = ansichtKopf(REG_BY.pruefung, 'Automatische Prüfungen statt Checkliste: Rot sperrt die Freigabe, Gelb ist zu prüfen.');
     if (R) {
       var f = R.ueberleitung.freigabe;
       h += '<div class="card"><div class="freigabe"><span class="dot ' + (f.stufe === 'gesperrt' ? 'rot' : f.stufe === 'regulaer' ? 'gruen' : 'gelb') + '" style="width:14px;height:14px"></span><div><div class="stufe">Freigabe: ' + esc(FREIGABE[f.stufe] || f.stufe) + '</div><div class="dim">' + esc(f.grund) + '</div></div></div>' +
@@ -6703,7 +6745,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
   // ───── Ansicht ─────
   ANSICHTEN.uebernahme = function () {
     var Q = S.P.quellen || {}, V = verknuepft(), ue = S.ueber || [];
-    var h = ansichtKopf(REG_BY.uebernahme, 'Die Planungswerkzeuge liefern Mengen und Ressourcen; die Kalkulation pflegt, was nur sie kennt. Jede Übernahme zeigt vorher alle Änderungen.',
+    var h = ansichtKopf(REG_BY.uebernahme, 'Die Planungswerkzeuge liefern Mengen und Ressourcen; jede Übernahme zeigt vorher alle Änderungen.',
       '<button type="button" class="btn prim" data-act="ue-laden">Übergabe laden …</button>');
     h += '<div class="cards">' + Object.keys(QUELLEN).map(function (q) {
       var st = Q[q], n = V.filter(function (v) { return v.quelle === q; }).length, nu = ue.filter(function (u) { return u.quelle === q; }).length;
@@ -7041,7 +7083,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
 
   ANSICHTEN.risiko = function () {
     var P = S.P;
-    var h = ansichtKopf(REG_BY.risiko, 'Bewertung bei festem Angebot: Was passiert mit dem Ergebnis, wenn Mengen, Tarif, Personalbedarf oder Sachkosten anders kommen? Erst Kipppunkte und Tornado, dann die Simulation.');
+    var h = ansichtKopf(REG_BY.risiko, 'Was passiert bei festem Angebot mit dem Ergebnis, wenn Mengen, Tarif, Personalbedarf oder Sachkosten anders kommen?');
     if (!ok()) return h + '<div class="card"><p class="leer-text">Die Kalkulation ist gesperrt; erst die roten Prüfungen beheben.</p></div>';
     var D = rkDaten();
     if (D.pr.fehler.length || D.ev.fehler.length) h += '<div class="card"><h3>Eingaben zum Risiko fehlerhaft</h3><ul>' + D.pr.fehler.concat(D.ev.fehler).map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul></div>';
@@ -7258,7 +7300,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
   function vrHebel() { S.hebel = S.hebel || { name: '' }; return S.hebel; }
   ANSICHTEN.varianten = function () {
     var P = S.P, H = vrHebel();
-    var h = ansichtKopf(REG_BY.varianten, 'Was wäre, wenn: Hebel setzen, Wirkung sofort sehen, als Variante sichern und nebeneinanderstellen. Der Arbeitsstand bleibt unverändert, bis eine Variante übernommen wird.');
+    var h = ansichtKopf(REG_BY.varianten, 'Hebel setzen, als Variante sichern und vergleichen; der Arbeitsstand bleibt unverändert, bis eine Variante übernommen wird.');
     if (!ok()) return h + '<div class="card"><p class="leer-text">Die Kalkulation ist gesperrt; erst die roten Prüfungen beheben.</p></div>';
     // Verhandlungsspielraum
     var R = S.R, U = R.ueberleitung, L = R.laufzeitumsatz, ziel = P.zielmarge, f = U.freigabe;
@@ -7272,7 +7314,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     var Q = wendeHebel(Q0, H), RQ = K.rechne(Q), k0 = V.kennzahlen(R), kq = RQ.gesperrt ? null : V.kennzahlen(RQ);
     h += '<div class="card"><h3>Hebel</h3><div class="felder eng">' + HEBEL.map(function (x) {
       var v = H[x.id], wert = istZahl(v) ? (x.art === 'faktor' ? zeigWert(Math.round((v - 1) * 1e6) / 1e4, 'zahl') : zeigWert(v, 'pct')) : '';
-      return '<div class="feld"><label for="hb-' + x.id + '">' + esc(x.label) + '</label><span class="einheit lang"><input type="text" inputmode="decimal" id="hb-' + x.id + '" data-hebel="' + x.id + '" value="' + esc(wert) + '" placeholder="' + (x.art === 'satz' ? 'unverändert' : '0') + '" autocomplete="off"><span>' + (x.art === 'faktor' ? '± %' : x.art === 'delta' ? 'Pp.' : '%') + '</span></span><span class="erkl">' + esc(x.erkl) + '</span></div>';
+      return '<div class="feld"><div class="lk"><label for="hb-' + x.id + '">' + esc(x.label) + '</label>' + tipp('erk-hb-' + x.id, esc(x.erkl), x.label) + '</div><span class="einheit lang"><input type="text" inputmode="decimal" id="hb-' + x.id + '" aria-describedby="erk-hb-' + x.id + '" data-hebel="' + x.id + '" value="' + esc(wert) + '" placeholder="' + (x.art === 'satz' ? 'unverändert' : '0') + '" autocomplete="off"><span>' + (x.art === 'faktor' ? '± %' : x.art === 'delta' ? 'Pp.' : '%') + '</span></span></div>';
     }).join('') + '<div class="feld"><label for="hb-name">Name der Variante</label><input type="text" id="hb-name" data-hebel="name" value="' + esc(H.name || '') + '" placeholder="' + esc(hebelText(H)) + '" autocomplete="off"></div></div>' +
       '<div class="tw" style="margin-top:10px"><table class="tb"><thead><tr><th>Kennzahl</th><th class="z">Arbeitsstand</th><th class="z">mit den Hebeln</th><th class="z">Differenz</th></tr></thead><tbody>' +
       V.KENNZAHLEN.map(function (d) {
@@ -7334,7 +7376,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
   // ───── Management-Summary ─────
   ANSICHTEN.summary = function () {
     var P = S.P, k = P.kopf || {};
-    var h = ansichtKopf(REG_BY.summary, 'Die Werte für die Entscheidungsvorlage (OtO) auf einer Seite: Umsatz und Ergebnis p. a., Kapitalbindung, Personal, Stundensätze und der Optionszeitraum.', '<button type="button" class="btn" data-act="drucken">Drucken …</button>');
+    var h = ansichtKopf(REG_BY.summary, 'Die Werte für die Entscheidungsvorlage (OtO) auf einer Seite.', '<button type="button" class="btn" data-act="drucken">Drucken …</button>');
     if (!ok()) return h + '<div class="card"><p class="leer-text">Die Kalkulation ist gesperrt; erst die roten Prüfungen beheben.</p></div>';
     var R = S.R, O = R.oto, U = R.ueberleitung, f = U.freigabe, js = R.jahre;
     h += '<div class="card"><h3>' + esc(titel() || 'Kalkulation') + '</h3><div class="felder eng">' + anzeige('Kunde', esc(k.kunde || '–')) + anzeige('Standort', esc(k.standort || '–')) +
@@ -7372,7 +7414,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
   function standIndex(id) { return (S.P.staende || []).findIndex(function (x) { return x.id === id; }); }
   ANSICHTEN.staende = function () {
     var P = S.P, L = P.staende || [], k = P.kopf || {};
-    var h = ansichtKopf(REG_BY.staende, 'Einfrieren hält Eingaben, Kennzahlen und Freigabestufe fest (mit Prüfsumme). Freigegeben wird ein Stand von einer zweiten Person; jede spätere Änderung macht die Freigabe ungültig.');
+    var h = ansichtKopf(REG_BY.staende, 'Ein eingefrorener Stand wird von einer zweiten Person freigegeben; jede spätere Änderung macht die Freigabe ungültig.');
     var summeJetzt = V.pruefsumme(stripVerwaltung(P)), gleich = L.filter(function (s) { return summeJetzt === s.pruefsumme; })[0];
     h += '<div class="card"><h3>Stand einfrieren</h3><div class="felder eng">' +
       '<div class="feld"><label for="st-titel">Titel</label><input type="text" id="st-titel" value="' + esc(S.standTitel || ('Runde ' + (L.length + 1))) + '" autocomplete="off"></div>' +
@@ -7466,7 +7508,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
   }
   ANSICHTEN.angebot = function () {
     var P = S.P, L = P.staende || [], st = angebotQuelle(), E = V.exportDaten(st || P);
-    var h = ansichtKopf(REG_BY.angebot, 'Preisanlage für das Angebot. Maßgeblich ist ein freigegebener Stand; aus dem Arbeitsstand entsteht ein Entwurf.',
+    var h = ansichtKopf(REG_BY.angebot, 'Preisanlage aus einem freigegebenen Stand; aus dem Arbeitsstand entsteht nur ein Entwurf.',
       '<button type="button" class="btn" data-act="csv-angebot">Preisanlage (CSV)</button><button type="button" class="btn" data-act="drucken">Drucken …</button>');
     h += '<div class="card no-print"><div class="felder eng"><div class="feld"><label for="ang-quelle">Grundlage</label><select id="ang-quelle" data-angq="1">' +
       L.map(function (x) { return '<option value="' + esc(x.id) + '"' + (st === x ? ' selected' : '') + '>' + esc(x.titel || x.id) + ' (' + datumDe(x.datum) + ')' + (V.freigabeGueltig(x) ? ' · freigegeben' : ' · nicht freigegeben') + '</option>'; }).join('') +

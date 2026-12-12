@@ -228,7 +228,7 @@
   ANSICHTEN.impl = function () {
     var P = S.P, I = P.implementierung || {}, R = ok() ? S.R : null, imp = R && R.implementierung[0], team = I.team || [];
     var fkt = (P.personal || []).concat(P.overhead || []).map(function (f) { return [f.id, f.name || f.id]; });
-    var h = ansichtKopf(REG_BY.impl, 'Projektierungsphase vor SOP: Miete und Betrieb laufen an, Teams bauen auf. Verrechnet wird standardmäßig als Einmalpreis.');
+    var h = ansichtKopf(REG_BY.impl, 'In der Projektierungsphase vor SOP laufen Miete und Betrieb an und die Teams bauen auf.');
     h += '<div class="cards"><div class="card"><h3>Projektierungsphase und Verrechnung</h3><div class="felder">' +
       feld('implementierung.monate', 'Projektierungsmonate vor SOP', 'zahl', { einheit: 'Mon.' }) +
       feld('implementierung.monateBlock.opex', 'Monate für Betrieb', 'zahl', { einheit: 'Mon.', platzhalter: zeigWert(I.monate, 'zahl') || 'wie oben' }) +

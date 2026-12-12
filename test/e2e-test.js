@@ -772,6 +772,55 @@ function seiteHilfen() {
     await pn.evaluate(() => localStorage.setItem('kalk-stufe', 'voll')); await pn.close();
   }
 
+  // ── 18 Erläuterungen als ⓘ (U9, ENTSCHEIDUNGEN Nr. 38) ──
+  {
+    // jede Erläuterung: Knopf mit Namen, Tooltip mit Text, Eingaben binden ihn an; keine sichtbare Erläuterung unter Eingabefeldern
+    const bau = await pg.evaluate(async (views) => {
+      const r = { tipps: 0, fehler: [], erklUnterEingabe: 0 };
+      for (const v of views) {
+        await E2E.geh(v);
+        if (document.querySelector('#main tr.wahl') && !document.querySelector('#main .card.detail')) { document.querySelector('#main tr.wahl').click(); await E2E.warte(); }
+        document.querySelectorAll('#main .tipp').forEach((b) => {
+          r.tipps++;
+          const id = b.getAttribute('aria-describedby'), t = document.getElementById(id), f = b.closest('.feld');
+          const ein = f ? Array.from(f.querySelectorAll('input, select, textarea')) : [];
+          if (!t || t.getAttribute('role') !== 'tooltip' || !t.textContent.trim()) r.fehler.push(v + ': ' + id + ' ohne Text');
+          else if (getComputedStyle(t).display !== 'none') r.fehler.push(v + ': ' + id + ' ohne Zeigen sichtbar');
+          if (!/^Erläuterung zu /.test(b.getAttribute('aria-label') || '')) r.fehler.push(v + ': ' + id + ' ohne Namen');
+          if (ein.length && !ein.every((e) => (e.getAttribute('aria-describedby') || '').split(' ').includes(id))) r.fehler.push(v + ': ' + id + ' nicht an der Eingabe');
+        });
+        r.erklUnterEingabe += Array.from(document.querySelectorAll('#main .feld .erkl')).filter((e) => e.closest('.feld').querySelector('input, select, textarea')).length;
+      }
+      return r;
+    }, VIEWS);
+    ok(bau.tipps >= 20 && !bau.fehler.length && !bau.erklUnterEingabe, 'U9: ' + bau.tipps + ' Erläuterungen als ⓘ, angebunden und verborgen bis zum Zeigen (' + bau.fehler.slice(0, 3).join('; ') + ')');
+    // Zeigen, Tastaturfokus, Esc, Klick hält offen, Klick daneben schließt
+    await pg.evaluate(() => E2E.geh('projekt'));
+    const sicht = (sel) => pg.evaluate((s) => { const t = document.querySelector(s); return t ? getComputedStyle(t.nextElementSibling).display !== 'none' : null; }, sel);
+    const b0 = '#main .tipp';
+    await pg.hover(b0); const hov = await sicht(b0);
+    await pg.mouse.move(5, 5); const weg = await sicht(b0);
+    await pg.focus(b0); await pg.keyboard.press('Shift+Tab'); await pg.keyboard.press('Tab');
+    const fok = await pg.evaluate(() => document.activeElement.classList.contains('tipp') && getComputedStyle(document.activeElement.nextElementSibling).display !== 'none');
+    await pg.keyboard.press('Escape'); const esc = await sicht(b0);
+    await pg.click(b0); await pg.mouse.move(5, 5); const offen = await pg.evaluate((s) => document.querySelector(s).getAttribute('aria-expanded') === 'true' && getComputedStyle(document.querySelector(s).nextElementSibling).display !== 'none', b0);
+    await pg.click('#main h3'); const zu = await pg.evaluate((s) => document.querySelector(s).getAttribute('aria-expanded') === 'false', b0) && !(await sicht(b0));
+    ok(hov && !weg && fok && !esc && offen && zu, 'U9: Tooltip beim Zeigen und bei Tastaturfokus, Esc schließt, Klick hält offen (' + [hov, weg, fok, esc, offen, zu].join(',') + ')');
+    // Kopftexte: höchstens ein Satz
+    const koepfe = await pg.evaluate(async (views) => { const r = []; for (const v of views) { await E2E.geh(v); const p = document.querySelector('#main .ak p'); const t = p ? p.textContent.replace(/\b(z\. B\.|p\. a\.|d\. h\.|u\. a\.)/g, '') : ''; if ((t.match(/[.?!](\s|$)/g) || []).length > 1) r.push(v); } return r; }, VIEWS);
+    ok(!koepfe.length, 'U9: Kopftexte mit einem Satz (' + koepfe.join(', ') + ')');
+    if (await pg.evaluate(() => typeof axe !== 'undefined')) {
+      await pg.emulateMedia({ reducedMotion: 'reduce' });
+      for (const v of ['projekt', 'kalender']) {
+        await pg.evaluate((v) => E2E.geh(v), v); await pg.click('#main .tipp'); await pg.waitForTimeout(60);
+        const vs = await pg.evaluate(async () => (await axe.run(document, { resultTypes: ['violations'] })).violations.filter((x) => x.impact === 'serious' || x.impact === 'critical').map((x) => x.id + ' (' + x.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(', ') + ')'));
+        ok(!vs.length, 'U9 Barrierefreiheit ' + v + ' mit offenem Tooltip: ' + vs.join(', '));
+        await pg.keyboard.press('Escape');
+      }
+      await pg.emulateMedia({ reducedMotion: 'no-preference' });
+    }
+  }
+
   ok(!konsole.length, 'Keine Konsolenfehler: ' + konsole.slice(0, 5).join(' | '));
   await browser.close();
 

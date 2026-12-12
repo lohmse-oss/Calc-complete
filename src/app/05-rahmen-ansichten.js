@@ -55,7 +55,7 @@
 
   ANSICHTEN.kalender = function () {
     var P = S.P, R = ok() ? S.R : null, js = jahre(), L = P.lohn || {}, j0 = js[0];
-    var h = ansichtKopf(REG_BY.kalender, 'Abwesenheiten bestimmen die produktiven Stunden und die Soziallöhne; der Tarif je Lohngruppe gilt im Startjahr.');
+    var h = ansichtKopf(REG_BY.kalender, 'Abwesenheiten bestimmen die produktiven Stunden und die Soziallöhne.');
     h += '<div class="cards"><div class="card"><h3>Kalender</h3><div class="felder eng">' +
       feld('kalender.urlaub', 'Urlaub', 'zahl', { einheit: 'Tage', platzhalter: '30' }) + feld('kalender.freistellung', 'Freistellung', 'zahl', { einheit: 'Tage', platzhalter: '0' }) +
       feld('kalender.krankheit', 'Krankheit', 'zahl', { einheit: 'Tage', platzhalter: '10' }) + feld('kalender.stundenTag', 'Stunden je Tag', 'zahl', { einheit: 'h', platzhalter: '8' }) +
@@ -115,7 +115,7 @@
   }
   ANSICHTEN.schicht = function () {
     var P = S.P, R = ok() ? S.R : null, ms = P.schichtmodelle || [], zf = zonenFarben(), zonen = (P.schichtzonen || {}).zonen;
-    var h = ansichtKopf(REG_BY.schicht, 'Belegte Stunden je Wochentag. Daraus rechnet der Kern Schichten, Leistungsstunden und den gewichteten Schichtzuschlag.',
+    var h = ansichtKopf(REG_BY.schicht, 'Belegte Stunden je Wochentag; daraus folgen Schichten, Leistungsstunden und der gewichtete Schichtzuschlag.',
       '<button type="button" class="btn" data-act="sm-neu">+ Schichtmodell</button>');
     if (!ms.length) return h + '<div class="card"><p class="leer-text">Noch kein Schichtmodell. Mit Planung kommen die Modelle aus der Betriebsplanung des Prozesszeitentools.</p></div>';
     ms.forEach(function (m, i) {

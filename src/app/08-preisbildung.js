@@ -93,7 +93,7 @@
   ANSICHTEN.zuschlaege = function () {
     var P = S.P, R = ok() ? S.R : null, B = R ? blockSummen() : null, js = jahre(), jv = jahrSicht(), offen = S.offen.satzJahre, AB = {};
     (R ? R.saetzeAbweichungen : []).forEach(function (a) { if (a.ebene === 'block') AB[a.block] = a; });
-    var h = ansichtKopf(REG_BY.zuschlaege, 'Zuschläge im Hundert je Kostenblock wie im COCKPIT der Mappe. Leere Felder gelten wie der Standard der Gesellschaft; die Schnellwahl setzt eine ganze Zeile. Abweichungen sind orange und brauchen eine Begründung.');
+    var h = ansichtKopf(REG_BY.zuschlaege, 'Zuschläge im Hundert je Kostenblock; Abweichungen vom Standard der Gesellschaft brauchen eine Begründung.');
     var spalten = K.SATZ_FELDER.length + 3;
     h += '<div class="card"><h3>Satzmatrix' + (js.length > 1 ? ' <span class="dim">' + jv + '</span>' : '') + '</h3><div class="tw"><table class="tb matrix"><thead><tr><th>Kostenblock</th><th>Schnellwahl</th>' +
       K.SATZ_FELDER.map(function (f) { return '<th class="z" title="' + esc(TEXTE.satzLang[f]) + '">' + esc(f === 'verhandlung' ? 'Verh.' : TEXTE.satz[f]) + '</th>'; }).join('') +
@@ -204,7 +204,7 @@
   ANSICHTEN.verteilung = function () {
     var P = S.P, R = ok() ? S.R : null, vt = P.verteilung || {}, pbs = (P.preise || []), nurOffen = !!S.filter.vtOffen;
     var kp = kostenpositionen(), k = R ? kennzahlen() : null;
-    var h = ansichtKopf(REG_BY.verteilung, 'Je Kostenposition die Anteile auf die Preisbausteine (Summe 100 %) und der Fixanteil. Gewichte statt Anteile (Treiber) verteilen nach Gewicht × Menge.');
+    var h = ansichtKopf(REG_BY.verteilung, 'Je Kostenposition die Anteile auf die Preisbausteine (Summe 100 %) und der Fixanteil.');
     if (k) {
       var anteil = k.kalkuliert ? k.luecke / k.kalkuliert : 0;
       h += '<div class="luecke' + (k.luecke > 0.5 ? '' : ' ok') + '"><span class="dot ' + (k.luecke > 0.5 ? 'rot' : 'gruen') + '"></span><span>' + (k.luecke > 0.5 ? '<b>' + euro(k.luecke) + '</b> (' + pct(anteil) + ' des kalkulierten Umsatzes) stecken in keinem Preis' : 'Alle Kosten stecken in Preisen') + '</span>' +
@@ -350,7 +350,7 @@
   // ───── Preisblatt ─────
   ANSICHTEN.preisblatt = function () {
     var R = ok() ? S.R : null, sel = S.sel.preisblatt;
-    var h = ansichtKopf(REG_BY.preisblatt, 'Preise je Baustein aus Kosten, Zuschlägen und Verteilung, gerundet: unter 10 € auf vier Stellen, sonst auf Cent. Fix und variabel zeigen, welcher Teil bei anderer Menge bleibt.',
+    var h = ansichtKopf(REG_BY.preisblatt, 'Preise je Baustein aus Kosten, Zuschlägen und Verteilung.',
       '<button type="button" class="btn" data-act="csv-preisblatt">Als CSV</button>');
     if (!R) return h + '<div class="card"><p class="leer-text">Rechnung gesperrt, siehe Prüfungen.</p></div>';
     var L = R.laufzeitumsatz, liste = R.kostentraeger;

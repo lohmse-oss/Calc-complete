@@ -48,7 +48,7 @@
 
   ANSICHTEN.risiko = function () {
     var P = S.P;
-    var h = ansichtKopf(REG_BY.risiko, 'Bewertung bei festem Angebot: Was passiert mit dem Ergebnis, wenn Mengen, Tarif, Personalbedarf oder Sachkosten anders kommen? Erst Kipppunkte und Tornado, dann die Simulation.');
+    var h = ansichtKopf(REG_BY.risiko, 'Was passiert bei festem Angebot mit dem Ergebnis, wenn Mengen, Tarif, Personalbedarf oder Sachkosten anders kommen?');
     if (!ok()) return h + '<div class="card"><p class="leer-text">Die Kalkulation ist gesperrt; erst die roten Prüfungen beheben.</p></div>';
     var D = rkDaten();
     if (D.pr.fehler.length || D.ev.fehler.length) h += '<div class="card"><h3>Eingaben zum Risiko fehlerhaft</h3><ul>' + D.pr.fehler.concat(D.ev.fehler).map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul></div>';
@@ -265,7 +265,7 @@
   function vrHebel() { S.hebel = S.hebel || { name: '' }; return S.hebel; }
   ANSICHTEN.varianten = function () {
     var P = S.P, H = vrHebel();
-    var h = ansichtKopf(REG_BY.varianten, 'Was wäre, wenn: Hebel setzen, Wirkung sofort sehen, als Variante sichern und nebeneinanderstellen. Der Arbeitsstand bleibt unverändert, bis eine Variante übernommen wird.');
+    var h = ansichtKopf(REG_BY.varianten, 'Hebel setzen, als Variante sichern und vergleichen; der Arbeitsstand bleibt unverändert, bis eine Variante übernommen wird.');
     if (!ok()) return h + '<div class="card"><p class="leer-text">Die Kalkulation ist gesperrt; erst die roten Prüfungen beheben.</p></div>';
     // Verhandlungsspielraum
     var R = S.R, U = R.ueberleitung, L = R.laufzeitumsatz, ziel = P.zielmarge, f = U.freigabe;
@@ -279,7 +279,7 @@
     var Q = wendeHebel(Q0, H), RQ = K.rechne(Q), k0 = V.kennzahlen(R), kq = RQ.gesperrt ? null : V.kennzahlen(RQ);
     h += '<div class="card"><h3>Hebel</h3><div class="felder eng">' + HEBEL.map(function (x) {
       var v = H[x.id], wert = istZahl(v) ? (x.art === 'faktor' ? zeigWert(Math.round((v - 1) * 1e6) / 1e4, 'zahl') : zeigWert(v, 'pct')) : '';
-      return '<div class="feld"><label for="hb-' + x.id + '">' + esc(x.label) + '</label><span class="einheit lang"><input type="text" inputmode="decimal" id="hb-' + x.id + '" data-hebel="' + x.id + '" value="' + esc(wert) + '" placeholder="' + (x.art === 'satz' ? 'unverändert' : '0') + '" autocomplete="off"><span>' + (x.art === 'faktor' ? '± %' : x.art === 'delta' ? 'Pp.' : '%') + '</span></span><span class="erkl">' + esc(x.erkl) + '</span></div>';
+      return '<div class="feld"><div class="lk"><label for="hb-' + x.id + '">' + esc(x.label) + '</label>' + tipp('erk-hb-' + x.id, esc(x.erkl), x.label) + '</div><span class="einheit lang"><input type="text" inputmode="decimal" id="hb-' + x.id + '" aria-describedby="erk-hb-' + x.id + '" data-hebel="' + x.id + '" value="' + esc(wert) + '" placeholder="' + (x.art === 'satz' ? 'unverändert' : '0') + '" autocomplete="off"><span>' + (x.art === 'faktor' ? '± %' : x.art === 'delta' ? 'Pp.' : '%') + '</span></span></div>';
     }).join('') + '<div class="feld"><label for="hb-name">Name der Variante</label><input type="text" id="hb-name" data-hebel="name" value="' + esc(H.name || '') + '" placeholder="' + esc(hebelText(H)) + '" autocomplete="off"></div></div>' +
       '<div class="tw" style="margin-top:10px"><table class="tb"><thead><tr><th>Kennzahl</th><th class="z">Arbeitsstand</th><th class="z">mit den Hebeln</th><th class="z">Differenz</th></tr></thead><tbody>' +
       V.KENNZAHLEN.map(function (d) {

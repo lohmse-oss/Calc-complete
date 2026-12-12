@@ -8,7 +8,7 @@
 
   ANSICHTEN.preise = function () {
     var P = S.P, js = jahre(), liste = P.preise || [], sel = S.sel.preise, R = ok() ? S.R : null;
-    var h = ansichtKopf(REG_BY.preise, 'Jeder Preisbaustein ist ein Kostenträger. Mengen je Jahr; ein leeres Jahr gilt wie das Vorjahr.',
+    var h = ansichtKopf(REG_BY.preise, 'Jeder Preisbaustein ist ein Kostenträger mit Mengen je Jahr.',
       '<button type="button" class="btn" data-act="pb-neu">+ Preisbaustein</button>');
     var zeigJahre = js.length <= 6;
     h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th>Abrechnung</th><th>Status</th>' +

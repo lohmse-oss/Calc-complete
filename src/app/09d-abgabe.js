@@ -8,7 +8,7 @@
   // ───── Management-Summary ─────
   ANSICHTEN.summary = function () {
     var P = S.P, k = P.kopf || {};
-    var h = ansichtKopf(REG_BY.summary, 'Die Werte für die Entscheidungsvorlage (OtO) auf einer Seite: Umsatz und Ergebnis p. a., Kapitalbindung, Personal, Stundensätze und der Optionszeitraum.', '<button type="button" class="btn" data-act="drucken">Drucken …</button>');
+    var h = ansichtKopf(REG_BY.summary, 'Die Werte für die Entscheidungsvorlage (OtO) auf einer Seite.', '<button type="button" class="btn" data-act="drucken">Drucken …</button>');
     if (!ok()) return h + '<div class="card"><p class="leer-text">Die Kalkulation ist gesperrt; erst die roten Prüfungen beheben.</p></div>';
     var R = S.R, O = R.oto, U = R.ueberleitung, f = U.freigabe, js = R.jahre;
     h += '<div class="card"><h3>' + esc(titel() || 'Kalkulation') + '</h3><div class="felder eng">' + anzeige('Kunde', esc(k.kunde || '–')) + anzeige('Standort', esc(k.standort || '–')) +
@@ -46,7 +46,7 @@
   function standIndex(id) { return (S.P.staende || []).findIndex(function (x) { return x.id === id; }); }
   ANSICHTEN.staende = function () {
     var P = S.P, L = P.staende || [], k = P.kopf || {};
-    var h = ansichtKopf(REG_BY.staende, 'Einfrieren hält Eingaben, Kennzahlen und Freigabestufe fest (mit Prüfsumme). Freigegeben wird ein Stand von einer zweiten Person; jede spätere Änderung macht die Freigabe ungültig.');
+    var h = ansichtKopf(REG_BY.staende, 'Ein eingefrorener Stand wird von einer zweiten Person freigegeben; jede spätere Änderung macht die Freigabe ungültig.');
     var summeJetzt = V.pruefsumme(stripVerwaltung(P)), gleich = L.filter(function (s) { return summeJetzt === s.pruefsumme; })[0];
     h += '<div class="card"><h3>Stand einfrieren</h3><div class="felder eng">' +
       '<div class="feld"><label for="st-titel">Titel</label><input type="text" id="st-titel" value="' + esc(S.standTitel || ('Runde ' + (L.length + 1))) + '" autocomplete="off"></div>' +
@@ -140,7 +140,7 @@
   }
   ANSICHTEN.angebot = function () {
     var P = S.P, L = P.staende || [], st = angebotQuelle(), E = V.exportDaten(st || P);
-    var h = ansichtKopf(REG_BY.angebot, 'Preisanlage für das Angebot. Maßgeblich ist ein freigegebener Stand; aus dem Arbeitsstand entsteht ein Entwurf.',
+    var h = ansichtKopf(REG_BY.angebot, 'Preisanlage aus einem freigegebenen Stand; aus dem Arbeitsstand entsteht nur ein Entwurf.',
       '<button type="button" class="btn" data-act="csv-angebot">Preisanlage (CSV)</button><button type="button" class="btn" data-act="drucken">Drucken …</button>');
     h += '<div class="card no-print"><div class="felder eng"><div class="feld"><label for="ang-quelle">Grundlage</label><select id="ang-quelle" data-angq="1">' +
       L.map(function (x) { return '<option value="' + esc(x.id) + '"' + (st === x ? ' selected' : '') + '>' + esc(x.titel || x.id) + ' (' + datumDe(x.datum) + ')' + (V.freigabeGueltig(x) ? ' · freigegeben' : ' · nicht freigegeben') + '</option>'; }).join('') +

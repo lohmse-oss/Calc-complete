@@ -35,16 +35,24 @@
     var einheit = o.einheit || (typ === 'pct' ? '%' : typ === 'euro' ? '€' : '');
     return einheit ? '<span class="einheit' + (einheit.length > 2 ? ' lang' : '') + '">' + inp + '<span>' + esc(einheit) + '</span></span>' : inp;
   }
+  // Erläuterung als ⓘ neben der Beschriftung (U9, Nr. 38): sichtbar beim Zeigen und bei Tastaturfokus, Esc schließt,
+  // Klick hält sie offen (Touch). Die Eingabe bindet den Text über aria-describedby an.
+  function tipp(tid, text, label) {
+    return '<button type="button" class="tipp" aria-label="Erläuterung zu ' + esc(label) + '" aria-describedby="' + tid + '" aria-expanded="false">i</button>' +
+      '<span class="tipp-text" role="tooltip" id="' + tid + '">' + text + '</span>';
+  }
+  function beschrVon() { return [].slice.call(arguments).filter(Boolean).join(' '); }
   // Feld mit Beschriftung über der Eingabe
   function feld(p, label, typ, o) {
     o = o || {};
-    var id = 'f-' + pAttr(p).replace(/[^a-zA-Z0-9]/g, '-'), pf = pruefAm(p), hid = pf ? 'pfh-' + id.slice(2) : '';
-    var oo = mitO(o, pf ? { id: id, beschr: hid } : { id: id });
+    var id = 'f-' + pAttr(p).replace(/[^a-zA-Z0-9]/g, '-'), pf = pruefAm(p), hid = pf ? 'pfh-' + id.slice(2) : '', tid = o.erkl ? 'erk-' + id.slice(2) : '';
+    var oo = mitO(o, { id: id, beschr: beschrVon(o.beschr, hid, tid) || undefined });
     var inner = typ === 'bool'
       ? '<label class="check">' + eingabe(p, typ, oo) + '<span>' + esc(o.text || label) + '</span></label>'
       : eingabe(p, typ, oo);
-    return '<div class="feld' + (o.breit ? ' breit' : '') + (pf ? ' pf-feld' : '') + '">' + (typ === 'bool' ? '<span class="lbl">' + esc(label) + '</span>' : '<label for="' + id + '">' + esc(label) + '</label>') +
-      inner + (pf ? '<span class="pf-hint ' + pf.ampel + '" id="' + hid + '">' + esc(pf.text) + '</span>' : '') + (o.erkl ? '<span class="erkl">' + o.erkl + '</span>' : '') + '</div>';
+    var kopf = typ === 'bool' ? '<span class="lbl">' + esc(label) + '</span>' : '<label for="' + id + '">' + esc(label) + '</label>';
+    return '<div class="feld' + (o.breit ? ' breit' : '') + (pf ? ' pf-feld' : '') + '">' + (tid ? '<div class="lk">' + kopf + tipp(tid, o.erkl, label) + '</div>' : kopf) +
+      inner + (pf ? '<span class="pf-hint ' + pf.ampel + '" id="' + hid + '">' + esc(pf.text) + '</span>' : '') + '</div>';
   }
   function pruefAm(p) { return S.pruefFeld ? S.pruefFeld[Array.isArray(p) ? p.join('.') : p] || null : null; }
   function mitO(a, b) { var o = {}; Object.keys(a || {}).forEach(function (k) { o[k] = a[k]; }); Object.keys(b || {}).forEach(function (k) { o[k] = b[k]; }); return o; }
@@ -58,7 +66,7 @@
   // ein gesetzter Wert, der vom Vorjahr abweicht, ist markiert. Ein einzelner Wert (Zahl) gilt für alle Jahre.
   function verlauf(p, label, typ, o) {
     o = o || {};
-    var m = hole(S.P, p), js = jahre(), d = o.standard !== undefined ? o.standard : null;
+    var m = hole(S.P, p), js = jahre(), d = o.standard !== undefined ? o.standard : null, tid = o.erkl ? 'erk-v-' + pAttr(p).replace(/[^a-zA-Z0-9]/g, '-') : '';
     if (!js.length) return anzeige(label, '<span class="dim">Zuerst die Laufzeit festlegen</span>');
     var zellen = js.map(function (j, i) {
       var gesetzt = m !== null && typeof m === 'object' ? m[j] : (i === 0 ? m : undefined);
@@ -68,11 +76,12 @@
       var vm = i === 0 ? (gesetzt === undefined || gesetzt === null ? (d !== null ? 'Standard' : 'nicht gesetzt') : 'Startwert') : (gesetzt === undefined || gesetzt === null ? 'wie Vorjahr' : (abw ? 'geändert' : 'gleich'));
       return '<div class="vj' + (abw ? ' abw' : '') + '"><span class="jl">' + j + (S.R && S.R.monate && S.R.monate[j] && S.R.monate[j] < 12 ? ' (' + zahl(S.R.monate[j], 1) + ' Mon.)' : '') + '</span>' +
         '<input type="text" inputmode="decimal" data-p="' + pAttr(pfad(p).concat([String(j)])) + '" data-t="' + typ + '" data-vl="' + pAttr(p) + '" data-j0="' + js[0] + '"' + (o.dez !== undefined ? ' data-dez="' + o.dez + '"' : '') +
-        ' aria-label="' + esc(label + ' ' + j) + '" value="' + esc(gesetzt === undefined || gesetzt === null ? '' : zeigWert(gesetzt, typ, o)) + '" placeholder="' + esc(gilt === null || gilt === undefined ? '' : zeigWert(gilt, typ, o)) + '" autocomplete="off">' +
+        ' aria-label="' + esc(label + ' ' + j) + '"' + (tid ? ' aria-describedby="' + tid + '"' : '') + ' value="' + esc(gesetzt === undefined || gesetzt === null ? '' : zeigWert(gesetzt, typ, o)) + '" placeholder="' + esc(gilt === null || gilt === undefined ? '' : zeigWert(gilt, typ, o)) + '" autocomplete="off">' +
         '<span class="vm">' + vm + '</span></div>';
     }).join('');
-    return '<div class="feld' + (o.breit !== false ? ' breit' : '') + '"><span class="lbl">' + esc(label) + (o.einheit ? ' in ' + esc(o.einheit) : (typ === 'pct' ? ' in %' : '')) + '</span>' +
-      '<div class="verlauf" style="--vj:' + Math.min(js.length, 10) + '">' + zellen + '</div>' + (o.erkl ? '<span class="erkl">' + o.erkl + '</span>' : '') + '</div>';
+    var lt = label + (o.einheit ? ' in ' + o.einheit : (typ === 'pct' ? ' in %' : '')), kopf = '<span class="lbl">' + esc(lt) + '</span>';
+    return '<div class="feld' + (o.breit !== false ? ' breit' : '') + '">' + (tid ? '<div class="lk">' + kopf + tipp(tid, o.erkl, label) + '</div>' : kopf) +
+      '<div class="verlauf" style="--vj:' + Math.min(js.length, 10) + '">' + zellen + '</div></div>';
   }
   // Wert einer Verlaufszeile kurz: „4 → 3 ab 2029“
   function verlaufKurz(m, typ, o) {
@@ -125,3 +134,25 @@
     var R = P.risiko;
     if (R && R.ereignisse) R.ereignisse.forEach(function (e) { if (e.preise) e.preise = e.preise.filter(function (x) { return x !== id; }); });
   }
+
+  // Tooltips der Erläuterungen: Klick hält offen, Esc schließt, Ausrichtung nach rechts, wenn der Platz fehlt
+  function tippLage(b) {
+    var t = b.nextElementSibling, m = document.querySelector('main'); if (!t || !m) return;
+    t.classList.toggle('rechts', b.getBoundingClientRect().left + 300 > m.getBoundingClientRect().right - 8);
+  }
+  function tippeZu(ausser) { $$('.tipp.offen').forEach(function (b) { if (b !== ausser) { b.classList.remove('offen'); b.setAttribute('aria-expanded', 'false'); } }); }
+  document.addEventListener('mouseover', function (e) { var b = e.target.closest && e.target.closest('.tipp'); if (b) tippLage(b); });
+  document.addEventListener('focusin', function (e) { if (e.target.classList && e.target.classList.contains('tipp')) tippLage(e.target); });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.tipp');
+    tippeZu(b);
+    if (!b) return;
+    var auf = !b.classList.contains('offen');
+    b.classList.toggle('offen', auf); b.classList.remove('zu'); b.setAttribute('aria-expanded', auf ? 'true' : 'false'); tippLage(b);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    tippeZu(null);
+    $$('.tipp:hover, .tipp:focus').forEach(function (b) { b.classList.add('zu'); });
+  });
+  ['mouseout', 'focusout'].forEach(function (ev) { document.addEventListener(ev, function (e) { if (e.target.classList && e.target.classList.contains('tipp')) e.target.classList.remove('zu'); }); });

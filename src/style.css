@@ -161,6 +161,17 @@ footer#app-footer { flex: none; display: flex; align-items: center; justify-cont
 .feld.breit { grid-column: 1 / -1; }
 .feld > label, .feld > .lbl { font-size: 12px; color: var(--muted); font-weight: 600; }
 .feld .erkl { font-size: 11.5px; color: var(--muted); }
+/* U9: Erläuterung als ⓘ neben der Beschriftung, Text als Tooltip (Zeigen, Tastaturfokus, Klick; Esc schließt) */
+.feld > .lk { position: relative; display: flex; align-items: center; gap: 5px; min-width: 0; }
+.feld > .lk > label, .feld > .lk > .lbl { font-size: 12px; color: var(--muted); font-weight: 600; min-width: 0; }
+.tipp { flex: none; width: 15px; height: 15px; padding: 0; border: 1px solid #9aa0bf; border-radius: 50%; background: #fff; color: var(--muted); font: italic 700 10px/13px Georgia, serif; cursor: help; }
+.tipp:hover, .tipp.offen, .tipp:focus-visible { border-color: var(--blue2); color: var(--blue2); background: #eef0fb; }
+.tipp-text { display: none; position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: max-content; max-width: 300px; padding: 7px 10px; border-radius: 6px; background: #1f2a5c; color: #fff; font-size: 12px; font-weight: 400; line-height: 1.4; box-shadow: 0 6px 18px rgba(25,34,89,.25); }
+.tipp-text::before { content: ''; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
+.tipp-text.rechts { left: auto; right: 0; }
+.tipp:hover + .tipp-text, .tipp:focus-visible + .tipp-text, .tipp.offen + .tipp-text, .tipp-text:hover { display: block; }
+.tipp.zu + .tipp-text { display: none; }
+@media print { .tipp, .tipp-text { display: none !important; } }
 .feld input[type=text], .feld input[type=date], .feld select, .feld textarea, input.zelle, select.zelle { height: 30px; padding: 0 8px; border: 1px solid #c9cce0; border-radius: 6px; background: #fff; min-width: 0; width: 100%; }
 .feld textarea { height: auto; min-height: 56px; padding: 6px 8px; resize: vertical; }
 .feld input.num, input.zelle.num { text-align: right; font-variant-numeric: tabular-nums; }

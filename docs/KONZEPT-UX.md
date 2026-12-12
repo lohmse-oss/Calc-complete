@@ -341,6 +341,13 @@ ist ein ausgeblendeter Schritt erreichbar und zeigt oben „Voll anzeigen“. Um
 Verlauf; Rechnung, Prüfungen und Arbeitsliste sind gleich. Die E2E-Prüfung (Abschnitt 17) deckt Umschalten, ausgeblendete und genutzte
 Funktionen, Aufruf über die Adresse, Barrierefreiheit und den Start in Light ab; die übrigen Abschnitte laufen in Voll.
 
+**Erläuterungen als ⓘ** (U9, ENTSCHEIDUNGEN Nr. 38). Eine Erläuterung zu einem Eingabefeld steht nicht mehr darunter, sondern als
+ⓘ neben der Beschriftung. Der Text erscheint beim Zeigen auf das ⓘ und bei Tastaturfokus darauf; ein Klick hält ihn offen, Esc oder ein
+Klick daneben schließt ihn. Liegt das Feld am rechten Rand, richtet sich der Text nach links aus. Screenreader lesen ihn mit der
+Eingabe (`aria-describedby`). Erläuterungen unter Anzeigewerten bleiben sichtbar, Prüfhinweise am Feld (U4) ebenso. Kopftexte haben
+einen Satz; der Rest steht in der Hilfe des Schritts. Die E2E-Prüfung (Abschnitt 18) deckt Anbindung, Zeigen, Fokus, Esc, Klick,
+Kopftexte und Barrierefreiheit mit offenem Tooltip ab.
+
 **Arbeitsliste und Prüfungen am Ort** (U1, U4; ENTSCHEIDUNGEN Nr. 36). Die Startseite einer geöffneten Kalkulation ist eine
 Arbeitsliste bis zur Abgabe: Meilensteine mit nächstem Schritt, darunter Fehler und Hinweise in der Reihenfolge der Schritte.
 Jede Prüfung trägt Feld und Eintrag (`feld`, `sel`). „Gehe zu“ setzt den Fokus auf das Feld, das Feld zeigt Rand und Hinweis,

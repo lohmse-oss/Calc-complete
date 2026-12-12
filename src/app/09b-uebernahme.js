@@ -94,7 +94,7 @@
   // ───── Ansicht ─────
   ANSICHTEN.uebernahme = function () {
     var Q = S.P.quellen || {}, V = verknuepft(), ue = S.ueber || [];
-    var h = ansichtKopf(REG_BY.uebernahme, 'Die Planungswerkzeuge liefern Mengen und Ressourcen; die Kalkulation pflegt, was nur sie kennt. Jede Übernahme zeigt vorher alle Änderungen.',
+    var h = ansichtKopf(REG_BY.uebernahme, 'Die Planungswerkzeuge liefern Mengen und Ressourcen; jede Übernahme zeigt vorher alle Änderungen.',
       '<button type="button" class="btn prim" data-act="ue-laden">Übergabe laden …</button>');
     h += '<div class="cards">' + Object.keys(QUELLEN).map(function (q) {
       var st = Q[q], n = V.filter(function (v) { return v.quelle === q; }).length, nu = ue.filter(function (u) { return u.quelle === q; }).length;

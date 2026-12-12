@@ -198,7 +198,7 @@
 
   ANSICHTEN.pruefung = function () {
     var R = ok() ? S.R : null, q = qualitaet();
-    var h = ansichtKopf(REG_BY.pruefung, 'Automatische Prüfungen statt Checkliste: Rot sperrt die Freigabe, Gelb ist zu prüfen. Die Überleitung erklärt den Unterschied zwischen kalkuliertem Umsatz und Laufzeitumsatz.');
+    var h = ansichtKopf(REG_BY.pruefung, 'Automatische Prüfungen statt Checkliste: Rot sperrt die Freigabe, Gelb ist zu prüfen.');
     if (R) {
       var f = R.ueberleitung.freigabe;
       h += '<div class="card"><div class="freigabe"><span class="dot ' + (f.stufe === 'gesperrt' ? 'rot' : f.stufe === 'regulaer' ? 'gruen' : 'gelb') + '" style="width:14px;height:14px"></span><div><div class="stufe">Freigabe: ' + esc(FREIGABE[f.stufe] || f.stufe) + '</div><div class="dim">' + esc(f.grund) + '</div></div></div>' +

@@ -212,6 +212,16 @@ der Anlauf sichtbar, Saisonprofil und Spitzen nur, wenn genutzt) und Nr. 37 (U10
 - **Vorbild:** Prozesszeitentool, Ansicht „Fokus“: Kennzahlen in einer kompakten Reihe, die Erläuterung als Tooltip.
 - **Messung:** Höhe der Ansichten bei 1.280 px vorher und nachher. Ziel: Projekt, Kalender, Zuschläge und Risiko ohne Scrollen bis
   zum ersten Eingabeblock.
+- **Umgesetzt (12.12.2026):**
+  - Alle Erläuterungen an Eingabefeldern und Verlaufszeilen sind ein ⓘ (29 im Referenzfall, mit Detailansichten), auch die
+    Hebel der Varianten. Erläuterungen unter reinen Anzeigewerten bleiben sichtbar, weil sie Werte tragen („EBITA 9,8 %“).
+  - 14 Kopftexte auf einen Satz gekürzt; Treiber, Schnellwahl, fix/variabel, Prüfsumme und „pflegt, was nur sie kennt“ stehen jetzt in
+    der Hilfe des Schritts.
+  - Hinweisabsätze: geprüft, unverändert. Die meisten sind Rechenwege oder Regeln zu Geld und Freigabe. Die vier Bedienhinweise unter
+    Tabellen („Zeile wählen für …“) sind je eine Zeile und bleiben als Lesehilfe.
+  - Messung bei 1.280 × 900 px im Referenzfall (Voll, Detail offen): Summe der Ansichtshöhen 25.355 → 24.608 px (−2,9 %), Projekt
+    −175 px, Preisbausteine −116 px, Zuschläge −92 px. Das erste Eingabefeld lag in Projekt, Kalender und Zuschläge schon vorher ohne
+    Scrollen im Bild; Risiko beginnt mit Auswertungen. Der erste Eingabeblock endet bei Kalender 551 → 511 px, Zuschläge 908 → 889 px.
 
 ### U10 – Schichtplanung und Abdeckungsplanung des Prozesszeitentools
 
@@ -273,7 +283,7 @@ Ersetzt durch die Etappen unten (ENTSCHEIDUNGEN Nr. 37).
 | Block 1–3 | U2, U6, U8 · K1, K3 · U1, U4 | erledigt |
 | Block 4 | U3 Wirkung am Feld, U7 Schnellstart (a, c) | erledigt |
 | Block 4 | K2 Monatsprofile mit Spitzenregel je Lohngruppe; Anlauf je Monat | erledigt |
-| Block 5 | U11 Light-Modus, U9 Erklärtexte als Tooltip (entschieden: Nr. 38) | in Arbeit |
+| Block 5 | U11 Light-Modus, U9 Erklärtexte als Tooltip (entschieden: Nr. 38) | erledigt |
 | Block 6 | U5 eine Kostenansicht statt sechs Ressourcenseiten | offen |
 | Block 7 | U7 (b) Grobkalkulation; Vorlage zur Herkunft der Richtwerte vorher | offen |
 | Schnittstelle | Nr. 34 Prozesszeiten in der Übergabe | nach PR #96 |
