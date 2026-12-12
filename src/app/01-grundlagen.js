@@ -37,7 +37,8 @@
     s = String(s === undefined || s === null ? '' : s).replace(/[\s €%]/g, '').replace(/−/g, '-');
     if (s === '') return null;
     if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
-    else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    // Tausenderpunkt nur mit führender Ziffer 1–9 (R4): „0.500“ ist 0,5 (Punkt als Dezimalzeichen), „1.500“ ist 1500
+    else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
     var v = Number(s);
     return isFinite(v) ? v : NaN;
   }

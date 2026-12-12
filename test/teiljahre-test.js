@@ -59,5 +59,14 @@ near(S2.overhead.reduce((s, x) => s + x.kosten[2028], 0), R2.overhead.reduce((s,
 near(S2.bloecke.miete[2028].kosten, R2.bloecke.miete[2028].kosten * 0.8, 'D2: Miete für 8 statt 10 Monate');
 ok(S1.monate[2028] === R1.monate[2028] && S1.monate[2029] === R1.monate[2029] && S1.laufzeitMonate === 11, 'D1: über zwei Jahre zählen Kern und V6.1 gleich (8,5 + 2,5 = 11 Monate)');
 
+// R2: Fremdpersonal im Teiljahr zählt mit vollen FTE (Stunden des Teiljahrs ÷ produktive Stunden derselben Monate), wie varianten.js
+{
+  const V = require('../src/varianten.js'), PF = JSON.parse(JSON.stringify(P1));
+  PF.personal.push({ id: 'fr-test', name: 'Fremd Test', herkunft: 'fremd', fteNetto: 2, stundensatz: 30, dienstleister: 'Test' });
+  const RF = K.rechne(PF, {}), RO = K.rechne(P1, {});
+  ok(!RF.gesperrt, 'R2: Fall mit Fremdpersonal rechnet (' + (RF.fehler || []).join('; ') + ')');
+  near(RF.oto.fte.direkt - RO.oto.fte.direkt, 2, 'R2: 2 FTE Fremdpersonal zählen im Teiljahr als 2 FTE', 1e-9);
+  near(RF.oto.fte.gesamt, V.kennzahlen(RF).fte, 'R2: OtO-FTE wie die Kennzahl der Varianten', 1e-9);
+}
 console.log(fails ? fails + ' von ' + n + ' Prüfungen fehlgeschlagen' : 'Teiljahre (Fall D): alle ' + n + ' Prüfungen gegen V6.1 bestanden');
 process.exit(fails ? 1 : 0);

@@ -97,7 +97,7 @@
     nachkommastellen: Z('Nachkommastellen der Preise (0–4); ohne Angabe automatisch: unter 10 € vier, sonst zwei', { min: 0, max: 4 }),
     risikoschwelle: ANTEIL('höchste Wahrscheinlichkeit, die Zielmarge zu verfehlen (Monte-Carlo); ein Urteil gibt es nur mit Spannen aus der Nachkalkulation'),
     lohn: objekt('Lohnkette des direkten Personals', {
-      tarif: je('Stundenlohn je Lohngruppe', { art: 'text', name: 'Lohngruppe' }, JW('Tarif, ein Wert oder je Jahr')),
+      tarif: je('Stundenlohn je Lohngruppe', { art: 'text', name: 'Lohngruppe' }, JW('Tarif, ein Wert oder je Jahr', { min: 0 })),
       steigerung: je('Lohnsteigerung je Lohngruppe', { art: 'text', name: 'Lohngruppe' }, JW('Steigerung, ein Satz oder je Jahr')),
       steigerungStandard: SATZ('Lohnsteigerung, wenn für die Lohngruppe keine angegeben ist'),
       steigerungOverhead: SATZ('Gehaltssteigerung des Overheads'),
@@ -121,12 +121,12 @@
       lg: feld('textZahl', 'Lohngruppe (Schlüssel in `lohn.tarif`)', { nur: NUR_EIGEN }),
       zulage: SATZ('Zulage vom Grundlohn', { nur: NUR_EIGEN }),
       schichtmodell: T('Schichtmodell (Kennung)', { verweis: 'schichtmodelle' }),
-      fteNetto: JW('FTE netto je Tag (ohne Brutto-FTE: mit Bruttofaktor)'),
-      fteBrutto: JW('Brutto-FTE je Jahr aus der Abdeckungsrechnung'),
+      fteNetto: JW('FTE netto je Tag (ohne Brutto-FTE: mit Bruttofaktor)', { min: 0 }),
+      fteBrutto: JW('Brutto-FTE je Jahr aus der Abdeckungsrechnung', { min: 0 }),
       schichtzuschlag: JW('gewichteter Schichtzuschlag je Jahr (sonst aus dem Schichtmodell)'),
       schichtzuschlagSteuerfrei: JW('steuerfreier Teil des Schichtzuschlags je Jahr nach § 3b EStG (sonst aus dem Schichtmodell)', { nur: NUR_EIGEN }),
-      stunden: JW('Einsatz- bzw. Abdeckungsstunden je Jahr'),
-      stundensatz: JW('Stundensatz des Dienstleisters', { nur: NUR_FREMD }),
+      stunden: JW('Einsatz- bzw. Abdeckungsstunden je Jahr', { min: 0 }),
+      stundensatz: JW('Stundensatz des Dienstleisters', { nur: NUR_FREMD, min: 0 }),
       steigerung: JW('Steigerung des Stundensatzes', { nur: NUR_FREMD }),
       zuschlag: SATZ('Zuschlag auf den Stundensatz (Steuerung, Overhead des Dienstleisters)', { nur: NUR_FREMD }),
       dienstleister: T('Dienstleister', { nur: NUR_FREMD }),
@@ -137,7 +137,7 @@
     }), { raum: 'kostenposition' }),
     overhead: liste('Overhead (indirektes Personal, Standortteam)', objekt('Funktion', {
       id: T('Kennung (Namensraum der Kostenpositionen)', { pflicht: true }), name: T('Bezeichnung'),
-      jahresgehalt: SATZ('Jahresgehalt'), zuschlag: SATZ('Zuschlag auf das Gehalt'), fte: JW('FTE, ein Wert oder je Jahr'), los: LOS(), saetze: SATZ_POSITION()
+      jahresgehalt: SATZ('Jahresgehalt'), zuschlag: SATZ('Zuschlag auf das Gehalt'), fte: JW('FTE, ein Wert oder je Jahr', { min: 0 }), los: LOS(), saetze: SATZ_POSITION()
     }), { raum: 'kostenposition' }),
     kapital: objekt('Kapitalkosten', {
       zins: SATZ('kalkulatorischer Zins'), wartung: SATZ('Wartung vom Anschaffungswert je Jahr'),
@@ -145,8 +145,8 @@
     }),
     capex: liste('Investitionen', objekt('Investition', {
       id: T('Kennung (Namensraum der Kostenpositionen)', { pflicht: true }), name: T('Bezeichnung'), kategorie: T('Kategorie'),
-      preis: SATZ('Stückpreis'), menge: SATZ('Menge'), vonJahr: feld('ganz', 'erstes Jahr der Abschreibung'), bisJahr: feld('ganz', 'letztes Jahr der Abschreibung'),
-      einsatzBisJahr: feld('ganz', 'Einsatz bis zu diesem Jahr (sonst bis zum Ende der Abschreibung)'), restwert: SATZ('Restwert am Ende'),
+      preis: SATZ('Stückpreis'), menge: SATZ('Menge'), vonJahr: feld('ganz', 'erstes Jahr der Abschreibung', { pflicht: true }), bisJahr: feld('ganz', 'letztes Jahr der Abschreibung', { pflicht: true }),
+      einsatzBisJahr: feld('ganz', 'Einsatz bis zu diesem Jahr; ohne Angabe bis zum Ende des Projekts, auch über die Abschreibung hinaus (Nr. 17)'), restwert: SATZ('Restwert am Ende'),
       zinsen: feld('bool', 'kalkulatorische Zinsen rechnen'), los: LOS(), saetze: SATZ_POSITION(),
       lp: T('Kennung im Lagerplaner (Übernahme)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT()
     }), { raum: 'kostenposition' }),
@@ -154,7 +154,7 @@
       id: T('Kennung (Namensraum der Kostenpositionen)', { pflicht: true }), name: T('Bezeichnung'),
       block: feld('wahl', 'Kostenblock', { werte: K.POS_BLOECKE, pflicht: true }),
       art: feld('wahl', 'Art bei OPEX (Leasing zählt in den OtO-Wert „Leasing p. a.“)', { werte: K.OPEX_ARTEN, nur: { feld: 'block', werte: ['opex'], stufe: 'fehler' } }),
-      preisMonat: SATZ('Preis je Monat'), menge: JW('Menge, ein Wert oder je Jahr'), inflation: feld('bool', 'Preis steigt mit der Inflation'),
+      preisMonat: SATZ('Preis je Monat'), menge: JW('Menge, ein Wert oder je Jahr', { min: 0 }), inflation: feld('bool', 'Preis steigt mit der Inflation'),
       vorlaufMonate: SATZ('Monate vor SOP in der Projektierungsphase (höchstens die Monate des Blocks)'), los: LOS(), saetze: SATZ_POSITION(),
       lp: T('Kennung im Lagerplaner (Übernahme)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT()
     }), { raum: 'kostenposition' }),
@@ -177,12 +177,12 @@
     preise: liste('Preisbausteine (Kostenträger)', objekt('Preisbaustein', {
       id: T('Kennung', { pflicht: true }), name: T('Bezeichnung'), pcf: T('Kennung im PCF-Katalog'),
       art: feld('wahl', 'Abrechnungsart', { werte: K.ARTEN }), einheit: T('Einheit'),
-      mengen: feld('jahreswerte', 'Planmenge je Jahr'), mindestmengen: feld('jahreswerte', 'Mindestmenge je Jahr'),
+      mengen: feld('jahreswerte', 'Planmenge je Jahr', { min: 0 }), mindestmengen: feld('jahreswerte', 'Mindestmenge je Jahr', { min: 0 }),
       status: feld('wahl', 'Mengenstatus: Plan, Abruf, unverbindlich', { werte: K.STATUS }),
       gruppe: T('Alternativgruppe'), aktiv: feld('bool', 'aktive Position der Alternativgruppe'), option: feld('bool', 'Option, nicht im Laufzeitumsatz'),
       los: LOS(), preisregel: feld('wahl', 'Preisregel (sonst die des Angebots)', { werte: K.REGELN }),
       nachkommastellen: Z('Nachkommastellen des Preises (0–4), übersteuert die Angabe des Projekts', { min: 0, max: 4 }),
-      preisVonHand: JW('Preis von Hand, ein Wert oder je Jahr'), begruendung: T('Begründung des Preises von Hand'),
+      preisVonHand: JW('Preis von Hand, ein Wert oder je Jahr', { min: 0 }), begruendung: T('Begründung des Preises von Hand'),
       bezug: objekt('Preis als Bezug auf einen anderen Preisbaustein', {
         id: T('Preisbaustein (Kennung)', { pflicht: true, verweis: 'preise' }), prozent: Z('Anteil am Preis des Bezugs'), aufschlag: Z('Aufschlag je Einheit')
       }),

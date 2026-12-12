@@ -331,6 +331,21 @@ prüfen die OtO-Werte nur gegen V6.1 im Excel-Modus und keine schnelle Tastature
     „keine Verrechnung“ gegen die Überleitung, Teiljahr mit Fremdpersonal gegen `varianten.js`, Krankheit mit Übergabe teurer,
     Stufen bei Menge 0 und um eine Stufe, `liesZahl` (`0.500` → 0,5, `1.500` → 1.500, `1.500,50` → 1.500,5), Schichtmodell
     mit 3 h/Tag > 0 €. Dazu ein E2E-Test für schnelle Eingabe ohne Pause. Golden-Tests gegen V6.1 bleiben grün.
+  - **Umsetzung (erledigt):**
+    - R1: Fall A mit Preis von Hand −10 % ergab OtO-EBITA 364.164 € gegen 195.116 € in der Überleitung; jetzt gleich, ebenso
+      mit Implementierung „keine“ und mit Verteilungslücke. Gross Profit = EBITA + HV + BU der Blöcke.
+    - R2: Teiljahr mit 2 FTE Fremdpersonal ergab 1,19 FTE; jetzt 2,00 wie die Kennzahlen.
+    - R3: Stapler mit 3 h/Tag kostete 0 €; jetzt 0,90 Brutto-FTE und 48.739 €. Die Wochenarbeitszeit kommt weiter aus Stunden
+      je Schicht × Schichten; die Mindestschicht reicht, damit belegte Tage Leistungsstunden haben. Der Excel-Modus rundet wie
+      V6.1 und meldet einen Hinweis; `pruefe` meldet ein Schichtmodell ohne belegte Stunden bei Funktionen ohne Brutto-FTE.
+    - R4: `0.500` → 0,5, `0.125` → 0,125; `1.500` → 1.500, `1.500,50` → 1.500,5, `12.345.678` und `-1.000` unverändert.
+    - R5: Kern meldet negative Werte als Fehler; Schema mit `min: 0`; Abschreibungsjahre Pflicht.
+    - R6: Krankheit 10 → 20 Tage mit Brutto-FTE aus der Übergabe: +341 € vorher, jetzt +57.668 € (Grobrechnung +62.543 €).
+    - R7: Mindestbesetzung bleibt Untergrenze des Kostenfaktors, auch bei Menge 0.
+    - U12: Schnelles Tippen ohne Pause in Zuschlagsmatrix und Kalender landet im richtigen Feld; kein Rücksprung des Fokus.
+    - R13 vorgezogen: Schema-Text zu `einsatzBisJahr` nennt den Einsatz über die Abschreibung hinaus.
+    - Tests: `block5a-test.js` (18 Prüfungen, 14 davon scheitern mit dem alten Kern), OtO-Block im Kostenträgertest (247),
+      Teiljahr mit Fremdpersonal (83), E2E Abschnitt 19 (1.565 Prüfungen), Fuzz 1.500 Läufe. Golden-Tests gegen V6.1 grün.
 - **Block 5b – Hinweise und kleine Eingabehilfen:**
   - R8 gelber Hinweis bei Abschreibung über das Vertragsende ohne Restwert.
   - R9 Wochenstunden im Implementierungsteam aus dem Kalender (Overhead: eigener Kalender).
@@ -363,7 +378,7 @@ prüfen die OtO-Werte nur gegen V6.1 im Excel-Modus und keine schnelle Tastature
 | Block 4 | U3 Wirkung am Feld, U7 Schnellstart (a, c) | erledigt |
 | Block 4 | K2 Monatsprofile mit Spitzenregel je Lohngruppe; Anlauf je Monat | erledigt |
 | Block 5 | U11 Light-Modus, U9 Erklärtexte als Tooltip (entschieden: Nr. 38) | erledigt |
-| Block 5a | Rechenfehler aus der Fremdeinschätzung: R1–R7, U12 | offen |
+| Block 5a | Rechenfehler aus der Fremdeinschätzung: R1–R7, U12 | erledigt |
 | Block 5b | Hinweise und Eingabehilfen: R8–R13, U13–U15 | offen |
 | Vorlagen | R14, U16, U17, U18, U20, U21 einzeln zur Entscheidung | vor Block 6 |
 | Block 6 | U5 eine Kostenansicht statt sechs Ressourcenseiten, mit den Entscheidungen zu U16–U21 | offen |

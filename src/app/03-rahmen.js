@@ -52,6 +52,10 @@
     var main = $('#main'), ae = document.activeElement, fk = ae && ae !== document.body ? (ae.getAttribute('data-p') || ae.id || '') : '';
     var sel = ae && typeof ae.selectionStart === 'number' ? [ae.selectionStart, ae.selectionEnd] : null;
     var scroll = main.scrollTop, gleich = main.getAttribute('data-view') === S.view;
+    // U12: Was im aktiven Feld getippt, aber noch nicht übernommen ist (schnelle Eingabe, während ein Neuzeichnen ansteht), bleibt erhalten
+    // Fokus ohne Pfad und Kennung (Auswahlliste, Knopf): nach dem Neuzeichnen dasselbe Element über seine Position in der Ansicht
+    var FOKUSBAR = 'input, select, textarea, button, a[href], [tabindex]', fkPos = ae && !fk && main.contains(ae) ? Array.prototype.indexOf.call(main.querySelectorAll(FOKUSBAR), ae) : -1;
+    var offen = ae && ae.tagName === 'INPUT' && ae.type === 'text' && main.contains(ae) && ae.value !== ae.defaultValue && ae.uebernommen !== ae.value ? ae.value : null;
     zeichneKopf(); zeichneNav(); zeichneKennzahlen(); zeichneFuss();
     var f = ANSICHTEN[S.view] || ANSICHTEN.start, html;
     if (!S.P) html = ANSICHTEN.start();
@@ -69,8 +73,12 @@
     });
     if (fk) {
       var el = main.querySelector('[data-p="' + fk.replace(/"/g, '\\"') + '"]') || document.getElementById(fk);
-      if (el && el !== document.activeElement) { el.focus({ preventScroll: true }); if (sel && typeof el.setSelectionRange === 'function' && el.type === 'text') try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { /* */ } }
+      if (el && el !== document.activeElement) {
+        if (offen !== null && el.tagName === 'INPUT' && el.type === 'text' && !el.disabled) el.value = offen;
+        el.focus({ preventScroll: true }); if (sel && typeof el.setSelectionRange === 'function' && el.type === 'text') try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { /* */ }
+      }
     }
+    if (!fk && fkPos >= 0 && gleich) { var ziel0 = main.querySelectorAll(FOKUSBAR)[fkPos]; if (ziel0) ziel0.focus({ preventScroll: true }); }
     if (S.fokusNach) { var ziel = fokusZiel(S.fokusNach); S.fokusNach = null; if (ziel) { ziel.focus({ preventScroll: true }); ziel.scrollIntoView({ block: 'center' }); } }
   }
   // „Gehe zu“ (U4): das Feld der Prüfung; fehlt es (z. B. Wert je Jahr), das nächste Feld darüber im Pfad, sonst das Detail der Auswahl
@@ -320,6 +328,7 @@
     if (el.id === 'file-open') { if (el.files && el.files[0]) oeffneDatei(el.files[0]); el.value = ''; return; }
     if (el.id === 'file-ue') { if (el.files && el.files[0]) ladeUebergabeDatei(el.files[0]); el.value = ''; return; }
     if (!el.hasAttribute('data-p') || !S.P) return;
+    el.uebernommen = el.value;   // U12: dieser Stand ist gelesen; beim Neuzeichnen nicht als offene Eingabe übertragen
     var r = liesEingabe(el);
     if (r.fehler) { el.classList.add('fehl'); melde(r.fehler); return; }
     el.classList.remove('fehl');

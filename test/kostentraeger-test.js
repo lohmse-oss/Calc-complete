@@ -82,8 +82,9 @@ function mitTreibern() {
   return P;
 }
 const RT = K.rechne(mitTreibern()), lager = RT.personal[0];
-const fixLager = summe(J.map((j) => lager.kosten[j] * 2 / Math.max(2, Math.ceil(lager.jahre[j].fteBrutto - 1e-9))));
-near(kt(RT, 'pb1').selbstkosten.fix + kt(RT, 'pb2').selbstkosten.fix, fixLager, 'Fixanteil aus Treibern = Mindestbesetzung', 1e-6);
+// R7: Kosten der Mindestbesetzung = Kosten je FTE des Plans × 2 Köpfe (nicht Kosten × 2 ÷ aufgerundete Köpfe), höchstens die Plankosten
+const fixLager = summe(J.map((j) => lager.kosten[j] * Math.min(1, 2 / lager.jahre[j].fteBrutto)));
+near(kt(RT, 'pb1').selbstkosten.fix + kt(RT, 'pb2').selbstkosten.fix, fixLager, 'Fixanteil aus Treibern = Mindestbesetzung (R7)', 1e-6);
 const anteil2028 = 0.05 * 40000 / (0.05 * 40000 + 0.01 * 300000);
 near(kt(RT, 'pb1').kostenarten.personal, summe(J.map((j) => {
   const m1 = { 2028: 40000, 2029: 42000, 2030: 21000 }[j], m2 = { 2028: 300000, 2029: 310000, 2030: 160000 }[j];
@@ -383,8 +384,25 @@ const E_I = I_P(), E_RI = K.rechne(E_I);
 near(E_RI.ueberleitung.zinsen, summe(E_RI.capex.map((c) => summe(J.map((j) => c.zinsen[j])))) + E_RI.implementierung[0].zinsenSumme, 'Umlage: Zinsen der Vorfinanzierung zählen nicht gegen das EBITA', 1e-6);
 const E_X = K.rechne(projekt(), { excel: true });
 ok(E_X.ueberleitung.zinsen === 0, 'Excel-Modus: EBITA wie MGMT, Zinsen als Kosten');
-near(S.oto.angebot.ebita - S.oto.walkaway.ebita, summe(J.map((j) => S.gv[j].verhandlung)) / (S.laufzeitMonate / 12), 'OtO: Angebot − Walkaway = Verhandlung', 1e-6);
-near(S.oto.walkaway.ebita, summe(J.map((j) => S.gv[j].gewinn + S.gv[j].zinsenKalk)) / (S.laufzeitMonate / 12), 'OtO: EBITA aus Gewinn und kalkulatorischen Zinsen', 1e-6);
+// R1: OtO-Werte im Standard wie Laufzeitumsatz und Überleitung, auch mit Preis von Hand, ohne Verrechnung der Implementierung und mit Lücke
+{
+  const lz = (R) => R.laufzeitMonate / 12;
+  const otoGleich = (R, was) => {
+    near(R.oto.angebot.umsatz * lz(R), R.laufzeitumsatz.angebot, 'R1 ' + was + ': OtO-Umsatz = Laufzeitumsatz', 1e-6);
+    near(R.oto.walkaway.umsatz * lz(R), R.laufzeitumsatz.walkaway, 'R1 ' + was + ': OtO-Walkaway = Laufzeitumsatz ohne Verhandlung', 1e-6);
+    near(R.oto.angebot.ebita * lz(R), R.ueberleitung.ebita, 'R1 ' + was + ': OtO-EBITA = Überleitung', 1e-6);
+    near(R.oto.walkaway.ebita * lz(R), R.ueberleitung.ebitaWalkaway, 'R1 ' + was + ': OtO-EBITA Walkaway = Überleitung', 1e-6);
+    const hvbu = summe(R.jahre.map((j) => summe(K.BLOECKE.map((b) => R.bloecke[b][j].hv + R.bloecke[b][j].bu))));
+    near(R.oto.angebot.grossProfit * lz(R), R.ueberleitung.ebita + hvbu, 'R1 ' + was + ': Gross Profit = EBITA + Umlagen HV und BU', 1e-6);
+  };
+  otoGleich(S, 'Basis');
+  const PH = projekt(); PH.preise[0].preisVonHand = S.kostentraeger[0].preisKalkuliert * 0.9; PH.preise[0].begruendung = 'Test';
+  const RH = K.rechne(PH); otoGleich(RH, 'Preis von Hand');
+  ok(RH.oto.angebot.ebita < S.oto.angebot.ebita - 1, 'R1: Preis von Hand senkt das OtO-EBITA');
+  const PI = projekt();
+  if (PI.implementierung) { PI.implementierung.verrechnung = 'keine'; PI.implementierung.begruendung = 'Test'; otoGleich(K.rechne(PI), 'Implementierung ohne Verrechnung'); }
+  const PL = projekt(); delete PL.verteilung[Object.keys(PL.verteilung)[0]]; otoGleich(K.rechne(PL), 'Verteilungslücke');
+}
 
 // ── Zuschläge individualisierbar (Nr. 26): Schnellwahl, Sätze je Kostenposition und je Jahr, Kosten + Handling ──
 const Z_mit = (f) => { const P = projekt(); f(P); return P; };

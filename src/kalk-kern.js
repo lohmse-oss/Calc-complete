@@ -156,7 +156,9 @@
           sf += b * Math.min(num(zs[z]), typeof sfZone[z] === 'number' ? sfZone[z] : hoechstsatz3b(d, t, weiter));
         }
       }
-      stdTag.push(s); schTag.push(Math.round(s / az)); h += s;
+      // Ein belegter Tag hat mindestens eine Schicht (R3): sonst ergäben kurze Tage 0 Schichten, 0 Leistungsstunden und 0 € Personal.
+      // Excel-Modus rundet wie die Mappe.
+      stdTag.push(s); schTag.push(o.excel || !(s > 0) ? Math.round(s / az) : Math.max(1, Math.round(s / az))); h += s;
     }
     var aktiveTage = stdTag.filter(function (x) { return x > 0; }).length;
     var schWoche = sum(schTag), schProTag = aktiveTage ? Math.ceil(schWoche / aktiveTage) : 0;
@@ -508,7 +510,7 @@
   // Gross Profit = EBITA + HV + BU mit den Standardsätzen, Investitionen ohne GWG (Stückpreis bis zur GWG-Grenze),
   // Leasing p. a. = Geräte-Leasing (OPEX mit art 'leasing') + Miete. Angebotswährung: Kurs „x je €“ (Stammdaten DB, Wechselkurse).
   // Excel-Modus wie die V6.1: nur der Angebots-TO wird umgerechnet (Befund B14); sonst alle Beträge.
-  function otoWerte(P, ach, gv, pos, ctx, hinweise) {
+  function otoWerte(P, ach, gv, pos, ctx, hinweise, KT, bloecke) {
     var jahre = ach.laufzeitMonate / 12, st = (P.saetze || {}).standard || {}, A = P.angebot || {}, kap = P.kapital || {};
     var lz = function (f) { return sum(ach.jahre.map(function (j) { return f(gv[j]); })) / jahre; };
     function werte(u, e) { return { umsatz: u, ebita: e, ebitaMarge: u ? e / u : 0, grossProfit: u * ((u ? e / u : 0) + num(st.hv) + num(st.bu)) }; }
@@ -520,6 +522,15 @@
     var r = { angebot: werte(lz(function (g) { return g.umsatzMitV; }), lz(function (g) { return g.gewinn + g.verhandlung + num(g.zinsenKalk); })),
       walkaway: werte(lz(function (g) { return g.umsatzOhneV; }), lz(function (g) { return g.gewinn + num(g.zinsenKalk); })),
       invest: invest, gwg: gwg, gwgGrenze: grenze, leasing: leasing, waehrung: A.waehrung || 'EUR', kurs: num(A.kurs, 1) };
+    // Standard (R1): Umsatz und EBITA wie Laufzeitumsatz und Überleitung, damit Preise von Hand, nicht verrechnete Implementierung und
+    // Verteilungslücken auch in den OtO-Werten stehen; Gross Profit = EBITA + Umlagen HV und BU der Blöcke. Excel-Modus wie MGMT der Mappe.
+    if (!ctx.excel && KT && bloecke) {
+      var hvbu = 0, U = KT.ueberleitung;
+      ach.jahre.forEach(function (j) { Object.keys(bloecke).forEach(function (b) { hvbu += num(bloecke[b][j].hv) + num(bloecke[b][j].bu); }); });
+      var gp = function (u, e) { return { umsatz: u, ebita: e, ebitaMarge: u ? e / u : 0, grossProfit: e + hvbu / jahre }; };
+      r.angebot = gp(KT.laufzeitumsatz.angebot / jahre, U.ebita / jahre);
+      r.walkaway = gp(KT.laufzeitumsatz.walkaway / jahre, U.ebitaWalkaway / jahre);
+    }
     if ((A.waehrung || 'EUR') !== 'EUR' && !(num(A.kurs) > 0)) hinweise.push('Angebotswährung ' + A.waehrung + ' ohne Wechselkurs: Beträge in €');
     var k = r.kurs, um = function (v) { return v * k; };
     r.inWaehrung = ctx.excel
@@ -635,7 +646,13 @@
     var SZ = P.schichtzonen || {}, ohneZ = {};
     (Array.isArray(SZ.zonen) ? SZ.zonen : []).forEach(function (z) { (Array.isArray(z) ? z : []).forEach(function (x) { if (typeof x === 'string' && x && !(SZ.zuschlaege && typeof SZ.zuschlaege === 'object' && Object.prototype.hasOwnProperty.call(SZ.zuschlaege, x))) ohneZ[x] = 1; }); });
     if (Object.keys(ohneZ).length) fehler.push('Schichtzonen: kein Zuschlag für Zone ' + Object.keys(ohneZ).sort().join(', '));
-    var sms = {}; (P.schichtmodelle || []).forEach(function (m) { if (m && m.id) sms[m.id] = 1; });
+    var sms = {}, smLeer = {};
+    (P.schichtmodelle || []).forEach(function (m) {
+      if (!m || !m.id) return; sms[m.id] = 1;
+      var b = Array.isArray(m.belegung) ? m.belegung : [], st = 0;
+      b.forEach(function (t) { (Array.isArray(t) ? t : []).forEach(function (x) { st += typeof x === 'number' && x > 0 ? x : 0; }); });
+      if (!(st > 0)) smLeer[m.id] = m.name || m.id;
+    });
     var persIds = eindeutig(P.personal, 'Personal'), geraetIds = {};
     (P.positionen || []).forEach(function (x) { if (x && x.id && x.block === 'opex') geraetIds[x.id] = 1; });
     (P.capex || []).forEach(function (x) { if (x && x.id) geraetIds[x.id] = 1; });
@@ -645,6 +662,9 @@
       var n = 'Personal ' + (f.name || f.id);
       zahl(f.zulage, n + ' Zulage'); zahl(f.fteNetto, n + ' FTE', true); zahl(f.fteBrutto, n + ' Brutto-FTE', true); zahl(f.schichtzuschlag, n + ' Schichtzuschlag', true); zahl(f.schichtzuschlagSteuerfrei, n + ' steuerfreier Schichtzuschlag', true);
       if (f.schichtmodell && !sms[f.schichtmodell]) fehler.push(n + ': Schichtmodell ' + f.schichtmodell + ' fehlt');
+      // R3: Bruttofaktor aus einem leeren Wochenraster wäre −1 und die Funktion kostete 0 €
+      else if (f.schichtmodell && smLeer[f.schichtmodell] && f.herkunft !== 'fremd' && (f.fteBrutto === undefined || f.fteBrutto === null))
+        fehler.push(n + ': Schichtmodell ' + smLeer[f.schichtmodell] + ' hat keine belegten Stunden; ohne Brutto-FTE aus der Übergabe kostete die Funktion 0 €');
       if (f.herkunft !== undefined && HERKUNFT.indexOf(f.herkunft) < 0) { fehler.push(n + ': Herkunft „' + f.herkunft + '“ unbekannt (' + HERKUNFT.join(', ') + ')'); return; }
       if (f.herkunft === 'fremd') {
         zahl(f.stundensatz, n + ' Stundensatz', true); zahl(f.steigerung, n + ' Steigerung', true); zahl(f.stunden, n + ' Einsatzstunden', true); zahl(f.zuschlag, n + ' Zuschlag');
@@ -745,6 +765,22 @@
         });
       });
     });
+    // R5: Mengen, FTE, Stunden, Tarife und Preise sind nicht negativ; Investitionen brauchen ihre Abschreibungsjahre
+    function nichtNeg(v, pfad) {
+      if (typeof v === 'number') { if (v < 0) fehler.push(pfad + ': darf nicht negativ sein'); return; }
+      if (v && typeof v === 'object' && !Array.isArray(v)) Object.keys(v).forEach(function (k) { if (typeof v[k] === 'number' && v[k] < 0) fehler.push(pfad + ' ' + k + ': darf nicht negativ sein'); });
+    }
+    (P.preise || []).forEach(function (p) { if (!p) return; var n = 'Preisbaustein ' + (p.name || p.id); nichtNeg(p.mengen, n + ' Planmenge'); nichtNeg(p.mindestmengen, n + ' Mindestmenge'); nichtNeg(p.preisVonHand, n + ' Preis von Hand'); });
+    (P.personal || []).forEach(function (f) { if (!f) return; var n = 'Personal ' + (f.name || f.id); nichtNeg(f.fteNetto, n + ' FTE'); nichtNeg(f.fteBrutto, n + ' Brutto-FTE'); nichtNeg(f.stunden, n + ' Einsatzstunden'); nichtNeg(f.stundensatz, n + ' Stundensatz'); });
+    (P.overhead || []).forEach(function (f) { if (!f) return; var n = 'Overhead ' + (f.name || f.id); nichtNeg(f.fte, n + ' FTE'); nichtNeg(f.jahresgehalt, n + ' Jahresgehalt'); });
+    Object.keys((P.lohn || {}).tarif || {}).forEach(function (lg) { nichtNeg(P.lohn.tarif[lg], 'Tarif LG ' + lg); });
+    (P.positionen || []).forEach(function (p) { if (!p) return; var n = 'Position ' + (p.name || p.id); nichtNeg(p.menge, n + ' Menge'); nichtNeg(p.preisMonat, n + ' Preis je Monat'); });
+    (P.capex || []).forEach(function (c) {
+      if (!c) return; var n = 'Investition ' + (c.name || c.id);
+      ['preis', 'menge', 'restwert'].forEach(function (k) { nichtNeg(c[k], n + ' ' + k); });
+      if (typeof c.vonJahr !== 'number' || typeof c.bisJahr !== 'number') fehler.push(n + ': erstes und letztes Jahr der Abschreibung fehlen; ohne sie kostet die Investition 0 €');
+    });
+    ((P.implementierung || {}).team || []).forEach(function (t) { if (t) nichtNeg(t.mannwochen, 'Implementierungsteam ' + (t.name || '') + ' Mann-Wochen'); });
     return { fehler: fehler, hinweise: hinweise };
   }
 
@@ -808,7 +844,10 @@
     var st = v.stufe !== undefined && v.stufe !== null ? num(v.stufe) : (x.typ === 'position' || x.typ === 'fremdpersonal' ? 0 : 1), mind = num(v.mindest);
     function stufen(r) { return Math.max(mind, st > 0 ? Math.ceil(r / st - 1e-9) * st : r); }
     var s0 = stufen(r0);
-    return s0 > 0 ? stufen(r0 * d1 / d0) / s0 : 1;
+    if (!(s0 > 0)) return 1;
+    // R7: Die Kosten des Plans beruhen auf r0 (ungerundet); unter die Mindestbesetzung fällt auch das Szenario nicht
+    var fak = stufen(r0 * d1 / d0) / s0;
+    return mind > 0 ? Math.max(fak, Math.min(1, mind / r0)) : fak;
   }
 
   // Anteile je Preisbaustein: fest (anteile) oder aus Treibern (Gewicht × Menge des Jahres), plus sichtbare Korrektur von Hand
@@ -1314,10 +1353,11 @@
     var k = P.kalender || {}, zon = P.schichtzonen || {}, schicht = {}, sms = P.schichtmodelle || [];
     var tage1 = null;
     sms.forEach(function (m, i) {
-      var opt = { azSchicht: k.azSchicht, kundenAT: k.kundenAT };
+      var opt = { azSchicht: k.azSchicht, kundenAT: k.kundenAT, excel: !!ctx.excel };
       if (ctx.excel && ctx.excelVersion !== '6.0' && i > 0 && tage1 !== null) opt.excelTageModell1 = tage1;   // B3 erst ab V6.1
       var r = schichtmodell(m, zon, opt); if (i === 0) tage1 = r.aktiveTage;
       schicht[m.id] = r; if (r.warnung) hinweise.push('Schichtmodell ' + m.name + ': ' + r.warnung);
+      if (r.stundenWoche > 0 && !(r.leistungsstunden > 0)) hinweise.push('Schichtmodell ' + m.name + ': keine ganze Schicht je Tag, Leistungsstunden 0 (Excel-Rundung); Funktionen ohne Brutto-FTE rechnen 0 €');
     });
     if (!num(jahresWert(k.feiertage, ach.jahre[0], 0))) hinweise.push('Keine Feiertage hinterlegt: Bundesland/Land fehlt, die Anwesenheit ist zu hoch');
     ctx.anlauf = anlaufKurve(P, ach, ctx);
@@ -1375,13 +1415,14 @@
     }
 
     var KT = kostentraeger(P, ctx, ach, alle, pers, cx, bloecke, imp.length > 0, hinweise);
-    var oto = otoWerte(P, ach, gv, pos, ctx, hinweise);
+    var oto = otoWerte(P, ach, gv, pos, ctx, hinweise, KT, bloecke);
     // FTE und Vollkosten-Stundensatz wie MGMT Zeilen 15–24: Angebot p. a. ÷ (Gesamt-FTE × Netto-Stunden je FTE), beides im Mittel der
     // Laufzeit nach Monaten gewichtet; Fremdpersonal zählt mit seinen Stunden ÷ Netto-Stunden
     var fD = 0, fI = 0, hS = 0;
     ach.jahre.forEach(function (j) {
-      var m = ach.monate[j], h = kal[j].prodStunden;
-      pers.forEach(function (x) { fD += (x.typ === 'fremdpersonal' ? (h ? x.ressource[j] / h : 0) : x.ressource[j]) * m; });
+      // Fremdpersonal: Einsatzstunden des Projektjahrs ÷ produktive Stunden derselben Monate (R2, wie varianten.js)
+      var m = ach.monate[j], h = kal[j].prodStunden, hm = h * m / 12;
+      pers.forEach(function (x) { fD += (x.typ === 'fremdpersonal' ? (hm ? x.ressource[j] / hm : 0) : x.ressource[j]) * m; });
       oh.forEach(function (x) { fI += x.ressource[j] * m; });
       hS += h * m;
     });

@@ -198,12 +198,12 @@ Direktes Personal: Eigenpersonal mit Lohnkette oder Fremdpersonal mit Stundensat
 | `personal[].lg` | Text oder Zahl |  |  | Lohngruppe (Schlüssel in `lohn.tarif`) (nur bei herkunft eigen) |
 | `personal[].zulage` | Zahl ≥ 0 |  |  | Zulage vom Grundlohn (nur bei herkunft eigen) |
 | `personal[].schichtmodell` | Text |  | `schichtmodelle` | Schichtmodell (Kennung) |
-| `personal[].fteNetto` | Zahl oder Zahl je Jahr |  |  | FTE netto je Tag (ohne Brutto-FTE: mit Bruttofaktor) |
-| `personal[].fteBrutto` | Zahl oder Zahl je Jahr |  |  | Brutto-FTE je Jahr aus der Abdeckungsrechnung |
+| `personal[].fteNetto` | Zahl ≥ 0 oder je Jahr |  |  | FTE netto je Tag (ohne Brutto-FTE: mit Bruttofaktor) |
+| `personal[].fteBrutto` | Zahl ≥ 0 oder je Jahr |  |  | Brutto-FTE je Jahr aus der Abdeckungsrechnung |
 | `personal[].schichtzuschlag` | Zahl oder Zahl je Jahr |  |  | gewichteter Schichtzuschlag je Jahr (sonst aus dem Schichtmodell) |
 | `personal[].schichtzuschlagSteuerfrei` | Zahl oder Zahl je Jahr |  |  | steuerfreier Teil des Schichtzuschlags je Jahr nach § 3b EStG (sonst aus dem Schichtmodell) (nur bei herkunft eigen) |
-| `personal[].stunden` | Zahl oder Zahl je Jahr |  |  | Einsatz- bzw. Abdeckungsstunden je Jahr |
-| `personal[].stundensatz` | Zahl oder Zahl je Jahr |  |  | Stundensatz des Dienstleisters (nur bei herkunft fremd) |
+| `personal[].stunden` | Zahl ≥ 0 oder je Jahr |  |  | Einsatz- bzw. Abdeckungsstunden je Jahr |
+| `personal[].stundensatz` | Zahl ≥ 0 oder je Jahr |  |  | Stundensatz des Dienstleisters (nur bei herkunft fremd) |
 | `personal[].steigerung` | Zahl oder Zahl je Jahr |  |  | Steigerung des Stundensatzes (nur bei herkunft fremd) |
 | `personal[].zuschlag` | Zahl ≥ 0 |  |  | Zuschlag auf den Stundensatz (Steuerung, Overhead des Dienstleisters) (nur bei herkunft fremd) |
 | `personal[].dienstleister` | Text |  |  | Dienstleister (nur bei herkunft fremd) |
@@ -238,7 +238,7 @@ Overhead (indirektes Personal, Standortteam).
 | `overhead[].name` | Text |  |  | Bezeichnung |
 | `overhead[].jahresgehalt` | Zahl ≥ 0 |  |  | Jahresgehalt |
 | `overhead[].zuschlag` | Zahl ≥ 0 |  |  | Zuschlag auf das Gehalt |
-| `overhead[].fte` | Zahl oder Zahl je Jahr |  |  | FTE, ein Wert oder je Jahr |
+| `overhead[].fte` | Zahl ≥ 0 oder je Jahr |  |  | FTE, ein Wert oder je Jahr |
 | `overhead[].los` | Text |  | `lose` | Los oder Bereich (Kennung aus `lose`) |
 | `overhead[].saetze` | Objekt |  |  | Zuschlagssätze dieser Kostenposition; ein fehlender Satz gilt wie der Kostenblock (Nr. 26) |
 | `overhead[].saetze.gewinn` | Zahl ≥ 0 oder je Jahr |  |  | Gewinn, Anteil im Hundert, eine Zahl oder je Jahr |
@@ -274,9 +274,9 @@ Investitionen.
 | `capex[].kategorie` | Text |  |  | Kategorie |
 | `capex[].preis` | Zahl ≥ 0 |  |  | Stückpreis |
 | `capex[].menge` | Zahl ≥ 0 |  |  | Menge |
-| `capex[].vonJahr` | ganze Zahl |  |  | erstes Jahr der Abschreibung |
-| `capex[].bisJahr` | ganze Zahl |  |  | letztes Jahr der Abschreibung |
-| `capex[].einsatzBisJahr` | ganze Zahl |  |  | Einsatz bis zu diesem Jahr (sonst bis zum Ende der Abschreibung) |
+| `capex[].vonJahr` | ganze Zahl | ja |  | erstes Jahr der Abschreibung |
+| `capex[].bisJahr` | ganze Zahl | ja |  | letztes Jahr der Abschreibung |
+| `capex[].einsatzBisJahr` | ganze Zahl |  |  | Einsatz bis zu diesem Jahr; ohne Angabe bis zum Ende des Projekts, auch über die Abschreibung hinaus (Nr. 17) |
 | `capex[].restwert` | Zahl ≥ 0 |  |  | Restwert am Ende |
 | `capex[].zinsen` | ja/nein |  |  | kalkulatorische Zinsen rechnen |
 | `capex[].los` | Text |  | `lose` | Los oder Bereich (Kennung aus `lose`) |
@@ -306,7 +306,7 @@ Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse.
 | `positionen[].block` | Auswahl: opex, fremd, miete, sopro | ja |  | Kostenblock |
 | `positionen[].art` | Auswahl: leasing, verbrauch |  |  | Art bei OPEX (Leasing zählt in den OtO-Wert „Leasing p. a.“) (nur bei block opex) |
 | `positionen[].preisMonat` | Zahl ≥ 0 |  |  | Preis je Monat |
-| `positionen[].menge` | Zahl oder Zahl je Jahr |  |  | Menge, ein Wert oder je Jahr |
+| `positionen[].menge` | Zahl ≥ 0 oder je Jahr |  |  | Menge, ein Wert oder je Jahr |
 | `positionen[].inflation` | ja/nein |  |  | Preis steigt mit der Inflation |
 | `positionen[].vorlaufMonate` | Zahl ≥ 0 |  |  | Monate vor SOP in der Projektierungsphase (höchstens die Monate des Blocks) |
 | `positionen[].los` | Text |  | `lose` | Los oder Bereich (Kennung aus `lose`) |
@@ -378,7 +378,7 @@ Preisbausteine (Kostenträger).
 | `preise[].los` | Text |  | `lose` | Los oder Bereich (Kennung aus `lose`) |
 | `preise[].preisregel` | Auswahl: festpreis, jahr, gleitklausel, kunde |  |  | Preisregel (sonst die des Angebots) |
 | `preise[].nachkommastellen` | Zahl 0–4 |  |  | Nachkommastellen des Preises (0–4), übersteuert die Angabe des Projekts |
-| `preise[].preisVonHand` | Zahl oder Zahl je Jahr |  |  | Preis von Hand, ein Wert oder je Jahr |
+| `preise[].preisVonHand` | Zahl ≥ 0 oder je Jahr |  |  | Preis von Hand, ein Wert oder je Jahr |
 | `preise[].begruendung` | Text |  |  | Begründung des Preises von Hand |
 | `preise[].bezug` | Objekt |  |  | Preis als Bezug auf einen anderen Preisbaustein |
 | `preise[].bezug.id` | Text | ja | `preise` | Preisbaustein (Kennung) |

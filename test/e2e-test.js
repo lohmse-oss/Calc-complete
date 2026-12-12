@@ -821,6 +821,34 @@ function seiteHilfen() {
     }
   }
 
+  // ── 19 Block 5a: Zahlenparser (R4) und schnelle Eingabe beim Neuzeichnen (U12) ──
+  {
+    const lz = await pg.evaluate(() => ['0.500', '0.125', '1.500', '1.500,50', '12.345.678', '-1.000', '0,5', '2.5', '1.5'].map((s) => [s, window.KALK_TEST.liesZahl(s)]));
+    const soll = { '0.500': 0.5, '0.125': 0.125, '1.500': 1500, '1.500,50': 1500.5, '12.345.678': 12345678, '-1.000': -1000, '0,5': 0.5, '2.5': 2.5, '1.5': 1.5 };
+    ok(lz.every(([s, v]) => v === soll[s]), 'R4: liesZahl ' + lz.map(([s, v]) => s + '→' + v).join(', '));
+    await pg.click('#dd-datei summary'); await pg.click('#dd-datei [data-act="beispiel"]'); await pg.waitForTimeout(150);
+    if (await pg.evaluate(() => document.querySelector('#dlg').open)) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(150); }
+    // Tastendrücke ohne Pause: jede Eingabe landet in ihrem Feld, der Fokus springt nicht zurück
+    for (const [v, sel] of [['zuschlaege', '#main table.matrix td.satz input'], ['kalender', '#main input[data-p="kalender.urlaub"]']]) {
+      await pg.evaluate((v) => E2E.geh(v), v);
+      await pg.click(sel); await pg.keyboard.press('Control+A');
+      const log = [];
+      for (let i = 0; i < 10; i++) {
+        const p = await pg.evaluate(() => { const a = document.activeElement; return a.tagName === 'INPUT' && a.type === 'text' ? a.getAttribute('data-p') : null; });
+        if (p) { const w = String(3 + i); await pg.keyboard.type(w, { delay: 0 }); log.push([p, +w]); }
+        await pg.keyboard.press('Tab', { delay: 0 });
+      }
+      await pg.waitForTimeout(400);
+      const falsch = await pg.evaluate((log) => log.filter(([p, w]) => {
+        const x = p.split('.').reduce((o, k) => (o == null ? o : o[k]), window.KALK_TEST.S.P);
+        return !(x === w || Math.abs(x - w / 100) < 1e-12);
+      }).map(([p, w]) => p + '=' + w), log);
+      const doppelt = log.length !== new Set(log.map((l) => l[0])).size;
+      ok(log.length >= 6 && !falsch.length && !doppelt, 'U12 ' + v + ': ' + log.length + ' Eingaben ohne Pause, alle im richtigen Feld (' + falsch.join(', ') + (doppelt ? '; Fokus sprang zurück' : '') + ')');
+    }
+    await pg.evaluate(() => E2E.taste('z'));
+  }
+
   ok(!konsole.length, 'Keine Konsolenfehler: ' + konsole.slice(0, 5).join(' | '));
   await browser.close();
 

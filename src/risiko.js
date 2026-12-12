@@ -14,7 +14,7 @@
  *   tornado(P, o)               Ergebnis je Parameter an den Enden der Spanne und je Ereignis bei Eintritt, nach Wirkung sortiert
  *   kipppunkte(P, o)            je Parameter der Wert, ab dem die Zielmarge verfehlt wird und ab dem Verlust entsteht;
  *                               kritisch 'unten' oder 'oben' sagt, in welcher Richtung der Parameter schadet (null: ohne Wirkung)
- *   wende(c, m, p, v)           Parameterwert auf eine Projektkopie anwenden; Mengen als Faktor je Preisbaustein in m
+ *   wende(c, m, p, v, B)        Parameterwert auf eine Projektkopie anwenden; Mengen als Faktor je Preisbaustein in m; B: Basis (Kalender des Plans)
  *
  * Bewertung bei festem Angebot: Umsatz = Preise des Angebots × abgerechnete Menge, mit der Vertragsmechanik
  *   - Gleitklausel und Kundenformel: Preis × Index bei der simulierten Lohnsteigerung und Inflation ÷ Index des Plans.
@@ -165,7 +165,7 @@
     });
     return o;
   }
-  function wende(c, m, p, v) {
+  function wende(c, m, p, v, B) {
     var t = p.id.split('.');
     if (t[0] === 'menge') {
       (t[1] === 'alle' ? mengenBausteine(c) : (c.preise || []).filter(function (q) { return q.id === t.slice(2).join('.'); }))
@@ -178,7 +178,21 @@
     } else if (p.id === 'inflation') {
       c.kalender = c.kalender || {}; c.kalender.inflation = addiere(c.kalender.inflation, v);
       if (c.preisformel && c.preisformel.inflation !== undefined) c.preisformel.inflation = addiere(c.preisformel.inflation, v);
-    } else if (p.id === 'krankheit') { c.kalender = c.kalender || {}; c.kalender.krankheit = v; }
+    } else if (p.id === 'krankheit') {
+      var kr0 = krankheitPlan(c); c.kalender = c.kalender || {}; c.kalender.krankheit = v;
+      // R6: Brutto-FTE aus der Übergabe sind für die Krankheit des Plans gerechnet. Mehr Krankheit braucht mehr Köpfe für dieselben
+      // Stunden: Brutto-FTE × Anwesenheit Plan ÷ Anwesenheit im Lauf (sonst wäre der Parameter mit Übergabe fast wirkungslos)
+      if (B && B.R0 && B.R0.kalender) (c.personal || []).forEach(function (f) {
+        if (f.herkunft === 'fremd' || f.fteBrutto === undefined || f.fteBrutto === null) return;
+        var o = {}, letzt = typeof f.fteBrutto === 'number' ? f.fteBrutto : undefined;
+        B.jahre.forEach(function (j) {
+          if (typeof f.fteBrutto === 'object' && ok(f.fteBrutto[j])) letzt = f.fteBrutto[j];
+          var kj = B.R0.kalender[j], a0 = kj ? kj.anwesenheit : 0, a1 = a0 - (v - kr0);
+          if (ok(letzt)) o[j] = a0 > 0 && a1 > 0 ? letzt * a0 / a1 : letzt;
+        });
+        f.fteBrutto = o;
+      });
+    }
     else if (p.id === 'personal') {
       (c.personal || []).forEach(function (f) { ['fteBrutto', 'fteNetto', 'stunden'].forEach(function (k) { if (f[k] !== undefined && f[k] !== null) f[k] = skaliere(f[k], v); }); });
     } else if (t[0] === 'block') (c.positionen || []).forEach(function (q) { if (q.block === t[1]) q.preisMonat = skaliere(q.preisMonat, v); });
@@ -237,7 +251,7 @@
   }
   function lauf(B, params, werte, an) {
     var c = JSON.parse(B.js), m = {}, extra = 0;
-    (params || []).forEach(function (p, k) { wende(c, m, p, werte[k]); });
+    (params || []).forEach(function (p, k) { wende(c, m, p, werte[k], B); });
     (an || []).forEach(function (e) { extra += wendeEreignis(c, m, e, B); });
     var mengen = {};
     Object.keys(m).forEach(function (id) {

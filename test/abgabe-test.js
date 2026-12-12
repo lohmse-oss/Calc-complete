@@ -31,7 +31,7 @@ near(S.oto.umsatzJeFte, S.oto.angebot.umsatz / S.oto.fte.gesamt, 'Umsatz je FTE 
   P.verteilung['f-leih'] = { anteile: { pb2: 1 }, fix: 0 };
   const R = K.rechne(P), h = R.kalender[2028].prodStunden;
   ok(!R.gesperrt && R.oto.fte.direkt > S.oto.fte.direkt, 'Fremdpersonal erhöht die direkten FTE');
-  near(R.oto.fte.direkt - S.oto.fte.direkt, (3337.6 / h * 12 + 3337.6 / R.kalender[2029].prodStunden * 12 + 1668.8 / R.kalender[2030].prodStunden * 6) / 30, 'Fremd-FTE = Stunden ÷ Netto-Stunden, monatsgewichtet', 1e-9);
+  near(R.oto.fte.direkt - S.oto.fte.direkt, (3337.6 / h * 12 + 3337.6 / R.kalender[2029].prodStunden * 12 + 1668.8 / (R.kalender[2030].prodStunden * 6 / 12) * 6) / 30, 'Fremd-FTE = Stunden ÷ Netto-Stunden der Monate im Jahr, monatsgewichtet (R2: Halbjahr 2030 mit 2 FTE)', 1e-9);
 }
 
 // ── 2 Regiesatz der Geräte (V6.1 OPEX AI/AJ; Fall A mit COCKPIT D22 = 2 Schichten in LibreOffice neu gerechnet: 9,00 und 10,80 €/h) ──

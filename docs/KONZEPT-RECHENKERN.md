@@ -99,7 +99,9 @@ abgerundet; im letzten Jahr entsprechend aufgerundet; dazwischen 12.
 Produktive Stunden = Anwesenheitstage × Stunden je Tag. Quote bezahlte Abwesenheit = (Feiertage + Urlaub + Freistellung + Krankheit)
 / Anwesenheitstage. Wochenendtage rechnet der Kern selbst (statt Tabelle).
 
-**R3 Schichtmodell.** Aus der Belegung (7 Tage × 24 h): Stunden je Tag, Schichten je Tag = runde(Stunden / AZ je Schicht),
+**R3 Schichtmodell.** Aus der Belegung (7 Tage × 24 h): Stunden je Tag, Schichten je Tag = runde(Stunden / AZ je Schicht), im
+Standard mindestens 1 an einem belegten Tag (Block 5a: 3 h am Tag ergaben sonst 0 Leistungsstunden und 0 €; der Excel-Modus rundet
+wie die Vorlage und meldet einen Hinweis; `pruefe` meldet ein Schichtmodell ohne belegte Stunden),
 Schichten je Woche, Schichten je Betriebstag = aufrunden(Schichten je Woche / Betriebstage), Stunden je Schicht,
 Kunden-AZ je Woche = Stunden je Schicht × Schichten je Woche / Schichten je Betriebstag, Arbeitswochen = Kunden-AT / Betriebstage
 (oder Korrektur), **Leistungsstunden** = Arbeitswochen × Kunden-AZ je Woche.
@@ -178,8 +180,11 @@ Selbstkosten aus der Funktion im ersten Projektjahr: direktes Personal AG-Lohn j
 
 **R15 OtO-Werte:** Angebots-TO, EBITA (Gewinn + Verhandlung, Standard dazu kalkulatorische Zinsen) und Walkaway (ohne
 Verhandlung, EBITA = Gewinn) als Mittel je Jahr
-über die Laufzeit (gewichtet mit den Monaten, MGMT Zeilen 105–111); Gross Profit = Umsatz × (EBITA-Marge + HV + BU) mit den
-Standardsätzen. Investitionen ohne GWG (Stückpreis über `gwgGrenze`), Leasing p. a. = OPEX `art: 'leasing'` + Miete über die
+über die Laufzeit (gewichtet mit den Monaten, MGMT Zeilen 105–111). Standard (Block 5a, R1): Angebots-TO und Walkaway-TO sind der
+Laufzeitumsatz der Überleitung ÷ Jahre, das EBITA ist das EBITA der Überleitung ÷ Jahre; damit gelten Preis von Hand, Implementierung
+„keine“ und Verteilungslücken auch in den OtO-Werten. Gross Profit = EBITA + Σ (HV + BU) der Kostenblöcke ÷ Jahre. Der Excel-Modus
+rechnet wie MGMT: Gross Profit = Umsatz × (EBITA-Marge + HV + BU) mit den Standardsätzen. FTE fremd = Ressource ÷ (produktive
+Stunden × Monate ÷ 12), in Teiljahren also bezogen auf die Monate des Jahres (R2). Investitionen ohne GWG (Stückpreis über `gwgGrenze`), Leasing p. a. = OPEX `art: 'leasing'` + Miete über die
 Laufzeit ÷ Jahre. In der Angebotswährung: Beträge × `angebot.kurs` (Excel-Modus nur der Angebots-TO, Befund B14). Ergebnis `R.oto`.
 
 Noch nicht im Kern, aber in der Mappe: Mietnebenkosten-Sätze, FFZ-Regiestundensatz, Vollkosten-Stundensatz und
@@ -387,7 +392,9 @@ Rechenregeln der Umsetzung:
 - **Treiber:** Die Ressource einer Kostenposition (Brutto-FTE, FTE im Overhead, Stück bei Investitionen, Menge bei Monatspositionen)
   folgt dem Treibervolumen Σ Gewicht × Menge. Sie wird in ganzen Stufen gerundet (Standard: 1 bei Personal und Investitionen, stetig
   bei Monatspositionen) und fällt nie unter die Mindestbesetzung. Kostenfaktor = gestufte Ressource bei neuer Menge ÷ gestufte
-  Ressource bei Planmenge. Der Fixanteil ist der Kostenfaktor bei Menge 0, also die Mindestbesetzung.
+  Ressource bei Planmenge. Der Fixanteil ist der Kostenfaktor bei Menge 0, also die Mindestbesetzung. Die Mindestbesetzung gilt
+  als Untergrenze des Kostenfaktors, max(Faktor, min(1, Mindestbesetzung ÷ Planressource)), auch wenn die Planressource selbst unter
+  ihr liegt (Block 5a, R7).
 - **Gesetzter Fixanteil ohne Treiber:** Bei anderer Menge (Band, Mindestmenge, Szenario, Monte-Carlo) folgt der variable Teil linear
   der Menge der zugeordneten Preisbausteine, gewichtet nach Anteil. Eine Position ohne Treiber und ohne gesetzten Fixanteil gilt als fix.
 - **Schlüssel für Gemeinkosten** (Sammelverteilung, Dezember 2026): Kosten ohne eigenen Treiber, etwa Halle, Regale oder
@@ -575,7 +582,7 @@ in einer Angebotsrunde verständlicher und belastbarer als eine Wahrscheinlichke
   | alle Leistungsmengen (Stück, Stunde), auf Wunsch je Preisbaustein | ±10 % |
   | Tarifsteigerung | ±1 Prozentpunkt je Jahr |
   | Personalbedarf (Leistungsgrad) | ±7,5 % |
-  | Krankheitstage | ±3 Tage |
+  | Krankheitstage (Funktionen mit Brutto-FTE aus der Übergabe skaliert der Lauf mit der Anwesenheit, Block 5a, R6) | ±3 Tage |
   | Inflation | ±1,5 Prozentpunkte |
   | Miete | ±7,5 % |
   | Betriebskosten (Leasing, Energie) | ±15 % |
