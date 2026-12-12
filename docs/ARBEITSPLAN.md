@@ -226,7 +226,7 @@ einzeln zur Entscheidung vorgelegt.
   - Das eigene Wochenraster bleibt nur für Kalkulationen ohne Prozesszeitentool (Grobkalkulation, Nachträge) und für die
     Excel-Abnahme.
   - Im Light-Modus (U11) ist es ausgeblendet. Schritt 4 entfällt in der Navigation, solange alle Funktionen aus der Übergabe kommen.
-- **Entschieden (Nr. 37):** Das Wochenraster bleibt in Etappe 1 vollwertig, damit die Kalkulation allein nutzbar ist. Mit Übergabe
+- **Entschieden (Nr. 37):** Das Wochenraster bleibt in Etappe 1 vollwertig, damit die Kalkulation als eigenständiges Werkzeug vollwertig ist. Mit Übergabe
   gilt das Prozesszeitentool wie bisher. Die Doppelung löst Etappe 2 mit einem Schichtmodell für alle Module; der Vorschlag oben ist
   damit Anforderung an Etappe 2.
 - **Abhängigkeit:**
@@ -264,7 +264,7 @@ Ersetzt durch die Etappen unten (ENTSCHEIDUNGEN Nr. 37).
 
 ## Etappen (ENTSCHEIDUNGEN Nr. 37)
 
-### Etappe 1 – Kalkulation allein nutzbar
+### Etappe 1 – vollwertiges eigenständiges Kalkulationstool
 
 | Schritt | Inhalt | Stand |
 |---|---|---|
@@ -272,28 +272,25 @@ Ersetzt durch die Etappen unten (ENTSCHEIDUNGEN Nr. 37).
 | Block 4 | U3 Wirkung am Feld, U7 Schnellstart (a, c) | erledigt |
 | Block 4 | K2 Monatsprofile mit Spitzenregel je Lohngruppe; Anlauf je Monat | als Nächstes |
 | Block 5 | U11 Light-Modus, U9 Erklärtexte als Tooltip | offen |
+| Block 6 | U5 eine Kostenansicht statt sechs Ressourcenseiten | offen |
+| Block 7 | U7 (b) Grobkalkulation; Vorlage zur Herkunft der Richtwerte vorher | offen |
+| Schnittstelle | Nr. 34 Prozesszeiten in der Übergabe | nach PR #96 |
 | Pilot | ein reales Angebot vollständig in der Kalkulation, Kurzanleitung, Befunde beheben | offen |
 | Abschluss | Excel-Modus auslagern (Nr. 35) | nach dem Pilot |
 
-- **Nicht in Etappe 1:**
-  - U5 (eine Kostenansicht): geht als Anforderung in Etappe 2.
-  - U10-Auflösung: Etappe 2.
-  - U7 (b) Grobkalkulation: braucht Werte der Stammdaten (OFFENE-PUNKTE).
-- **Zu klären:** Nr. 34 (Prozesszeiten in der Übergabe, nach PR #96) ist Arbeit an der Schnittstelle zwischen getrennten
-  Werkzeugen. Vorschlag: nur umsetzen, wenn der Pilot sie braucht; sonst Anforderung an Etappe 2.
+- **Nicht in Etappe 1:** Stammdaten je Gesellschaft. Sie sind technisch vorgesehen und abgeschaltet und kommen mit Etappe 2.
+- **U10:** Das Wochenraster bleibt vollwertig. Die Auflösung der Doppelung ist eine Anforderung an Etappe 2.
 
-### Etappe 2 – vereintes Werkzeug (Neuaufbau)
+### Etappe 2 – vereintes Werkzeug (eigener Arbeitspfad)
 
-- Beginn nach der Abnahme von Etappe 1.
+- Eigenes Repository, eigener Arbeitsplan. Start nach der Abnahme von Etappe 1. calc-complete bleibt das eigenständige Werkzeug.
 - Zuerst eine Entscheidungsvorlage zu:
   - Architektur
   - gemeinsamer Projektdatei
   - Modulen Prozess, Lager und Kalkulation
   - Übernahme der Rechenkerne aus den drei Werkzeugen
-  - Ablösung der Einzelwerkzeuge
-- Anforderungen aus Etappe 1:
-  - eine Kostenansicht (U5)
+  - Verhältnis zu den Einzelwerkzeugen
+- Anforderungen:
   - ein Schichtmodell für alle Module (U10)
-  - Light-Modus über alle Module (U11)
-  - Arbeitsliste bis zur Abgabe (U1)
-  - Wirkung am Feld (U3)
+  - Stammdaten über alle Module
+  - eine Kostenansicht (U5), Light-Modus (U11), Arbeitsliste (U1), Wirkung am Feld (U3)

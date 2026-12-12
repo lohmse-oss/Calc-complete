@@ -572,26 +572,35 @@ Nr. 34 wartet auf PR #96, Nr. 35 auf den Pilot.
 
 ## J. Zielbild (12.12.2026)
 
-### 37 Zwei Etappen: Kalkulation allein nutzbar, danach ein vereintes Werkzeug
+### 37 Zwei Etappen: vollwertiges eigenständiges Kalkulationstool, danach ein eigener Arbeitspfad für das vereinte Werkzeug
 
 - **Entscheidung:**
-  - **Etappe 1:** Die Kalkulation wird ein eigenständig anwendbares Werkzeug. Prozesszeitentool und Lagerplaner bleiben eigene
-    Werkzeuge und liefern optional Übergaben.
-  - **Etappe 2:** Danach wird ein vereintes Werkzeug neu aufgebaut, das Prozessplanung, Lagerplanung und Kalkulation in sich vereint.
+  - **Etappe 1:** calc-complete wird ein **vollwertiges eigenständiges Kalkulationstool**. Es bleibt als Produkt bestehen.
+    Prozesszeitentool und Lagerplaner bleiben eigene Werkzeuge und liefern optional Übergaben.
+  - **Etappe 2:** Das vereinte Werkzeug für Prozessplanung, Lagerplanung und Kalkulation ist ein **eigener Arbeitspfad**. Es wird
+    neu aufgebaut, mit eigenem Repository, eigenem Arbeitsplan und eigener Entscheidungsvorlage zur Architektur. Start nach der
+    Abnahme von Etappe 1.
 - **Abnahme Etappe 1:**
   - Ein reales Angebot wird vollständig in der Kalkulation gerechnet und abgegeben, ohne Excel als Grundlage.
   - Die Befunde des Pilots sind behoben.
-  - Danach wird der Excel-Modus ausgelagert (Nr. 35), und Etappe 2 beginnt.
-- **Folgen für die offenen Punkte:**
-  - **Rechenkern zuerst:** Rechenkern, Schema und Risikomodul sind frei von der Oberfläche und gehen in Etappe 2 über.
-    K2 (Monatsprofile, Nr. 32) folgt deshalb jetzt in Etappe 1.
-  - **U5** (eine Kostenansicht) entfällt in der jetzigen Oberfläche und geht als Anforderung in Etappe 2.
-  - **U10:** Das Wochenraster der Schichtmodelle bleibt vollwertig, weil die Kalkulation allein nutzbar sein muss. Mit Übergabe
-    bleibt das Prozesszeitentool führend wie bisher. Die Doppelung löst Etappe 2 mit einem Schichtmodell für alle Module.
-  - **U9 und U11** (schlanke Texte, Light-Modus) bleiben in Etappe 1, weil sie die Anwendung im Pilot erleichtern.
+  - Danach wird der Excel-Modus ausgelagert (Nr. 35).
+- **Umfang Etappe 1** (geklärt am 12.12.2026):
+  - K2 Monatsprofile (Nr. 32); Rechenkern, Schema und Risikomodul gehen später in Etappe 2 über.
+  - U9 und U11 (schlanke Texte, Light-Modus), danach **U5** (eine Kostenansicht).
+  - **Grobkalkulation** (U7 b) mit Richtwerten ohne Stammdaten. Woher die Richtwerte kommen, wird vor dem Bau vorgelegt:
+    änderbare Vorgaben oder frühere Kalkulationen.
+  - **Nr. 34** (Prozesszeiten in der Übergabe) nach PR #96; die Übergaben bleiben ein Merkmal des eigenständigen Werkzeugs.
+  - **U10:** Das Wochenraster der Schichtmodelle bleibt vollwertig. Mit Übergabe bleibt das Prozesszeitentool führend.
+- **Nicht in Etappe 1:** Stammdaten je Gesellschaft (Sätze, Tarife, Mieten). Sie sind technisch vorgesehen und abgeschaltet und
+  kommen erst in Etappe 2.
+- **Anforderungen an Etappe 2:**
+  - ein Schichtmodell für alle Module (Auflösung der Doppelung U10)
+  - Stammdaten über alle Module
+  - eine Kostenansicht, Light-Modus, Arbeitsliste und Wirkung am Feld wie in Etappe 1
 - **Verworfen:**
   - drei Werkzeuge dauerhaft nur über Übergaben verbinden
   - die bestehenden Werkzeuge zusammenlegen statt neu aufbauen
+  - Etappe 1 nur als Vorstufe des vereinten Werkzeugs
 
 ## Noch offen (Werte, keine Grundsatzfragen)
 
