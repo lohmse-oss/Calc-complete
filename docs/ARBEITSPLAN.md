@@ -184,3 +184,81 @@ Umsetzung Block 1 (U2 Abweichung an den Kennzahlen, U6 Jahreswerte ausfüllen/ei
 Umsetzung Block 2 (K1 Risikosatz aus der Simulation, K3 Anlaufkurve): erledigt, siehe ENTSCHEIDUNGEN.md Nr. 31 und 33.
 
 Umsetzung Block 3 (U1 Arbeitsliste bis zur Abgabe, U4 Prüfhinweise am Feld mit Gehe zu und Beheben): erledigt, siehe UX-BEFUND.md Abschnitt 5.
+
+Umsetzung Block 4, Teil 1 (U3 Wirkung am Zahlenfeld, U7 Schnellstart a und c): erledigt, siehe UX-BEFUND.md Abschnitt 5. Offen in Block 4: K2 Monatsprofile.
+
+## Weitere Punkte aus der Durchsicht (12.12.2026)
+
+Anmerkungen des Auftraggebers, aufgenommen als U9–U11. Befund und Vorschlag stehen hier; die Vorschläge werden vor der Umsetzung
+einzeln zur Entscheidung vorgelegt.
+
+### U9 – Erklärtexte schlanker, als Tooltip
+
+- **Befund:** Viel Erklärtext steht dauerhaft in den Ansichten:
+  - 19 Kopftexte unter den Überschriften
+  - 79 Hinweisabsätze
+  - 61 Erläuterungen unter Feldern
+  - dazu je Schritt der Hilfetext in der Seitenleiste rechts
+- **Vorschlag:**
+  - Erläuterungen unter Feldern werden zu einem ⓘ neben der Beschriftung. Der Text erscheint bei Zeigen und bei Tastaturfokus
+    und ist über `aria-describedby` angebunden, damit er auch per Tastatur, Touch und Screenreader erreichbar bleibt.
+  - Kopftexte werden auf einen Satz gekürzt; der Rest kommt in den Hilfetext des Schritts.
+  - Hinweisabsätze werden sortiert:
+    - Regeln, die Geld oder Freigabe betreffen, bleiben sichtbar.
+    - Bedienhinweise kommen ins ⓘ oder in die Hilfe (Taste ?).
+  - Die Prüfhinweise am Feld aus U4 bleiben sichtbar, weil sie Handlungsbedarf zeigen.
+- **Vorbild:** Prozesszeitentool, Ansicht „Fokus“: Kennzahlen in einer kompakten Reihe, die Erläuterung als Tooltip.
+- **Messung:** Höhe der Ansichten bei 1.280 px vorher und nachher. Ziel: Projekt, Kalender, Zuschläge und Risiko ohne Scrollen bis
+  zum ersten Eingabeblock.
+
+### U10 – Schichtplanung und Abdeckungsplanung des Prozesszeitentools
+
+- **Befund:**
+  - Das Wochenraster der Schichtmodelle (Schritt 4) liefert Leistungsstunden, Bruttofaktor und gewichteten Schichtzuschlag.
+  - Seit Nr. 16 liefert die Übergabe des Prozesszeitentools Brutto-FTE, Abdeckungsstunden, Zuschlagsanteil und steuerfreien Anteil
+    aus seiner Abdeckungsplanung (`src/uebernahme.js`, führende Felder).
+  - Mit Übergabe gilt das Schichtmodell der Kalkulation nur noch im Excel-Modus oder für Funktionen ohne Übergabe.
+  - Die Schichtplanung ist damit perspektivisch doppelt.
+- **Vorschlag:**
+  - Das Prozesszeitentool ist führend für Schichtmodell und Abdeckung.
+  - Das Schichtmodell wird mit der Übergabe geliefert (Name, Zonen, Zuschlagsstunden). Die Kalkulation zeigt es nur an und
+    übersteuert es höchstens mit Begründung, wie die übrigen führenden Felder.
+  - Das eigene Wochenraster bleibt nur für Kalkulationen ohne Prozesszeitentool (Grobkalkulation, Nachträge) und für die
+    Excel-Abnahme.
+  - Im Light-Modus (U11) ist es ausgeblendet. Schritt 4 entfällt in der Navigation, solange alle Funktionen aus der Übergabe kommen.
+- **Abhängigkeit:**
+  - Nr. 34 (Prozesszeiten in der Übergabe) wartet auf PR #96 im Prozesszeitentool.
+  - Die Erweiterung der Übergabe um die Schichtmodelle gehört in denselben Schritt.
+  - Nr. 35 (Excel-Modus nach dem Pilot auslagern) nimmt dem Raster den letzten Pflichtgrund.
+
+### U11 – Light-Modus
+
+- **Befund:** Alle 22 Schritte und alle Funktionen sind immer sichtbar. Prozesszeitentool (Ansichten Fokus, Einfach, Standard,
+  Alles; Wahl je Browser gemerkt) und Lagerplaner (Fokus-Ansicht der Artikeltabelle mit Kernspalten) blenden Funktionen nach Stufe aus.
+- **Vorschlag:**
+  - Zwei Stufen, „Light“ und „Voll“, umschaltbar im Kopf und je Browser gemerkt. Neue Nutzer starten in „Light“.
+  - Light blendet aus:
+    - Schichtmodelle (U10), Sonderprozesse, Varianten und Verhandlung
+    - Kundenformat und Open Book im Kostenausweis
+    - Korrelationen und Ereignisse der Simulation
+    - Sätze je Jahr und je Kostenposition (nur Schnellwahl)
+    - Optionszeitraum, Bandpreise und Lose
+  - Light zeigt: Übernahme, Kalender und Lohn, Preisbausteine, Ressourcen, Zuschläge (Standard und Schnellwahl), Verteilung,
+    Preisblatt, Risikosatz-Vorschlag, Prüfungen, Summary, Stände und Angebot.
+  - Ausgeblendet heißt nicht gelöscht:
+    - Hat eine Kalkulation Werte in einer ausgeblendeten Funktion, bleibt diese sichtbar und ist markiert („in Light ausgeblendet,
+      hier genutzt“).
+    - Rechnung, Prüfungen und Arbeitsliste gelten unverändert.
+  - Die Erklärtexte aus U9 sind in beiden Stufen gleich schlank. „Voll“ blendet keine Texte wieder ein, nur Funktionen.
+- **Prüfung:** E2E je Stufe:
+  - alle sichtbaren Ansichten ohne Fehler
+  - eine Kalkulation mit Werten in ausgeblendeten Funktionen rechnet in beiden Stufen gleich
+  - Umschalten ist kein Rückgängig-Schritt
+
+### Einordnung in die Reihenfolge
+
+Block 4 (U3, U7, K2) läuft weiter. Danach folgt Block 5 mit U11 und U9 vor U5:
+- Light-Modus und schlanke Texte verkleinern die Oberfläche.
+- Die eine Kostenansicht (U5) baut dann auf der neuen Gliederung auf.
+
+U10 folgt mit Nr. 34 nach PR #96.

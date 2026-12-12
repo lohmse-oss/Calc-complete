@@ -215,7 +215,12 @@ function seiteHilfen() {
     ok(await pg.evaluate(() => window.KALK_TEST.S.dirty), 'Wiederholen: wieder ungespeichert');
     // Neu leert den Verlauf
     await pg.click('#dd-datei summary'); await pg.click('#dd-datei [data-act="neu"]'); await pg.waitForTimeout(100);
-    if (await pg.evaluate(() => document.querySelector('#dlg').open)) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(100); }
+    if (await pg.evaluate(() => document.querySelector('#dlg').open && !document.querySelector('#ss'))) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(100); }
+    ok(await pg.evaluate(() => !!document.querySelector('#dlg[open] #ss')), 'U7: Neu öffnet den Schnellstart');
+    await pg.fill('#ss-name', 'Schnellstart-Test'); await pg.fill('#ss-ziel', '7,5'); await pg.fill('#ss-sop', '2028-01-01'); await pg.fill('#ss-eop', '2029-12-31');
+    await pg.press('#ss-name', 'Enter'); await pg.waitForTimeout(120);
+    const ss = await pg.evaluate(() => { const S = window.KALK_TEST.S; return { name: S.P.kopf.name, ziel: S.P.zielmarge, z: S.P.zeitraum, view: S.view, offen: document.querySelector('#dlg').open }; });
+    ok(ss.name === 'Schnellstart-Test' && ss.ziel === 0.075 && ss.z.sop === '2028-01-01' && ss.z.eop === '2029-12-31' && ss.view === 'start' && !ss.offen, 'U7: Leer anlegen übernimmt Projekt, Zielmarge und Laufzeit; Enter wählt „leer“ (' + JSON.stringify(ss) + ')');
     ok(await pg.evaluate(() => window.KALK_TEST.S.undo.length === 0 && window.KALK_TEST.S.redo.length === 0), 'Neu leert den Verlauf');
     ok(await pg.evaluate(() => JSON.stringify(window.KALK_TEST.S.P.anlauf) === JSON.stringify(window.PZKALK.ANLAUF_VORGABE)), 'Neu: Anlauf mit der Vorgabe 80 % in 3 Monaten (K3)');
   }
@@ -611,6 +616,62 @@ function seiteHilfen() {
     await pg.evaluate(() => { window.KALK_TEST.aendere((P) => { P.personal[0].zulage = 0; P.zielmarge = 0.08; const v = Object.values(P.verteilung).find((x) => x.anteile && Object.values(x.anteile).reduce((a, b) => a + b, 0) > 1.0001); if (v) { const k = Object.keys(v.anteile)[0]; v.anteile[k] -= 0.2; } ['capex', 'opex'].forEach((b) => { if (P.saetze[b]) P.saetze[b].begruendung = 'Test'; }); }, 'aufräumen'); return E2E.geh('start'); });
     const j2 = await pg.evaluate(() => (document.querySelector('#arbeitsliste .ms li.jetzt') || {}).textContent || '');
     ok(/Risiko bewertet/.test(j2), 'U1: ohne Befunde ist der nächste Schritt die Risikobewertung (' + j2 + ')');
+  }
+
+  // ── 14 Wirkung am Zahlenfeld (U3) ──
+  {
+    await pg.click('#dd-datei summary'); await pg.click('#dd-datei [data-act="beispiel"]'); await pg.waitForTimeout(150);
+    if (await pg.evaluate(() => document.querySelector('#dlg').open)) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(150); }
+    await pg.evaluate(seiteHilfen);
+    await pg.evaluate(() => E2E.geh('zuschlaege'));
+    const sel = '#main input[data-p="saetze.standard.gewinn"]';
+    const kern = (d) => pg.evaluate((d) => { const S = window.KALK_TEST.S, Q = JSON.parse(JSON.stringify(S.P)); Q.saetze.standard.gewinn = d; const R = window.PZKALK.rechne(Q); return R.laufzeitumsatz.angebot - S.R.laufzeitumsatz.angebot; }, d);
+    const euroIn = (t) => { const m = /Angebot ([+−-]?[\d.]+(?:,\d+)?) €/.exec(t); return m ? +m[1].replace(/\./g, '').replace(',', '.').replace('−', '-') : NaN; };
+    const g0 = await pg.evaluate(() => window.KALK_TEST.S.P.saetze.standard.gewinn), u0 = await pg.evaluate(() => window.KALK_TEST.S.undo.length);
+    await pg.focus(sel); await pg.waitForTimeout(50);
+    const t1 = await pg.textContent('#wk-tip'), k1 = await kern(Math.round((g0 + 0.01) * 1e10) / 1e10);
+    ok(await pg.isVisible('#wk-tip') && /^\+1 Pp\. →/.test(t1) && Math.abs(euroIn(t1) - k1) <= 1, 'U3: Fokus zeigt die Wirkung von +1 Pp. wie der Kern (' + t1 + ' / ' + Math.round(k1) + ')');
+    await pg.fill(sel, '8'); await pg.waitForTimeout(250);
+    const t2 = await pg.textContent('#wk-tip'), k2 = await kern(0.08);
+    ok(/^Vorschau/.test(t2) && Math.abs(euroIn(t2) - k2) <= 1 && await pg.evaluate(() => window.KALK_TEST.S.undo.length) === u0, 'U3: Vorschau beim Tippen ohne Änderung der Kalkulation (' + t2.slice(0, 70) + ')');
+    await pg.fill(sel, 'abc'); await pg.waitForTimeout(250);
+    ok(/keine Zahl/.test(await pg.textContent('#wk-tip')), 'U3: ungültige Eingabe in der Vorschau benannt');
+    await pg.keyboard.press('Escape'); await pg.waitForTimeout(50);
+    ok(await pg.inputValue(sel) === await pg.evaluate((s) => document.querySelector(s).defaultValue, sel) && /^\+1 Pp\./.test(await pg.textContent('#wk-tip')) && await pg.evaluate(() => window.KALK_TEST.S.undo.length) === u0, 'U3: Esc verwirft die Eingabe');
+    await pg.fill(sel, '8'); await pg.keyboard.press('Enter'); await pg.evaluate(() => E2E.warte());
+    ok(await pg.evaluate(() => window.KALK_TEST.S.P.saetze.standard.gewinn) === 0.08 && await pg.evaluate(() => window.KALK_TEST.S.undo.length) === u0 + 1, 'U3: Enter übernimmt in einem Schritt');
+    await pg.evaluate(() => E2E.taste('z'));
+    // leeres Jahresfeld: Wirkung vom geltenden Wert (Platzhalter) aus
+    await pg.evaluate(() => E2E.geh('kalender'));
+    const leer = await pg.evaluate(() => { const el = [...document.querySelectorAll('#main .verlauf input[data-t="pct"]')].find((x) => !x.value && x.placeholder); if (!el) return null; el.focus(); return el.getAttribute('data-p'); });
+    await pg.waitForTimeout(50);
+    ok(leer && /^\+1 Pp\. →/.test(await pg.textContent('#wk-tip')), 'U3: leeres Jahresfeld rechnet vom geltenden Wert (' + leer + ')');
+    await pg.evaluate(() => document.activeElement.blur()); await pg.waitForTimeout(30);
+    ok(!(await pg.isVisible('#wk-tip')), 'U3: Hinweis verschwindet beim Verlassen');
+  }
+
+  // ── 15 Schnellstart aus einer Übergabe (U7 a) ──
+  {
+    const LPU = require('./daten/lp-uebergabe-beispiel.json');
+    const neuSchnell = async () => {
+      await pg.click('#dd-datei summary'); await pg.click('#dd-datei [data-act="neu"]'); await pg.waitForTimeout(100);
+      if (await pg.evaluate(() => document.querySelector('#dlg').open && !document.querySelector('#ss'))) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(100); }
+    };
+    await pg.click('#dd-datei summary'); await pg.click('#dd-datei [data-act="beispiel"]'); await pg.waitForTimeout(150);
+    if (await pg.evaluate(() => document.querySelector('#dlg').open)) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(150); }
+    // Abbruch der Dateiauswahl: nichts angelegt, das Beispiel bleibt
+    await neuSchnell();
+    let [fc] = await Promise.all([pg.waitForEvent('filechooser'), pg.click('#dlg button.prim')]);
+    await pg.evaluate(() => document.querySelector('#file-ue').dispatchEvent(new Event('cancel')));
+    ok(await pg.evaluate(() => window.KALK_TEST.S.P.kopf.name === 'Referenzfall A' && !window.KALK_TEST.S.neuAusUebergabe), 'U7: abgebrochene Dateiauswahl legt nichts an');
+    // Übergabe gewählt: neue Kalkulation mit Laufzeit und Projekt der Übergabe
+    await neuSchnell();
+    [fc] = await Promise.all([pg.waitForEvent('filechooser'), pg.click('#dlg button.prim')]);
+    await fc.setFiles({ name: 'lager.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(LPU)) }); await pg.waitForTimeout(200);
+    const neu = await pg.evaluate(() => { const S = window.KALK_TEST.S; return { name: S.P.kopf.name || '', preise: (S.P.preise || []).length, z: S.P.zeitraum, dlg: document.querySelector('#dlg').open, flag: !!S.neuAusUebergabe }; });
+    ok(neu.name !== 'Referenzfall A' && neu.preise === 0 && neu.dlg && !neu.flag && (!LPU.projekt || !LPU.projekt.sop || neu.z.sop === LPU.projekt.sop), 'U7: Übergabe gewählt: neue Kalkulation mit Daten der Übergabe, Abgleich offen (' + JSON.stringify(neu) + ')');
+    await pg.click('#dlg button[value="ok"]'); await pg.waitForTimeout(150);
+    ok(await pg.evaluate(() => (window.KALK_TEST.S.P.capex || []).length + (window.KALK_TEST.S.P.positionen || []).length > 0), 'U7: Übernahme füllt die neue Kalkulation');
   }
 
   ok(!konsole.length, 'Keine Konsolenfehler: ' + konsole.slice(0, 5).join(' | '));

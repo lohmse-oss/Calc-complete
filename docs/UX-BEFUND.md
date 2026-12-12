@@ -107,3 +107,13 @@ Tests: E2E Abschnitt 13:
 - Gelb ohne `aria-invalid`; Hinweis verschwindet nach der Eingabe.
 - Beheben in einem Schritt mit Rückgängig.
 - Prüfungsseite mit Gehe zu; ohne Befunde ist „Risiko bewertet“ der nächste Schritt.
+
+### Block 4, Teil 1 (12.12.2026): U3, U7 (a, c)
+
+| Nr. | Umgesetzt | vorher → nachher |
+|---|---|---|
+| U3 | Beim Fokus auf ein Zahlenfeld steht über dem Feld die Wirkung eines Schritts auf Angebot, EBITA und Marge. Ein Schritt ist +1 % des Werts, bei Prozentfeldern +1 Prozentpunkt, bei ganzen Zahlen +1. Leere Jahresfelder rechnen vom geltenden Wert aus, den der Platzhalter zeigt. Beim Tippen zeigt die Vorschau die Wirkung des eingegebenen Werts, mit Wechsel der Freigabestufe, bevor er übernommen wird. Enter übernimmt, Esc verwirft. Jede Wirkung ist eine vollständige Durchrechnung auf einer Kopie (rund 1 ms). | Wirkung erst nach dem Übernehmen an den Kennzahlen → vorher am Feld |
+| U7 | „Neu“ öffnet den Schnellstart. **Aus Übergaben** (empfohlen): Die Kalkulation entsteht erst mit der gelesenen Übergabe und übernimmt deren Laufzeit und Projekt; eine abgebrochene Dateiauswahl legt nichts an. **Leer**: mit Projekt, Kunde, Laufzeit und Zielmarge, danach führt die Arbeitsliste. **Grobkalkulation** ist als Weg sichtbar und kommt mit den Stammdaten. | Neu → leere Projektseite, Übergabe als eigener Weg → ein Dialog mit drei Wegen |
+
+Tests: E2E Abschnitte 5 (Schnellstart leer, Enter wählt „leer“), 14 (Wirkung wie der Kern, Vorschau ohne Änderung, ungültige
+Eingabe, Esc, Enter als ein Schritt, leeres Jahresfeld, Ausblenden) und 15 (Übergabe gewählt, Abbruch der Dateiauswahl).

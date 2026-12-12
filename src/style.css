@@ -520,3 +520,21 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
 .pf-hint.gelb::before { content: 'Prüfen: '; font-weight: 600; }
 .card.detail:focus { outline: 2px solid var(--brand); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { details.klapp > summary::before { transition: none; } }
+
+/* Wirkung am Zahlenfeld (U3) */
+.wk-tip { position: fixed; z-index: 61; max-width: 440px; padding: 4px 8px; background: #1b1f3b; color: #fff; border-radius: 6px; box-shadow: var(--shadow-sm); font-size: 12px; line-height: 1.4; pointer-events: none; }
+.wk-tip[hidden] { display: none; }
+.wk-tip b { font-weight: 600; }
+.wk-tip .wk-k { color: #c9cdf0; }
+.wk-tip.vorschau { background: var(--brand); }
+.wk-tip .wk-h { display: block; color: #c9cdf0; font-size: 11px; }
+.wk-tip .wk-x { color: #ffc2ca; }
+@media print { .wk-tip, .jw-tools { display: none !important; } }
+
+/* Schnellstart (U7) */
+.ss { display: flex; flex-direction: column; gap: 10px; min-width: min(560px, 80vw); }
+.ss-weg { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 8px; }
+.ss-weg > span { color: var(--muted); font-size: 12.5px; }
+.ss-weg.empf { border-color: var(--s1-l); background: var(--soft); }
+.ss-weg.aus { opacity: .75; border-style: dashed; }
+.ss-weg .felder { margin-top: 6px; }

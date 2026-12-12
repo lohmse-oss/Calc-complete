@@ -73,6 +73,38 @@
     };
   }
 
+  // ───── Schnellstart (U7, ENTSCHEIDUNGEN Nr. 36) ─────
+  // Drei Wege: (a) aus Übergaben (empfohlen): Die neue Kalkulation entsteht erst mit der gelesenen Übergabe und übernimmt deren Laufzeit
+  // und Projekt; (c) leer mit Projekt, Kunde, Laufzeit und Zielmarge; (b) Grobkalkulation aus Richtwerten erst mit aktiven Stammdaten.
+  function schnellstart() {
+    var A = leereAkte();
+    var html = '<div id="ss" class="ss"><div class="ss-weg empf"><b>Aus Übergaben <span class="chip ok">empfohlen</span></b><span>Prozesszeitentool oder Lagerplaner liefern Laufzeit, Mengen, Personal, Flächen und Investitionen. Weitere Übergaben kommen danach unter „Übernahme &amp; Abgleich“ dazu.</span></div>' +
+      '<div class="ss-weg"><b>Leer beginnen</b><span>Mit diesen Angaben; alles Weitere führt die Arbeitsliste.</span><div class="felder eng">' +
+      '<div class="feld breit"><label for="ss-name">Projekt</label><input type="text" id="ss-name" autocomplete="off"></div>' +
+      '<div class="feld"><label for="ss-kunde">Kunde</label><input type="text" id="ss-kunde" autocomplete="off"></div>' +
+      '<div class="feld"><label for="ss-ziel">Zielmarge (EBITA vom Umsatz)</label><span class="einheit"><input type="text" id="ss-ziel" class="num" inputmode="decimal" autocomplete="off" placeholder="z. B. 8"><span>%</span></span></div>' +
+      '<div class="feld"><label for="ss-sop">Start (SOP)</label><input type="date" id="ss-sop" value="' + esc(A.zeitraum.sop) + '"></div>' +
+      '<div class="feld"><label for="ss-eop">Ende</label><input type="date" id="ss-eop" value="' + esc(A.zeitraum.eop) + '"></div></div></div>' +
+      '<div class="ss-weg aus"><b>Grobkalkulation aus Fläche und Mengen</b><span>Kommt mit den Richtwerten der Stammdaten.</span></div></div>';
+    var antwort = frage('Neue Kalkulation', html, [{ wert: 'ue', text: 'Übergabe wählen …', prim: true }, { wert: 'leer', text: 'Leer anlegen' }, { wert: null, text: 'Abbrechen' }]);
+    // Enter in einem Feld legt leer an (sonst schickte das Formular den ersten Knopf, die Dateiauswahl)
+    $('#ss').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); $('#dlg button[value="1"]').click(); } });
+    antwort.then(function (w) {
+      if (w === 'ue') { S.neuAusUebergabe = true; $('#file-ue').click(); return; }
+      if (w !== 'leer') return;
+      var v = function (id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
+      var P = leereAkte(), sop = v('ss-sop'), eop = v('ss-eop'), z = liesZahl(v('ss-ziel')), hin = [];
+      if (v('ss-name')) P.kopf.name = v('ss-name');
+      if (v('ss-kunde')) P.kopf.kunde = v('ss-kunde');
+      if (/^\d{4}-\d{2}-\d{2}$/.test(sop) && /^\d{4}-\d{2}-\d{2}$/.test(eop) && sop <= eop) P.zeitraum = { sop: sop, eop: eop }; else if (sop || eop) hin.push('Laufzeit ungültig, Vorgabe gesetzt');
+      if (istZahl(z) && z >= 0 && z < 100) P.zielmarge = Math.round(z * 1e8) / 1e10; else if (v('ss-ziel')) hin.push('Zielmarge „' + v('ss-ziel') + '“ nicht übernommen');
+      lade(P, { titel: '' }, 'neu'); geheZu('start');
+      melde('Neue Kalkulation angelegt' + (hin.length ? ' – ' + hin.join(', ') : ''));
+    });
+  }
+  // Dateiauswahl abgebrochen: Der Schnellstart legt nichts an
+  $('#file-ue').addEventListener('cancel', function () { S.neuAusUebergabe = false; });
+
   // ───── Export als CSV (Semikolon, deutsches Dezimalkomma, mit BOM für Excel) ─────
   function csvZelle(v) {
     if (v === null || v === undefined) return '';
@@ -93,13 +125,7 @@
   Object.assign(AKTIONEN, {
     save: speichern,
     oeffnen: function () { $('#file-open').click(); },
-    neu: function () {
-      verwerfenOk().then(function (w) {
-        if (!w) return;
-        lade(leereAkte(), { titel: '' }, 'neu'); geheZu('projekt');
-        melde('Neue Kalkulation angelegt');
-      });
-    },
+    neu: function () { verwerfenOk().then(function (w) { if (w) schnellstart(); }); },
     beispiel: function () {
       verwerfenOk().then(function (w) {
         if (!w) return;

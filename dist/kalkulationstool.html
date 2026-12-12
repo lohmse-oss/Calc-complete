@@ -526,6 +526,24 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
 .pf-hint.gelb::before { content: 'Prüfen: '; font-weight: 600; }
 .card.detail:focus { outline: 2px solid var(--brand); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { details.klapp > summary::before { transition: none; } }
+
+/* Wirkung am Zahlenfeld (U3) */
+.wk-tip { position: fixed; z-index: 61; max-width: 440px; padding: 4px 8px; background: #1b1f3b; color: #fff; border-radius: 6px; box-shadow: var(--shadow-sm); font-size: 12px; line-height: 1.4; pointer-events: none; }
+.wk-tip[hidden] { display: none; }
+.wk-tip b { font-weight: 600; }
+.wk-tip .wk-k { color: #c9cdf0; }
+.wk-tip.vorschau { background: var(--brand); }
+.wk-tip .wk-h { display: block; color: #c9cdf0; font-size: 11px; }
+.wk-tip .wk-x { color: #ffc2ca; }
+@media print { .wk-tip, .jw-tools { display: none !important; } }
+
+/* Schnellstart (U7) */
+.ss { display: flex; flex-direction: column; gap: 10px; min-width: min(560px, 80vw); }
+.ss-weg { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 8px; }
+.ss-weg > span { color: var(--muted); font-size: 12.5px; }
+.ss-weg.empf { border-color: var(--s1-l); background: var(--soft); }
+.ss-weg.aus { opacity: .75; border-style: dashed; }
+.ss-weg .felder { margin-top: 6px; }
 </style>
 </head>
 <body>
@@ -4849,6 +4867,84 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
   $('#main').addEventListener('scroll', verbergeLeiste, { passive: true });
   window.addEventListener('resize', verbergeLeiste);
 
+  // ───── Wirkung am Zahlenfeld (U3, ENTSCHEIDUNGEN Nr. 36) ─────
+  // Beim Fokus: was ein Schritt nach oben bewirkt (+1 % des Werts, bei Prozentfeldern +1 Prozentpunkt, bei ganzen Zahlen +1).
+  // Beim Tippen: Vorschau des eingegebenen Werts vor dem Bestätigen (Enter oder Verlassen übernimmt, Esc verwirft).
+  // Beides rechnet die Kalkulation auf einer Kopie ganz durch (rund 1 ms) und vergleicht Angebot, EBITA, Marge und Freigabestufe.
+  var wkTip = document.createElement('div'), wkFeld = null, wkTimer = null;
+  wkTip.id = 'wk-tip'; wkTip.className = 'wk-tip'; wkTip.hidden = true; wkTip.setAttribute('role', 'status'); wkTip.setAttribute('aria-live', 'polite');
+  document.body.appendChild(wkTip);
+
+  // Wirkung eines Werts im Feld gegenüber dem Arbeitsstand; null, wenn nicht rechenbar
+  function wirkungVon(el, wert) {
+    if (!ok()) return null;
+    var Q = kopie(S.P), R2;
+    try { setzeFeld(Q, el, wert); R2 = K.rechne(Q); } catch (e) { return null; }
+    if (!R2 || R2.gesperrt) return { gesperrt: (R2 && R2.fehler && R2.fehler[0]) || 'Rechnung gesperrt' };
+    var A = S.R, U = A.ueberleitung, U2 = R2.ueberleitung;
+    return { angebot: R2.laufzeitumsatz.angebot - A.laufzeitumsatz.angebot, ebita: U2.ebita - U.ebita, marge: U2.marge - U.marge,
+      freigabe: U2.freigabe.stufe !== U.freigabe.stufe ? U2.freigabe.stufe : null };
+  }
+  function schrittVon(el, v) {
+    var t = el.getAttribute('data-t');
+    if (!istZahl(v)) return null;
+    if (t === 'pct') return { wert: Math.round((v + 0.01) * 1e10) / 1e10, text: '+1 Pp.' };
+    if (t === 'ganz') return { wert: v + 1, text: '+1' };
+    return v ? { wert: v * 1.01, text: '+1 %' } : null;
+  }
+  function wirkungText(w) {
+    if (!w) return '';
+    if (w.gesperrt) return '<span class="wk-x">' + esc(w.gesperrt) + '</span>';
+    if (Math.abs(w.angebot) < 0.5 && Math.abs(w.ebita) < 0.5 && Math.abs(w.marge) < 0.000005 && !w.freigabe) return 'keine Wirkung auf Angebot und Marge';
+    return 'Angebot <b>' + euroVz(w.angebot) + '</b> · EBITA <b>' + euroVz(w.ebita) + '</b> · Marge <b>' + ppVz(w.marge) + '</b>' +
+      (w.freigabe ? ' · Freigabe: <b>' + esc(FREIGABE[w.freigabe] || w.freigabe) + '</b>' : '');
+  }
+  function platziere(el) {
+    var b = el.getBoundingClientRect();
+    wkTip.hidden = false;
+    var h = wkTip.offsetHeight, w = wkTip.offsetWidth;
+    wkTip.style.left = Math.max(4, Math.min(b.left, window.innerWidth - w - 4)) + 'px';
+    wkTip.style.top = (b.top - h - 4 < 4 ? b.bottom + 34 : b.top - h - 4) + 'px';
+  }
+  // Fokus: Wirkung eines Schritts
+  function zeigeSchritt(el) {
+    // leeres Feld (z. B. „wie Vorjahr“): vom geltenden Wert aus, den der Platzhalter zeigt
+    var v = hole(S.P, el.getAttribute('data-p'));
+    if (!istZahl(v) && el.placeholder) { var r = liesEingabe(el, el.placeholder); if (!r.fehler && istZahl(r.wert)) v = r.wert; }
+    var s = schrittVon(el, v);
+    var w = s && wirkungVon(el, s.wert);
+    if (!w) { verbergeWirkung(); return; }
+    wkFeld = el; wkTip.classList.remove('vorschau');
+    wkTip.innerHTML = '<span class="wk-k">' + s.text + ' →</span> ' + wirkungText(w);
+    platziere(el);
+  }
+  // Tippen: Vorschau des eingegebenen Werts
+  function zeigeVorschau(el) {
+    if (el.value === el.defaultValue) { zeigeSchritt(el); return; }
+    var r = liesEingabe(el, el.value);
+    wkFeld = el; wkTip.classList.add('vorschau');
+    if (r.fehler) wkTip.innerHTML = '<span class="wk-x">' + esc(r.fehler) + '</span>';
+    else {
+      var w = wirkungVon(el, r.wert);
+      if (!w) { verbergeWirkung(); return; }
+      wkTip.innerHTML = '<span class="wk-k">Vorschau</span> ' + wirkungText(w) + ' <span class="wk-h">Enter übernimmt · Esc verwirft</span>';
+    }
+    platziere(el);
+  }
+  function verbergeWirkung() { wkTip.hidden = true; wkFeld = null; clearTimeout(wkTimer); }
+  document.addEventListener('focusin', function (e) { if (istZahlFeld(e.target) && S.P) zeigeSchritt(e.target); else if (e.target !== wkFeld) verbergeWirkung(); });
+  document.addEventListener('focusout', function (e) { if (e.target === wkFeld) verbergeWirkung(); });
+  document.addEventListener('input', function (e) {
+    var el = e.target; if (!istZahlFeld(el) || !S.P) return;
+    clearTimeout(wkTimer); wkTimer = setTimeout(function () { if (document.activeElement === el) zeigeVorschau(el); }, 120);
+  });
+  document.addEventListener('keydown', function (e) {
+    var el = e.target;
+    if (e.key === 'Escape' && istZahlFeld(el) && el.value !== el.defaultValue) { e.preventDefault(); el.value = el.defaultValue; zeigeSchritt(el); }
+  });
+  $('#main').addEventListener('scroll', function () { if (wkFeld) platziere(wkFeld); }, { passive: true });
+  window.addEventListener('resize', verbergeWirkung);
+
   /* Startseite (Hero, Arbeitsablauf, Rechenschema, Verfahrensanweisung), Seite „Über“ und Hilfe. */
   function ansichtKopf(r, text, aktionen) {
     var g = GRUPPEN.filter(function (x) { return x.id === r.g; })[0];
@@ -6350,16 +6446,17 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
     var fr = new FileReader();
     fr.onload = function () {
       var d = null; try { d = JSON.parse(String(fr.result)); } catch (e) { /* unten gemeldet */ }
-      if (!d || !UE.erkenne(d)) { frage('Keine Übergabe', '<p>' + esc(file.name) + ' ist keine Übergabe des Prozesszeitentools oder des Lagerplaners. Eine Kalkulation öffnet „Datei → Öffnen …“.</p>'); return; }
+      if (!d || !UE.erkenne(d)) { S.neuAusUebergabe = false; frage('Keine Übergabe', '<p>' + esc(file.name) + ' ist keine Übergabe des Prozesszeitentools oder des Lagerplaners. Eine Kalkulation öffnet „Datei → Öffnen …“.</p>'); return; }
       uebergabe(d, file.name);
     };
-    fr.onerror = function () { frage('Datei lässt sich nicht lesen', '<p>' + esc(file.name) + '</p>'); };
+    fr.onerror = function () { S.neuAusUebergabe = false; frage('Datei lässt sich nicht lesen', '<p>' + esc(file.name) + '</p>'); };
     fr.readAsText(file);
   }
   function uebergabe(U, name) {
     // Leere Übergabe: Sie würde verknüpfte Einträge entfernen und nichts liefern
-    if (UE.leer(U)) { frage('Übergabe ist leer', '<p>' + esc(name) + ' enthält ' + (UE.erkenne(U) === UE.QUELLE ? 'keine Funktionen' : 'keine Fläche, keine Investition und keine Fahrzeuganzahl') + '. Im Planungswerkzeug die Planung rechnen lassen und die Übergabe neu erzeugen.</p>'); return; }
-    if (!S.P) {
+    if (UE.leer(U)) { S.neuAusUebergabe = false; frage('Übergabe ist leer', '<p>' + esc(name) + ' enthält ' + (UE.erkenne(U) === UE.QUELLE ? 'keine Funktionen' : 'keine Fläche, keine Investition und keine Fahrzeuganzahl') + '. Im Planungswerkzeug die Planung rechnen lassen und die Übergabe neu erzeugen.</p>'); return; }
+    if (!S.P || S.neuAusUebergabe) {
+      S.neuAusUebergabe = false;
       var P = leereAkte(), art = UE.erkenne(U);
       if (art === 'lagerplaner' && U.projekt) {
         if (U.projekt.sop && U.projekt.eop) P.zeitraum = { sop: U.projekt.sop, eop: U.projekt.eop };
@@ -7262,6 +7359,38 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
     };
   }
 
+  // ───── Schnellstart (U7, ENTSCHEIDUNGEN Nr. 36) ─────
+  // Drei Wege: (a) aus Übergaben (empfohlen): Die neue Kalkulation entsteht erst mit der gelesenen Übergabe und übernimmt deren Laufzeit
+  // und Projekt; (c) leer mit Projekt, Kunde, Laufzeit und Zielmarge; (b) Grobkalkulation aus Richtwerten erst mit aktiven Stammdaten.
+  function schnellstart() {
+    var A = leereAkte();
+    var html = '<div id="ss" class="ss"><div class="ss-weg empf"><b>Aus Übergaben <span class="chip ok">empfohlen</span></b><span>Prozesszeitentool oder Lagerplaner liefern Laufzeit, Mengen, Personal, Flächen und Investitionen. Weitere Übergaben kommen danach unter „Übernahme &amp; Abgleich“ dazu.</span></div>' +
+      '<div class="ss-weg"><b>Leer beginnen</b><span>Mit diesen Angaben; alles Weitere führt die Arbeitsliste.</span><div class="felder eng">' +
+      '<div class="feld breit"><label for="ss-name">Projekt</label><input type="text" id="ss-name" autocomplete="off"></div>' +
+      '<div class="feld"><label for="ss-kunde">Kunde</label><input type="text" id="ss-kunde" autocomplete="off"></div>' +
+      '<div class="feld"><label for="ss-ziel">Zielmarge (EBITA vom Umsatz)</label><span class="einheit"><input type="text" id="ss-ziel" class="num" inputmode="decimal" autocomplete="off" placeholder="z. B. 8"><span>%</span></span></div>' +
+      '<div class="feld"><label for="ss-sop">Start (SOP)</label><input type="date" id="ss-sop" value="' + esc(A.zeitraum.sop) + '"></div>' +
+      '<div class="feld"><label for="ss-eop">Ende</label><input type="date" id="ss-eop" value="' + esc(A.zeitraum.eop) + '"></div></div></div>' +
+      '<div class="ss-weg aus"><b>Grobkalkulation aus Fläche und Mengen</b><span>Kommt mit den Richtwerten der Stammdaten.</span></div></div>';
+    var antwort = frage('Neue Kalkulation', html, [{ wert: 'ue', text: 'Übergabe wählen …', prim: true }, { wert: 'leer', text: 'Leer anlegen' }, { wert: null, text: 'Abbrechen' }]);
+    // Enter in einem Feld legt leer an (sonst schickte das Formular den ersten Knopf, die Dateiauswahl)
+    $('#ss').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); $('#dlg button[value="1"]').click(); } });
+    antwort.then(function (w) {
+      if (w === 'ue') { S.neuAusUebergabe = true; $('#file-ue').click(); return; }
+      if (w !== 'leer') return;
+      var v = function (id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
+      var P = leereAkte(), sop = v('ss-sop'), eop = v('ss-eop'), z = liesZahl(v('ss-ziel')), hin = [];
+      if (v('ss-name')) P.kopf.name = v('ss-name');
+      if (v('ss-kunde')) P.kopf.kunde = v('ss-kunde');
+      if (/^\d{4}-\d{2}-\d{2}$/.test(sop) && /^\d{4}-\d{2}-\d{2}$/.test(eop) && sop <= eop) P.zeitraum = { sop: sop, eop: eop }; else if (sop || eop) hin.push('Laufzeit ungültig, Vorgabe gesetzt');
+      if (istZahl(z) && z >= 0 && z < 100) P.zielmarge = Math.round(z * 1e8) / 1e10; else if (v('ss-ziel')) hin.push('Zielmarge „' + v('ss-ziel') + '“ nicht übernommen');
+      lade(P, { titel: '' }, 'neu'); geheZu('start');
+      melde('Neue Kalkulation angelegt' + (hin.length ? ' – ' + hin.join(', ') : ''));
+    });
+  }
+  // Dateiauswahl abgebrochen: Der Schnellstart legt nichts an
+  $('#file-ue').addEventListener('cancel', function () { S.neuAusUebergabe = false; });
+
   // ───── Export als CSV (Semikolon, deutsches Dezimalkomma, mit BOM für Excel) ─────
   function csvZelle(v) {
     if (v === null || v === undefined) return '';
@@ -7282,13 +7411,7 @@ input.pf-gelb, select.pf-gelb, textarea.pf-gelb { border-color: var(--c-warn) !i
   Object.assign(AKTIONEN, {
     save: speichern,
     oeffnen: function () { $('#file-open').click(); },
-    neu: function () {
-      verwerfenOk().then(function (w) {
-        if (!w) return;
-        lade(leereAkte(), { titel: '' }, 'neu'); geheZu('projekt');
-        melde('Neue Kalkulation angelegt');
-      });
-    },
+    neu: function () { verwerfenOk().then(function (w) { if (w) schnellstart(); }); },
     beispiel: function () {
       verwerfenOk().then(function (w) {
         if (!w) return;

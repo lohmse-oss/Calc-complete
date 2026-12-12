@@ -141,16 +141,17 @@
     var fr = new FileReader();
     fr.onload = function () {
       var d = null; try { d = JSON.parse(String(fr.result)); } catch (e) { /* unten gemeldet */ }
-      if (!d || !UE.erkenne(d)) { frage('Keine Übergabe', '<p>' + esc(file.name) + ' ist keine Übergabe des Prozesszeitentools oder des Lagerplaners. Eine Kalkulation öffnet „Datei → Öffnen …“.</p>'); return; }
+      if (!d || !UE.erkenne(d)) { S.neuAusUebergabe = false; frage('Keine Übergabe', '<p>' + esc(file.name) + ' ist keine Übergabe des Prozesszeitentools oder des Lagerplaners. Eine Kalkulation öffnet „Datei → Öffnen …“.</p>'); return; }
       uebergabe(d, file.name);
     };
-    fr.onerror = function () { frage('Datei lässt sich nicht lesen', '<p>' + esc(file.name) + '</p>'); };
+    fr.onerror = function () { S.neuAusUebergabe = false; frage('Datei lässt sich nicht lesen', '<p>' + esc(file.name) + '</p>'); };
     fr.readAsText(file);
   }
   function uebergabe(U, name) {
     // Leere Übergabe: Sie würde verknüpfte Einträge entfernen und nichts liefern
-    if (UE.leer(U)) { frage('Übergabe ist leer', '<p>' + esc(name) + ' enthält ' + (UE.erkenne(U) === UE.QUELLE ? 'keine Funktionen' : 'keine Fläche, keine Investition und keine Fahrzeuganzahl') + '. Im Planungswerkzeug die Planung rechnen lassen und die Übergabe neu erzeugen.</p>'); return; }
-    if (!S.P) {
+    if (UE.leer(U)) { S.neuAusUebergabe = false; frage('Übergabe ist leer', '<p>' + esc(name) + ' enthält ' + (UE.erkenne(U) === UE.QUELLE ? 'keine Funktionen' : 'keine Fläche, keine Investition und keine Fahrzeuganzahl') + '. Im Planungswerkzeug die Planung rechnen lassen und die Übergabe neu erzeugen.</p>'); return; }
+    if (!S.P || S.neuAusUebergabe) {
+      S.neuAusUebergabe = false;
       var P = leereAkte(), art = UE.erkenne(U);
       if (art === 'lagerplaner' && U.projekt) {
         if (U.projekt.sop && U.projekt.eop) P.zeitraum = { sop: U.projekt.sop, eop: U.projekt.eop };

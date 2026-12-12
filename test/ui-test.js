@@ -108,8 +108,9 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
 
   // Neu, dann die Datei öffnen
   await pg.click('#dd-datei summary'); await pg.click('#dd-datei [data-act="neu"]'); await pg.waitForTimeout(120);
+  await pg.click('#dlg button[value="1"]'); await pg.waitForTimeout(120);   // Schnellstart: leer anlegen
   s = await st();
-  ok(s.view === 'projekt' && s.angebot === 0, 'Neue Kalkulation: leer, Schritt 1');
+  ok(s.view === 'start' && s.angebot === 0, 'Neue Kalkulation: leer, Arbeitsliste');
   await pg.setInputFiles('#file-open', { name: 'referenzfall-a.calc.json', mimeType: 'application/json', buffer: Buffer.from(datei) });
   await pg.waitForTimeout(200);
   s = await st();
@@ -350,8 +351,9 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
 
   // Neue Kalkulation aus dem Prozesszeitentool: ohne Tarif, Preisbausteine werden angelegt
   await pg.click('#dd-datei summary'); await pg.click('#dd-datei [data-act="neu"]'); await pg.waitForTimeout(120);
-  if (await pg.evaluate(() => document.querySelector('#dlg').open)) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(120); }
-  await pg.setInputFiles('#file-ue', json('pzt-neu.json', PZTU)); await pg.waitForTimeout(150);
+  if (await pg.evaluate(() => document.querySelector('#dlg').open && !document.querySelector('#ss'))) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(120); }
+  const [fc] = await Promise.all([pg.waitForEvent('filechooser'), pg.click('#dlg button.prim')]);   // Schnellstart: Übergabe wählen
+  await fc.setFiles(json('pzt-neu.json', PZTU)); await pg.waitForTimeout(150);
   dlg = await pg.textContent('#dlg');
   ok(dlg.includes('noch kein Tarif') && /Im Tarif ist noch keine Lohngruppe angelegt: nach der Übernahme unter Schritt 3 Kalender/.test(dlg), 'Ohne Tarif: Hinweis auf Kalender & Lohn statt leerer Auswahl');
   ok((await pg.$$eval('#dlg [data-ue-pb]', (a) => a.map((e) => e.value))).join() === 'neu,neu,neu', 'Ohne eigene Preisbausteine: Vorschlag, alle anzulegen');
