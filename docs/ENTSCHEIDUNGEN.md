@@ -1,6 +1,6 @@
 # Entscheidungen Kalkulationstool
 
-Stand: 11.12.2026 (Nr. 6 ergänzt, Nr. 15 geändert, Nr. 20–22 neu, Nr. 23–25 aus den Vorlagen V1–V3 entschieden, Nr. 31–36 aus Wertung und UX-Befund, Nr. 31 und 33 umgesetzt) · gehört zu [KONZEPT-RECHENKERN.md](KONZEPT-RECHENKERN.md), Abschnitt 5 „Preisbaustein-Modell“
+Stand: 12.12.2026 (Nr. 37 Zielbild in zwei Etappen; Nr. 6 ergänzt, Nr. 15 geändert, Nr. 20–22 neu, Nr. 23–25 aus den Vorlagen V1–V3 entschieden, Nr. 31–36 aus Wertung und UX-Befund, Nr. 31 und 33 umgesetzt) · gehört zu [KONZEPT-RECHENKERN.md](KONZEPT-RECHENKERN.md), Abschnitt 5 „Preisbaustein-Modell“
 
 Diese Datei hält fest, was vor dem Umbau des Rechenkerns entschieden wurde. Jeder Punkt nennt die Entscheidung, die verworfenen
 Optionen, den Beleg und die Folge für den Kern. Teil A legt den Aufbau des Kerns fest, Teil B das Preisblatt, Teil C Umfang und
@@ -569,6 +569,29 @@ Alle Punkte wurden einzeln vorgelegt und entschieden.
 5. U5
 
 Nr. 34 wartet auf PR #96, Nr. 35 auf den Pilot.
+
+## J. Zielbild (12.12.2026)
+
+### 37 Zwei Etappen: Kalkulation allein nutzbar, danach ein vereintes Werkzeug
+
+- **Entscheidung:**
+  - **Etappe 1:** Die Kalkulation wird ein eigenständig anwendbares Werkzeug. Prozesszeitentool und Lagerplaner bleiben eigene
+    Werkzeuge und liefern optional Übergaben.
+  - **Etappe 2:** Danach wird ein vereintes Werkzeug neu aufgebaut, das Prozessplanung, Lagerplanung und Kalkulation in sich vereint.
+- **Abnahme Etappe 1:**
+  - Ein reales Angebot wird vollständig in der Kalkulation gerechnet und abgegeben, ohne Excel als Grundlage.
+  - Die Befunde des Pilots sind behoben.
+  - Danach wird der Excel-Modus ausgelagert (Nr. 35), und Etappe 2 beginnt.
+- **Folgen für die offenen Punkte:**
+  - **Rechenkern zuerst:** Rechenkern, Schema und Risikomodul sind frei von der Oberfläche und gehen in Etappe 2 über.
+    K2 (Monatsprofile, Nr. 32) folgt deshalb jetzt in Etappe 1.
+  - **U5** (eine Kostenansicht) entfällt in der jetzigen Oberfläche und geht als Anforderung in Etappe 2.
+  - **U10:** Das Wochenraster der Schichtmodelle bleibt vollwertig, weil die Kalkulation allein nutzbar sein muss. Mit Übergabe
+    bleibt das Prozesszeitentool führend wie bisher. Die Doppelung löst Etappe 2 mit einem Schichtmodell für alle Module.
+  - **U9 und U11** (schlanke Texte, Light-Modus) bleiben in Etappe 1, weil sie die Anwendung im Pilot erleichtern.
+- **Verworfen:**
+  - drei Werkzeuge dauerhaft nur über Übergaben verbinden
+  - die bestehenden Werkzeuge zusammenlegen statt neu aufbauen
 
 ## Noch offen (Werte, keine Grundsatzfragen)
 

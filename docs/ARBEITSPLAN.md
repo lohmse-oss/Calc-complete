@@ -226,6 +226,9 @@ einzeln zur Entscheidung vorgelegt.
   - Das eigene Wochenraster bleibt nur für Kalkulationen ohne Prozesszeitentool (Grobkalkulation, Nachträge) und für die
     Excel-Abnahme.
   - Im Light-Modus (U11) ist es ausgeblendet. Schritt 4 entfällt in der Navigation, solange alle Funktionen aus der Übergabe kommen.
+- **Entschieden (Nr. 37):** Das Wochenraster bleibt in Etappe 1 vollwertig, damit die Kalkulation allein nutzbar ist. Mit Übergabe
+  gilt das Prozesszeitentool wie bisher. Die Doppelung löst Etappe 2 mit einem Schichtmodell für alle Module; der Vorschlag oben ist
+  damit Anforderung an Etappe 2.
 - **Abhängigkeit:**
   - Nr. 34 (Prozesszeiten in der Übergabe) wartet auf PR #96 im Prozesszeitentool.
   - Die Erweiterung der Übergabe um die Schichtmodelle gehört in denselben Schritt.
@@ -238,7 +241,7 @@ einzeln zur Entscheidung vorgelegt.
 - **Vorschlag:**
   - Zwei Stufen, „Light“ und „Voll“, umschaltbar im Kopf und je Browser gemerkt. Neue Nutzer starten in „Light“.
   - Light blendet aus:
-    - Schichtmodelle (U10), Sonderprozesse, Varianten und Verhandlung
+    - Schichtmodelle nur, wenn alle Funktionen aus einer Übergabe kommen (Nr. 37); Sonderprozesse, Varianten und Verhandlung
     - Kundenformat und Open Book im Kostenausweis
     - Korrelationen und Ereignisse der Simulation
     - Sätze je Jahr und je Kostenposition (nur Schnellwahl)
@@ -257,8 +260,40 @@ einzeln zur Entscheidung vorgelegt.
 
 ### Einordnung in die Reihenfolge
 
-Block 4 (U3, U7, K2) läuft weiter. Danach folgt Block 5 mit U11 und U9 vor U5:
-- Light-Modus und schlanke Texte verkleinern die Oberfläche.
-- Die eine Kostenansicht (U5) baut dann auf der neuen Gliederung auf.
+Ersetzt durch die Etappen unten (ENTSCHEIDUNGEN Nr. 37).
 
-U10 folgt mit Nr. 34 nach PR #96.
+## Etappen (ENTSCHEIDUNGEN Nr. 37)
+
+### Etappe 1 – Kalkulation allein nutzbar
+
+| Schritt | Inhalt | Stand |
+|---|---|---|
+| Block 1–3 | U2, U6, U8 · K1, K3 · U1, U4 | erledigt |
+| Block 4 | U3 Wirkung am Feld, U7 Schnellstart (a, c) | erledigt |
+| Block 4 | K2 Monatsprofile mit Spitzenregel je Lohngruppe; Anlauf je Monat | als Nächstes |
+| Block 5 | U11 Light-Modus, U9 Erklärtexte als Tooltip | offen |
+| Pilot | ein reales Angebot vollständig in der Kalkulation, Kurzanleitung, Befunde beheben | offen |
+| Abschluss | Excel-Modus auslagern (Nr. 35) | nach dem Pilot |
+
+- **Nicht in Etappe 1:**
+  - U5 (eine Kostenansicht): geht als Anforderung in Etappe 2.
+  - U10-Auflösung: Etappe 2.
+  - U7 (b) Grobkalkulation: braucht Werte der Stammdaten (OFFENE-PUNKTE).
+- **Zu klären:** Nr. 34 (Prozesszeiten in der Übergabe, nach PR #96) ist Arbeit an der Schnittstelle zwischen getrennten
+  Werkzeugen. Vorschlag: nur umsetzen, wenn der Pilot sie braucht; sonst Anforderung an Etappe 2.
+
+### Etappe 2 – vereintes Werkzeug (Neuaufbau)
+
+- Beginn nach der Abnahme von Etappe 1.
+- Zuerst eine Entscheidungsvorlage zu:
+  - Architektur
+  - gemeinsamer Projektdatei
+  - Modulen Prozess, Lager und Kalkulation
+  - Übernahme der Rechenkerne aus den drei Werkzeugen
+  - Ablösung der Einzelwerkzeuge
+- Anforderungen aus Etappe 1:
+  - eine Kostenansicht (U5)
+  - ein Schichtmodell für alle Module (U10)
+  - Light-Modus über alle Module (U11)
+  - Arbeitsliste bis zur Abgabe (U1)
+  - Wirkung am Feld (U3)
