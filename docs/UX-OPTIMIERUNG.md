@@ -93,3 +93,41 @@ Jeder umgesetzte Punkt bekommt Messungen wie in UX-BEFUND Abschnitt 3:
 
 Tests: jeder Punkt im E2E-Test (`test/e2e-test.js`), axe-core in jeder betroffenen Ansicht, Wege vorher/nachher
 zählen und stoppen.
+
+## 7 Moderne Eingabemethoden: Sliders, Wertübernahmen, Drag & Drop (Umsetzung für Claude)
+
+Ziel: Loslösen von der Excel-Eingabemethode (Einzelfelder, manuelle Zahlenwerte). Nur `src/app/` ändern, der
+Rechenkern (`src/kalk-kern.js` & Co.) bleibt unberührt. Grundlage: zentraler Eingabebaukasten `eingabe()`/`feld()`
+in `src/app/02-felder.js` (alle Felder tragen `data-p`/`data-t`, ein delegierter `change`-Handler in
+`03-rahmen.js:324`), U3-Wirkungsrechnung (~1 ms, `03c-wirkung.js`), U4 „Beheben".
+
+### 7.1 Neue Feldtypen in `02-felder.js`
+
+| Typ | Verhalten | Guardrail |
+|---|---|---|
+| `slider` | `<input type="range">` + synchronisiertes Textfeld, beide mit bestehendem `data-p` (gleicher `change`-Handler). Pfeiltasten ändern in `step`, `aria-valuenow`/Label gepflegt, Textfeld bleibt fokussierbar (wie U8). Live-Wirkung: U3-Durchrechnung zusätzlich auf `input`, per rAF gedebounced, Ergebnis in Kennzahlenleiste + am Feld. `change` bleibt ein Undo-Schritt (ein Schieben = eine Änderung). | **Nur für Prozent-/Spannenwerte** (Gewinn, Risiko, Umlagen HV/BU/NL, Verhandlung, Zielmarge), nie für Euro-Beträge — Präzision und Rundung (4 Stellen unter 10 €) brauchen das Zahlfeld. Slider = Grob-Hebel, Feld = Feineingabe. |
+| `uebernahme` | Chip „⤓ Wert übernehmen" am Feld öffnet Popover mit Quellen: Stammdaten (`stammdaten.js`, nur wenn `FUNKTIONEN.stammdaten` an), letzter eingefrorener Stand / letzte Runde (`varianten.js`), Simulationsvorschlag Risikosatz (`monte-carlo.js` `risikopruefung`, nur mit Grundlage Nachkalkulation), „Beheben" (U4). Jede Quelle zeigt Wert + Herkunft + Zeitstempel. Klick = ein `aendere()`-Schritt mit Verlaufseintrag. | Quelle immer sichtbar — Herkunft ist das Audit-Feature, nicht das Anhängsel. |
+
+### 7.2 Drag & Drop und interaktive Grafik
+
+- **Verteilung per Drag** (`08-preisbildung.js`): Anteile zwischen Preisbausteinen ziehbar; Zeilensumme wird live auf
+  100 % normalisiert; ein Drag = ein Undo-Schritt; „Beheben" (U4) bleibt als Fallback.
+- **Preis-Mengen-Kurve interaktiv** (Y2): Bandpreise und Mindestmenge als Markierungen, Szenario-Menge als ziehbare
+  Linie mit Live-Anzeige Preis/EBITA.
+- **Wasserfall klickbar** (Y1): Klick auf Balken springt zur Kostenposition.
+
+### 7.3 Pilot-Reihenfolge
+
+1. **Satzmatrix mit Slidern** (`08-preisbildung.js` Zuschläge) — Prozente sind dort nativ, geringstes Risiko (S).
+2. Zielmarge/Risiko als Schieber in Kopf-/Kennzahlenbereich (S–M).
+3. Wertübernahme-Chips an Stammdaten-gepflegten Feldern (M, abhängig von X4).
+4. Mengen-Slider je Preisbaustein auf Log-Skala (`06-leistung.js`, M).
+5. Verteilungs-Drag & Drop (M).
+6. Interaktive Preis-Mengen-Kurve (M).
+
+### 7.4 Tests und Messung
+
+- Jede Komponente im E2E (`test/e2e-test.js`): Slider per Maus und Tastatur, aria-Werte, Live-Wirkung gegen den Kern,
+  ein Schieben = ein Undo-Schritt; Übernahme-Chip mit jeder Quelle, Verlaufseintrag; Drag mit Normalisierung und Undo.
+- axe-core in jeder betroffenen Ansicht; Messplan aus Abschnitt 6 (Klicks „bis erster Preis" ≤ 3, Render < 150 ms).
+- Aufwand: Slider-Komponente S, Live-Wirkung S–M, Übernahme-Chips M, Drag-Verteilung M, Kurve M — jeweils mit Tests.
