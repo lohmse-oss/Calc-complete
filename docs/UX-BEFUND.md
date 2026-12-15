@@ -137,3 +137,12 @@ in Summary und Angebot, Freigabestufe unabhängig, Prüfung, 1.366 px ohne seitl
 | Mit offener Kennzahlenspalte scrollen bei 1.366 px Investitionen, Preisblatt, Risiko | unter 860 px Arbeitsbreite engere Zellen, Herkunft als Chip am Namen, Trennstellen in zwei Köpfen | 4 Ansichten → keine |
 
 Tests: E2E Abschnitt 23 (Durchlauf nur mit der Tastatur, höchstens 250 Tasten; alle Ansichten bei 1.366 px mit offener Spalte).
+
+### Jahresraster (15.12.2026, Nr. 41)
+
+| Befund | Behoben | vorher → nachher |
+|---|---|---|
+| 10 Jahre FTE je Funktion: 4 Zeilen × 10 Felder im Detail, die Liste zeigt ein Jahr | Umschalter „Liste \| Jahre“: alle Einträge × alle Jahre in einem Raster, Pfeiltasten, Strg+V/R/D | 3 Funktionen: 3 Details öffnen und 30 Felder → ein Einfügen |
+| Preisbausteine zeigten Mengen in der Tabelle nur bis 6 Jahre | Raster zeigt alle Jahre | – |
+
+Tests: E2E Abschnitt 24.

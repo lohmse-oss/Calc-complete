@@ -168,6 +168,6 @@
       '<li><b>Werte je Jahr</b> (Verlaufszeile): Ein leeres Feld gilt wie das Vorjahr, der grau vorgeschlagene Wert ist der geltende. Abweichungen sind orange.</li>' +
       '<li><b>Zahlen</b> im deutschen Format eingeben, z. B. <code>1.234,5</code>; Prozentfelder in Prozent (<code>6</code> = 6 %).</li>' +
       '<li><b>Kennzahlen</b> rechts rechnen bei jeder Eingabe neu; ein Klick springt in den zuständigen Schritt.</li>' +
-      '<li><b>Tasten</b>: <code>/</code> Suche · <code>Strg+Z</code> Rückgängig · <code>Strg+Umschalt+Z</code> Wiederholen · <code>Strg+S</code> Speichern · <code>Alt+N</code> neuer Eintrag in der Ansicht · <code>Strg+R</code> nach rechts ausfüllen · <code>Strg+V</code> Bereich aus Excel einfügen · Enter übernimmt eine Eingabe und geht zum nächsten Feld.</li>' +
+      '<li><b>Tasten</b>: <code>/</code> Suche · <code>Strg+Z</code> Rückgängig · <code>Strg+Umschalt+Z</code> Wiederholen · <code>Strg+S</code> Speichern · <code>Alt+N</code> neuer Eintrag in der Ansicht · <code>Strg+R</code> nach rechts ausfüllen · <code>Strg+D</code> von oben übernehmen · <code>Strg+V</code> Bereich aus Excel einfügen · Enter übernimmt eine Eingabe und geht zum nächsten Feld · im Jahresraster Pfeiltasten zwischen Zellen.</li>' +
       '<li><b>Speichern</b> lädt die Kalkulation als Datei herunter. Bis dahin hält der Browser einen Entwurf.</li></ul>');
   };

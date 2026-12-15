@@ -756,6 +756,23 @@ Nr. 34 wartet auf PR #96, Nr. 35 auf den Pilot.
     Gewinn-, Risiko- und Umlagesätze bleiben wie bei „leer“ offen, bis Stammdaten vorliegen.
   - Tests: `test/grob-test.js` (64 Prüfungen, Werte gegen Fall C nachgerechnet), E2E Abschnitt 22.
 
+### 41 Jahresraster für lange Laufzeiten (15.12.2026)
+
+- **Anlass:** Bei Projekten mit bis zu 10 Jahren Laufzeit sind jahresweise Werte (FTE, Mietmengen, Planmengen) nur einzeln im
+  Detail je Eintrag einzugeben; eine Funktion hat bis zu 40 Felder, die Liste zeigt nur ein Jahr.
+- **Entscheidung:** Umschalter „Liste | Jahre“ in Personal, Overhead, Flächen/Miete, Betrieb, Fremdleistung, Sonderposten und
+  Preisbausteinen. „Jahre“ zeigt alle Einträge × alle Jahre in einem Raster:
+  - ein Wert je Raster (Personal: FTE netto oder brutto; Preisbausteine: Plan- oder Mindestmenge), Auswahl oben rechts;
+  - leer = wie Vorjahr, der geltende Wert steht grau in der Zelle; abweichende Jahre sind hervorgehoben;
+  - Pfeiltasten wandern durch Zeilen und Jahre, Strg+V fügt einen Excel-Bereich über Zeilen und Jahre ein, Strg+R füllt nach
+    rechts aus (wie Excel), Strg+D übernimmt den Wert darüber; jede Aktion ist ein Schritt Rückgängig;
+  - Summenzeile aus den geltenden Werten, Teiljahre mit Monatszahl im Kopf;
+  - der Name öffnet das Detail in der Liste; die übrigen Felder bleiben im Detail.
+- Die Wahl gilt je Ansicht und bleibt im Browser gespeichert. 10 Jahre passen bei 1.366 px mit geschlossener Kennzahlenspalte
+  ohne seitliches Scrollen; bei offener Spalte scrollt das Raster mit fester Namensspalte.
+- **Zurückgestellt:** Kurzschreibweise (z. B. „3×2; 4“) bis zum Pilot.
+- Tests: E2E Abschnitt 24.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

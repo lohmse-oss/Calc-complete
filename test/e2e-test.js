@@ -1064,6 +1064,54 @@ function seiteHilfen() {
     await kc.close();
   }
 
+  // ── 24 Jahresraster (Nr. 41): Liste | Jahre, Einfügen, Pfeile, Strg+D/R, Rückgängig, Summe, Name → Detail ──
+  {
+    const rc = await browser.newContext({ viewport: { width: 1366, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] });
+    const rp = await rc.newPage(), rf = [];
+    rp.on('pageerror', (e) => rf.push(e.message)); rp.on('console', (m) => { if (m.type() === 'error') rf.push(m.text()); });
+    await rp.addInitScript(() => { window.KALK_TEST = {}; try { localStorage.clear(); } catch (e) { /* */ } });
+    await rp.goto(URL); await rp.waitForTimeout(250);
+    await rp.evaluate(() => document.querySelector('[data-act="beispiel"]').click()); await rp.waitForTimeout(150);
+    if (await rp.evaluate(() => document.querySelector('#dlg').open)) { await rp.click('#dlg button.prim'); await rp.waitForTimeout(150); }
+    await rp.evaluate(() => window.KALK_TEST.aendere((P) => { P.zeitraum.eop = '2037-12-31'; P.personal.push({ id: 'p9', name: 'Versand', lg: 6, schichtmodell: P.schichtmodelle[0].id, fteNetto: 2 }); }, '10 Jahre'));
+    await rp.evaluate(() => { if (!document.querySelector('#shell').classList.contains('status-zu')) document.querySelector('#st-tg').click(); });
+    const geh = (v) => rp.evaluate((v) => { location.hash = '#/' + v; window.dispatchEvent(new PopStateEvent('popstate')); }, v);
+    const fte = () => rp.evaluate(() => window.KALK_TEST.S.P.personal.map((x) => JSON.stringify(x.fteNetto)));
+    const quer = () => rp.evaluate(() => { const t = document.querySelector('.jraster .tw'); return t.scrollWidth - t.clientWidth; });
+    await geh('personal'); await rp.waitForTimeout(60);
+    ok(await rp.$$eval('.umsch button', (a) => a.length) === 2, 'Raster: Umschalter „Liste | Jahre“ in Personal');
+    await rp.click('.umsch button[data-an="1"]'); await rp.waitForTimeout(80);
+    ok(await rp.$$eval('table.jraster tbody input', (a) => a.length) === 30, 'Raster: 3 Funktionen × 10 Jahre = 30 Zellen');
+    ok(await quer() <= 1, 'Raster: 10 Jahre bei 1.366 px ohne seitliches Scrollen (' + await quer() + ')');
+    await rp.focus('table.jraster tbody tr:nth-child(2) input');
+    await rp.evaluate(() => navigator.clipboard.writeText('2\t2\t3\t3\t3\t4\t4\t4\t4\t4\n1\t1\t1\t2\t2\t2\t2\t2\t2\t2\n'));
+    await rp.keyboard.press('Control+V'); await rp.waitForTimeout(150);
+    let f = await fte();
+    ok(f[1] === '{"2028":2,"2029":2,"2030":3,"2031":3,"2032":3,"2033":4,"2034":4,"2035":4,"2036":4,"2037":4}' && f[2] === '{"2028":1,"2029":1,"2030":1,"2031":2,"2032":2,"2033":2,"2034":2,"2035":2,"2036":2,"2037":2}', 'Raster: Block 2 × 10 aus Excel eingefügt (' + f.slice(1).join(' | ') + ')');
+    await rp.focus('table.jraster tbody tr:nth-child(1) input');
+    await rp.keyboard.press('ArrowDown'); await rp.keyboard.press('ArrowRight'); await rp.keyboard.press('ArrowRight');
+    ok(await rp.evaluate(() => document.activeElement.getAttribute('data-p')) === 'personal.1.fteNetto.2030', 'Raster: Pfeiltasten wandern durch Zeilen und Jahre');
+    await rp.keyboard.type('9'); await rp.keyboard.press('ArrowDown'); await rp.waitForTimeout(100);
+    ok(await rp.evaluate(() => document.activeElement.getAttribute('data-p')) === 'personal.2.fteNetto.2030' && (await fte())[1].includes('"2030":9'), 'Raster: Eingabe + Pfeil übernimmt und geht eine Zeile tiefer');
+    await rp.keyboard.press('Control+d'); await rp.waitForTimeout(100);
+    ok((await fte())[2].includes('"2030":9'), 'Raster: Strg+D übernimmt den Wert der Zelle darüber');
+    await rp.keyboard.press('Control+r'); await rp.waitForTimeout(100);
+    ok((await fte())[2] === '{"2028":1,"2029":1,"2030":9,"2031":9,"2032":9,"2033":9,"2034":9,"2035":9,"2036":9,"2037":9}', 'Raster: Strg+R füllt nach rechts aus (' + (await fte())[2] + ')');
+    ok(await rp.evaluate(() => [...document.querySelectorAll('table.jraster tfoot td')].map((t) => t.textContent).slice(1, 4).join(' ')) === '7,00 7,00 22,00', 'Raster: Summenzeile aus den geltenden Werten');
+    await rp.keyboard.press('Control+z'); await rp.keyboard.press('Control+z'); await rp.waitForTimeout(100);
+    f = await fte();
+    ok(f[2] === '{"2028":1,"2029":1,"2030":1,"2031":2,"2032":2,"2033":2,"2034":2,"2035":2,"2036":2,"2037":2}', 'Raster: zweimal Rückgängig stellt den Stand vor Strg+D her');
+    for (const [v, z] of [['overhead', 'FTE je Jahr'], ['miete', 'Menge je Jahr'], ['preise', 'Planmenge je Jahr']]) {
+      await geh(v); await rp.waitForTimeout(60); await rp.click('.umsch button[data-an="1"]'); await rp.waitForTimeout(60);
+      ok(await rp.evaluate(() => document.querySelector('.jraster h3').textContent) === z && await quer() <= 1, 'Raster: ' + v + ' „' + z + '“ ohne seitliches Scrollen');
+    }
+    await rp.click('table.jraster .btn-link'); await rp.waitForTimeout(80);
+    ok(await rp.evaluate(() => !!document.querySelector('.card.detail') && !document.querySelector('table.jraster')), 'Raster: Name öffnet das Detail in der Liste');
+    ok(await rp.evaluate(() => JSON.parse(localStorage.getItem('kalk-raster') || '{}').personal === true), 'Raster: Umschaltung je Ansicht im Browser gespeichert');
+    ok(!rf.length, 'Raster: keine Konsolenfehler ' + rf.slice(0, 2).join(' | '));
+    await rc.close();
+  }
+
   ok(!konsole.length, 'Keine Konsolenfehler: ' + konsole.slice(0, 5).join(' | '));
   await browser.close();
 

@@ -623,6 +623,20 @@ td.nw { white-space: nowrap; }
 .lb { margin: 0 0 12px; }
 div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(--rc); padding: 8px 12px; display: flex; gap: 10px; align-items: center; }
 @media print { .stufe { display: none; } }
+
+/* Jahresraster (ENTSCHEIDUNGEN Nr. 41): Umschalter „Liste | Jahre“, Raster mit fester Namensspalte */
+.umsch { display: inline-flex; border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; background: var(--card); }
+.umsch button { border: 0; background: none; padding: 0 12px; height: var(--ctl-h, 34px); font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; }
+.umsch button + button { border-left: 1px solid var(--edge); }
+.umsch button.on { background: var(--soft); color: var(--ink-brand); font-weight: 700; }
+.umsch button:focus-visible { outline: 2px solid var(--ink-brand); outline-offset: -2px; }
+table.tb.jraster td.name { position: sticky; left: 0; background: var(--card); z-index: 1; min-width: 140px; }
+table.tb.jraster th:first-child { position: sticky; left: 0; z-index: 2; }
+table.tb.jraster tfoot td:first-child { position: sticky; left: 0; }
+table.tb input.zelle.abw { background: var(--abw-bg); border-color: var(--abw-line); font-weight: 700; }
+table.tb.jraster th, table.tb.jraster td { padding-left: 3px; padding-right: 3px; }
+table.tb.jraster input.zelle.kurz { width: 70px; }
+table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
 </style>
 </head>
 <body>
@@ -4887,7 +4901,8 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     o = o || {};
     var m = hole(S.P, p), js = jahre(), mo = typeof m === 'number' ? (function () { var x = {}; x[js[0]] = m; return x; })() : m;
     var gesetzt = m !== null && typeof m === 'object' ? m[j] : (j === js[0] ? m : undefined), gilt = jwVorjahr(mo, j, js, null);
-    return '<input type="text" inputmode="decimal" class="zelle kurz" data-p="' + pAttr(pfad(p).concat([String(j)])) + '" data-t="' + typ + '" data-vl="' + pAttr(p) + '" data-j0="' + js[0] + '"' + (o.dez !== undefined ? ' data-dez="' + o.dez + '"' : '') +
+    var ix = js.indexOf(j), vor = ix > 0 ? jwVorjahr(mo, js[ix - 1], js, null) : null, neu = ix > 0 && gesetzt !== undefined && gesetzt !== null && gesetzt !== vor;
+    return '<input type="text" inputmode="decimal" class="zelle kurz' + (neu ? ' abw' : '') + '" data-p="' + pAttr(pfad(p).concat([String(j)])) + '" data-t="' + typ + '" data-vl="' + pAttr(p) + '" data-j0="' + js[0] + '"' + (o.dez !== undefined ? ' data-dez="' + o.dez + '"' : '') +
       ' aria-label="' + esc(label + ' ' + j) + '" title="' + esc(gesetzt === undefined || gesetzt === null ? (j === js[0] ? 'nicht gesetzt' : 'leer: wie Vorjahr') : '') + '" value="' + esc(gesetzt === undefined || gesetzt === null ? '' : zeigWert(gesetzt, typ, o)) + '" placeholder="' + esc(gilt === null || gilt === undefined ? '' : zeigWert(gilt, typ, o)) + '" autocomplete="off">';
   }
   // Wert einer Verlaufszeile kurz: „4 → 3 ab 2029“
@@ -5499,6 +5514,15 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     setzeFelder(liste, feldName(el) + (jahrVon(el) && bis ? ' ' + jahrVon(el) + '–' + bis : '') + ': nach rechts ausgefüllt (' + wertText(el, r.wert) + ')');
   }
 
+  // Strg+D (wie Excel): geltender Wert der Zelle darüber in diese Zelle (Tabellen, Jahresraster)
+  function fuelleUnten(el) {
+    var td = el.closest('td'), tr = el.closest('tr'), sp = Array.prototype.indexOf.call(tr.children, td), vor = tr.previousElementSibling;
+    var o = vor && vor.children[sp] ? vor.children[sp].querySelector('input') : null;
+    if (!o || !istZahlFeld(o)) { melde('Keine Zelle darüber'); return; }
+    var r = wertDes(o);
+    if (r.fehler || r.wert === undefined) { melde('Die Zelle darüber hat keinen Wert'); return; }
+    setzeFelder([{ el: el, wert: r.wert }], feldName(el) + (jahrVon(el) ? ' ' + jahrVon(el) : '') + ': Wert von oben (' + wertText(el, r.wert) + ')');
+  }
   function schreibeFort(el, g) {
     if (!istZahlFeld(el) || !istZahl(g)) return;
     var fs = felderDer(reiheVon(el)), i = fs.indexOf(el), rest = fs.slice(i + 1);
@@ -5612,6 +5636,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     if (!istZahlFeld(el)) return;
     // Strg+R füllt nach rechts (wie Excel); Alt+↓ führt in die Werkzeugleiste
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'r') { e.preventDefault(); fuelleRechts(el); }
+    else if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'd' && el.closest('tbody')) { e.preventDefault(); fuelleUnten(el); }
     else if (e.altKey && e.key === 'ArrowDown' && mehrMoeglich(el)) { e.preventDefault(); if (jwLeiste.hidden || jwFeld !== el) zeigeLeiste(el); var b = $('button', jwLeiste); if (b) b.focus(); }
   }, true);
   $('#main').addEventListener('scroll', function () { verbergeLeiste(); platziereMehr(); }, { passive: true });
@@ -5763,6 +5788,85 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     melde(s === 'voll' ? 'Voll: alle Funktionen sichtbar' : 'Light: Sonderfunktionen ausgeblendet, genutzte bleiben sichtbar');
     zeichne();
   };
+
+  // ───── Jahresraster (ENTSCHEIDUNGEN Nr. 41) ─────
+  // Umschalter „Liste | Jahre“ in Listen mit Jahreswerten: alle Einträge als Zeilen, alle Jahre als Spalten, direkt bearbeitbar.
+  // Zellen sind Jahresfelder („leer = wie Vorjahr“, grau der geltende Wert); Pfeiltasten wechseln die Zelle, Strg+V fügt einen Bereich
+  // ein, Strg+R füllt nach rechts, Strg+D übernimmt den Wert der Zelle darüber. Jede Eingabe und jedes Einfügen ist ein Rückgängig-Schritt.
+  var RASTER = {
+    personal: { liste: 'personal', werte: [['fteNetto', 'FTE netto je Tag', 'zahl', 2], ['fteBrutto', 'Brutto-FTE (Abdeckungsrechnung)', 'zahl', 2]] },
+    overhead: { liste: 'overhead', werte: [['fte', 'FTE', 'zahl', 2]] },
+    preise: { liste: 'preise', werte: [['mengen', 'Planmenge', 'zahl', 0], ['mindestmengen', 'Mindestmenge (Vertrag)', 'zahl', 0]] }
+  };
+  ['opex', 'miete', 'fremd', 'sopro'].forEach(function (b) { RASTER[b] = { liste: 'positionen', block: b, werte: [['menge', 'Menge', 'zahl', 2]] }; });
+  var RASTER_KEY = 'kalk-raster';
+  S.raster = {}; S.rasterWert = {};
+  try { var rs = JSON.parse(localStorage.getItem(RASTER_KEY) || '{}'); if (rs && typeof rs === 'object') S.raster = rs; } catch (e) { /* */ }
+  function rasterAn(view) { return !!(RASTER[view] && S.raster[view] && jahre().length); }
+  // Umschalter für die Aktionen im Kopf der Ansicht
+  function rasterSchalter(view) {
+    if (!RASTER[view] || !jahre().length) return '';
+    var an = rasterAn(view);
+    return '<div class="umsch" role="group" aria-label="Darstellung"><button type="button" data-act="raster" data-view="' + view + '" data-an="0" aria-pressed="' + !an + '"' + (an ? '' : ' class="on"') + '>Liste</button>' +
+      '<button type="button" data-act="raster" data-view="' + view + '" data-an="1" aria-pressed="' + an + '"' + (an ? ' class="on"' : '') + ' title="Alle Einträge × alle Jahre in einem Raster">Jahre</button></div>';
+  }
+  AKTIONEN.raster = function (t) {
+    var v = t.getAttribute('data-view'); S.raster[v] = t.getAttribute('data-an') === '1';
+    try { localStorage.setItem(RASTER_KEY, JSON.stringify(S.raster)); } catch (e) { /* */ }
+    zeichne();
+  };
+  // Name im Raster: zurück zur Liste mit geöffnetem Detail
+  AKTIONEN['raster-detail'] = function (t) {
+    var v = t.getAttribute('data-view'); S.raster[v] = false; S.sel[v] = t.getAttribute('data-id');
+    try { localStorage.setItem(RASTER_KEY, JSON.stringify(S.raster)); } catch (e) { /* */ }
+    zeichne();
+  };
+  document.addEventListener('change', function (e) { var el = e.target; if (el.id === 'raster-wert') { S.rasterWert[el.getAttribute('data-view')] = el.value; zeichne(); } });
+
+  function rasterKarte(view) {
+    var C = RASTER[view], js = jahre(), R = ok() ? S.R : null, P = S.P;
+    var w = C.werte.filter(function (x) { return x[0] === S.rasterWert[view]; })[0] || C.werte[0];
+    var zeilen = (P[C.liste] || []).map(function (x, i) { return { x: x, i: i }; }).filter(function (o) { return !C.block || o.x.block === C.block; });
+    var h = '<div class="card jraster"><div class="card-kopf"><h3>' + esc(w[1]) + ' je Jahr</h3><div class="aktionen">' +
+      (C.werte.length > 1 ? '<label class="sr-only" for="raster-wert">Wert im Raster</label><select id="raster-wert" data-view="' + view + '">' + C.werte.map(function (x) { return '<option value="' + x[0] + '"' + (x === w ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select>' : '') + '</div></div>';
+    h += '<div class="tw"><table class="tb jraster"><thead><tr><th>' + esc(REG_BY[view].titel.replace(/ &.*/, '')) + '</th>' +
+      js.map(function (j) { return '<th class="z">' + j + (R && R.monate[j] < 12 ? '<span class="sub">' + zahl(R.monate[j], 1) + ' Mon.</span>' : '') + '</th>'; }).join('') + '</tr></thead><tbody>';
+    var summen = {};
+    zeilen.forEach(function (o) {
+      var m = o.x[w[0]], mo = typeof m === 'number' ? (function () { var z = {}; z[js[0]] = m; return z; })() : m;
+      js.forEach(function (j) { var g = jwVorjahr(mo, j, js, null); if (istZahl(g)) summen[j] = (summen[j] || 0) + g; });
+      h += '<tr><td class="name"><button type="button" class="btn-link" data-act="raster-detail" data-view="' + view + '" data-id="' + esc(o.x.id) + '" title="Detail öffnen">' + esc(o.x.name || o.x.id) + '</button>' + rwChip(o.x) + '</td>' +
+        js.map(function (j) { return '<td class="z">' + jahrZelle([C.liste, o.i, w[0]], j, w[1] + ' ' + (o.x.name || o.x.id), w[2], { dez: w[3] }) + '</td>'; }).join('') + '</tr>';
+    });
+    if (!zeilen.length) h += '<tr><td colspan="' + (js.length + 1) + '" class="leer-text">Noch kein Eintrag.</td></tr>';
+    h += '</tbody>' + (zeilen.length > 1 ? '<tfoot><tr><td>Summe</td>' + js.map(function (j) { return '<td class="z">' + (summen[j] !== undefined ? zahl(summen[j], w[3]) : '–') + '</td>'; }).join('') + '</tr></tfoot>' : '') + '</table></div>';
+    return h + '<p class="hinweis">Leer heißt wie Vorjahr (grau der geltende Wert); hervorgehoben sind Jahre mit neuem Wert. Pfeiltasten wechseln die Zelle, Strg+V fügt einen Bereich aus Excel ein (Einträge × Jahre), Strg+R füllt nach rechts, Strg+D übernimmt den Wert darüber. Der Name öffnet das Detail.</p></div>';
+  }
+
+  // Pfeiltasten im Raster: hoch/runter immer, links/rechts am Anfang bzw. Ende der Eingabe
+  function rasterZiel(el, k) {
+    var td = el.closest('td'), tr = el.closest('tr'), sp = Array.prototype.indexOf.call(tr.children, td);
+    if (k === 'ArrowUp' || k === 'ArrowDown') {
+      var n = k === 'ArrowUp' ? tr.previousElementSibling : tr.nextElementSibling, z = n && n.children[sp];
+      return z ? z.querySelector('input') : null;
+    }
+    var fs = felderDer(tr), i = fs.indexOf(el);
+    return fs[i + (k === 'ArrowLeft' ? -1 : 1)] || null;
+  }
+  document.addEventListener('keydown', function (e) {
+    var el = e.target;
+    if (!istZahlFeld(el) || !el.closest('table.jraster') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    var k = e.key; if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].indexOf(k) < 0) return;
+    var v = el.value, a = el.selectionStart, b = el.selectionEnd, alles = a === 0 && b === v.length;
+    if (k === 'ArrowLeft' && !(alles || (a === 0 && b === 0))) return;
+    if (k === 'ArrowRight' && !(alles || (a === v.length && b === v.length))) return;
+    var z = rasterZiel(el, k); if (!z) return;
+    e.preventDefault();
+    var p = z.getAttribute('data-p');
+    el.blur();
+    var ziel = document.contains(z) ? z : $('#main [data-p="' + p + '"]');
+    if (ziel) { ziel.focus(); ziel.select(); }
+  });
 
   /* Startseite (Hero, Arbeitsablauf, Rechenschema, Verfahrensanweisung), Seite „Über“ und Hilfe. */
   // U18: Reiter eines gebündelten Schritts (Kalender, Lohn & Schicht; Personal & Overhead; Sachkosten & Investitionen)
@@ -5934,7 +6038,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
       '<li><b>Werte je Jahr</b> (Verlaufszeile): Ein leeres Feld gilt wie das Vorjahr, der grau vorgeschlagene Wert ist der geltende. Abweichungen sind orange.</li>' +
       '<li><b>Zahlen</b> im deutschen Format eingeben, z. B. <code>1.234,5</code>; Prozentfelder in Prozent (<code>6</code> = 6 %).</li>' +
       '<li><b>Kennzahlen</b> rechts rechnen bei jeder Eingabe neu; ein Klick springt in den zuständigen Schritt.</li>' +
-      '<li><b>Tasten</b>: <code>/</code> Suche · <code>Strg+Z</code> Rückgängig · <code>Strg+Umschalt+Z</code> Wiederholen · <code>Strg+S</code> Speichern · <code>Alt+N</code> neuer Eintrag in der Ansicht · <code>Strg+R</code> nach rechts ausfüllen · <code>Strg+V</code> Bereich aus Excel einfügen · Enter übernimmt eine Eingabe und geht zum nächsten Feld.</li>' +
+      '<li><b>Tasten</b>: <code>/</code> Suche · <code>Strg+Z</code> Rückgängig · <code>Strg+Umschalt+Z</code> Wiederholen · <code>Strg+S</code> Speichern · <code>Alt+N</code> neuer Eintrag in der Ansicht · <code>Strg+R</code> nach rechts ausfüllen · <code>Strg+D</code> von oben übernehmen · <code>Strg+V</code> Bereich aus Excel einfügen · Enter übernimmt eine Eingabe und geht zum nächsten Feld · im Jahresraster Pfeiltasten zwischen Zellen.</li>' +
       '<li><b>Speichern</b> lädt die Kalkulation als Datei herunter. Bis dahin hält der Browser einen Entwurf.</li></ul>');
   };
 
@@ -6172,7 +6276,8 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
   ANSICHTEN.preise = function () {
     var P = S.P, js = jahre(), liste = P.preise || [], sel = S.sel.preise, R = ok() ? S.R : null;
     var h = ansichtKopf(REG_BY.preise, 'Jeder Preisbaustein ist ein Kostenträger mit Mengen je Jahr.',
-      '<button type="button" class="btn" data-act="pb-neu">+ Preisbaustein</button>');
+      rasterSchalter('preise') + '<button type="button" class="btn" data-act="pb-neu">+ Preisbaustein</button>');
+    if (rasterAn('preise')) return h + rasterKarte('preise');
     var zeigJahre = js.length <= 6;
     h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th>Abrechnung</th><th>Status</th>' +
       (zeigJahre ? js.map(function (j) { return '<th class="z">Menge ' + j + '</th>'; }).join('') : '<th>Mengen</th>') + '<th class="z">Preis</th><th class="z">Umsatz</th></tr></thead><tbody>';
@@ -6294,7 +6399,8 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     var P = S.P, liste = P.personal || [], sel = S.sel.personal, jv = jahrSicht(), sm = {};
     (P.schichtmodelle || []).forEach(function (m) { sm[m.id] = m.name || m.id; });
     var h = ansichtKopf(REG_BY.personal, 'Funktionen mit Schichtmodell, Lohnkette und Kosten je Jahr.',
-      '<button type="button" class="btn" data-act="pers-neu" data-h="fremd">+ Fremdpersonal</button><button type="button" class="btn" data-act="pers-neu">+ Funktion</button>');
+      rasterSchalter('personal') + '<button type="button" class="btn" data-act="pers-neu" data-h="fremd">+ Fremdpersonal</button><button type="button" class="btn" data-act="pers-neu">+ Funktion</button>');
+    if (rasterAn('personal')) return h + rasterKarte('personal');
     h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Funktion</th><th>LG / Dienstleister</th><th>Schicht</th><th class="z">FTE netto ' + (jv || '') + '</th><th class="z">Brutto ' + (jv || '') + '</th><th class="z">€/h ' + (jv || '') + '</th><th class="z">' + kostenKopf() + '</th><th class="hk">Herkunft</th></tr></thead><tbody>';
     liste.forEach(function (f) {
       var r = rVon('personal', f.id), z = r && r.jahre[jv], fremd = f.herkunft === 'fremd';
@@ -6402,7 +6508,8 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
   // ───── Overhead ─────
   ANSICHTEN.overhead = function () {
     var P = S.P, liste = P.overhead || [], sel = S.sel.overhead, jv = jahrSicht(), R = ok() ? S.R : null;
-    var h = ansichtKopf(REG_BY.overhead, 'Standortteam mit Jahresgehalt, Zuschlag und FTE je Jahr.', '<button type="button" class="btn" data-act="oh-neu">+ Funktion</button>');
+    var h = ansichtKopf(REG_BY.overhead, 'Standortteam mit Jahresgehalt, Zuschlag und FTE je Jahr.', rasterSchalter('overhead') + '<button type="button" class="btn" data-act="oh-neu">+ Funktion</button>');
+    if (rasterAn('overhead')) return h + rasterKarte('overhead');
     h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Funktion</th><th class="z">Jahresgehalt</th><th class="z">Zuschlag</th><th class="z">FTE ' + (jv || '') + '</th><th class="z">' + kostenKopf() + '</th></tr></thead><tbody>';
     liste.forEach(function (f) {
       var r = rVon('overhead', f.id);
@@ -6493,7 +6600,8 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     var P = S.P, alle = P.positionen || [], liste = alle.map(function (x, i) { return { x: x, i: i }; }).filter(function (o) { return o.x.block === block; }), sel = S.sel[block], jv = jahrSicht(), R = ok() ? S.R : null;
     var opex = block === 'opex', vorlauf = block === 'opex' || block === 'miete';
     var h = ansichtKopf(REG_BY[block], { opex: 'Leasing und Verbräuche als Preis je Monat × Menge.', miete: 'Flächen als Preis je Monat × Menge, z. B. m² × Mietpreis.', fremd: 'Leistungen Dritter als Preis je Monat.', sopro: 'Sonderprozesse als Preis je Monat mit eigenen Sätzen.' }[block],
-      '<button type="button" class="btn" data-act="pos-neu" data-block="' + block + '">+ Position</button>');
+      rasterSchalter(block) + '<button type="button" class="btn" data-act="pos-neu" data-block="' + block + '">+ Position</button>');
+    if (rasterAn(block)) return h + rasterKarte(block);
     h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Position</th>' + (opex ? '<th>Art</th>' : '') + '<th class="z">Preis je Monat</th><th class="z">Menge ' + (jv || '') + '</th><th class="c">Inflation</th>' + (vorlauf ? '<th class="z">Vorlauf</th>' : '') + '<th class="z">' + kostenKopf() + '</th><th class="hk">Herkunft</th></tr></thead><tbody>';
     liste.forEach(function (o) {
       var x = o.x, r = rVon('positionen', x.id);

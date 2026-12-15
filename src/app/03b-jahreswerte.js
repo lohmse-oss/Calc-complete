@@ -42,6 +42,15 @@
     setzeFelder(liste, feldName(el) + (jahrVon(el) && bis ? ' ' + jahrVon(el) + '–' + bis : '') + ': nach rechts ausgefüllt (' + wertText(el, r.wert) + ')');
   }
 
+  // Strg+D (wie Excel): geltender Wert der Zelle darüber in diese Zelle (Tabellen, Jahresraster)
+  function fuelleUnten(el) {
+    var td = el.closest('td'), tr = el.closest('tr'), sp = Array.prototype.indexOf.call(tr.children, td), vor = tr.previousElementSibling;
+    var o = vor && vor.children[sp] ? vor.children[sp].querySelector('input') : null;
+    if (!o || !istZahlFeld(o)) { melde('Keine Zelle darüber'); return; }
+    var r = wertDes(o);
+    if (r.fehler || r.wert === undefined) { melde('Die Zelle darüber hat keinen Wert'); return; }
+    setzeFelder([{ el: el, wert: r.wert }], feldName(el) + (jahrVon(el) ? ' ' + jahrVon(el) : '') + ': Wert von oben (' + wertText(el, r.wert) + ')');
+  }
   function schreibeFort(el, g) {
     if (!istZahlFeld(el) || !istZahl(g)) return;
     var fs = felderDer(reiheVon(el)), i = fs.indexOf(el), rest = fs.slice(i + 1);
@@ -155,6 +164,7 @@
     if (!istZahlFeld(el)) return;
     // Strg+R füllt nach rechts (wie Excel); Alt+↓ führt in die Werkzeugleiste
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'r') { e.preventDefault(); fuelleRechts(el); }
+    else if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'd' && el.closest('tbody')) { e.preventDefault(); fuelleUnten(el); }
     else if (e.altKey && e.key === 'ArrowDown' && mehrMoeglich(el)) { e.preventDefault(); if (jwLeiste.hidden || jwFeld !== el) zeigeLeiste(el); var b = $('button', jwLeiste); if (b) b.focus(); }
   }, true);
   $('#main').addEventListener('scroll', function () { verbergeLeiste(); platziereMehr(); }, { passive: true });

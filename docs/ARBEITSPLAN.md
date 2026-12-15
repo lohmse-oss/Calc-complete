@@ -426,6 +426,7 @@ prüfen die OtO-Werte nur gegen V6.1 im Excel-Modus und keine schnelle Tastature
 | Block 7 | U7 (b) Grobkalkulation mit Richtwerttabelle (Nr. 40): Startwerte aus dem PCF-Katalog und Fall C, Kennzeichen „Richtwert“ mit Bestätigen, Vermerk in Summary und Angebot; Fläche und Miete sind Eingaben | erledigt |
 | Schnittstelle | Nr. 34 Prozesszeiten in der Übergabe | nach PR #96 |
 | Abnahme | Breite 1.366/1.440 px (auch mit offener Kennzahlenspalte) und Tastaturdurchlauf, Befunde behoben | erledigt |
+| Jahresraster | Nr. 41: „Liste | Jahre“ in den Listen mit Jahreswerten, Einfügen, Pfeiltasten, Strg+D/R | erledigt |
 | Pilot | ein reales Angebot vollständig in der Kalkulation, Kurzanleitung, Befunde beheben | offen |
 | Abschluss | Excel-Modus auslagern (Nr. 35) | nach dem Pilot |
 

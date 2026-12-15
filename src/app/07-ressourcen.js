@@ -19,7 +19,8 @@
     var P = S.P, liste = P.personal || [], sel = S.sel.personal, jv = jahrSicht(), sm = {};
     (P.schichtmodelle || []).forEach(function (m) { sm[m.id] = m.name || m.id; });
     var h = ansichtKopf(REG_BY.personal, 'Funktionen mit Schichtmodell, Lohnkette und Kosten je Jahr.',
-      '<button type="button" class="btn" data-act="pers-neu" data-h="fremd">+ Fremdpersonal</button><button type="button" class="btn" data-act="pers-neu">+ Funktion</button>');
+      rasterSchalter('personal') + '<button type="button" class="btn" data-act="pers-neu" data-h="fremd">+ Fremdpersonal</button><button type="button" class="btn" data-act="pers-neu">+ Funktion</button>');
+    if (rasterAn('personal')) return h + rasterKarte('personal');
     h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Funktion</th><th>LG / Dienstleister</th><th>Schicht</th><th class="z">FTE netto ' + (jv || '') + '</th><th class="z">Brutto ' + (jv || '') + '</th><th class="z">€/h ' + (jv || '') + '</th><th class="z">' + kostenKopf() + '</th><th class="hk">Herkunft</th></tr></thead><tbody>';
     liste.forEach(function (f) {
       var r = rVon('personal', f.id), z = r && r.jahre[jv], fremd = f.herkunft === 'fremd';
@@ -127,7 +128,8 @@
   // ───── Overhead ─────
   ANSICHTEN.overhead = function () {
     var P = S.P, liste = P.overhead || [], sel = S.sel.overhead, jv = jahrSicht(), R = ok() ? S.R : null;
-    var h = ansichtKopf(REG_BY.overhead, 'Standortteam mit Jahresgehalt, Zuschlag und FTE je Jahr.', '<button type="button" class="btn" data-act="oh-neu">+ Funktion</button>');
+    var h = ansichtKopf(REG_BY.overhead, 'Standortteam mit Jahresgehalt, Zuschlag und FTE je Jahr.', rasterSchalter('overhead') + '<button type="button" class="btn" data-act="oh-neu">+ Funktion</button>');
+    if (rasterAn('overhead')) return h + rasterKarte('overhead');
     h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Funktion</th><th class="z">Jahresgehalt</th><th class="z">Zuschlag</th><th class="z">FTE ' + (jv || '') + '</th><th class="z">' + kostenKopf() + '</th></tr></thead><tbody>';
     liste.forEach(function (f) {
       var r = rVon('overhead', f.id);
@@ -218,7 +220,8 @@
     var P = S.P, alle = P.positionen || [], liste = alle.map(function (x, i) { return { x: x, i: i }; }).filter(function (o) { return o.x.block === block; }), sel = S.sel[block], jv = jahrSicht(), R = ok() ? S.R : null;
     var opex = block === 'opex', vorlauf = block === 'opex' || block === 'miete';
     var h = ansichtKopf(REG_BY[block], { opex: 'Leasing und Verbräuche als Preis je Monat × Menge.', miete: 'Flächen als Preis je Monat × Menge, z. B. m² × Mietpreis.', fremd: 'Leistungen Dritter als Preis je Monat.', sopro: 'Sonderprozesse als Preis je Monat mit eigenen Sätzen.' }[block],
-      '<button type="button" class="btn" data-act="pos-neu" data-block="' + block + '">+ Position</button>');
+      rasterSchalter(block) + '<button type="button" class="btn" data-act="pos-neu" data-block="' + block + '">+ Position</button>');
+    if (rasterAn(block)) return h + rasterKarte(block);
     h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Position</th>' + (opex ? '<th>Art</th>' : '') + '<th class="z">Preis je Monat</th><th class="z">Menge ' + (jv || '') + '</th><th class="c">Inflation</th>' + (vorlauf ? '<th class="z">Vorlauf</th>' : '') + '<th class="z">' + kostenKopf() + '</th><th class="hk">Herkunft</th></tr></thead><tbody>';
     liste.forEach(function (o) {
       var x = o.x, r = rVon('positionen', x.id);

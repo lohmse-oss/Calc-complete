@@ -90,7 +90,8 @@
     o = o || {};
     var m = hole(S.P, p), js = jahre(), mo = typeof m === 'number' ? (function () { var x = {}; x[js[0]] = m; return x; })() : m;
     var gesetzt = m !== null && typeof m === 'object' ? m[j] : (j === js[0] ? m : undefined), gilt = jwVorjahr(mo, j, js, null);
-    return '<input type="text" inputmode="decimal" class="zelle kurz" data-p="' + pAttr(pfad(p).concat([String(j)])) + '" data-t="' + typ + '" data-vl="' + pAttr(p) + '" data-j0="' + js[0] + '"' + (o.dez !== undefined ? ' data-dez="' + o.dez + '"' : '') +
+    var ix = js.indexOf(j), vor = ix > 0 ? jwVorjahr(mo, js[ix - 1], js, null) : null, neu = ix > 0 && gesetzt !== undefined && gesetzt !== null && gesetzt !== vor;
+    return '<input type="text" inputmode="decimal" class="zelle kurz' + (neu ? ' abw' : '') + '" data-p="' + pAttr(pfad(p).concat([String(j)])) + '" data-t="' + typ + '" data-vl="' + pAttr(p) + '" data-j0="' + js[0] + '"' + (o.dez !== undefined ? ' data-dez="' + o.dez + '"' : '') +
       ' aria-label="' + esc(label + ' ' + j) + '" title="' + esc(gesetzt === undefined || gesetzt === null ? (j === js[0] ? 'nicht gesetzt' : 'leer: wie Vorjahr') : '') + '" value="' + esc(gesetzt === undefined || gesetzt === null ? '' : zeigWert(gesetzt, typ, o)) + '" placeholder="' + esc(gilt === null || gilt === undefined ? '' : zeigWert(gilt, typ, o)) + '" autocomplete="off">';
   }
   // Wert einer Verlaufszeile kurz: „4 → 3 ab 2029“

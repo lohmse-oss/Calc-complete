@@ -617,3 +617,17 @@ td.nw { white-space: nowrap; }
 .lb { margin: 0 0 12px; }
 div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(--rc); padding: 8px 12px; display: flex; gap: 10px; align-items: center; }
 @media print { .stufe { display: none; } }
+
+/* Jahresraster (ENTSCHEIDUNGEN Nr. 41): Umschalter „Liste | Jahre“, Raster mit fester Namensspalte */
+.umsch { display: inline-flex; border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; background: var(--card); }
+.umsch button { border: 0; background: none; padding: 0 12px; height: var(--ctl-h, 34px); font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; }
+.umsch button + button { border-left: 1px solid var(--edge); }
+.umsch button.on { background: var(--soft); color: var(--ink-brand); font-weight: 700; }
+.umsch button:focus-visible { outline: 2px solid var(--ink-brand); outline-offset: -2px; }
+table.tb.jraster td.name { position: sticky; left: 0; background: var(--card); z-index: 1; min-width: 140px; }
+table.tb.jraster th:first-child { position: sticky; left: 0; z-index: 2; }
+table.tb.jraster tfoot td:first-child { position: sticky; left: 0; }
+table.tb input.zelle.abw { background: var(--abw-bg); border-color: var(--abw-line); font-weight: 700; }
+table.tb.jraster th, table.tb.jraster td { padding-left: 3px; padding-right: 3px; }
+table.tb.jraster input.zelle.kurz { width: 70px; }
+table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
