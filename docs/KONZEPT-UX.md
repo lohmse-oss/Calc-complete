@@ -39,6 +39,21 @@ Start ─ Projekt (Hero: Name, Stand, Ampel) · Assistent starten · Planungsdat
 6 Abgabe        Management-Summary (DE/EN) · OtO · Prüfungen & Freigabe · Export
 ```
 
+**Stand nach Block 6** (ENTSCHEIDUNGEN Nr. 39): 16 Schritte in sechs Gruppen. Gebündelt sind Kalender, Lohn & Schicht (Reiter
+Kalender & Lohn, Schichtmodelle), Personal & Overhead (Reiter Personal direkt, Overhead) sowie Sachkosten & Investitionen (Reiter
+Übersicht, Investitionen, Betrieb & Leasing, Flächen & Miete, Fremdleistungen, Sonderprozesse). Die Reiter sind eine Tab-Liste mit
+Pfeiltasten; jeder Reiter hat seine Adresse und Ampel, die Navigation zeigt die Ampel des ganzen Schritts und öffnet den zuletzt
+gewählten Reiter. Die Übersicht der Sachkosten zeigt alle Positionen mit Block und Kosten; Preis und Stückzahl sind dort bearbeitbar,
+ein Klick auf die Zeile öffnet die Position in ihrem Reiter (U19).
+
+**Kennzahlenstreifen** (U17). Unter 1.500 px startet die Kennzahlenspalte eingeklappt. Dann steht oben im Arbeitsbereich ein Streifen,
+der beim Scrollen stehen bleibt: Angebot, EBITA-Marge, Freigabe, „Nicht in Preisen“ (nur wenn etwas fehlt), Abweichung und „Alle
+Kennzahlen ›“. Jede Zahl führt zu ihrem Schritt. Die Wahl offen/zu bleibt im Browser gespeichert.
+
+**Jahresfelder** (U20, U21). Beim Fokus erscheint links im Feld das Zeichen ⋯; Klick oder Alt+↓ öffnet die Werkzeugleiste
+(Ausfüllen, Fortschreiben, Einfügen), Esc führt ins Feld zurück. Unter den Feldern steht keine Statuszeile mehr: Ein gegenüber dem
+Vorjahr geänderter Wert trägt Δ an der Jahreszahl und die Farbe; der Tooltip nennt Startwert, Standard, „wie Vorjahr“ oder „geändert“.
+
 Stufe 2 und Teile von 3 sind Fenster in die Planungswerkzeuge: Sie zeigen die übernommenen Ergebnisse und springen zur Pflege.
 Ohne Planungsdatei lassen sich dieselben Werte direkt erfassen (Grobkalkulation), mit Hinweis „nicht geplant“.
 

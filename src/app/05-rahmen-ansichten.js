@@ -56,13 +56,13 @@
   ANSICHTEN.kalender = function () {
     var P = S.P, R = ok() ? S.R : null, js = jahre(), L = P.lohn || {}, j0 = js[0];
     var h = ansichtKopf(REG_BY.kalender, 'Abwesenheiten bestimmen die produktiven Stunden und die Soziallöhne.');
-    h += '<div class="cards"><div class="card"><h3>Kalender</h3><div class="felder eng">' +
+    h += '<div class="cards w430"><div class="card"><h3>Kalender</h3><div class="felder eng">' +
       feld('kalender.urlaub', 'Urlaub', 'zahl', { einheit: 'Tage', platzhalter: '30' }) + feld('kalender.freistellung', 'Freistellung', 'zahl', { einheit: 'Tage', platzhalter: '0' }) +
       feld('kalender.krankheit', 'Krankheit', 'zahl', { einheit: 'Tage', platzhalter: '10' }) + feld('kalender.stundenTag', 'Stunden je Tag', 'zahl', { einheit: 'h', platzhalter: '8' }) +
       feld('kalender.kundenAT', 'Arbeitstage Kunde', 'zahl', { einheit: 'Tage', platzhalter: '250' }) + feld('kalender.azSchicht', 'Arbeitszeit je Schicht', 'zahl', { einheit: 'h', platzhalter: '8' }) +
       verlauf('kalender.feiertage', 'Feiertage auf Werktagen', 'zahl', { einheit: 'Tage', erkl: 'aus Land und Bundesland; fehlen sie, ist die Anwesenheit zu hoch' }) +
       verlauf('kalender.inflation', 'Inflation', 'pct', { erkl: 'Monatspositionen mit „Inflation“ steigen ab dem zweiten Jahr' }) + '</div></div>';
-    h += '<div class="card"><h3>Produktive Stunden je Jahr</h3>' + (R ? '<div class="tw"><table class="tb"><thead><tr><th>Jahr</th><th class="z">Tage</th><th class="z">Wochenende</th><th class="z">Feiertage</th><th class="z">Anwesenheit</th><th class="z">Prod. Stunden</th><th class="z">Bez. Abwesenheit</th></tr></thead><tbody>' +
+    h += '<div class="card"><h3>Produktive Stunden je Jahr</h3>' + (R ? '<div class="tw"><table class="tb eng"><thead><tr><th>Jahr</th><th class="z">Tage</th><th class="z">Wochen&shy;ende</th><th class="z">Feier&shy;tage</th><th class="z">Anwesen&shy;heit</th><th class="z">Prod. Stun&shy;den</th><th class="z">Bez. Abwe&shy;sen&shy;heit</th></tr></thead><tbody>' +
       js.map(function (j) { var c = R.kalender[j]; return '<tr><td>' + j + '</td><td class="z">' + c.tage + '</td><td class="z">' + c.wochenende + '</td><td class="z">' + zahl(c.feiertage, 1) + '</td><td class="z">' + zahl(c.anwesenheit, 1) + '</td><td class="z">' + zahl(c.prodStunden, 0) + '</td><td class="z">' + pct(c.quoteBezahlteAbwesenheit) + '</td></tr>'; }).join('') +
       '</tbody></table></div><p class="hinweis">Anwesenheit = Tage − Wochenende − Feiertage − Urlaub − Freistellung − Krankheit; Quote der bezahlten Abwesenheit = (Feiertage + Urlaub + Freistellung + Krankheit) ÷ Anwesenheit → Soziallöhne.</p>' : '<p class="leer-text">Rechnung gesperrt, siehe Prüfungen.</p>') + '</div></div>';
     // Tarif je Lohngruppe

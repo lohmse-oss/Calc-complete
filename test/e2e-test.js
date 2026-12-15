@@ -21,7 +21,7 @@ const BERICHT = process.argv.includes('--bericht');
 let n = 0;
 const befunde = [], hinweise = [];
 function ok(cond, text) { n++; if (!cond) befunde.push(text); }
-const VIEWS = ['projekt', 'kalender', 'schicht', 'preise', 'personal', 'overhead', 'capex', 'opex', 'miete', 'fremd', 'sopro', 'impl',
+const VIEWS = ['projekt', 'kalender', 'schicht', 'preise', 'personal', 'overhead', 'capex', 'opex', 'miete', 'fremd', 'sopro', 'sachkosten', 'impl',
   'zuschlaege', 'verteilung', 'preisblatt', 'risiko', 'varianten', 'pruefung', 'summary', 'staende', 'angebot', 'uebernahme', 'start'];
 
 // Im Browser: Hilfen für den Feld-Durchlauf (synchron, echte Ereignisse)
@@ -94,6 +94,14 @@ function seiteHilfen() {
   await pg.goto(URL); await pg.evaluate(() => { localStorage.clear(); localStorage.setItem('kalk-stufe', 'voll'); }); await pg.reload();   // Light: Abschnitt 17
   await pg.click('#main [data-act="beispiel"]'); await pg.waitForTimeout(150);
   await pg.evaluate(seiteHilfen);
+  // U17: unter 1.500 px startet die Kennzahlenspalte zu, oben steht der Streifen; „Alle Kennzahlen“ öffnet die Spalte (bleibt gespeichert)
+  {
+    const st = await pg.evaluate(() => ({ zu: document.querySelector('#shell').classList.contains('status-zu'), kst: [...document.querySelectorAll('#main > .ks-streifen .kst .l')].map((x) => x.textContent) }));
+    ok(st.zu && ['Angebot', 'EBITA', 'Freigabe'].every((x) => st.kst.includes(x)), 'U17: bei 1.440 px Spalte zu, Streifen mit Angebot, EBITA, Freigabe (' + JSON.stringify(st) + ')');
+    await pg.click('#main > .ks-streifen [data-act="leiste"]'); await pg.waitForTimeout(120);
+    const st2 = await pg.evaluate(() => ({ zu: document.querySelector('#shell').classList.contains('status-zu'), streifen: !!document.querySelector('#main > .ks-streifen'), ls: localStorage.getItem('kalk-kennzahlen'), fokus: document.activeElement.id }));
+    ok(!st2.zu && !st2.streifen && st2.ls === 'auf' && st2.fokus === 'st-tg', 'U17: „Alle Kennzahlen“ öffnet die Spalte, der Streifen entfällt (' + JSON.stringify(st2) + ')');
+  }
   const AUSGANG = await pg.evaluate(() => E2E.akte());
 
   // ── 1 Feld-Durchlauf ──
@@ -468,15 +476,26 @@ function seiteHilfen() {
     const inp = await pg.$$('#main .verlauf input'), vl = await inp[0].getAttribute('data-vl');
     const js = await pg.evaluate(() => [...document.querySelectorAll('#main .verlauf')[0].querySelectorAll('input')].map((x) => x.getAttribute('data-p').split('.').pop())), nV = js.length;
     let A0 = await akte(), u0 = await S_(() => window.KALK_TEST.S.undo.length);
-    await inp[0].click(); await inp[0].fill('31');
-    ok(await pg.isVisible('#jw-tools'), 'U6: Werkzeugleiste am Jahresfeld');
+    await inp[0].click();
+    // U20: beim Fokus nur das Zeichen ⋯; Alt+↓ öffnet die Leiste, Esc führt ins Feld zurück (vor dem Tippen: der Fokuswechsel übernimmt den Wert)
+    ok(await pg.isVisible('#jw-mehr') && !(await pg.isVisible('#jw-tools')), 'U20: beim Fokus nur das Zeichen ⋯, keine Leiste');
+    await pg.keyboard.press('Alt+ArrowDown');
+    ok(await pg.isVisible('#jw-tools') && await pg.evaluate(() => !!document.activeElement.closest('#jw-tools')), 'U20: Alt+↓ öffnet die Werkzeugleiste');
+    await pg.keyboard.press('Escape');
+    ok(await pg.evaluate(() => document.activeElement.getAttribute('data-vl') !== null), 'U20: Esc führt ins Feld zurück');
+    await inp[0].fill('31');
     await pg.keyboard.press('Control+r'); await pg.evaluate(() => E2E.warte());
     let m = await hole(vl);
     ok(m && m[js[0]] === 31 && Object.keys(m).length === 1, 'U6: Strg+R in der Verlaufszeile: Startjahr 31, spätere Jahre folgen (' + JSON.stringify(m) + ')');
     ok(await S_(() => window.KALK_TEST.S.undo.length) === u0 + 1, 'U6: Ausfüllen ist ein Schritt');
+    await pg.click('#jw-mehr'); ok(await pg.isVisible('#jw-tools'), 'U20: Klick auf ⋯ öffnet die Werkzeugleiste');
     await pg.click('#jw-tools [data-jw="steig"]'); await pg.fill('#jw-tools .jw-steig input', '10'); await pg.keyboard.press('Enter'); await pg.evaluate(() => E2E.warte());
     m = await hole(vl);
     ok(m && nV > 1 && Math.abs(m[js[1]] - 34.1) < 1e-9 && (nV < 3 || Math.abs(m[js[2]] - 37.51) < 1e-9), 'U6: Fortschreiben mit 10 %/Jahr (' + JSON.stringify(m) + ')');
+    if (nV > 1) {
+      const u21 = await pg.evaluate(() => { const v = document.querySelectorAll('#main .verlauf')[0], z = v.querySelectorAll('.vj'); return { vm: document.querySelectorAll('#main .verlauf .vm').length, d0: !!z[0].querySelector('.vd'), d1: !!z[1].querySelector('.vd'), a1: z[1].querySelector('input').getAttribute('aria-label'), t0: z[0].querySelector('input').title }; });
+      ok(!u21.vm && !u21.d0 && u21.d1 && /geändert gegenüber Vorjahr/.test(u21.a1) && /Startwert/.test(u21.t0), 'U21: Δ am geänderten Jahr, keine Statuszeile, Startwert im Tooltip (' + JSON.stringify(u21) + ')');
+    }
     const el0 = (await pg.$$('#main .verlauf input'))[0]; await el0.focus();
     const u1 = await S_(() => window.KALK_TEST.S.undo.length);
     await pg.evaluate(() => { const el = document.activeElement, dt = new DataTransfer(); dt.setData('text/plain', '30\t29\t28\t27\t26\n1,5\t2\n'); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); });
@@ -723,6 +742,9 @@ function seiteHilfen() {
     const nach = await pg.evaluate(() => ({ akte: E2E.akte(), undo: window.KALK_TEST.S.undo.length, u: window.KALK_TEST.S.R.laufzeitumsatz.angebot, ls: localStorage.getItem('kalk-stufe'), pr: document.querySelector('#stufe [data-s="light"]').getAttribute('aria-pressed') }));
     ok(nach.ls === 'light' && nach.pr === 'true' && nach.akte === vor.akte && nach.undo === vor.undo && nach.u === vor.u, 'U11: Umschalten gemerkt, kein Schritt im Verlauf, Akte und Rechnung gleich');
     const nav = await pg.evaluate(() => Array.from(document.querySelectorAll('#nav [data-go]')).map((b) => b.getAttribute('data-go')));
+    // Schichtmodelle und Sonderprozesse sind seit Block 6 Reiter (Kalender, Lohn & Schicht; Sachkosten & Investitionen)
+    const tabs = await pg.evaluate(async () => { const r = {}; await E2E.geh('kalender'); r.k = [...document.querySelectorAll('#main .reiter [data-go]')].map((b) => b.getAttribute('data-go')); await E2E.geh('sachkosten'); r.s = [...document.querySelectorAll('#main .reiter [data-go]')].map((b) => b.getAttribute('data-go')); return r; });
+    nav.push(...tabs.k, ...tabs.s);
     ok(!nav.includes('sopro') && !nav.includes('varianten') && nav.includes('schicht') && nav.includes('risiko'), 'U11: Light blendet Sonderprozesse und Varianten aus, Schichtmodelle bleiben ohne Übergabe (' + nav.join(',') + ')');
     for (const v of VIEWS) { await pg.evaluate((v) => E2E.geh(v), v); const t = await pg.textContent('#main'); ok(!t.includes('konnte nicht gezeichnet werden') && !/\bNaN\b/.test(t), 'U11 Light: ' + v + ' zeichnet'); }
     const aus = await pg.evaluate(async () => {
@@ -741,7 +763,7 @@ function seiteHilfen() {
     // genutzt: bleibt sichtbar und trägt die Marke
     await pg.evaluate(async () => { window.KALK_TEST.aendere((P) => { P.preise[0].saison = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1.1, 1.2, 1.3]; P.risiko = P.risiko || {}; P.risiko.ereignisse = [{ name: 'Test', wahrscheinlichkeit: 0.1, wirkung: 'kosten', betrag: 1000 }]; P.positionen.push({ id: 'sp-x', name: 'Sonder', block: 'sopro', preisMonat: 10, menge: 1 }); }, 'Light-Test'); await E2E.warte(); });
     const mit = await pg.evaluate(async () => {
-      const r = {}; r.nav = Array.from(document.querySelectorAll('#nav [data-go]')).map((b) => b.getAttribute('data-go')).includes('sopro');
+      const r = {}; await E2E.geh('sachkosten'); r.nav = Array.from(document.querySelectorAll('#main .reiter [data-go]')).map((b) => b.getAttribute('data-go')).includes('sopro');
       await E2E.geh('risiko'); r.ev = !!document.querySelector('[data-act="ev-neu"]') && !!document.querySelector('#main .chip.lm');
       await E2E.geh('preise'); if (!document.querySelector('#main .card.detail')) { document.querySelector('#main tr.wahl').click(); await E2E.warte(); }
       r.saison = document.querySelectorAll('#main table.saison input[data-p]').length === 12 && !!document.querySelector('#main .chip.lm');
@@ -900,6 +922,37 @@ function seiteHilfen() {
     ok(Math.abs(sum - 1) < 1e-9 && Object.keys(vt).length > 1, 'U15: Rest verteilt, Summe 100 % (' + JSON.stringify(vt) + ')');
     ok(!(await pg.$('#main [data-act="vt-rest"][data-id="' + id + '"]')), 'U15: Knopf verschwindet bei 100 %');
     await pg.evaluate(async () => { await E2E.taste('z'); await E2E.taste('z'); });
+  }
+
+  // ── 21 Block 6: 16 Schritte mit Reitern (U18), Sachkosten-Übersicht (U19), kein seitliches Scrollen bei geschlossener Spalte ──
+  {
+    const nav = await pg.$$eval('.sidebar button.nav[data-go]', (a) => a.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+    ok(nav.some((t) => /^5\s*Personal & Overhead/.test(t)) && nav.some((t) => /^6\s*Sachkosten & Investitionen/.test(t)) && !nav.some((t) => /Overhead$|^Investitionen|Flächen/.test(t) && !/Personal/.test(t)), 'U18: Navigation bündelt Personal & Overhead und die Sachkosten (' + nav.join(' | ') + ')');
+    await pg.evaluate(() => E2E.geh('sachkosten'));
+    const reiter = await pg.$$eval('#main .reiter [role="tab"]', (a) => a.map((x) => [x.getAttribute('data-go'), x.getAttribute('aria-selected')]));
+    ok(reiter.length >= 5 && reiter[0][0] === 'sachkosten' && reiter[0][1] === 'true', 'U18: Reiter der Sachkosten, Übersicht gewählt (' + JSON.stringify(reiter) + ')');
+    await pg.focus('#main .reiter [aria-selected="true"]'); await pg.keyboard.press('ArrowRight'); await pg.evaluate(() => E2E.warte());
+    const r2 = await pg.evaluate(() => ({ v: window.KALK_TEST.S.view, f: document.activeElement.getAttribute('data-go') }));
+    ok(r2.v === 'capex' && r2.f === 'capex', 'U18: Pfeil rechts wechselt den Reiter, Fokus bleibt am Reiter (' + JSON.stringify(r2) + ')');
+    await pg.evaluate(() => E2E.geh('kalender')); await pg.click('.sidebar button.nav[data-go="capex"]'); await pg.evaluate(() => E2E.warte());
+    ok(await pg.evaluate(() => window.KALK_TEST.S.view) === 'capex', 'U18: Navigation öffnet den zuletzt gewählten Reiter');
+    // U19: Preis in der Übersicht bearbeiten; der Klick ins Feld öffnet die Position nicht
+    await pg.evaluate(() => E2E.geh('sachkosten'));
+    const pi = await pg.$('#main tr.wahl input[data-p="capex.0.preis"]');
+    await pi.click(); await pi.fill('12345'); await pg.keyboard.press('Tab'); await pg.evaluate(() => E2E.warte());
+    const u19 = await pg.evaluate(() => ({ v: window.KALK_TEST.S.view, preis: window.KALK_TEST.S.P.capex[0].preis }));
+    ok(u19.v === 'sachkosten' && u19.preis === 12345, 'U19: Preis in der Übersicht geändert, Ansicht bleibt (' + JSON.stringify(u19) + ')');
+    await pg.evaluate(() => E2E.taste('z'));
+    await pg.click('#main tr.wahl[data-sel] td.name'); await pg.evaluate(() => E2E.warte());
+    ok(await pg.evaluate(() => window.KALK_TEST.S.view) !== 'sachkosten', 'U19: Klick auf die Zeile öffnet die Position im Reiter');
+    // Abnahme Breite: 1.366 und 1.440 px mit geschlossener Spalte ohne seitliches Scrollen
+    const vp = pg.viewportSize(); await pg.evaluate(() => { if (!document.querySelector('#shell').classList.contains('status-zu')) document.querySelector('#st-tg').click(); });
+    for (const w of [1366, 1440]) {
+      await pg.setViewportSize({ width: w, height: 800 });
+      const quer = await pg.evaluate(async (views) => { const r = []; for (const v of views) { await E2E.geh(v); const m = document.querySelector('#main'); if (m.scrollWidth > m.clientWidth + 1 || [...m.querySelectorAll('.tw')].some((t) => t.scrollWidth > t.clientWidth + 1)) r.push(v); } return r; }, VIEWS);
+      ok(!quer.length, 'Block 6: bei ' + w + ' px kein seitliches Scrollen (' + quer.join(', ') + ')');
+    }
+    await pg.setViewportSize(vp); await pg.evaluate(() => document.querySelector('#st-tg').click());
   }
 
   ok(!konsole.length, 'Keine Konsolenfehler: ' + konsole.slice(0, 5).join(' | '));

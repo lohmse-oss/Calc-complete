@@ -12,16 +12,17 @@
   var REG = [
     { id: 'projekt', g: 'rahmen', titel: 'Projekt & Zeitraum', kurz: 'Kopfdaten, Laufzeit, Preisregel, Zielmarge', hilfe: 'Kopfdaten und Laufzeit festlegen. SOP und Ende bestimmen die Projektjahre; Teiljahre werden nach Monaten gerechnet. Die Preisregel gilt für alle Preisbausteine, sofern ein Baustein keine eigene hat.' },
     { id: 'uebernahme', g: 'rahmen', titel: 'Übernahme & Abgleich', kurz: 'Prozesszeitentool, Lagerplaner, Herkunft, Übersteuerungen', hilfe: 'Die Kalkulation pflegt, was nur sie kennt. Übergaben aus dem Prozesszeitentool (Personal) und dem Lagerplaner (Halle, Stückliste, Flurförderzeuge) laden. Vor dem Übernehmen zeigt ein Dialog jede Änderung. Werte, die in der Kalkulation abweichen, sind übersteuert: Sie bleiben bei einer neuen Übernahme und brauchen eine Begründung.' },
-    { id: 'kalender', g: 'rahmen', titel: 'Kalender & Lohn', kurz: 'Abwesenheiten, Inflation, Tarif, Lohnnebenkosten', hilfe: 'Feiertage, Urlaub und Krankheit bestimmen die produktiven Stunden und die Soziallöhne. Der Tarif je Lohngruppe gilt im Startjahr und steigt mit der Lohnsteigerung.' },
-    { id: 'schicht', g: 'rahmen', titel: 'Schichtmodelle', kurz: 'Wochenraster, Leistungsstunden, Zuschlag', hilfe: 'Belegte Stunden im Wochenraster anklicken oder mit gedrückter Maustaste ziehen. Daraus folgen Leistungsstunden, Bruttofaktor (Grobkalkulation) und der gewichtete Schichtzuschlag.' },
+    { id: 'kalender', g: 'rahmen', titel: 'Kalender, Lohn & Schicht', tab: 'Kalender & Lohn', kurz: 'Abwesenheiten, Inflation, Tarif, Lohnnebenkosten', hilfe: 'Feiertage, Urlaub und Krankheit bestimmen die produktiven Stunden und die Soziallöhne. Der Tarif je Lohngruppe gilt im Startjahr und steigt mit der Lohnsteigerung.' },
+    { id: 'schicht', g: 'rahmen', teil: 'kalender', titel: 'Schichtmodelle', kurz: 'Wochenraster, Leistungsstunden, Zuschlag', hilfe: 'Belegte Stunden im Wochenraster anklicken oder mit gedrückter Maustaste ziehen. Daraus folgen Leistungsstunden, Bruttofaktor (Grobkalkulation) und der gewichtete Schichtzuschlag.' },
     { id: 'preise', g: 'leistung', titel: 'Preisbausteine & Mengen', kurz: 'Abrechnungsart, Mengen je Jahr, Status', hilfe: 'Jeder Preisbaustein ist ein Kostenträger. Planmengen je Jahr eintragen; leere Jahre gelten wie das Vorjahr. Abruf, unverbindliche Mengen und Optionen stehen nicht im Laufzeitumsatz.' },
-    { id: 'personal', g: 'ressourcen', titel: 'Personal direkt', kurz: 'Funktionen, FTE, Lohnkette', hilfe: 'Eine Zeile je Funktion. FTE netto je Tag im Verlauf pflegen; Brutto-FTE kommen mit Planung aus dem Prozesszeitentool, sonst rechnet der Kern den Bruttofaktor aus dem Schichtmodell.' },
-    { id: 'overhead', g: 'ressourcen', titel: 'Overhead', kurz: 'Standortteam mit Jahresgehalt', hilfe: 'Indirektes Personal mit Jahresgehalt, Zuschlag und FTE je Jahr. Die Gehaltssteigerung steht unter Kalender & Lohn.' },
-    { id: 'capex', g: 'ressourcen', titel: 'Investitionen', kurz: 'Abschreibung, Zinsen, Wartung, Restwert', hilfe: 'Investitionen werden über die Jahre der Abschreibung monatlich umgelegt. Zinsen und Wartung kommen dazu, der Restwert wird abgezogen. Stückpreise bis zur GWG-Grenze gelten als GWG.' },
-    { id: 'opex', g: 'ressourcen', titel: 'Betrieb & Leasing', kurz: 'Leasing und Verbräuche je Monat', hilfe: 'Monatspositionen für Leasing und Verbräuche. Leasing zählt in den OtO-Wert „Leasing p. a.“. Vorlauf: Monate vor SOP in der Projektierungsphase.' },
-    { id: 'miete', g: 'ressourcen', titel: 'Flächen & Miete', kurz: 'Hallen, Büros, Freiflächen', hilfe: 'Mietflächen als Monatspreis × Menge. Hinweis aus den Lessons Learned: Eine Mietkaution verursacht Avalkosten.' },
-    { id: 'fremd', g: 'ressourcen', titel: 'Fremdleistungen', kurz: 'Reinigung, Wachdienst, Dienstleister', hilfe: 'Leistungen Dritter als Monatsposition. Fremdpersonal mit Stundensatz steht unter Personal direkt (Herkunft Fremdpersonal).' },
-    { id: 'sopro', g: 'ressourcen', titel: 'Sonderprozesse', kurz: 'zusätzliche Prozesse je Monat', hilfe: 'Sonderprozesse als Monatsposition mit eigenem Kostenblock und eigenen Sätzen.' },
+    { id: 'personal', g: 'ressourcen', titel: 'Personal & Overhead', tab: 'Personal direkt', kurz: 'Funktionen, FTE, Lohnkette', hilfe: 'Eine Zeile je Funktion. FTE netto je Tag im Verlauf pflegen; Brutto-FTE kommen mit Planung aus dem Prozesszeitentool, sonst rechnet der Kern den Bruttofaktor aus dem Schichtmodell.' },
+    { id: 'overhead', g: 'ressourcen', teil: 'personal', titel: 'Overhead', kurz: 'Standortteam mit Jahresgehalt', hilfe: 'Indirektes Personal mit Jahresgehalt, Zuschlag und FTE je Jahr. Die Gehaltssteigerung steht unter Kalender & Lohn.' },
+    { id: 'sachkosten', g: 'ressourcen', titel: 'Sachkosten & Investitionen', tab: 'Übersicht', kurz: 'Investitionen, Betrieb, Flächen, Fremdleistungen, Sonderprozesse', hilfe: 'Alle Sachkosten in einer Ansicht: die Übersicht zeigt jede Position mit Kostenblock und Kosten, die Reiter filtern nach Block. Ein Klick auf eine Zeile öffnet sie im Reiter ihres Blocks.' },
+    { id: 'capex', g: 'ressourcen', teil: 'sachkosten', titel: 'Investitionen', kurz: 'Abschreibung, Zinsen, Wartung, Restwert', hilfe: 'Investitionen werden über die Jahre der Abschreibung monatlich umgelegt. Zinsen und Wartung kommen dazu, der Restwert wird abgezogen. Stückpreise bis zur GWG-Grenze gelten als GWG.' },
+    { id: 'opex', g: 'ressourcen', teil: 'sachkosten', titel: 'Betrieb & Leasing', kurz: 'Leasing und Verbräuche je Monat', hilfe: 'Monatspositionen für Leasing und Verbräuche. Leasing zählt in den OtO-Wert „Leasing p. a.“. Vorlauf: Monate vor SOP in der Projektierungsphase.' },
+    { id: 'miete', g: 'ressourcen', teil: 'sachkosten', titel: 'Flächen & Miete', kurz: 'Hallen, Büros, Freiflächen', hilfe: 'Mietflächen als Monatspreis × Menge. Hinweis aus den Lessons Learned: Eine Mietkaution verursacht Avalkosten.' },
+    { id: 'fremd', g: 'ressourcen', teil: 'sachkosten', titel: 'Fremdleistungen', kurz: 'Reinigung, Wachdienst, Dienstleister', hilfe: 'Leistungen Dritter als Monatsposition. Fremdpersonal mit Stundensatz steht unter Personal direkt (Herkunft Fremdpersonal).' },
+    { id: 'sopro', g: 'ressourcen', teil: 'sachkosten', titel: 'Sonderprozesse', kurz: 'zusätzliche Prozesse je Monat', hilfe: 'Sonderprozesse als Monatsposition mit eigenem Kostenblock und eigenen Sätzen.' },
     { id: 'impl', g: 'ressourcen', titel: 'Implementierung', kurz: 'Projektierungsphase, Teams, Verrechnung', hilfe: 'Miete und Betrieb laufen in der Projektierungsphase vor SOP an, dazu Implementierungsteams. Standard ist ein Einmalpreis; eine Umlage auf die Preise oder keine Verrechnung braucht eine Begründung.' },
     { id: 'zuschlaege', g: 'preisbildung', titel: 'Zuschläge', kurz: 'Satzmatrix und Wasserfall', hilfe: 'Zuschläge im Hundert: Umsatz = Kosten ÷ (1 − Gewinn − Risiko − Umlagen). Leere Felder gelten wie der Standard der Gesellschaft (COCKPIT der Mappe); die Schnellwahl setzt eine ganze Zeile. Abweichungen sind orange markiert und brauchen eine Begründung.' },
     { id: 'verteilung', g: 'preisbildung', titel: 'Verteilung', kurz: 'Kostenpositionen auf Preisbausteine', hilfe: 'Je Kostenposition die Anteile auf die Preisbausteine (Zeilensumme 100 %) und den Fixanteil. Gewichte statt Anteile (Treiber) verteilen nach Gewicht × Menge. Rot: nicht oder nicht ganz verteilt – dieser Umsatz fehlt in den Preisen.' },
@@ -33,10 +34,14 @@
     { id: 'staende', g: 'abgabe', titel: 'Stände & Freigabe', kurz: 'Einfrieren, vier Augen, Angebotsrunden, Ausgang', hilfe: 'Abgegeben wird ein eingefrorener Stand, nie der Arbeitsstand. Einfrieren hält Eingaben, Kennzahlen und Freigabestufe mit Prüfsumme fest. Freigeben kann nur eine zweite Person mit der Rolle, die die Freigabestufe verlangt. Stände lassen sich vergleichen (Angebotsrunden). Nach der Entscheidung des Kunden den Ausgang festhalten.' },
     { id: 'angebot', g: 'abgabe', titel: 'Angebotsunterlage', kurz: 'Preisanlage, Kostenausweis, Druck', hilfe: 'Preisanlage aus einem freigegebenen Stand (mit Vermerk) oder als Entwurf aus dem Arbeitsstand. Der Kostenausweis im Format des Kunden (Open Book) ordnet die Kosten seinen Kategorien zu.' }
   ];
-  REG.forEach(function (r, i) { r.n = i + 1; });
+  // U18 (ENTSCHEIDUNGEN Nr. 39): Ein Eintrag mit teil ist ein Reiter des Schritts teil, keine eigene Nummer in der Navigation.
+  // Die Kennung bleibt Ansicht, Adresse und Ziel von „Gehe zu“, Arbeitsliste, Suche und Prüfhinweisen.
   var REG_BY = {}; REG.forEach(function (r) { REG_BY[r.id] = r; });
-  // Verweis auf einen Arbeitsschritt im Text („Schritt 13“); die Nummer folgt der Reihenfolge oben
-  function schritt(id) { return 'Schritt ' + REG_BY[id].n; }
+  (function () { var n = 0; REG.forEach(function (r) { r.n = r.teil ? REG_BY[r.teil].n : ++n; }); })();
+  function haupt(id) { var r = REG_BY[id]; return r && r.teil ? r.teil : id; }
+  function teileVon(id) { var h = haupt(id); return REG.filter(function (r) { return r.id === h || r.teil === h; }); }
+  // Verweis auf einen Arbeitsschritt im Text („Schritt 6“, bei einem Reiter „Schritt 6, Investitionen“)
+  function schritt(id) { var r = REG_BY[id]; return 'Schritt ' + r.n + (r.teil ? ', ' + r.titel : ''); }
   REG_BY.start = { id: 'start', titel: 'Start', hilfe: 'Neue Kalkulation anlegen, eine Datei öffnen oder das Beispiel laden. Der Arbeitsablauf führt von oben nach unten durch die Schritte.' };
   REG_BY.ueber = { id: 'ueber', titel: 'Über', hilfe: 'Version, Rechenkern und Hinweise zur Nutzung.' };
   var ANSICHTEN = {};   // id → function () → html (in den Teildateien 04–09 belegt)
@@ -47,6 +52,15 @@
     if (zeichnenGeplant) return;
     zeichnenGeplant = true;
     requestAnimationFrame(function () { zeichnenGeplant = false; zeichneJetzt(); });
+  }
+  // Tabellen, die seitlich scrollen und nichts Fokussierbares enthalten, mit der Tastatur erreichbar machen (WCAG 2.1.1)
+  function scrollTabellenErreichbar() {
+    $$('#main .tw').forEach(function (tw) {
+      if (tw.scrollWidth > tw.clientWidth + 1 && !tw.querySelector('input, button, select, a[href], [tabindex]')) {
+        var k = tw.closest('.card'), t = k && k.querySelector('h3');
+        tw.tabIndex = 0; tw.setAttribute('role', 'region'); tw.setAttribute('aria-label', (t ? t.textContent : 'Tabelle') + ' (seitlich scrollbar)');
+      }
+    });
   }
   function zeichneJetzt() {
     var main = $('#main'), ae = document.activeElement, fk = ae && ae !== document.body ? (ae.getAttribute('data-p') || ae.id || '') : '';
@@ -60,17 +74,11 @@
     var f = ANSICHTEN[S.view] || ANSICHTEN.start, html;
     if (!S.P) html = ANSICHTEN.start();
     else { try { html = f(); } catch (e) { html = '<div class="card"><h3>Ansicht konnte nicht gezeichnet werden</h3><p class="hinweis">' + esc(e.message) + '</p></div>'; console.error(e); } }
-    main.innerHTML = html;
+    main.innerHTML = (S.P && S.streifen ? S.streifen : '') + html;
     main.setAttribute('data-view', S.view);
     main.scrollTop = gleich ? scroll : 0;
     if (NACH_ZEICHNEN[S.view]) NACH_ZEICHNEN[S.view]();
-    // Tabellen, die seitlich scrollen und nichts Fokussierbares enthalten, mit der Tastatur erreichbar machen (WCAG 2.1.1)
-    $$('#main .tw').forEach(function (tw) {
-      if (tw.scrollWidth > tw.clientWidth + 1 && !tw.querySelector('input, button, select, a[href], [tabindex]')) {
-        var k = tw.closest('.card'), t = k && k.querySelector('h3');
-        tw.tabIndex = 0; tw.setAttribute('role', 'region'); tw.setAttribute('aria-label', (t ? t.textContent : 'Tabelle') + ' (seitlich scrollbar)');
-      }
-    });
+    scrollTabellenErreichbar();
     if (fk) {
       var el = main.querySelector('[data-p="' + fk.replace(/"/g, '\\"') + '"]') || document.getElementById(fk);
       if (el && el !== document.activeElement) {
@@ -79,6 +87,11 @@
       }
     }
     if (!fk && fkPos >= 0 && gleich) { var ziel0 = main.querySelectorAll(FOKUSBAR)[fkPos]; if (ziel0) ziel0.focus({ preventScroll: true }); }
+    fokusAuftrag(main);
+  }
+  // Fokus, den eine Aktion für nach dem Zeichnen bestellt hat: Reiter (Pfeiltasten) oder Feld („Gehe zu“)
+  function fokusAuftrag(main) {
+    if (S.fokusReiter) { var rt = main.querySelector('.reiter [data-go="' + S.fokusReiter + '"]'); S.fokusReiter = null; if (rt) rt.focus({ preventScroll: true }); }
     if (S.fokusNach) { var ziel = fokusZiel(S.fokusNach); S.fokusNach = null; if (ziel) { ziel.focus({ preventScroll: true }); ziel.scrollIntoView({ block: 'center' }); } }
   }
   // „Gehe zu“ (U4): das Feld der Prüfung; fehlt es (z. B. Wert je Jahr), das nächste Feld darüber im Pfad, sonst das Detail der Auswahl
@@ -98,7 +111,7 @@
     if (!REG_BY[view]) view = 'start';
     if (sel !== undefined) S.sel[view] = sel;
     if (location.hash !== '#/' + view) history.pushState(null, '', '#/' + view);
-    S.view = view;
+    S.view = view; if (REG_BY[view].n) S.reiter[haupt(view)] = view;
     document.body.classList.remove('sb-auf'); $('#sb-backdrop').hidden = true;
     zeichne();
     $('#main').scrollTop = 0;
@@ -125,6 +138,7 @@
   function zeichneKopf() {
     var r = REG_BY[S.view] || REG_BY.start;
     var gr = GRUPPEN.filter(function (x) { return x.id === r.g; })[0];
+    if (r.teil) r = REG_BY[r.teil];
     $('#h-titel').innerHTML = r.n ? '<span class="num">' + r.n + '</span>' + esc(r.titel) : esc(r.titel);
     $('#h-titel').title = gr ? gr.titel + ' · Schritt ' + r.n : '';
     var t = titel(), k = S.P && S.P.kopf || {};
@@ -151,17 +165,18 @@
 
   function zeichneNav() {
     var nav = $('#nav'), zaehl = {};
-    (S.pruef || []).forEach(function (c) { if (!c.reg || c.ampel === 'info' || c.ampel === 'gruen') return; var z = zaehl[c.reg] = zaehl[c.reg] || { rot: 0, gelb: 0 }; z[c.ampel]++; });
+    (S.pruef || []).forEach(function (c) { if (!c.reg || c.ampel === 'info' || c.ampel === 'gruen') return; var k = REG_BY[c.reg] ? haupt(c.reg) : c.reg, z = zaehl[k] = zaehl[k] || { rot: 0, gelb: 0 }; z[c.ampel]++; });
     function eintrag(r, top) {
       var z = zaehl[r.id], badge = z && z.rot ? '<span class="badge rot" title="' + z.rot + ' Fehler">' + z.rot + '</span>' : (z && z.gelb ? '<span class="badge gelb" title="' + z.gelb + ' Hinweise">' + z.gelb + '</span>' : '');
-      return '<button type="button" class="nav' + (top ? ' top' : '') + (S.view === r.id ? ' on' : '') + '" data-go="' + r.id + '"' + (S.view === r.id ? ' aria-current="page"' : '') + '>' +
+      var an = S.view === r.id || (REG_BY[S.view] && haupt(S.view) === r.id), ziel = S.reiter[r.id] && REG_BY[S.reiter[r.id]] ? S.reiter[r.id] : r.id;
+      return '<button type="button" class="nav' + (top ? ' top' : '') + (an ? ' on' : '') + '" data-go="' + ziel + '"' + (an ? ' aria-current="page"' : '') + '>' +
         (r.n ? '<span class="n">' + r.n + '</span>' : '') + '<span class="t">' + esc(r.titel) + '</span>' + badge + '</button>';
     }
     var h = '<button type="button" class="sb-brand" data-go="start"><b>Kalkulationstool</b><span class="sb-ver">v' + esc(VERSION) + '</span><span class="tag">Kosten · Preise · Angebot</span></button>';
     h += eintrag(REG_BY.start, true);
     GRUPPEN.forEach(function (g) {
       // Fortschritt der Gruppe (U1): ein Punkt je Schritt, rot/gelb nach Prüfungen
-      var rs = REG.filter(function (r) { return r.g === g.id && schrittSichtbar(r.id); }), am = S.P ? rs.map(function (r) { return schrittAmpel(r.id); }) : [];
+      var rs = REG.filter(function (r) { return r.g === g.id && !r.teil && schrittSichtbar(r.id); }), am = S.P ? rs.map(function (r) { return schrittAmpel(r.id, true); }) : [];
       var nR = am.filter(function (a) { return a === 'rot'; }).length, nG = am.filter(function (a) { return a === 'gelb'; }).length;
       h += '<div class="nav-grp"><span>' + esc(g.titel) + '</span>' + (S.P ? '<span class="grp-pkt" aria-hidden="true">' + am.map(function (a) { return '<i class="' + (a || 'ok') + '"></i>'; }).join('') + '</span>' +
         '<span class="sr-only">' + (nR || nG ? [nR ? nR + ' Schritte mit Fehlern' : '', nG ? nG + ' zu prüfen' : ''].filter(Boolean).join(', ') : 'ohne Befund') + '</span>' : '') + '</div>';
@@ -225,16 +240,26 @@
     return '<span class="d" data-vz="' + (d > 0 ? '+' : '-') + '">' + (d > 0 ? '▲ +' : '▼ ') + t + '</span>';
   }
   var FREIGABE = { regulaer: 'regulär', vertriebsleitung: 'Vertriebsleitung', geschaeftsfuehrung: 'Geschäftsführung', gesperrt: 'gesperrt' };
+  // Kennzahlenstreifen über dem Arbeitsbereich bei eingeklappter Spalte (U17)
+  function streifenHtml(k, D, farbeM, B, bk, anz) {
+    return '<div class="ks-streifen" role="region" aria-label="Kennzahlen">' +
+      '<button type="button" class="kst" data-go="preisblatt" title="Laufzeitumsatz: Preise × Planmengen ' + esc(euro(k.angebot)) + '"><span class="l">Angebot</span><b>' + euroK(k.angebot) + '</b>' + D('angebot') + '</button>' +
+      '<button type="button" class="kst" data-go="zuschlaege" title="EBITA vom Laufzeitumsatz' + (istZahl(k.ziel) ? ', Zielmarge ' + esc(pct(k.ziel)) : '') + '"><span class="l">EBITA</span><b class="' + farbeM + '">' + pct(k.marge) + '</b>' + D('marge', 'pp') + '</button>' +
+      '<button type="button" class="kst" data-go="pruefung" title="' + esc(k.freigabe.grund || '') + '"><span class="l">Freigabe</span><b class="' + (k.freigabe.stufe === 'gesperrt' ? 'red' : (k.freigabe.stufe === 'regulaer' ? 'green' : 'amber')) + '">' + esc(FREIGABE[k.freigabe.stufe] || k.freigabe.stufe) + '</b></button>' +
+      (k.luecke > 0.5 ? '<button type="button" class="kst" data-go="verteilung"><span class="l">Nicht in Preisen</span><b class="red">' + euroK(k.luecke) + '</b></button>' : '') +
+      (B ? '<button type="button" class="kst vgl" data-act="vgl-zeigen"' + (B.fehlt || !bk ? ' disabled' : '') + ' title="' + esc(B.fehlt || 'Abweichung zu ' + B.titel) + '"><span class="l">Abweichung</span><b>' + (B.fehlt ? '–' : !bk ? 'nicht rechenbar' : anz ? anz + ' geändert' : 'unverändert') + '</b></button>' : '') +
+      '<button type="button" class="kst auf" data-act="leiste" aria-label="Alle Kennzahlen einblenden">Alle Kennzahlen ›</button></div>';
+  }
   function zeichneKennzahlen() {
     var a = $('#status'), r = REG_BY[S.view] || REG_BY.start, zu = $('#shell').classList.contains('status-zu');
     var h = '<div class="reg-hilfe"><b>' + esc(r.n ? r.n + ' ' + r.titel : r.titel) + '</b>' + esc(r.hilfe || '') + '</div>';
-    h += '<div class="st-head"><h2 class="st-title">Kennzahlen</h2><button type="button" class="st-tg" data-act="leiste" aria-expanded="' + (!zu) + '" aria-label="Kennzahlenleiste ' + (zu ? 'ausklappen' : 'einklappen') + '" title="Kennzahlenleiste ' + (zu ? 'ausklappen' : 'einklappen') + '">' + (zu ? '‹' : '›') + '</button></div>';
+    h += '<div class="st-head"><h2 class="st-title">Kennzahlen</h2><button type="button" class="st-tg" id="st-tg" data-act="leiste" aria-expanded="' + (!zu) + '" aria-label="Kennzahlenleiste ' + (zu ? 'ausklappen' : 'einklappen') + '" title="Kennzahlenleiste ' + (zu ? 'ausklappen' : 'einklappen') + '">' + (zu ? '‹' : '›') + '</button></div>';
     var k = S.P && hatEingaben() ? kennzahlen() : null;
     if (!k) {
       var g = S.R && S.R.gesperrt;
       h += '<div class="st-body ks-empty">' + (g ? '<h3 class="ks-group">Rechnung gesperrt</h3>' + paar(zelle('Fehler', '<span class="red">' + S.R.fehler.length + '</span>', { s: 'siehe Prüfungen' })) : '') +
         '<h3 class="ks-group">Angebot</h3>' + paar(zelle('Angebot', '–'), zelle('Walkaway', '–')) + '<h3 class="ks-group">Marge</h3>' + paar(zelle('EBITA', '–'), zelle('Zielmarge', '–')) + '</div>';
-      a.innerHTML = h; return;
+      a.innerHTML = h; S.streifen = ''; return;
     }
     var farbeM = k.marge === null ? '' : (k.marge < 0 ? 'red' : (istZahl(k.ziel) ? (k.marge >= k.ziel ? 'green' : 'amber') : ''));
     var B = vergleichsBasis(), bk = B && !B.fehlt ? basisKennzahlen(B).k : null, D = function (f, art) { return bk && (f !== 'kostenSicht' || bk.jahrDa) && !(art === 'jahr' && (!bk.jahrDa || !k.jahrDa)) ? dlt(k[f], bk[f], art === 'jahr' ? undefined : art) : ''; };
@@ -244,6 +269,8 @@
     h += '<div class="ks-vgl"><label for="ks-basis">Abweichung zu</label><select id="ks-basis">' + VGL_ARTEN.map(function (x) { return '<option value="' + x[0] + '"' + (S.vgl === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
       (B ? '<button type="button" class="ks-vgl-st" data-act="vgl-zeigen" title="' + esc(B.fehlt || 'Geänderte Eingaben und Kennzahlen gegenüber ' + B.titel) + '"' + (B.fehlt || !bk ? ' disabled' : '') + '>' +
         (B.fehlt ? esc(B.fehlt) : !bk ? 'Basis nicht rechenbar' : anz ? anz + ' Kennzahl' + (anz === 1 ? '' : 'en') + ' geändert' : 'unverändert') + '</button>' : '') + '</div>';
+    // U17 (ENTSCHEIDUNGEN Nr. 39): Ist die Spalte eingeklappt, steht oben im Arbeitsbereich ein Streifen mit den wichtigsten Kennzahlen
+    S.streifen = zu ? streifenHtml(k, D, farbeM, B, bk, anz) : '';
     h += '<h3 class="ks-group">Angebot</h3>' + paar(zelle('Angebot', euroK(k.angebot), { go: 'preisblatt', s: 'Laufzeit · ' + euroK(k.pa) + ' p. a.', titel: 'Laufzeitumsatz: Preise × Planmengen ' + euro(k.angebot), d: D('angebot') }),
       zelle('Walkaway', euroK(k.walkaway), { go: 'zuschlaege', s: 'Spanne ' + euroK(k.spanne), titel: 'Umsatz ohne Verhandlungsaufschlag ' + euro(k.walkaway), d: D('walkaway') }));
     h += '<h3 class="ks-group">Marge</h3>' + paar(zelle('EBITA', pct(k.marge), { farbe: farbeM, go: 'zuschlaege', s: euroK(k.ebita), titel: 'EBITA vom Laufzeitumsatz (mit Verhandlungsaufschlag)', d: D('marge', 'pp') }),
@@ -407,6 +434,8 @@
     if (!t) return;
     if (t.closest('.dd-menu')) { var dd = t.closest('details.dd'); if (dd) dd.open = false; }
     if (t.hasAttribute('data-go')) {
+      // Eingabefeld in einer Zeile, die zur Position führt (U19): der Klick gilt dem Feld
+      if (t.tagName === 'TR' && e.target.closest('input, select, textarea, label')) return;
       e.preventDefault();
       if (t.closest('.qs-pop')) { $('#q').value = ''; $('#qs-pop').hidden = true; }
       S.fokusNach = t.getAttribute('data-feld') || null;
@@ -419,7 +448,11 @@
   var AKTIONEN = {
     'vgl-zeigen': zeigeVergleich,
     undo: rueckgaengig, redo: wiederholen, verlauf: function (t) { var n = +t.getAttribute('data-n'); if (n) verlaufGehe(n); },
-    leiste: function () { var s = $('#shell'); s.classList.toggle('status-zu'); try { localStorage.setItem(LEISTE_KEY, s.classList.contains('status-zu') ? 'zu' : 'auf'); } catch (e) { /* */ } zeichneKennzahlen(); },
+    leiste: function () {
+      var s = $('#shell'); s.classList.toggle('status-zu'); try { localStorage.setItem(LEISTE_KEY, s.classList.contains('status-zu') ? 'zu' : 'auf'); } catch (e) { /* */ }
+      // ganz neu zeichnen: der Kennzahlenstreifen im Arbeitsbereich (U17) kommt oder geht mit der Spalte; der Fokus bleibt am Schalter der Spalte
+      zeichneJetzt(); var t = $('#st-tg'); if (t) t.focus();
+    },
     sel: function (t) { var v = t.getAttribute('data-view') || S.view, id = t.getAttribute('data-id'); S.sel[v] = S.sel[v] === id && t.hasAttribute('data-toggle') ? undefined : id; zeichne(); },
     zu: function (t) { S.sel[t.getAttribute('data-view') || S.view] = undefined; zeichne(); }
   };

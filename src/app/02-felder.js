@@ -73,11 +73,12 @@
       var gilt = jwVorjahr(typeof m === 'number' ? (function () { var x = {}; x[js[0]] = m; return x; })() : m, j, js, d);
       var vor = i ? jwVorjahr(typeof m === 'number' ? (function () { var x = {}; x[js[0]] = m; return x; })() : m, js[i - 1], js, d) : null;
       var abw = i > 0 && gesetzt !== undefined && gesetzt !== null && gesetzt !== vor;
-      var vm = i === 0 ? (gesetzt === undefined || gesetzt === null ? (d !== null ? 'Standard' : 'nicht gesetzt') : 'Startwert') : (gesetzt === undefined || gesetzt === null ? 'wie Vorjahr' : (abw ? 'geändert' : 'gleich'));
-      return '<div class="vj' + (abw ? ' abw' : '') + '"><span class="jl">' + j + (S.R && S.R.monate && S.R.monate[j] && S.R.monate[j] < 12 ? ' (' + zahl(S.R.monate[j], 1) + ' Mon.)' : '') + '</span>' +
+      var leer = gesetzt === undefined || gesetzt === null;
+      // Hinweis nur als Tooltip: Startwert/Standard im ersten Feld, „wie Vorjahr“ bzw. „geändert“ in den Folgejahren (U21)
+      var vm = i === 0 ? (leer ? (d !== null ? 'Standardwert ' + zeigWert(d, typ, o) : 'nicht gesetzt') : 'Startwert, gilt weiter, solange die Folgejahre leer sind') : (leer ? 'leer: wie Vorjahr' : (abw ? 'geändert gegenüber Vorjahr' : 'gleich wie Vorjahr'));
+      return '<div class="vj' + (abw ? ' abw' : '') + '"><span class="jl">' + j + (S.R && S.R.monate && S.R.monate[j] && S.R.monate[j] < 12 ? ' (' + zahl(S.R.monate[j], 1) + ' Mon.)' : '') + (abw ? ' <span class="vd" title="geändert gegenüber Vorjahr" aria-hidden="true">Δ</span>' : '') + '</span>' +
         '<input type="text" inputmode="decimal" data-p="' + pAttr(pfad(p).concat([String(j)])) + '" data-t="' + typ + '" data-vl="' + pAttr(p) + '" data-j0="' + js[0] + '"' + (o.dez !== undefined ? ' data-dez="' + o.dez + '"' : '') +
-        ' aria-label="' + esc(label + ' ' + j) + '"' + (tid ? ' aria-describedby="' + tid + '"' : '') + ' value="' + esc(gesetzt === undefined || gesetzt === null ? '' : zeigWert(gesetzt, typ, o)) + '" placeholder="' + esc(gilt === null || gilt === undefined ? '' : zeigWert(gilt, typ, o)) + '" autocomplete="off">' +
-        '<span class="vm">' + vm + '</span></div>';
+        ' aria-label="' + esc(label + ' ' + j + (abw ? ', geändert gegenüber Vorjahr' : '')) + '" title="' + esc(vm) + '"' + (tid ? ' aria-describedby="' + tid + '"' : '') + ' value="' + esc(gesetzt === undefined || gesetzt === null ? '' : zeigWert(gesetzt, typ, o)) + '" placeholder="' + esc(gilt === null || gilt === undefined ? '' : zeigWert(gilt, typ, o)) + '" autocomplete="off"></div>';
     }).join('');
     var lt = label + (o.einheit ? ' in ' + o.einheit : (typ === 'pct' ? ' in %' : '')), kopf = '<span class="lbl">' + esc(lt) + '</span>';
     return '<div class="feld' + (o.breit !== false ? ' breit' : '') + '">' + (tid ? '<div class="lk">' + kopf + tipp(tid, o.erkl, label) + '</div>' : kopf) +

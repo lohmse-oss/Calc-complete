@@ -105,11 +105,31 @@
     jwLeiste.style.top = (b.bottom + 4 + jwLeiste.offsetHeight > window.innerHeight ? b.top - jwLeiste.offsetHeight - 4 : b.bottom + 4) + 'px';
   }
   function verbergeLeiste() { jwLeiste.hidden = true; jwFeld = null; }
+  // U20 (ENTSCHEIDUNGEN Nr. 39): Beim Fokus erscheint nur das Zeichen ⋯ links im Feld (Zahlen stehen rechtsbündig); Klick oder Alt+↓
+  // öffnet die Leiste. Strg+R und Strg+V wirken weiter direkt. Nichts verdeckt die Zeile darunter.
+  var jwMehr = document.createElement('button'), jwMehrFeld = null;
+  jwMehr.type = 'button'; jwMehr.id = 'jw-mehr'; jwMehr.className = 'jw-mehr'; jwMehr.hidden = true; jwMehr.tabIndex = -1; jwMehr.textContent = '⋯';
+  jwMehr.setAttribute('aria-label', 'Werte der Reihe: ausfüllen, fortschreiben, einfügen (Alt+Pfeil nach unten)');
+  jwMehr.title = 'Werte der Reihe: → ausfüllen (Strg+R), ↗ fortschreiben, Excel-Bereich einfügen (Strg+V). Alt+↓ öffnet die Leiste';
+  document.body.appendChild(jwMehr);
+  function mehrMoeglich(el) { var fs = felderDer(reiheVon(el)); return fs.length >= 2 && fs.indexOf(el) < fs.length - 1; }
+  function platziereMehr() {
+    if (!jwMehrFeld || !document.contains(jwMehrFeld)) { jwMehr.hidden = true; return; }
+    var b = jwMehrFeld.getBoundingClientRect(), m = $('#main').getBoundingClientRect();
+    if (b.bottom < m.top || b.top > m.bottom) { jwMehr.hidden = true; return; }
+    jwMehr.hidden = false;
+    jwMehr.style.left = (b.left + 3) + 'px'; jwMehr.style.top = (b.top + (b.height - 18) / 2) + 'px';
+  }
+  function zeigeMehr(el) { jwMehrFeld = el; platziereMehr(); }
+  function verbergeMehr() { jwMehr.hidden = true; jwMehrFeld = null; }
+  jwMehr.addEventListener('mousedown', function (e) { e.preventDefault(); });
+  jwMehr.addEventListener('click', function () { var el = jwMehrFeld; if (!el) return; if (jwLeiste.hidden) zeigeLeiste(el); else verbergeLeiste(); el.focus(); });
   document.addEventListener('focusin', function (e) {
     if (jwLeiste.contains(e.target)) return;
-    if (istZahlFeld(e.target)) zeigeLeiste(e.target); else verbergeLeiste();
+    if (istZahlFeld(e.target) && mehrMoeglich(e.target)) { if (jwFeld !== e.target) verbergeLeiste(); zeigeMehr(e.target); }
+    else { verbergeLeiste(); verbergeMehr(); }
   });
-  document.addEventListener('focusout', function (e) { if (e.target === jwFeld && !e.relatedTarget) verbergeLeiste(); });
+  document.addEventListener('focusout', function (e) { if ((e.target === jwFeld || e.target === jwMehrFeld) && !e.relatedTarget) { verbergeLeiste(); verbergeMehr(); } });
   // Klick auf einen Knopf lässt den Fokus im Feld (die Eingabe ist dann noch nicht übernommen und zählt mit)
   jwLeiste.addEventListener('mousedown', function (e) { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
   jwLeiste.addEventListener('click', function (e) {
@@ -135,7 +155,8 @@
     if (!istZahlFeld(el)) return;
     // Strg+R füllt nach rechts (wie Excel); Alt+↓ führt in die Werkzeugleiste
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'r') { e.preventDefault(); fuelleRechts(el); }
-    else if (e.altKey && e.key === 'ArrowDown' && !jwLeiste.hidden) { e.preventDefault(); var b = $('button', jwLeiste); if (b) b.focus(); }
+    else if (e.altKey && e.key === 'ArrowDown' && mehrMoeglich(el)) { e.preventDefault(); if (jwLeiste.hidden || jwFeld !== el) zeigeLeiste(el); var b = $('button', jwLeiste); if (b) b.focus(); }
   }, true);
-  $('#main').addEventListener('scroll', verbergeLeiste, { passive: true });
+  $('#main').addEventListener('scroll', function () { verbergeLeiste(); platziereMehr(); }, { passive: true });
+  window.addEventListener('resize', platziereMehr);
   window.addEventListener('resize', verbergeLeiste);

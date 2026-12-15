@@ -178,12 +178,40 @@
     return h;
   };
   NACH_AENDERUNG.jahrZahl = function (P, p, v) { if (typeof v === 'string') setze(P, p, +v); };
-  AKTIONEN['cx-neu'] = function () {
+  AKTIONEN['cx-neu'] = function (t) {
     var id = neueId('cx'), js = jahre();
     aendere(function (P) { var c = { id: id, name: 'Neue Investition', preis: 10000, menge: 1, zinsen: true }; if (js.length) { c.vonJahr = js[0]; c.bisJahr = js[js.length - 1]; } (P.capex = P.capex || []).push(c); }, 'Investition angelegt');
-    S.sel.capex = id; zeichne();
+    S.sel.capex = id; if (t && t.hasAttribute('data-nach')) geheZu('capex'); else zeichne();
   };
   AKTIONEN['cx-weg'] = function (t) { loeschen('capex', +t.getAttribute('data-i'), 'capex', 'Investition'); };
+
+  // ───── Sachkosten & Investitionen: Übersicht über alle Blöcke (U5, U18) ─────
+  // Eine Zeile je Investition und Monatsposition mit Block und Kosten; ein Klick öffnet die Position im Reiter ihres Blocks.
+  var SK_BLOECKE = ['capex', 'opex', 'miete', 'fremd', 'sopro'];
+  ANSICHTEN.sachkosten = function () {
+    var P = S.P, R = ok() ? S.R : null, zeilen = [];
+    // U19: die häufigen Felder (Preis, bei Investitionen auch die Menge) stehen bearbeitbar in der Tabelle; alles Weitere im Reiter des Blocks
+    (P.capex || []).forEach(function (c, i) { zeilen.push({ b: 'capex', x: c, r: rVon('capex', c.id), menge: c.menge === undefined ? 1 : c.menge, pp: ['capex', i, 'preis'], mp: ['capex', i, 'menge'], einheit: 'Stück' }); });
+    (P.positionen || []).forEach(function (x, i) { if (SK_BLOECKE.indexOf(x.block) >= 0) zeilen.push({ b: x.block, x: x, r: rVon('positionen', x.id), pp: ['positionen', i, 'preisMonat'], einheit: 'je Monat' }); });
+    var sicht = SK_BLOECKE.filter(function (b) { return schrittSichtbar(b) || zeilen.some(function (z) { return z.b === b; }); });
+    var h = ansichtKopf(REG_BY.sachkosten, 'Alle Sachkosten mit Block; Preis und Stückzahl sind hier änderbar, ein Klick auf die Zeile öffnet die Position.',
+      sicht.map(function (b) { return '<button type="button" class="btn" data-act="' + (b === 'capex' ? 'cx-neu' : 'pos-neu') + '" data-block="' + b + '" data-nach="' + b + '">+ ' + { capex: 'Investition', opex: 'Betrieb & Leasing', miete: 'Fläche', fremd: 'Fremdleistung', sopro: 'Sonderprozess' }[b] + '</button>'; }).join(''));
+    // Summen je Block
+    h += '<div class="kacheln">' + sicht.map(function (b) {
+      var zs = zeilen.filter(function (z) { return z.b === b; }), k = R ? summeKosten(zs.map(function (z) { return z.r; }).filter(Boolean)) : null;
+      return '<button type="button" class="kachel knopf" data-go="' + b + '"><span class="kl">' + esc(REG_BY[b].titel) + '</span><span class="kv">' + (k === null ? '–' : euro(k)) + '</span><span class="ks">' + zs.length + (zs.length === 1 ? ' Position' : ' Positionen') + '</span></button>';
+    }).join('') + '</div><div style="height:12px"></div>';
+    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Position</th><th>Block</th><th class="z">Preis</th><th class="z">Menge ' + (jahrSicht() || '') + '</th><th class="z">' + kostenKopf() + '</th><th></th></tr></thead><tbody>';
+    zeilen.forEach(function (z) {
+      var jv = jahrSicht(), m = z.b === 'capex' ? z.menge : (z.r ? z.r.ressource[jv] : null);
+      h += '<tr class="wahl" data-go="' + z.b + '" data-sel="' + esc(z.x.id) + '" tabindex="0"><td class="name">' + esc(z.x.name || z.x.id) + satzChip(z.x) + '</td><td>' + esc(REG_BY[z.b].titel) + '</td>' +
+        '<td class="z"><div class="zelle-einh">' + eingabe(z.pp, 'euro', { dez: 2, klasse: 'zelle', label: 'Preis ' + z.einheit + ' ' + (z.x.name || z.x.id) }) + '<span class="dim">' + z.einheit + '</span></div></td>' +
+        '<td class="z">' + (z.mp ? eingabe(z.mp, 'zahl', { klasse: 'zelle kurz', label: 'Menge ' + (z.x.name || z.x.id), platzhalter: '1' }) : (m === null || m === undefined ? '–' : zahl(m, 2).replace(/,00$/, ''))) + '</td><td class="z">' + kostenText(z.r) + '</td><td>' + herkunftChip(z.x) + '</td></tr>';
+    });
+    if (!zeilen.length) h += '<tr><td colspan="6" class="leer-text">Noch keine Sachkosten.</td></tr>';
+    h += '</tbody>' + (R && zeilen.length ? '<tfoot><tr><td colspan="4">Summe</td><td class="z">' + euro(summeKosten(zeilen.map(function (z) { return z.r; }).filter(Boolean))) + '</td><td></td></tr></tfoot>' : '') + '</table></div></div>';
+    return h;
+  };
 
   // ───── Monatspositionen (Betrieb & Leasing, Flächen & Miete, Fremdleistungen, Sonderprozesse) ─────
   function ansichtPositionen(block) {
@@ -220,7 +248,7 @@
   AKTIONEN['pos-neu'] = function (t) {
     var block = t.getAttribute('data-block'), id = neueId({ opex: 'op', miete: 'mi', fremd: 'fr', sopro: 'sp' }[block]);
     aendere(function (P) { var x = { id: id, block: block, name: 'Neue Position', preisMonat: 0, menge: 1 }; if (block === 'opex') x.art = 'verbrauch'; (P.positionen = P.positionen || []).push(x); }, 'Position angelegt');
-    S.sel[block] = id; zeichne();
+    S.sel[block] = id; if (t.hasAttribute('data-nach')) geheZu(block); else zeichne();
   };
   AKTIONEN['pos-weg'] = function (t) { loeschen('positionen', +t.getAttribute('data-i'), S.view, 'Position'); };
 

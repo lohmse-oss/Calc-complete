@@ -59,7 +59,7 @@
     meta: { titel: '', gespeichert: '', datei: '' },
     R: null, pr: null,       // Ergebnis des Kerns, Prüfung des Schemas
     pruef: [],               // Prüfungen mit Ampel (09-pruefung.js)
-    view: 'start', jahr: 'lz', sel: {}, offen: {}, filter: {},
+    view: 'start', jahr: 'lz', sel: {}, offen: {}, filter: {}, reiter: {},
     undo: [], redo: [], dirty: false, gespeichertUm: null, gespeichertP: null, vgl: 'gespeichert', vglCache: null
   };
 

@@ -36,7 +36,7 @@ a { color: var(--blue2); }
 .nav-grp { margin: 12px 0 3px; padding: 0 10px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--side-mute); }
 .sidebar .nav { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: transparent; border: 1px solid transparent; color: var(--side-text); border-radius: 6px; padding: 5px 10px; font-size: 13.5px; cursor: pointer; transition: background-color .15s, color .15s; }
 .sidebar .nav .n { flex: none; width: 20px; text-align: right; color: var(--side-mute); font-size: 12px; font-variant-numeric: tabular-nums; }
-.sidebar .nav .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar .nav .t { flex: 1; min-width: 0; line-height: 1.3; }   /* U18: lange Titel brechen um statt abgeschnitten zu werden */
 .sidebar .nav.top { font-size: 14px; font-weight: 600; padding: 7px 10px; }
 .sidebar .nav:hover { background: var(--side-dark); }
 .sidebar .nav.on { background: var(--side-ink); color: var(--side); font-weight: 700; box-shadow: inset 3px 0 0 var(--c-warn); }
@@ -89,6 +89,7 @@ details.dd:not([open]) > .dd-menu { display: none; }
 .shell { flex: 1; min-height: 0; display: flex; overflow: hidden; }
 main { flex: 1 1 auto; min-width: 0; overflow: auto; padding: 16px 16px 28px; outline: none; }
 main > * { max-width: 1400px; }
+main > .ks-streifen { max-width: none; }
 
 /* Kennzahlenleiste */
 aside#status { width: var(--kpi-w); flex: 0 0 var(--kpi-w); display: flex; flex-direction: column; gap: 8px; padding: 12px 12px 16px; background: var(--bg); border-left: 1px solid var(--line); overflow-y: auto; }
@@ -126,6 +127,23 @@ footer#app-footer { flex: none; display: flex; align-items: center; justify-cont
 .fs-amp:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 /* ───── Inhalt ───── */
+/* U17: Kennzahlenstreifen bei eingeklappter Spalte, bleibt beim Scrollen oben */
+.ks-streifen { position: sticky; top: -16px; z-index: 5; display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; margin: -16px -4px 12px; padding: 8px 4px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.ks-streifen .kst { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px; border: 1px solid var(--edge); border-radius: 6px; background: var(--card); font: inherit; font-size: 12.5px; color: inherit; cursor: pointer; white-space: nowrap; }
+.ks-streifen .kst:hover { border-color: var(--brand); }
+.ks-streifen .kst .l { color: var(--muted); font-size: 11.5px; }
+.ks-streifen .kst b { font-size: 13.5px; }
+.ks-streifen .kst b.red { color: var(--err); } .ks-streifen .kst b.green { color: var(--ok); } .ks-streifen .kst b.amber { color: var(--warn); }
+.ks-streifen .kst .d { font-size: 11.5px; }
+.ks-streifen .kst.auf { margin-left: auto; color: var(--ink-brand); font-weight: 600; }
+.ks-streifen .kst[disabled] { cursor: default; opacity: .7; }
+/* U18: Reiter eines gebündelten Schritts */
+.reiter { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--line); margin: -4px 0 10px; }
+.reiter button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 7px 12px 6px; font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; margin-bottom: -1px; }
+.reiter button:hover { color: var(--ink-brand); }
+.reiter button.on { color: var(--ink-brand); border-bottom-color: var(--brand); }
+.reiter button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: 4px 4px 0 0; }
+.reiter .dot { width: 7px; height: 7px; }
 .ak { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 10px; }
 .ak .eyebrow { font-size: 12px; color: var(--muted); }
 .ak h2 { margin: 2px 0 2px; font-size: 20px; line-height: 1.25; color: var(--ink-brand); }
@@ -138,6 +156,12 @@ footer#app-footer { flex: none; display: flex; align-items: center; justify-cont
 .card-kopf .aktionen { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; margin-bottom: 12px; }
 .cards > .card { margin-bottom: 0; }
+.zelle-einh { display: flex; align-items: center; gap: 6px; justify-content: flex-end; } .zelle-einh input.zelle { width: 110px; } .zelle-einh .dim { flex: 0 0 58px; text-align: left; }
+input.zelle.kurz { width: 80px; }
+.cards > .card.voll { grid-column: 1 / -1; }
+.cards.w430 { grid-template-columns: repeat(auto-fit, minmax(430px, 1fr)); }  /* nebeneinander nur, wenn die Kalendertabelle ganz hineinpasst */
+/* enge Zahlentabelle neben den Feldern: Köpfe brechen um, Zellen rücken zusammen (Kalender, Block 6d) */
+table.tb.eng th, table.tb.eng th.z { white-space: normal; } table.tb.eng th, table.tb.eng td { padding-left: 6px; padding-right: 6px; }
 .hinweis { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
 .leer-text { color: var(--muted); padding: 10px 0; }
 
@@ -171,7 +195,7 @@ footer#app-footer { flex: none; display: flex; align-items: center; justify-cont
 .tipp-text.rechts { left: auto; right: 0; }
 .tipp:hover + .tipp-text, .tipp:focus-visible + .tipp-text, .tipp.offen + .tipp-text, .tipp-text:hover { display: block; }
 .tipp.zu + .tipp-text { display: none; }
-@media print { .tipp, .tipp-text { display: none !important; } }
+@media print { .tipp, .tipp-text, .ks-streifen, .reiter { display: none !important; } }
 .feld input[type=text], .feld input[type=date], .feld select, .feld textarea, input.zelle, select.zelle { height: 30px; padding: 0 8px; border: 1px solid #c9cce0; border-radius: 6px; background: #fff; min-width: 0; width: 100%; }
 .feld textarea { height: auto; min-height: 56px; padding: 6px 8px; resize: vertical; }
 .feld input.num, input.zelle.num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -195,8 +219,7 @@ td .einheit.lang input { padding-right: 40px !important; }
 .verlauf .vj input { height: 30px; padding: 0 8px; border: 1px solid #c9cce0; border-radius: 6px; text-align: right; font-variant-numeric: tabular-nums; width: 100%; }
 .verlauf .vj input::placeholder { color: #8f94ad; }
 .verlauf .vj.abw input { background: var(--abw-bg); border-color: var(--abw-line); }
-.verlauf .vj .vm { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.verlauf .vj.abw .vm { color: var(--abw-ink); }
+.verlauf .vj .vd { color: var(--abw-ink); font-weight: 700; margin-left: 2px; cursor: help; }
 
 /* Tabellen */
 .tw { overflow: auto; border: 1px solid var(--edge); border-radius: 8px; }
@@ -236,6 +259,9 @@ table.tb td input.zelle, table.tb td select.zelle { height: 28px; }
 .kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .kachel { padding: 9px 11px; border-radius: 8px; background: var(--soft); border: 1px solid var(--edge); min-width: 0; }
 .kachel .kl { font-size: 11.5px; color: var(--muted); }
+.kachel.knopf { font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; color: inherit; }
+.kachel.knopf:hover { border-color: var(--brand); }
+.kachel.knopf .kl, .kachel.knopf .kv, .kachel.knopf .ks { display: block; }
 .kachel .kv { font-size: 17px; font-weight: 700; line-height: 1.3; }
 .kachel .ks { font-size: 11.5px; color: var(--muted); }
 .kachel.abw { background: var(--abw-bg); border-color: var(--abw-line); }
@@ -446,8 +472,16 @@ p.vermerk { margin: 14px 0 0; padding-top: 8px; border-top: 1px solid var(--line
 table.vt th, table.vt td { padding-left: 6px; padding-right: 6px; }
 table.vt th.pb { white-space: normal; min-width: 76px; max-width: 120px; line-height: 1.25; }
 /* Schmaler Inhaltsbereich (z. B. 1.024 px mit offener Kennzahlenleiste): richtet sich nach der Breite von main, nicht des Fensters */
-main { container-type: inline-size; }
-@container (max-width: 780px) {
+main { container: haupt / inline-size; }
+/* schmale Karte im Zweierraster: Tabellenköpfe brechen um, Zellen rücken zusammen (Block 6d) */
+.cards > .card { container: karte / inline-size; }
+@container karte (max-width: 440px) {
+  table.tb th { white-space: normal; }
+  table.tb th, table.tb td { padding-left: 6px; padding-right: 6px; }
+}
+/* bis 1.000 px Hauptbreite brechen Tabellenköpfe um, statt die Tabelle seitlich scrollen zu lassen (Block 6d) */
+@container haupt (max-width: 1000px) { table.tb th, table.tb th.z { white-space: normal; } }
+@container haupt (max-width: 780px) {
   .cards { grid-template-columns: minmax(0, 1fr); }
   table.tb th { white-space: normal; }
   table.tb th, table.tb td { padding-left: 6px; padding-right: 6px; }
@@ -485,6 +519,11 @@ header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-
 /* Werkzeugleiste am Zahlenfeld (U6) */
 .jw-tools { position: fixed; z-index: 60; display: flex; align-items: center; gap: 4px; padding: 3px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow-sm); font-size: 12px; }
 .jw-tools[hidden] { display: none; }
+/* U20: Zeichen ⋯ links im fokussierten Jahresfeld, öffnet die Werkzeugleiste */
+.jw-mehr { position: fixed; z-index: 61; width: 20px; height: 18px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: var(--soft); color: var(--ink-brand); font-size: 13px; line-height: 14px; cursor: pointer; }
+.jw-mehr[hidden] { display: none; }
+.jw-mehr:hover { border-color: var(--brand); background: var(--card); }
+@media print { .jw-mehr, .jw-tools { display: none !important; } }
 .jw-tools button { border: 1px solid var(--line); background: var(--card); border-radius: 4px; padding: 2px 8px; font-size: 12px; cursor: pointer; color: var(--text); white-space: nowrap; }
 .jw-tools button:hover { background: var(--soft); }
 .jw-tools .jw-steig { display: inline-flex; gap: 4px; }

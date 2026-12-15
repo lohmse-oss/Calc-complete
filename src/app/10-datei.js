@@ -175,7 +175,8 @@
   (function start() {
     var leiste = null;
     try { leiste = localStorage.getItem(LEISTE_KEY); var vg = localStorage.getItem(VGL_KEY); if (VGL_ARTEN.some(function (x) { return x[0] === vg; })) S.vgl = vg; } catch (e) { /* */ }
-    if (leiste === 'zu' || (leiste === null && window.innerWidth < 1280)) $('#shell').classList.add('status-zu');
+    // U17: unter 1.500 px startet die Kennzahlenspalte eingeklappt (Streifen oben); eine gemerkte Wahl gilt vor
+    if (leiste === 'zu' || (leiste === null && window.innerWidth < 1500)) $('#shell').classList.add('status-zu');
     var v = (location.hash || '').replace(/^#\/?/, '');
     S.view = REG_BY[v] ? v : 'start';
     var e = entwurfLesen(), r = e && e.datei ? SC.lies(e.datei) : null;

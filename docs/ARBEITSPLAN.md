@@ -391,6 +391,9 @@ prüfen die OtO-Werte nur gegen V6.1 im Excel-Modus und keine schnelle Tastature
   Nr. 39: Navigation mit 16 Schritten (Kalender, Lohn & Schicht; Personal & Overhead; Sachkosten & Investitionen mit Block-Filter),
   Kennzahlenstreifen und eingeklappte Spalte unter 1.500 px, Zeichen ⋯ für die Werkzeugleiste, Δ statt Statuszeile, Kalendertabelle
   ohne seitliches Scrollen, danach Messung der Seitenhöhen (U16).
+  **Umgesetzt** (Umsetzung unter Nr. 39): 16 Schritte mit Reitern, Sachkosten-Übersicht mit Preis und Stückzahl in der Tabelle (U19),
+  Streifen und eingeklappte Spalte, ⋯ links im Feld, Δ an der Jahreszahl. Mit geschlossener Spalte scrollt bei 1.280–1.920 px keine
+  der 23 Ansichten seitlich. Seitenhöhe 8.506 → 8.767 px (+3,1 %: Streifen +2,5 %, Reiter +1,0 %, U21 −0,4 %). E2E Abschnitt 21.
 - **Abnahme vor dem Pilot** (ergänzt): 1.366 × 768 und 1.440 × 900 ohne seitliches Scrollen in den Standardtabellen;
   Tastaturdurchlauf ohne Maus (5 Positionen anlegen, verteilen, Excel-Bereich einfügen).
 
@@ -407,7 +410,7 @@ prüfen die OtO-Werte nur gegen V6.1 im Excel-Modus und keine schnelle Tastature
 | Block 5a | Rechenfehler aus der Fremdeinschätzung: R1–R7, U12 | erledigt |
 | Block 5b | Hinweise und Eingabehilfen: R8–R13, U13–U15 | erledigt |
 | Vorlagen | R14, U16, U17, U18, U20, U21 einzeln zur Entscheidung | erledigt (Nr. 39) |
-| Block 6 | U5 eine Kostenansicht statt sechs Ressourcenseiten, mit den Entscheidungen zu U16–U21 | offen |
+| Block 6 | U5 eine Kostenansicht statt sechs Ressourcenseiten, mit den Entscheidungen zu U16–U21 | erledigt |
 | Block 7 | U7 (b) Grobkalkulation; Vorlage zur Herkunft der Richtwerte vorher | offen |
 | Schnittstelle | Nr. 34 Prozesszeiten in der Übergabe | nach PR #96 |
 | Pilot | ein reales Angebot vollständig in der Kalkulation, Kurzanleitung, Befunde beheben; vorher Abnahme Breite 1.366/1.440 px und Tastaturdurchlauf | offen |

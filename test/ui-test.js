@@ -45,13 +45,13 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   ok(!s.dirty, 'Beispiel unverändert');
 
   // Alle Ansichten zeichnen ohne Fehler
-  const views = ['start', 'projekt', 'kalender', 'schicht', 'preise', 'personal', 'overhead', 'capex', 'opex', 'miete', 'fremd', 'sopro', 'impl', 'zuschlaege', 'verteilung', 'preisblatt', 'risiko', 'varianten', 'pruefung', 'summary', 'staende', 'angebot', 'ueber', 'uebernahme'];
+  const views = ['start', 'projekt', 'kalender', 'schicht', 'preise', 'personal', 'overhead', 'sachkosten', 'capex', 'opex', 'miete', 'fremd', 'sopro', 'impl', 'zuschlaege', 'verteilung', 'preisblatt', 'risiko', 'varianten', 'pruefung', 'summary', 'staende', 'angebot', 'ueber', 'uebernahme'];
   for (const v of views) {
     await geh(v);
     const t = await pg.textContent('#main');
     ok(!t.includes('konnte nicht gezeichnet werden') && t.length > 100, 'Ansicht ' + v + ' zeichnet');
     ok(!/NaN/.test(t), 'Ansicht ' + v + ' ohne „NaN“');
-    if (v === 'start') ok(/\(Schritt 2\)/.test(t) && /\(Schritte 6–13\)/.test(t), 'Startseite verweist mit den richtigen Nummern auf die Schritte');
+    if (v === 'start') ok(/\(Schritt 2\)/.test(t) && /\(Schritte 5–7\)/.test(t), 'Startseite verweist mit den richtigen Nummern auf die Schritte');
     for (const sel of ['tr.wahl']) { const z = await pg.$('#main ' + sel); if (z) { await z.click(); await pg.waitForTimeout(60); ok(!(await pg.textContent('#main')).includes('konnte nicht gezeichnet werden'), 'Detail in ' + v + ' zeichnet'); } }
   }
   await geh('preisblatt');

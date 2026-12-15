@@ -1,8 +1,24 @@
   /* Startseite (Hero, Arbeitsablauf, Rechenschema, Verfahrensanweisung), Seite „Über“ und Hilfe. */
+  // U18: Reiter eines gebündelten Schritts (Kalender, Lohn & Schicht; Personal & Overhead; Sachkosten & Investitionen)
+  function reiter(r) {
+    var ts = teileVon(r.id).filter(function (t) { return t.id === r.id || schrittSichtbar(t.id); });
+    if (ts.length < 2) return '';
+    return '<div class="reiter" role="tablist" aria-label="' + esc(REG_BY[haupt(r.id)].titel) + '">' + ts.map(function (t) {
+      var an = t.id === r.id, am = S.P ? schrittAmpel(t.id) : '';
+      return '<button type="button" role="tab" class="' + (an ? 'on' : '') + '" aria-selected="' + an + '" tabindex="' + (an ? 0 : -1) + '" data-go="' + t.id + '">' + esc(t.tab || t.titel) +
+        (am ? ' <i class="dot ' + am + '" aria-label="' + (am === 'rot' ? 'mit Fehlern' : 'zu prüfen') + '"></i>' : '') + '</button>';
+    }).join('') + '</div>';
+  }
+  // Pfeiltasten wechseln den Reiter (Muster „Tabs“)
+  document.addEventListener('keydown', function (e) {
+    var t = e.target; if (!t.matches || !t.matches('.reiter [role=tab]') || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End')) return;
+    var ts = $$('[role=tab]', t.parentNode), i = ts.indexOf(t), n = e.key === 'Home' ? 0 : e.key === 'End' ? ts.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + ts.length) % ts.length;
+    e.preventDefault(); S.fokusReiter = ts[n].getAttribute('data-go'); ts[n].click();
+  });
   function ansichtKopf(r, text, aktionen) {
     var g = GRUPPEN.filter(function (x) { return x.id === r.g; })[0];
     // U14: Der Titel steht in der Kopfzeile; hier nur Satz und Aktionen in einer Zeile (Überschrift für Vorleser bleibt)
-    return '<div class="ak"><div><h2 class="sr-only">' + esc(r.titel) + (g ? ' (' + esc(g.titel) + ', Schritt ' + r.n + ')' : '') + '</h2>' + (text ? '<p>' + text + '</p>' : '') + '</div>' +
+    return reiter(r) + '<div class="ak"><div><h2 class="sr-only">' + esc(r.titel) + (g ? ' (' + esc(g.titel) + ', Schritt ' + r.n + ')' : '') + '</h2>' + (text ? '<p>' + text + '</p>' : '') + '</div>' +
       (aktionen ? '<div class="aktionen">' + aktionen + '</div>' : '') + '</div>' + lightBanner(r.id);
   }
   // Kurzer Stand je Arbeitsschritt (Kachel auf der Startseite)
@@ -18,6 +34,7 @@
       case 'preise': return n('preise') + ' Bausteine' + (R ? ' · ' + euroK(R.laufzeitumsatz.angebot) : '');
       case 'personal': return n('personal') + ' Funktionen' + (R ? ' · ' + euroK(lz(R.personal)) : '');
       case 'overhead': return n('overhead') + ' Funktionen' + (R ? ' · ' + euroK(lz(R.overhead)) : '');
+      case 'sachkosten': return '';
       case 'capex': return n('capex') + ' Investitionen' + (R ? ' · ' + euroK(lz(R.capex)) : '');
       case 'opex': case 'miete': case 'fremd': case 'sopro': return pos(id).length + ' Positionen' + (R ? ' · ' + euroK(lz(posR(id))) : '');
       case 'impl': return R && R.implementierung.length ? euroK(lz(R.implementierung)) + ' · ' + TEXTE.verrechnung[(P.implementierung || {}).verrechnung || 'einmalpreis'] : 'keine Kosten';
@@ -78,8 +95,9 @@
     return h + '</div>';
   }
   // Fortschritt je Gruppe für die Navigation (Punkte je Schritt): rot, gelb oder bearbeitet
-  function schrittAmpel(id) {
-    var c = (S.pruef || []).filter(function (x) { return x.reg === id; });
+  function schrittAmpel(id, mitTeilen) {
+    var ids = mitTeilen ? teileVon(id).map(function (t) { return t.id; }) : [id];
+    var c = (S.pruef || []).filter(function (x) { return ids.indexOf(x.reg) >= 0; });
     return c.some(function (x) { return x.ampel === 'rot'; }) ? 'rot' : c.some(function (x) { return x.ampel === 'gelb'; }) ? 'gelb' : '';
   }
 
@@ -102,8 +120,9 @@
     h += '<details class="card klapp"' + (ablaufOffen ? ' open' : '') + '><summary><h3>Alle Arbeitsschritte</h3></summary><div class="flow">' + GRUPPEN.map(function (g) {
       var st = S.P ? gruppenStatus(g) : ['', 'Offen'];
       return '<div class="flow-row"><div class="flow-t"><b>' + esc(g.titel) + '</b><span>' + esc(g.zweck) + '</span>' + (S.P ? '<span class="chip ' + st[0] + '" style="margin-top:6px">' + st[1] + '</span>' : '') + '</div><div class="flow-tiles">' +
-        REG.filter(function (r) { return r.g === g.id; }).map(function (r) {
-          return '<button type="button" class="tile" data-go="' + r.id + '"><b><span class="n">' + r.n + '</span>' + esc(r.titel) + '</b><span>' + esc(S.P ? regStand(r.id) : r.kurz) + '</span></button>';
+        REG.filter(function (r) { return r.g === g.id && !r.teil; }).map(function (r) {
+          var st = S.P ? teileVon(r.id).filter(function (t) { return schrittSichtbar(t.id); }).map(function (t) { return regStand(t.id); }).filter(Boolean).join(' · ') : r.kurz;
+          return '<button type="button" class="tile" data-go="' + r.id + '"><b><span class="n">' + r.n + '</span>' + esc(r.titel) + '</b><span>' + esc(st) + '</span></button>';
         }).join('') + '</div></div>';
     }).join('') + '</div></details>';
     h += '<details class="card klapp"><summary><h3>Rechenschema</h3></summary><div class="schema">' +

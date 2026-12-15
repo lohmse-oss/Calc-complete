@@ -686,6 +686,26 @@ Nr. 34 wartet auf PR #96, Nr. 35 auf den Pilot.
     Karten- und Feldabstände −3,6 % (Kalender −10 %); dazu waagerechte Feldzeilen nur −1,5 %, Kalender +8 %. Die „~40 % weniger“ der
     Fremdeinschätzung trägt die Messung nicht.
   - **Verworfen:** engere Abstände überall; zusätzlich waagerechte Feldzeilen.
+- **Umsetzung (Block 6, 15.12.2026):**
+  - **U18 mit U5:** `REG` in `src/app/03-rahmen.js` kennt Teilschritte (`teil`). Die Navigation zeigt 16 Schritte; ein Schritt mit
+    Teilen hat Reiter (`role="tab"`, Pfeiltasten, Pos1/Ende), die Navigation öffnet den zuletzt gewählten Reiter. Sachkosten &
+    Investitionen beginnt mit einer Übersicht aller Positionen mit Block, Summen je Block und „+ Position“ je Block; der Block-Filter
+    sind die Reiter. Adressen, „Gehe zu“, Suche und Arbeitsliste zeigen weiter auf die Teilansicht.
+  - **U19:** In der Übersicht stehen Preis (und bei Investitionen die Stückzahl) bearbeitbar in der Tabelle; ein Klick auf die Zeile
+    öffnet die Position im Reiter ihres Blocks, ein Klick ins Feld nicht. Das Detail bleibt unter der Tabelle: Bei 1.074 px
+    Arbeitsbreite ließe ein seitliches Detail der Investitionstabelle (920 px) zu wenig Platz.
+  - **U17:** Spalte unter 1.500 px beim ersten Start zu (`src/app/10-datei.js`), Streifen oben im Arbeitsbereich, klebt beim Scrollen.
+    „Alle Kennzahlen ›“ klappt die Spalte auf; der Fokus geht auf ihren Schalter.
+  - **U20:** abweichend von der Entscheidung steht ⋯ am **linken** Rand des Feldes: Die Zahlen stehen rechtsbündig, rechts würde das
+    Zeichen die letzte Ziffer verdecken.
+  - **U21:** Δ steht hinter der Jahreszahl über dem Feld; das Feld behält die Farbe für „geändert“. Tooltip jedes Feldes: Startwert
+    oder Standardwert (erstes Jahr), „leer: wie Vorjahr“, „geändert gegenüber Vorjahr“ oder „gleich wie Vorjahr“.
+  - **Seitliches Scrollen:** Tabellenköpfe brechen bis 1.000 px Arbeitsbreite und in schmalen Karten um; die Kalendertabelle hat
+    Trennstellen in den Köpfen und steht neben den Feldern nur, wenn beide Karten 430 px haben. Ergebnis über 23 Ansichten mit
+    geschlossener Spalte: 1.280, 1.366, 1.440 und 1.920 px ohne seitliches Scrollen (vorher 1.366 px: Kalender). Mit offener Spalte
+    scrollen bei 1.366 px noch Preisblatt, Risiko und Investitionen (vorher 6 Ansichten).
+  - **Messung U16 danach** (gleiche 8 Ansichten): 8.767 px (+3,1 %). Ohne Streifen und Reiter 8.471 px (−0,4 %, U21); der Streifen
+    kostet 214 px (+2,5 %), die Reiterzeilen 82 px (+1,0 %). Keine Ansicht ist so viel höher, dass eine eigene Verdichtung nötig wäre.
 
 ## Noch offen (Werte, keine Grundsatzfragen)
 
