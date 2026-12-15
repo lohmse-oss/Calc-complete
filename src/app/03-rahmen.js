@@ -124,7 +124,9 @@
 
   function zeichneKopf() {
     var r = REG_BY[S.view] || REG_BY.start;
+    var gr = GRUPPEN.filter(function (x) { return x.id === r.g; })[0];
     $('#h-titel').innerHTML = r.n ? '<span class="num">' + r.n + '</span>' + esc(r.titel) : esc(r.titel);
+    $('#h-titel').title = gr ? gr.titel + ' · Schritt ' + r.n : '';
     var t = titel(), k = S.P && S.P.kopf || {};
     $('#proj').innerHTML = S.P ? esc(t || 'Neue Kalkulation') + (k.kunde ? ' · ' + esc(k.kunde) : '') : '';
     $('#proj').title = S.P ? 'Projektbezeichnung ändern (Klick)' : '';
@@ -361,10 +363,32 @@
     if (t === 'textlang' || t === 'text') w = kuerze(String(w), 40);
     return w + (t === 'pct' ? ' %' : t === 'euro' ? ' €' : '');
   }
-  // Enter übernimmt die Eingabe wie Tab
+  // U13: Enter übernimmt die Eingabe und springt in Tabellen eine Zeile tiefer in dieselbe Spalte, Umschalt+Enter eine höher (wie Excel);
+  // außerhalb von Tabellen wie Tab zum nächsten Feld. In der letzten Zeile bleibt der Fokus im Feld.
+  function spalteVon(td) { var x = 0; for (var c = td.previousElementSibling; c; c = c.previousElementSibling) x += c.colSpan || 1; return x; }
+  function feldIn(td) { var f = td && td.querySelector('input:not([type=hidden]):not([disabled]), select:not([disabled])'); return f && f.offsetParent !== null ? f : null; }
+  function zelleBei(tr, x) { for (var c = tr.firstElementChild, a = 0; c; c = c.nextElementSibling) { var w = c.colSpan || 1; if (x >= a && x < a + w) return c; a += w; } return null; }
+  function enterZiel(el, rueck) {
+    var td = el.closest('td, th'), tr = el.closest('tr'), tab = el.closest('table');
+    if (td && tr && tab) {
+      var zeilen = Array.prototype.slice.call(tab.rows), x = spalteVon(td), i = zeilen.indexOf(tr);
+      for (var k = i + (rueck ? -1 : 1); k >= 0 && k < zeilen.length; k += rueck ? -1 : 1) {
+        if (zeilen[k].closest('table') !== tab) continue;
+        var f = feldIn(zelleBei(zeilen[k], x)); if (f) return f;
+      }
+      return null;
+    }
+    var main = $('#main'), alle = Array.prototype.filter.call(main.querySelectorAll('input:not([type=hidden]), select, textarea, button, a[href]'), function (f) { return !f.disabled && f.offsetParent !== null && f.tabIndex >= 0; });
+    var j = alle.indexOf(el); return j < 0 ? null : alle[j + (rueck ? -1 : 1)] || null;
+  }
   document.addEventListener('keydown', function (e) {
     var el = e.target;
-    if (e.key === 'Enter' && el.tagName === 'INPUT' && el.hasAttribute('data-p') && el.type === 'text') { el.blur(); el.focus(); }
+    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && el.tagName === 'INPUT' && el.hasAttribute('data-p') && el.type === 'text') {
+      e.preventDefault();
+      var ziel = enterZiel(el, e.shiftKey);
+      el.blur();
+      if (ziel && document.contains(ziel)) { ziel.focus(); if (ziel.select) ziel.select(); } else el.focus();
+    }
     if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(el.tagName)) { e.preventDefault(); $('#q').focus(); }
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
       // In einem Feld mit ungespeicherter Eingabe gilt das Rückgängig des Browsers; sonst das der Kalkulation

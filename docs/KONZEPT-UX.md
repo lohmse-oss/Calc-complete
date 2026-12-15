@@ -209,7 +209,10 @@ zurückführt. Suche (Taste /) über Schritte und Zeilen; Jahresauswahl in der K
 Werkzeugleiste: „→ ausfüllen“ (Strg+R) übernimmt den Wert nach rechts, „↗ fortschreiben“ schreibt Jahreswerte mit einer Steigerung
 %/Jahr fort, Strg+V mit einem Excel-Bereich füllt ab dem Feld nach rechts und in die folgenden Reihen. Alt+↓ führt in die Leiste.
 Jede Hilfe ist ein Schritt im Verlauf. Das Wochenraster der Schichtmodelle lässt sich ganz mit der Tastatur bedienen (Pfeile,
-Leertaste, Umschalt+Pfeil für einen Bereich).
+Leertaste, Umschalt+Pfeil für einen Bereich). Enter übernimmt eine Eingabe wie in Excel: in Tabellen weiter in dieselbe Spalte der
+nächsten Zeile, Umschalt+Enter eine Zeile höher, außerhalb von Tabellen zum nächsten Feld (Block 5b, U13). Der Seitenkopf trägt
+keinen zweiten Titel mehr; der Titel steht in der Kopfzeile, darunter Satz und Aktionen in einer Zeile (U14). In der Verteilung
+füllt „Rest“ eine Zeile mit festen Anteilen auf 100 % auf (U15).
 
 **Abweichung an den Kennzahlen.** Die Kennzahlenleiste zeigt zu jeder Kennzahl die Abweichung zu einer wählbaren Basis
 (zuletzt gespeichert, letzter Stand, letzte freigegebene Runde). Ein Klick zeigt die geänderten Eingaben.

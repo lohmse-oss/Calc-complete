@@ -250,7 +250,8 @@
         rows += '<tr class="' + (offen ? 'offen' : '') + '"><td class="name">' + esc(x.name) + (v && v.quelle === 'prozesszeitentool' ? ' <span class="chip pzt">PZT</span>' : '') + (v && v.korrektur ? ' <span class="chip abw" title="Korrektur von Hand">Korr.</span>' : '') +
           (sk ? ' <span class="chip sl" title="' + esc(sk.erkl) + '">' + esc(sk.text) + '</span>' : '') + '</td><td class="z">' + (x.kosten === null ? '–' : euro(x.kosten)) + '</td>' + cells +
           '<td class="c">' + (sonder || treiber ? '' : sk ? '<button type="button" class="btn klein" data-act="vt-loesen" data-id="' + esc(x.id) + '" title="Schlüssel lösen: die heutigen Anteile werden feste Anteile zum Bearbeiten">lösen</button>'
-            : '<button type="button" class="btn klein" data-act="vt-gleich" data-id="' + esc(x.id) + '" title="gleichmäßig auf alle Plan-Preisbausteine mit Menge">gleich</button>') + '</td></tr>';
+            : '<button type="button" class="btn klein" data-act="vt-gleich" data-id="' + esc(x.id) + '" title="gleichmäßig auf alle Plan-Preisbausteine mit Menge">gleich</button>' +
+              (v && v.anteile && s > 1e-9 && s < 1 - 1e-9 ? ' <button type="button" class="btn klein" data-act="vt-rest" data-id="' + esc(x.id) + '" title="Rest auf 100 %: ' + esc(pct(1 - s, 1)) + ' an die leeren Plan-Preisbausteine mit Menge, gleich verteilt; ohne leere an den größten Anteil">Rest</button>' : '')) + '</td></tr>';
       });
       h += '<tr class="grp" data-act="vt-grp" data-g="' + g[0] + '"><td colspan="' + (pbs.length + 5) + '">' + (auf ? '▾ ' : '▸ ') + esc(g[1]) + ' · ' + xs.length + (offenG ? ' · <span class="neg">' + offenG + ' offen</span>' : '') + '</td></tr>' + (auf ? rows : '');
     });
@@ -337,6 +338,22 @@
   function kuerze(s, n) { s = String(s); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
   AKTIONEN['vt-filter'] = function (t) { S.filter.vtOffen = !S.filter.vtOffen; zeichne(); };
   AKTIONEN['vt-grp'] = function (t) { var g = 'vt-' + t.getAttribute('data-g'); S.offen[g] = S.offen[g] === false; zeichne(); };
+  // U15: Rest auf 100 % – der fehlende Anteil geht an die leeren Ziele (gleich verteilt), sonst an den größten Anteil
+  function vtRestAnteile(v, ziele) {
+    var a = {}, s = 0; Object.keys(v.anteile || {}).forEach(function (id) { a[id] = v.anteile[id] || 0; s += a[id]; });
+    if (v.korrektur) Object.keys(v.korrektur).forEach(function (id) { s += v.korrektur[id] || 0; });
+    var rest = Math.round((1 - s) * 1e6) / 1e6; if (!(rest > 0)) return null;
+    var leer = ziele.filter(function (p) { return !(a[p.id] > 0); });
+    if (leer.length) { var q = Math.round(rest / leer.length * 1e6) / 1e6; leer.forEach(function (p, i) { a[p.id] = i === leer.length - 1 ? Math.round((rest - q * (leer.length - 1)) * 1e6) / 1e6 : q; }); }
+    else { var gr = Object.keys(a).sort(function (x, y) { return a[y] - a[x]; })[0]; if (!gr) return null; a[gr] = Math.round((a[gr] + rest) * 1e6) / 1e6; }
+    return a;
+  }
+  AKTIONEN['vt-rest'] = function (t) {
+    var id = t.getAttribute('data-id'), v = (S.P.verteilung || {})[id];
+    var a = v && vtRestAnteile(v, vtGleichZiele());
+    if (!a) { melde('Kein Rest zu verteilen'); return; }
+    aendere(function (P) { P.verteilung[id].anteile = a; }, 'Verteilung: Rest auf 100 %');
+  };
   AKTIONEN['vt-gleich'] = function (t) {
     var id = t.getAttribute('data-id'), ziele = vtGleichZiele();
     if (!ziele.length) { melde('Kein Preisbaustein mit Planmenge'); return; }

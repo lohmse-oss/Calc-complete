@@ -58,9 +58,9 @@ body.sb-zu .main { margin-left: 0; }
 .sb-backdrop { position: fixed; inset: 0; background: rgba(15,20,50,.45); z-index: 35; }
 
 header.top { background: var(--brand); color: #fff; display: flex; align-items: center; gap: 8px; min-height: var(--hdr-h); padding: 0 16px; flex-wrap: nowrap; border-bottom: 3px solid var(--c-warn); box-shadow: 0 2px 12px rgba(25,34,89,.18); position: relative; z-index: 30; }
-header.top h1 { font-size: 16px; margin: 0 4px 0 2px; font-weight: 700; white-space: nowrap; flex: 0 1 auto; min-width: 90px; overflow: hidden; text-overflow: ellipsis; }
+header.top h1 { font-size: 16px; margin: 0 4px 0 2px; font-weight: 700; white-space: nowrap; flex: 0 0 auto; max-width: 30vw; min-width: 90px; overflow: hidden; text-overflow: ellipsis; }
 header.top h1 .num { color: var(--side-mute); font-weight: 600; margin-right: 6px; }
-header.top .proj { color: var(--side-ink); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px; min-width: min(110px, 12vw); flex: 0 8 auto; cursor: text; border-radius: 4px; padding: 2px 4px; }
+header.top .proj { color: var(--side-ink); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px; min-width: min(80px, 8vw); flex: 0 8 auto; cursor: text; border-radius: 4px; padding: 2px 4px; }
 header.top .proj:hover { background: var(--side-dark); }
 header.top .proj input { width: 260px; height: 26px; border: 1px solid var(--side-line); background: var(--side-dark); color: #fff; border-radius: 4px; padding: 0 6px; }
 header.top .spacer { flex: 1; }
@@ -75,8 +75,8 @@ header.top .spacer { flex: 1; }
 .saved.dirty { color: #ffd08a; }
 header.top .jahr { font-size: 12px; color: var(--side-ink); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 header.top .jahr select { height: var(--ctl-h); background: var(--side-dark); color: #fff; border: 1px solid var(--side-line); border-radius: 6px; padding: 0 6px; font-size: 12.5px; }
-.qs { position: relative; flex: 0 1 auto; min-width: 110px; }
-header.top input#q { width: clamp(110px, 16vw, 240px); max-width: 100%; height: var(--ctl-h); border: 1px solid var(--side-line); background: var(--side-dark); color: #fff; border-radius: 6px; padding: 0 10px; font-size: 12.5px; }
+.qs { position: relative; flex: 0 4 auto; min-width: 90px; }
+header.top input#q { width: clamp(90px, 16vw, 240px); max-width: 100%; height: var(--ctl-h); border: 1px solid var(--side-line); background: var(--side-dark); color: #fff; border-radius: 6px; padding: 0 10px; font-size: 12.5px; }
 header.top input#q::placeholder { color: var(--side-mute); }
 .qs-pop { position: absolute; left: 0; top: calc(100% + 6px); min-width: 320px; max-height: 60vh; overflow: auto; background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: var(--rc); box-shadow: 0 12px 32px rgba(25,34,89,.25); padding: 6px; z-index: 60; }
 .qs-pop button { display: block; width: 100%; text-align: left; background: transparent; border: 0; border-radius: 6px; padding: 7px 10px; cursor: pointer; font-size: 12.5px; }
@@ -132,7 +132,7 @@ footer#app-footer { flex: none; display: flex; align-items: center; justify-cont
 .fs-amp:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 /* ───── Inhalt ───── */
-.ak { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 16px; margin-bottom: 12px; }
+.ak { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 10px; }
 .ak .eyebrow { font-size: 12px; color: var(--muted); }
 .ak h2 { margin: 2px 0 2px; font-size: 20px; line-height: 1.25; color: var(--ink-brand); }
 .ak p { margin: 0; color: var(--muted); max-width: 820px; }
@@ -476,7 +476,7 @@ table.vt thead tr > :last-child { background: inherit; }
 .vl-menu button.vl.jetzt { background: var(--hover); box-shadow: inset 3px 0 0 var(--blue2); cursor: default; }
 /* Ungespeichert am Speichern-Knopf; der Textvermerk entfällt unter 1.366 px zugunsten von Titel und Verlauf */
 header.top .hb-main.dirty::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; margin-left: 2px; vertical-align: middle; }
-@media (max-width: 1365px) { header.top .saved { display: none; } }
+@media (max-width: 1365px) { header.top .saved { display: none; } header.top #btn-save .hb-text { display: none; } }   /* U14: Titel der Kopfzeile ganz zeigen */
 /* Zeilen von Wasserfall und Tornado: nur für Hilfstechnik (role=row), das Raster bleibt am Elternelement */
 .zr { display: contents; }
 
@@ -599,7 +599,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
   </div>
   <span class="spacer"></span>
   <span class="saved" id="saved"></span>
-  <button class="hb hb-main" data-act="save" id="btn-save" type="button" title="Kalkulation als Datei speichern (.calc.json, Strg+S)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3"/><path d="M8 21v-7h8v7"/></svg> Speichern</button>
+  <button class="hb hb-main" data-act="save" id="btn-save" type="button" aria-label="Speichern" title="Kalkulation als Datei speichern (.calc.json, Strg+S)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3"/><path d="M8 21v-7h8v7"/></svg> <span class="hb-text">Speichern</span></button>
   <details class="dd" id="dd-export">
     <summary class="hb" aria-haspopup="menu" title="Export: Preisblatt, Kostenausweis, Druck">Export ▾</summary>
     <div class="dd-menu" role="menu">
@@ -1097,12 +1097,16 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
   // Teammitglied mit funktion (wie IMP_FTE): Selbstkosten je Stunde der Funktion im ersten Projektjahr. Direktes Personal:
   // AG-Lohn je Stunde (FTE_PROD!DE), Wochenstunden aus dem Kalender (Stunden je Tag × 5). Overhead: Jahreskosten je FTE
   // ÷ produktive Stunden (FTE_OH!J51 / G16). Ohne funktion gilt der eingegebene Stundensatz (Anlaufteam).
-  function teamSatz(t, P, ach, kal, pers, hinweise) {
+  // Standard (Block 5b, R9): auch Fremdpersonal und Overhead mit Wochenstunden aus dem Kalender (Overhead: eigener Kalender);
+  // der Excel-Modus rechnet dort wie V6.1 mit 40 h.
+  function teamSatz(t, P, ach, kal, pers, hinweise, ctx) {
     var j0 = ach.jahre[0], p = (pers || []).filter(function (x) { return x.id === t.funktion; })[0];
+    var kk = P.kalender || {}, wsKal = num(kk.stundenTag, 8) * 5, wsOh = ctx && !ctx.excel ? num((kk.overhead || {}).stundenTag, num(kk.stundenTag, 8)) * 5 : 40;
+    if (ctx && ctx.excel) wsKal = 40;
     if (p) {
       var z = p.jahre && p.jahre[j0];
-      if (z && z.agLohnStunde !== undefined) return { satz: z.agLohnStunde, wochenstunden: num((P.kalender || {}).stundenTag, 8) * 5 };
-      if (z && z.stundensatz !== undefined) return { satz: z.stundensatz * (1 + num(z.zuschlag)), wochenstunden: 40 };   // Fremdpersonal
+      if (z && z.agLohnStunde !== undefined) return { satz: z.agLohnStunde, wochenstunden: num(kk.stundenTag, 8) * 5 };
+      if (z && z.stundensatz !== undefined) return { satz: z.stundensatz * (1 + num(z.zuschlag)), wochenstunden: wsKal };   // Fremdpersonal
     }
     var o = (P.overhead || []).filter(function (x) { return x.id === t.funktion; })[0];
     if (o && kal[j0]) {
@@ -1110,7 +1114,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
       var L = P.lohn || {}, k = P.kalender || {}, ko = k.overhead || {}, c = kal[j0];
       var anw = c.tage - c.wochenende - c.feiertage - num(ko.urlaub, num(k.urlaub, 30)) - num(ko.freistellung, num(k.freistellung, 0)) - num(ko.krankheit, num(k.krankheit, 10));
       var std = anw * num(ko.stundenTag, num(k.stundenTag, 8));
-      if (std > 0) return { satz: num(o.jahresgehalt) * (1 + num(o.zuschlag)) * (1 + num(L.svAG)) / std, wochenstunden: 40 };
+      if (std > 0) return { satz: num(o.jahresgehalt) * (1 + num(o.zuschlag)) * (1 + num(L.svAG)) / std, wochenstunden: wsOh };
     }
     hinweise.push('Implementierungsteam ' + (t.name || '') + ': Funktion „' + t.funktion + '“ nicht gefunden, Stundensatz 0');
     return { satz: 0, wochenstunden: 40 };
@@ -1126,7 +1130,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
       if (m) posten.push({ id: p.id, name: p.name, block: p.block, art: p.art, monate: m, kosten: num(p.preisMonat) * num(jahresWert(p.menge, ach.jahre[0], 1)) * m });
     });
     (I.team || []).forEach(function (t) {
-      var f = t.funktion ? teamSatz(t, P, ach, kal, pers, hinweise) : { satz: num(t.stundensatz), wochenstunden: 40 };
+      var f = t.funktion ? teamSatz(t, P, ach, kal, pers, hinweise, ctx) : { satz: num(t.stundensatz), wochenstunden: 40 };
       var ws = t.wochenstunden !== undefined && t.wochenstunden !== null ? num(t.wochenstunden) : f.wochenstunden;
       posten.push({ name: t.name, team: t.team || (t.funktion ? 'standort' : 'anlauf'), mannwochen: num(t.mannwochen), wochenstunden: ws, stundensatz: f.satz, kosten: num(t.mannwochen) * ws * f.satz });
     });
@@ -1745,6 +1749,31 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     });
 
     // Bandpreise (Nr. 4): je Band neu rechnen; maßgeblich ist der höchste Stückpreis im Band, damit kein Bandpreis unter den Selbstkosten liegt
+    // Stückkosten mit Stufen sind direkt hinter einer Sprungstelle am höchsten. Neben fünf festen Punkten rechnet der Standard daher
+    // jede Mengenstelle im Band, an der eine Position mit Treiber auf diesen Preisbaustein eine Stufe wechselt (Block 5b, R11):
+    // Ressource r0 × d1 ÷ d0 = k × Stufe, d1 = d0 + Gewicht × Planmenge × (f − 1). Höchstens 60 Stellen, gleichmäßig ausgewählt.
+    function sprungstellen(p, von, bis) {
+      var f = [];
+      alle.forEach(function (x) {
+        var v = vt[x.id]; if (!v || !v.treiber || v.treiber[p.id] === undefined || !x.ressource) return;
+        var st = v.stufe !== undefined && v.stufe !== null ? num(v.stufe) : (x.typ === 'position' || x.typ === 'fremdpersonal' ? 0 : 1);
+        if (!(st > 0)) return;
+        jahre.forEach(function (j) {
+          var d0 = 0, r0 = num(x.ressource[j]), wm = num(v.treiber[p.id]) * num(p.mengenPlan[j]);
+          Object.keys(v.treiber).forEach(function (id) { d0 += num(v.treiber[id]) * num((plan[id] || {})[j]); });
+          if (!(d0 > 0 && r0 > 0 && wm > 0)) return;
+          var rVon = r0 * (d0 + wm * (von - 1)) / d0, rBis = r0 * (d0 + wm * (bis - 1)) / d0;
+          for (var k = Math.floor(rVon / st) ; k * st <= rBis && f.length < 5000; k++) {
+            var fs = 1 + (k * st * d0 / r0 - d0) / wm, fn = fs * (1 + 1e-7) + 1e-9;
+            if (fn > von && fn <= bis) f.push(fn);
+          }
+        });
+      });
+      f.sort(function (a, b) { return a - b; });
+      if (f.length <= 60) return f;
+      var aus = []; for (var i = 0; i < 60; i++) aus.push(f[Math.round(i * (f.length - 1) / 59)]);
+      return aus;
+    }
     liste.forEach(function (p) {
       if (!Array.isArray(p.baender) || !p.baender.length) return;
       if (p.quelle !== 'kalkulation') { hinweise.push((p.name || p.id) + ': Bandpreise nur für kalkulierte Preise'); return; }
@@ -1754,8 +1783,10 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
         : ': Bandpreise ohne Treiber – alle zugeordneten Kosten gelten als fix'));
       p.baenderPreise = p.baender.map(function (b) {
         var von = Math.max(b.von, 0.01), bis = Math.max(b.bis, von), best = null;
-        [0, 0.25, 0.5, 0.75, 1].forEach(function (t) {
-          var f = von + (bis - von) * t, scen = {}, mm = {}, U = 0, W = 0, Kb = 0, M = 0;
+        var punkte = [0, 0.25, 0.5, 0.75, 1].map(function (t) { return von + (bis - von) * t; });
+        if (!ctx.excel) punkte = punkte.concat(sprungstellen(p, von, bis));
+        punkte.forEach(function (f) {
+          var scen = {}, mm = {}, U = 0, W = 0, Kb = 0, M = 0;
           liste.forEach(function (q) { scen[q.id] = q.mengenPlan; });
           jahre.forEach(function (j) { mm[j] = p.mengenPlan[j] * f; });
           scen[p.id] = mm;
@@ -2003,6 +2034,16 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     ctx.saison = saisonKontext(P, ach, ctx);
     var pers = personal(P, ach, kal, schicht, ctx), sp = spitzen(P, ach, kal, pers, ctx), oh = overhead(P, ach, ctx), cx = capex(P, ach, ctx), pos = positionen(P, ach, ctx), imp = implementierung(P, ach, ctx, kal, pers, hinweise);
     var alle = [].concat(pers, oh, cx, pos, imp);
+    // R8: Abschreibung über das Vertragsende hinaus; die Monate im Vertrag tragen dann den ganzen Anschaffungswert
+    var jEnde = ach.jahre[ach.jahre.length - 1];
+    (P.capex || []).forEach(function (c) {
+      if (num(c.bisJahr) > jEnde && !(num(c.restwert) > 0)) hinweise.push('Investition ' + (c.name || c.id) + ': Abschreibung bis ' + c.bisJahr + ', der Vertrag endet ' + jEnde + '; ohne Restwert trägt der Vertrag den ganzen Anschaffungswert');
+    });
+    // R10: Anlauf auf FTE oder Stunden aus der Übergabe; enthält die Planung im Prozesszeitentool den Anlauf schon, zählt er doppelt
+    if (ctx.anlauf && ctx.anlauf.aktiv) {
+      var ueb = pers.filter(function (x) { return x.quelleFte === 'prozesszeitentool' || x.quelleStunden === 'prozesszeitentool'; }).map(function (x) { return x.name; });
+      if (ueb.length) hinweise.push('Anlauf wirkt auch auf FTE und Stunden aus der Übergabe: ' + ueb.join(', ') + '. Enthält die Planung im Prozesszeitentool den Anlauf schon, zählt er doppelt');
+    }
 
     // Zuschläge je Position und Block (Preisbildung)
     var bloecke = {};
@@ -3981,6 +4022,27 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
   // Halbierung auf 0 … Obergrenze (Gewinn + Risiko + Umlagen < 95 %), aufgerundet auf 0,01 %. Der Betrag bleibt bei höherem Satz
   // nahezu gleich (die Streuung des Ergebnisses hängt kaum vom Preis ab); eine neue Simulation bestätigt ihn.
   //   → { satz, bisher, betrag, ziel, satzLaufzeit, erreichbar, folgen, grund }
+  // Obergrenze (Block 5b, R12): 1 − höchste Summe aus Gewinn, HV, BU und NL über Jahre, Kostenblöcke und Positionen mit eigenen
+  // Sätzen, die dem Standard-Risikosatz folgen. Nur aus den Standardsätzen gerechnet, sperrte ein höherer Satz je Block oder Jahr
+  // die Kalkulation schon an der Obergrenze.
+  function restOhneRisiko(P) {
+    var PROBE = 0.43219, Q = JSON.parse(JSON.stringify(P)); Q.saetze = Q.saetze || {}; Q.saetze.standard = Q.saetze.standard || {}; Q.saetze.standard.risiko = PROBE;
+    var z = P.zeitraum || {}, jahre = [];
+    try { jahre = K.zeitachse(z.sop, z.eop, false).jahre; } catch (e) { jahre = []; }
+    if (!jahre.length) jahre = [z.sop ? +String(z.sop).slice(0, 4) : 0];
+    var eigene = [];
+    ['personal', 'overhead', 'capex', 'positionen'].forEach(function (l) { (P[l] || []).forEach(function (x) {
+      if (x && x.saetze) eigene.push({ block: l === 'overhead' ? 'personal' : l === 'capex' ? 'capex' : l === 'personal' ? (x.herkunft === 'fremd' ? 'fremdpersonal' : 'personal') : x.block, saetze: x.saetze });
+    }); });
+    var hoechst = 0;
+    function nimm(s) { if (Math.abs(s.risiko - PROBE) < 1e-12) hoechst = Math.max(hoechst, s.gewinn + s.hv + s.bu + s.nl); }
+    jahre.forEach(function (j) {
+      nimm(K.saetze(Q, 'standard', j));
+      K.BLOECKE.forEach(function (b) { nimm(K.saetze(Q, b, j)); });
+      eigene.forEach(function (x) { nimm(K.saetze(Q, x.block, j, x.saetze)); });
+    });
+    return 1 - hoechst;
+  }
   function risikosatzVorschlag(P, mc) {
     var rp = mc && mc.risikopruefung;
     if (!rp || typeof rp.puffer !== 'number') return { satz: null, grund: 'Keine Simulation mit nötigem Risikobetrag' };
@@ -3991,7 +4053,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
       var s = 0; j0 = R.jahre[0]; R.jahre.forEach(function (j) { K.BLOECKE.forEach(function (b) { s += R.bloecke[b][j].risiko; }); });
       return { betrag: s, lzu: R.laufzeitumsatz.angebot };
     }
-    var a = mit(0), st = (P.saetze || {}).standard || {}, rest = 1 - ['gewinn', 'hv', 'bu', 'nl'].reduce(function (x, f) { var v = st[f]; return x + (typeof v === 'number' ? v : 0); }, 0);
+    var a = mit(0), rest = restOhneRisiko(P);
     var hi = Math.max(0, Math.min(0.5, rest - 0.05)), b = a ? mit(hi) : null;
     var bisher = K.saetze(P, 'standard', j0 || ((P.zeitraum || {}).sop ? +String(P.zeitraum.sop).slice(0, 4) : 0)).risiko;
     if (!a || !b) return { satz: null, bisher: bisher, grund: 'Kalkulation gesperrt' };
@@ -4709,7 +4771,9 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
 
   function zeichneKopf() {
     var r = REG_BY[S.view] || REG_BY.start;
+    var gr = GRUPPEN.filter(function (x) { return x.id === r.g; })[0];
     $('#h-titel').innerHTML = r.n ? '<span class="num">' + r.n + '</span>' + esc(r.titel) : esc(r.titel);
+    $('#h-titel').title = gr ? gr.titel + ' · Schritt ' + r.n : '';
     var t = titel(), k = S.P && S.P.kopf || {};
     $('#proj').innerHTML = S.P ? esc(t || 'Neue Kalkulation') + (k.kunde ? ' · ' + esc(k.kunde) : '') : '';
     $('#proj').title = S.P ? 'Projektbezeichnung ändern (Klick)' : '';
@@ -4946,10 +5010,32 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     if (t === 'textlang' || t === 'text') w = kuerze(String(w), 40);
     return w + (t === 'pct' ? ' %' : t === 'euro' ? ' €' : '');
   }
-  // Enter übernimmt die Eingabe wie Tab
+  // U13: Enter übernimmt die Eingabe und springt in Tabellen eine Zeile tiefer in dieselbe Spalte, Umschalt+Enter eine höher (wie Excel);
+  // außerhalb von Tabellen wie Tab zum nächsten Feld. In der letzten Zeile bleibt der Fokus im Feld.
+  function spalteVon(td) { var x = 0; for (var c = td.previousElementSibling; c; c = c.previousElementSibling) x += c.colSpan || 1; return x; }
+  function feldIn(td) { var f = td && td.querySelector('input:not([type=hidden]):not([disabled]), select:not([disabled])'); return f && f.offsetParent !== null ? f : null; }
+  function zelleBei(tr, x) { for (var c = tr.firstElementChild, a = 0; c; c = c.nextElementSibling) { var w = c.colSpan || 1; if (x >= a && x < a + w) return c; a += w; } return null; }
+  function enterZiel(el, rueck) {
+    var td = el.closest('td, th'), tr = el.closest('tr'), tab = el.closest('table');
+    if (td && tr && tab) {
+      var zeilen = Array.prototype.slice.call(tab.rows), x = spalteVon(td), i = zeilen.indexOf(tr);
+      for (var k = i + (rueck ? -1 : 1); k >= 0 && k < zeilen.length; k += rueck ? -1 : 1) {
+        if (zeilen[k].closest('table') !== tab) continue;
+        var f = feldIn(zelleBei(zeilen[k], x)); if (f) return f;
+      }
+      return null;
+    }
+    var main = $('#main'), alle = Array.prototype.filter.call(main.querySelectorAll('input:not([type=hidden]), select, textarea, button, a[href]'), function (f) { return !f.disabled && f.offsetParent !== null && f.tabIndex >= 0; });
+    var j = alle.indexOf(el); return j < 0 ? null : alle[j + (rueck ? -1 : 1)] || null;
+  }
   document.addEventListener('keydown', function (e) {
     var el = e.target;
-    if (e.key === 'Enter' && el.tagName === 'INPUT' && el.hasAttribute('data-p') && el.type === 'text') { el.blur(); el.focus(); }
+    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && el.tagName === 'INPUT' && el.hasAttribute('data-p') && el.type === 'text') {
+      e.preventDefault();
+      var ziel = enterZiel(el, e.shiftKey);
+      el.blur();
+      if (ziel && document.contains(ziel)) { ziel.focus(); if (ziel.select) ziel.select(); } else el.focus();
+    }
     if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(el.tagName)) { e.preventDefault(); $('#q').focus(); }
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
       // In einem Feld mit ungespeicherter Eingabe gilt das Rückgängig des Browsers; sonst das der Kalkulation
@@ -5297,7 +5383,8 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
   /* Startseite (Hero, Arbeitsablauf, Rechenschema, Verfahrensanweisung), Seite „Über“ und Hilfe. */
   function ansichtKopf(r, text, aktionen) {
     var g = GRUPPEN.filter(function (x) { return x.id === r.g; })[0];
-    return '<div class="ak"><div><div class="eyebrow">' + (g ? esc(g.titel) + ' · Schritt ' + r.n : '') + '</div><h2>' + esc(r.titel) + '</h2>' + (text ? '<p>' + text + '</p>' : '') + '</div>' +
+    // U14: Der Titel steht in der Kopfzeile; hier nur Satz und Aktionen in einer Zeile (Überschrift für Vorleser bleibt)
+    return '<div class="ak"><div><h2 class="sr-only">' + esc(r.titel) + (g ? ' (' + esc(g.titel) + ', Schritt ' + r.n + ')' : '') + '</h2>' + (text ? '<p>' + text + '</p>' : '') + '</div>' +
       (aktionen ? '<div class="aktionen">' + aktionen + '</div>' : '') + '</div>' + lightBanner(r.id);
   }
   // Kurzer Stand je Arbeitsschritt (Kachel auf der Startseite)
@@ -6293,7 +6380,8 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
         rows += '<tr class="' + (offen ? 'offen' : '') + '"><td class="name">' + esc(x.name) + (v && v.quelle === 'prozesszeitentool' ? ' <span class="chip pzt">PZT</span>' : '') + (v && v.korrektur ? ' <span class="chip abw" title="Korrektur von Hand">Korr.</span>' : '') +
           (sk ? ' <span class="chip sl" title="' + esc(sk.erkl) + '">' + esc(sk.text) + '</span>' : '') + '</td><td class="z">' + (x.kosten === null ? '–' : euro(x.kosten)) + '</td>' + cells +
           '<td class="c">' + (sonder || treiber ? '' : sk ? '<button type="button" class="btn klein" data-act="vt-loesen" data-id="' + esc(x.id) + '" title="Schlüssel lösen: die heutigen Anteile werden feste Anteile zum Bearbeiten">lösen</button>'
-            : '<button type="button" class="btn klein" data-act="vt-gleich" data-id="' + esc(x.id) + '" title="gleichmäßig auf alle Plan-Preisbausteine mit Menge">gleich</button>') + '</td></tr>';
+            : '<button type="button" class="btn klein" data-act="vt-gleich" data-id="' + esc(x.id) + '" title="gleichmäßig auf alle Plan-Preisbausteine mit Menge">gleich</button>' +
+              (v && v.anteile && s > 1e-9 && s < 1 - 1e-9 ? ' <button type="button" class="btn klein" data-act="vt-rest" data-id="' + esc(x.id) + '" title="Rest auf 100 %: ' + esc(pct(1 - s, 1)) + ' an die leeren Plan-Preisbausteine mit Menge, gleich verteilt; ohne leere an den größten Anteil">Rest</button>' : '')) + '</td></tr>';
       });
       h += '<tr class="grp" data-act="vt-grp" data-g="' + g[0] + '"><td colspan="' + (pbs.length + 5) + '">' + (auf ? '▾ ' : '▸ ') + esc(g[1]) + ' · ' + xs.length + (offenG ? ' · <span class="neg">' + offenG + ' offen</span>' : '') + '</td></tr>' + (auf ? rows : '');
     });
@@ -6380,6 +6468,22 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
   function kuerze(s, n) { s = String(s); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
   AKTIONEN['vt-filter'] = function (t) { S.filter.vtOffen = !S.filter.vtOffen; zeichne(); };
   AKTIONEN['vt-grp'] = function (t) { var g = 'vt-' + t.getAttribute('data-g'); S.offen[g] = S.offen[g] === false; zeichne(); };
+  // U15: Rest auf 100 % – der fehlende Anteil geht an die leeren Ziele (gleich verteilt), sonst an den größten Anteil
+  function vtRestAnteile(v, ziele) {
+    var a = {}, s = 0; Object.keys(v.anteile || {}).forEach(function (id) { a[id] = v.anteile[id] || 0; s += a[id]; });
+    if (v.korrektur) Object.keys(v.korrektur).forEach(function (id) { s += v.korrektur[id] || 0; });
+    var rest = Math.round((1 - s) * 1e6) / 1e6; if (!(rest > 0)) return null;
+    var leer = ziele.filter(function (p) { return !(a[p.id] > 0); });
+    if (leer.length) { var q = Math.round(rest / leer.length * 1e6) / 1e6; leer.forEach(function (p, i) { a[p.id] = i === leer.length - 1 ? Math.round((rest - q * (leer.length - 1)) * 1e6) / 1e6 : q; }); }
+    else { var gr = Object.keys(a).sort(function (x, y) { return a[y] - a[x]; })[0]; if (!gr) return null; a[gr] = Math.round((a[gr] + rest) * 1e6) / 1e6; }
+    return a;
+  }
+  AKTIONEN['vt-rest'] = function (t) {
+    var id = t.getAttribute('data-id'), v = (S.P.verteilung || {})[id];
+    var a = v && vtRestAnteile(v, vtGleichZiele());
+    if (!a) { melde('Kein Rest zu verteilen'); return; }
+    aendere(function (P) { P.verteilung[id].anteile = a; }, 'Verteilung: Rest auf 100 %');
+  };
   AKTIONEN['vt-gleich'] = function (t) {
     var id = t.getAttribute('data-id'), ziele = vtGleichZiele();
     if (!ziele.length) { melde('Kein Preisbaustein mit Planmenge'); return; }

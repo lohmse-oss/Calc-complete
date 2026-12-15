@@ -356,6 +356,24 @@ prüfen die OtO-Werte nur gegen V6.1 im Excel-Modus und keine schnelle Tastature
   - U13 Enter springt in Tabellen eine Zeile tiefer, Umschalt+Enter eine höher; außerhalb von Tabellen wie Tab.
   - U14 Seitenkopf ohne doppelten Titel: Kopfzeile trägt den Titel, darunter eine Zeile mit Satz und Aktionen.
   - U15 „Rest auf 100 %“ je Zeile der Verteilung.
+  - **Umsetzung (erledigt):**
+    - R8: Hinweis „Abschreibung bis …, der Vertrag endet …; ohne Restwert trägt der Vertrag den ganzen Anschaffungswert“.
+    - R9: Overhead im Implementierungsteam mit Stunden je Tag seines Kalenders × 5, Fremdpersonal mit Stunden je Tag × 5; Excel-Modus
+      40 h wie V6.1; Anlaufteam ohne Funktion bleibt bei 40 h, je Zeile überschreibbar.
+    - R10: Hinweis mit den Funktionen, deren Brutto-FTE oder Stunden aus der Übergabe der Anlauf zusätzlich hebt.
+    - R11: Sprungstellen der Stufen als zusätzliche Stützstellen (höchstens 60). Fall A, Lager mit Treiber, Band 80–125 %:
+      fünf Stützstellen 4,0384 €, jetzt 4,2278 €; ein Raster aus 91 Punkten findet höchstens 4,2223 €.
+    - R12: Obergrenze aus den höchsten Sätzen über Jahre, Blöcke und Positionen mit eigenen Sätzen. Fall A mit Gewinn 60 % im
+      Personalblock: vorher „Kalkulation gesperrt“, jetzt Vorschlag 2,92 %.
+    - R13: in Block 5a vorgezogen.
+    - U13: Enter übernimmt und springt in Tabellen in dieselbe Spalte der nächsten Zeile, Umschalt+Enter zurück; außerhalb von
+      Tabellen wie Tab; in der letzten Zeile bleibt der Fokus.
+    - U14: Seitenkopf ohne Gruppe und Titel (Überschrift bleibt für Vorleser), Satz und Aktionen in einer Zeile. Damit der Titel in
+      der Kopfzeile ganz bleibt, schrumpfen dort zuerst Suche und Projektname; unter 1.366 px zeigt „Speichern“ nur das Symbol.
+      Gemessen in allen 23 Ansichten bei 1.280 und 1.366 px, auch mit Rückgängig-Knöpfen: Titel ganz, kein Überlauf.
+    - U15: Knopf „Rest“ je Zeile mit festen Anteilen unter 100 %: der Rest geht gleich verteilt an die leeren Plan-Preisbausteine
+      mit Menge, ohne leere an den größten Anteil.
+    - Tests: `block5b-test.js` (16 Prüfungen, 7 davon scheitern mit dem alten Kern), E2E Abschnitt 20 (1.573 Prüfungen).
 - **Entscheidungsvorlagen vor Block 6** (einzeln vorzulegen):
   - R14 Umlagen im Risikolauf: umsatzproportional (heute) oder als Betrag wie in der Überleitung.
   - U17 Kennzahlen: waagerechte Leiste unter dem Kopf statt rechter Spalte, oder rechte Spalte unter 1.500 px eingeklappt mit
@@ -379,7 +397,7 @@ prüfen die OtO-Werte nur gegen V6.1 im Excel-Modus und keine schnelle Tastature
 | Block 4 | K2 Monatsprofile mit Spitzenregel je Lohngruppe; Anlauf je Monat | erledigt |
 | Block 5 | U11 Light-Modus, U9 Erklärtexte als Tooltip (entschieden: Nr. 38) | erledigt |
 | Block 5a | Rechenfehler aus der Fremdeinschätzung: R1–R7, U12 | erledigt |
-| Block 5b | Hinweise und Eingabehilfen: R8–R13, U13–U15 | offen |
+| Block 5b | Hinweise und Eingabehilfen: R8–R13, U13–U15 | erledigt |
 | Vorlagen | R14, U16, U17, U18, U20, U21 einzeln zur Entscheidung | vor Block 6 |
 | Block 6 | U5 eine Kostenansicht statt sechs Ressourcenseiten, mit den Entscheidungen zu U16–U21 | offen |
 | Block 7 | U7 (b) Grobkalkulation; Vorlage zur Herkunft der Richtwerte vorher | offen |

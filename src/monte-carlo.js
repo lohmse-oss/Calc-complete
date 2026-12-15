@@ -231,6 +231,27 @@
   // Halbierung auf 0 … Obergrenze (Gewinn + Risiko + Umlagen < 95 %), aufgerundet auf 0,01 %. Der Betrag bleibt bei höherem Satz
   // nahezu gleich (die Streuung des Ergebnisses hängt kaum vom Preis ab); eine neue Simulation bestätigt ihn.
   //   → { satz, bisher, betrag, ziel, satzLaufzeit, erreichbar, folgen, grund }
+  // Obergrenze (Block 5b, R12): 1 − höchste Summe aus Gewinn, HV, BU und NL über Jahre, Kostenblöcke und Positionen mit eigenen
+  // Sätzen, die dem Standard-Risikosatz folgen. Nur aus den Standardsätzen gerechnet, sperrte ein höherer Satz je Block oder Jahr
+  // die Kalkulation schon an der Obergrenze.
+  function restOhneRisiko(P) {
+    var PROBE = 0.43219, Q = JSON.parse(JSON.stringify(P)); Q.saetze = Q.saetze || {}; Q.saetze.standard = Q.saetze.standard || {}; Q.saetze.standard.risiko = PROBE;
+    var z = P.zeitraum || {}, jahre = [];
+    try { jahre = K.zeitachse(z.sop, z.eop, false).jahre; } catch (e) { jahre = []; }
+    if (!jahre.length) jahre = [z.sop ? +String(z.sop).slice(0, 4) : 0];
+    var eigene = [];
+    ['personal', 'overhead', 'capex', 'positionen'].forEach(function (l) { (P[l] || []).forEach(function (x) {
+      if (x && x.saetze) eigene.push({ block: l === 'overhead' ? 'personal' : l === 'capex' ? 'capex' : l === 'personal' ? (x.herkunft === 'fremd' ? 'fremdpersonal' : 'personal') : x.block, saetze: x.saetze });
+    }); });
+    var hoechst = 0;
+    function nimm(s) { if (Math.abs(s.risiko - PROBE) < 1e-12) hoechst = Math.max(hoechst, s.gewinn + s.hv + s.bu + s.nl); }
+    jahre.forEach(function (j) {
+      nimm(K.saetze(Q, 'standard', j));
+      K.BLOECKE.forEach(function (b) { nimm(K.saetze(Q, b, j)); });
+      eigene.forEach(function (x) { nimm(K.saetze(Q, x.block, j, x.saetze)); });
+    });
+    return 1 - hoechst;
+  }
   function risikosatzVorschlag(P, mc) {
     var rp = mc && mc.risikopruefung;
     if (!rp || typeof rp.puffer !== 'number') return { satz: null, grund: 'Keine Simulation mit nötigem Risikobetrag' };
@@ -241,7 +262,7 @@
       var s = 0; j0 = R.jahre[0]; R.jahre.forEach(function (j) { K.BLOECKE.forEach(function (b) { s += R.bloecke[b][j].risiko; }); });
       return { betrag: s, lzu: R.laufzeitumsatz.angebot };
     }
-    var a = mit(0), st = (P.saetze || {}).standard || {}, rest = 1 - ['gewinn', 'hv', 'bu', 'nl'].reduce(function (x, f) { var v = st[f]; return x + (typeof v === 'number' ? v : 0); }, 0);
+    var a = mit(0), rest = restOhneRisiko(P);
     var hi = Math.max(0, Math.min(0.5, rest - 0.05)), b = a ? mit(hi) : null;
     var bisher = K.saetze(P, 'standard', j0 || ((P.zeitraum || {}).sop ? +String(P.zeitraum.sop).slice(0, 4) : 0)).risiko;
     if (!a || !b) return { satz: null, bisher: bisher, grund: 'Kalkulation gesperrt' };

@@ -849,6 +849,59 @@ function seiteHilfen() {
     await pg.evaluate(() => E2E.taste('z'));
   }
 
+  // ── 20 Block 5b: Enter wie Excel (U13), ein Titel im Seitenkopf (U14), Rest auf 100 % (U15) ──
+  {
+    // U14: Titel nur in der Kopfzeile; im Seitenkopf bleibt die Überschrift für Vorleser
+    await pg.evaluate(() => E2E.geh('kalender'));
+    const kopf = await pg.evaluate(() => { const ak = document.querySelector('#main .ak'), h2 = ak && ak.querySelector('h2'); return { eyebrow: !!(ak && ak.querySelector('.eyebrow')), sr: !!(h2 && h2.classList.contains('sr-only')), hoehe: ak ? ak.getBoundingClientRect().height : 0, titel: document.querySelector('#h-titel').textContent }; });
+    ok(!kopf.eyebrow && kopf.sr && /Kalender/.test(kopf.titel) && kopf.hoehe < 60, 'U14: Seitenkopf ohne doppelten Titel (' + JSON.stringify(kopf) + ')');
+    // Der Titel steht nur noch in der Kopfzeile: bei 1.280 px auch mit Rückgängig-Knöpfen ganz und ohne Überlauf
+    const vp = pg.viewportSize(); await pg.setViewportSize({ width: 1280, height: 900 });
+    await pg.evaluate(() => window.KALK_TEST.aendere((P) => { P.kalender.urlaub = 29; }, 'Test U14'));
+    const gekuerzt = await pg.evaluate(async (views) => { const r = []; for (const v of views) { await E2E.geh(v); const h = document.querySelector('#h-titel'), hd = document.querySelector('header.top'); if (h.scrollWidth > h.clientWidth || hd.scrollWidth > hd.clientWidth) r.push(v); } return r; }, VIEWS);
+    ok(!gekuerzt.length, 'U14: Titel bei 1.280 px in allen Ansichten ganz (' + gekuerzt.join(', ') + ')');
+    await pg.evaluate(() => E2E.taste('z')); await pg.setViewportSize(vp);
+    await pg.evaluate(() => E2E.geh('kalender'));
+    // U13: Enter springt in der Tabelle in dieselbe Spalte der nächsten Zeile, Umschalt+Enter zurück; der Wert ist übernommen
+    await pg.evaluate(() => E2E.geh('zuschlaege'));
+    const lage = () => pg.evaluate(() => { const a = document.activeElement, td = a.closest('td'), tr = a.closest('tr'); return a.tagName === 'INPUT' && td ? { p: a.getAttribute('data-p'), z: Array.prototype.indexOf.call(a.closest('table').rows, tr), s: td.cellIndex } : null; });
+    await pg.click('#main table.matrix td.satz input'); await pg.keyboard.press('Control+A');
+    const l0 = await lage();
+    await pg.keyboard.type('7', { delay: 0 }); await pg.keyboard.press('Enter', { delay: 0 });
+    await pg.waitForTimeout(200);
+    const l1 = await lage();
+    const w0 = await pg.evaluate((p) => p.split('.').reduce((o, k) => (o == null ? o : o[k]), window.KALK_TEST.S.P), l0 && l0.p);
+    ok(l0 && l1 && l1.z > l0.z && l1.s === l0.s && Math.abs(w0 - 0.07) < 1e-12, 'U13: Enter übernimmt 7 % und springt eine Zeile tiefer in dieselbe Spalte (' + JSON.stringify([l0, l1, w0]) + ')');
+    await pg.keyboard.press('Shift+Enter'); await pg.waitForTimeout(200);
+    const l2 = await lage();
+    ok(l2 && l2.z === l0.z && l2.s === l0.s, 'U13: Umschalt+Enter springt zurück (' + JSON.stringify(l2) + ')');
+    await pg.evaluate(() => E2E.taste('z'));
+    // außerhalb von Tabellen wie Tab
+    await pg.evaluate(() => E2E.geh('kalender'));
+    await pg.click('#main input[data-p="kalender.urlaub"]'); await pg.keyboard.press('Control+A');
+    const vorher = await pg.evaluate(() => { const f = Array.prototype.filter.call(document.querySelectorAll('#main input:not([type=hidden]), #main select, #main textarea, #main button, #main a[href]'), (x) => !x.disabled && x.offsetParent !== null && x.tabIndex >= 0); const i = f.indexOf(document.activeElement); return f[i + 1] && (f[i + 1].getAttribute('data-p') || f[i + 1].textContent); });
+    const inTab = await pg.evaluate(() => !!document.activeElement.closest('table'));
+    await pg.keyboard.type('27', { delay: 0 }); await pg.keyboard.press('Enter'); await pg.waitForTimeout(200);
+    const nach = await pg.evaluate(() => { const a = document.activeElement; return { p: a.getAttribute('data-p') || a.textContent, u: window.KALK_TEST.S.P.kalender.urlaub }; });
+    ok(inTab || (nach.u === 27 && nach.p === vorher), 'U13: außerhalb von Tabellen springt Enter wie Tab (' + JSON.stringify([vorher, nach]) + ')');
+    await pg.evaluate(() => E2E.taste('z'));
+    // U15: Rest auf 100 % je Zeile
+    const id = await pg.evaluate(() => {
+      const S = window.KALK_TEST.S, x = (S.P.personal || [])[0], pb = (S.P.preise || [])[0];
+      window.KALK_TEST.aendere((P) => { P.verteilung[x.id] = { anteile: { [pb.id]: 0.3 } }; }, 'Test U15');
+      return x.id;
+    });
+    await pg.evaluate(() => E2E.geh('verteilung')); await pg.waitForTimeout(150);
+    const knopf = await pg.$('#main [data-act="vt-rest"][data-id="' + id + '"]');
+    ok(!!knopf, 'U15: Knopf „Rest“ bei 30 %');
+    if (knopf) { await knopf.click(); await pg.waitForTimeout(200); }
+    const vt = await pg.evaluate((id) => window.KALK_TEST.S.P.verteilung[id].anteile, id);
+    const sum = Object.values(vt).reduce((s, x) => s + x, 0);
+    ok(Math.abs(sum - 1) < 1e-9 && Object.keys(vt).length > 1, 'U15: Rest verteilt, Summe 100 % (' + JSON.stringify(vt) + ')');
+    ok(!(await pg.$('#main [data-act="vt-rest"][data-id="' + id + '"]')), 'U15: Knopf verschwindet bei 100 %');
+    await pg.evaluate(async () => { await E2E.taste('z'); await E2E.taste('z'); });
+  }
+
   ok(!konsole.length, 'Keine Konsolenfehler: ' + konsole.slice(0, 5).join(' | '));
   await browser.close();
 

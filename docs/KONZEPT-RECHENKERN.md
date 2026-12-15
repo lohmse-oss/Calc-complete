@@ -135,7 +135,9 @@ Kopf; Bruttofaktor und R3 bleiben für den Excel-Modus und die Grobkalkulation o
 
 **R5 Indirektes Personal:** Kosten = Jahresgehalt × (1 + Steigerung)ⁿ × (1 + Zuschlag) × (1 + SV-AG) × FTE × Monate / 12.
 
-**R6 Investitionen:** Umlage je Monat = Wert / Monate im Abschreibungszeitraum. AfA = Umlage × Monate im Jahr.
+**R6 Investitionen:** Umlage je Monat = Wert / Monate im Abschreibungszeitraum. AfA = Umlage × Monate im Jahr. Endet die
+Abschreibung nach dem Vertrag und fehlt ein Restwert, trägt der Vertrag den ganzen Anschaffungswert; der Kern nennt das als Hinweis
+(Block 5b, R8).
 Wartung = AfA × Wartungssatz (Standard: Anschaffungswert × Satz × Monate im Einsatz / 12, Nr. 17); ROCE = AfA × ROCE-Satz (nur im Excel-Modus); kalkulatorische Zinsen (nur mit Schalter)
 = Annuität × Monate − Tilgung. Standard: Annuität(Zins/12, Monate, Wert − Barwert des Restwerts), Tilgung = AfA − Restwertanteil; der
 Restwert bleibt bis zum Ende gebunden und wird mitverzinst (wie in der Leasingkalkulation). Excel-Modus wie V6.1: Annuität auf den
@@ -176,7 +178,9 @@ des Jahres, ohne Inflation (wie SOPRO/MGMT Zeile 78).
 **R14 Implementierungsteam:** Kosten = Mann-Wochen × Wochenstunden × Selbstkosten je Stunde. Mit `funktion` kommen die
 Selbstkosten aus der Funktion im ersten Projektjahr: direktes Personal AG-Lohn je Stunde und Wochenstunden = Stunden je Tag × 5
 (FTE_PROD!DE, COCKPIT!D21 × 5), Overhead Jahreskosten je FTE ÷ produktive Stunden nach dem Kalender des Overheads
-(FTE_OH!J51 / G16), Fremdpersonal Stundensatz mit Zuschlag. Ohne `funktion` gilt `stundensatz` (Anlaufteam).
+(FTE_OH!J51 / G16), Fremdpersonal Stundensatz mit Zuschlag. Ohne `funktion` gilt `stundensatz` (Anlaufteam, 40 h). Wochenstunden im
+Standard (Block 5b, R9): Overhead Stunden je Tag seines Kalenders × 5, Fremdpersonal Stunden je Tag × 5; der Excel-Modus rechnet dort
+wie V6.1 mit 40 h. Je Teamzeile überschreibt `wochenstunden`.
 
 **R15 OtO-Werte:** Angebots-TO, EBITA (Gewinn + Verhandlung, Standard dazu kalkulatorische Zinsen) und Walkaway (ohne
 Verhandlung, EBITA = Gewinn) als Mittel je Jahr
@@ -380,6 +384,8 @@ Rechenregeln der Umsetzung:
   - FTE des eigenen Personals und Einsatzstunden des Fremdpersonals wachsen je Jahr um den Faktor 1 + ∫ (1/L − 1) dt ÷ Monate.
   - `R.anlauf` zeigt Faktor, Mehrbedarf in Monaten und Mehrkosten je Jahr.
   - Ohne Angabe und im Excel-Modus gibt es keinen Anlauf.
+  - Der Anlauf wirkt auch auf Brutto-FTE und Stunden aus der Übergabe; enthält die Planung im Prozesszeitentool ihn schon, zählt er
+    doppelt. Der Kern nennt die betroffenen Funktionen als Hinweis (Block 5b, R10).
 
 - **Saison und Spitzen** (ENTSCHEIDUNGEN Nr. 32): Mit `preise[].saison` (12 Monatsfaktoren) hat jede Funktion des eigenen Personals einen
   Bedarf je Monat (Profile ihrer Preisbausteine nach Anteilen der Verteilung, mit Anlauf je Monat).
@@ -408,8 +414,11 @@ Rechenregeln der Umsetzung:
   (keine Proportionalisierung fixer Kosten); einen variablen Teil steuert wie sonst der gesetzte Fixanteil. Ohne Basis, also
   ohne verteiltes Personal, bleibt die Position unverteilt und rot. `R.verteilungSchluessel` nennt je geschlüsselter Position
   die Anteile über die Laufzeit. Kreise in `wie`, unbekannte Schlüssel und Schlüssel zusammen mit festen Anteilen sperren die Rechnung.
-- **Bandpreise:** Je Band rechnet der Kern an fünf Stützstellen zwischen Unter- und Obergrenze neu; maßgeblich ist der höchste
-  Stückpreis im Band. Damit deckt der Bandpreis die Selbstkosten an jeder Stelle des Bandes, auch nach einer Personalstufe.
+- **Bandpreise:** Je Band rechnet der Kern an fünf Stützstellen zwischen Unter- und Obergrenze neu, im Standard zusätzlich direkt
+  hinter jeder Sprungstelle einer gestuften Position mit Treiber auf diesen Preisbaustein (höchstens 60, Block 5b, R11); maßgeblich ist
+  der höchste Stückpreis im Band. Damit deckt der Bandpreis die Selbstkosten an jeder Stelle des Bandes, auch nach einer Personalstufe.
+  Fall A mit Treiber auf das Lager, Band 80–125 %: fünf Stützstellen 4,0384 €, mit Sprungstellen 4,2278 € (Raster aus 91 Punkten
+  höchstens 4,2223 €).
 - **Preisregeln:** Festpreis = kalkulierter Umsatz ÷ Abrechnungsmenge über die Laufzeit. Gleitklausel und Kundenformel setzen einen
   Basispreis so, dass die Summe über die Laufzeit dem kalkulierten Umsatz entspricht; die Jahre folgen dem Index.
 - **Index der Gleitklausel** (ENTSCHEIDUNGEN Nr. 21) als Kostenelementeklausel: Index = Festanteil + Personalanteil × Lohnindex
@@ -616,7 +625,10 @@ in einer Angebotsrunde verständlicher und belastbarer als eine Wahrscheinlichke
     90 %) und der Puffer, den es dafür bräuchte, auch als Risikosatz.
   - **Risikosatz-Vorschlag** (Nr. 31): `kalibriereRisikosatz(P, o)` sucht den Standard-Risikosatz, bei dem der Risikozuschlag
     den Puffer deckt. Es rechnet iterativ, weil der Satz über die Preise auf die Streuung zurückwirkt. Der Kalkulator übernimmt
-    per Klick; der Vorschlag steht unter `risiko.vorschlag`, eine Abweichung braucht eine Begründung.
+    per Klick; der Vorschlag steht unter `risiko.vorschlag`, eine Abweichung braucht eine Begründung. Die Suche läuft bis zur
+    Obergrenze 1 − höchste Summe aus Gewinn, HV, BU und NL über Jahre, Kostenblöcke und Positionen mit eigenen Sätzen, die dem
+    Standard-Risikosatz folgen, minus 5 Prozentpunkte (Block 5b, R12; vorher nur aus den Standardsätzen, dann sperrte ein höherer
+    Satz je Block die Kalkulation an der Obergrenze und der Vorschlag entfiel).
   - **Risikoprüfung** (Nr. 6): Ein Urteil („ausreichend“ oder „anpassen“) gibt es nur, wenn Zielmarge und Schwelle
     (`risikoschwelle`) gesetzt sind **und** jede verwendete Spanne aus der Nachkalkulation stammt. Sonst lautet die Grundlage
     „annahmen“: Das Ergebnis gilt „bei diesen Annahmen“, mit der Zahl der Vorschläge und Projektwerte als Begründung.

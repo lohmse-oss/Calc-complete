@@ -458,12 +458,16 @@
   // Teammitglied mit funktion (wie IMP_FTE): Selbstkosten je Stunde der Funktion im ersten Projektjahr. Direktes Personal:
   // AG-Lohn je Stunde (FTE_PROD!DE), Wochenstunden aus dem Kalender (Stunden je Tag × 5). Overhead: Jahreskosten je FTE
   // ÷ produktive Stunden (FTE_OH!J51 / G16). Ohne funktion gilt der eingegebene Stundensatz (Anlaufteam).
-  function teamSatz(t, P, ach, kal, pers, hinweise) {
+  // Standard (Block 5b, R9): auch Fremdpersonal und Overhead mit Wochenstunden aus dem Kalender (Overhead: eigener Kalender);
+  // der Excel-Modus rechnet dort wie V6.1 mit 40 h.
+  function teamSatz(t, P, ach, kal, pers, hinweise, ctx) {
     var j0 = ach.jahre[0], p = (pers || []).filter(function (x) { return x.id === t.funktion; })[0];
+    var kk = P.kalender || {}, wsKal = num(kk.stundenTag, 8) * 5, wsOh = ctx && !ctx.excel ? num((kk.overhead || {}).stundenTag, num(kk.stundenTag, 8)) * 5 : 40;
+    if (ctx && ctx.excel) wsKal = 40;
     if (p) {
       var z = p.jahre && p.jahre[j0];
-      if (z && z.agLohnStunde !== undefined) return { satz: z.agLohnStunde, wochenstunden: num((P.kalender || {}).stundenTag, 8) * 5 };
-      if (z && z.stundensatz !== undefined) return { satz: z.stundensatz * (1 + num(z.zuschlag)), wochenstunden: 40 };   // Fremdpersonal
+      if (z && z.agLohnStunde !== undefined) return { satz: z.agLohnStunde, wochenstunden: num(kk.stundenTag, 8) * 5 };
+      if (z && z.stundensatz !== undefined) return { satz: z.stundensatz * (1 + num(z.zuschlag)), wochenstunden: wsKal };   // Fremdpersonal
     }
     var o = (P.overhead || []).filter(function (x) { return x.id === t.funktion; })[0];
     if (o && kal[j0]) {
@@ -471,7 +475,7 @@
       var L = P.lohn || {}, k = P.kalender || {}, ko = k.overhead || {}, c = kal[j0];
       var anw = c.tage - c.wochenende - c.feiertage - num(ko.urlaub, num(k.urlaub, 30)) - num(ko.freistellung, num(k.freistellung, 0)) - num(ko.krankheit, num(k.krankheit, 10));
       var std = anw * num(ko.stundenTag, num(k.stundenTag, 8));
-      if (std > 0) return { satz: num(o.jahresgehalt) * (1 + num(o.zuschlag)) * (1 + num(L.svAG)) / std, wochenstunden: 40 };
+      if (std > 0) return { satz: num(o.jahresgehalt) * (1 + num(o.zuschlag)) * (1 + num(L.svAG)) / std, wochenstunden: wsOh };
     }
     hinweise.push('Implementierungsteam ' + (t.name || '') + ': Funktion „' + t.funktion + '“ nicht gefunden, Stundensatz 0');
     return { satz: 0, wochenstunden: 40 };
@@ -487,7 +491,7 @@
       if (m) posten.push({ id: p.id, name: p.name, block: p.block, art: p.art, monate: m, kosten: num(p.preisMonat) * num(jahresWert(p.menge, ach.jahre[0], 1)) * m });
     });
     (I.team || []).forEach(function (t) {
-      var f = t.funktion ? teamSatz(t, P, ach, kal, pers, hinweise) : { satz: num(t.stundensatz), wochenstunden: 40 };
+      var f = t.funktion ? teamSatz(t, P, ach, kal, pers, hinweise, ctx) : { satz: num(t.stundensatz), wochenstunden: 40 };
       var ws = t.wochenstunden !== undefined && t.wochenstunden !== null ? num(t.wochenstunden) : f.wochenstunden;
       posten.push({ name: t.name, team: t.team || (t.funktion ? 'standort' : 'anlauf'), mannwochen: num(t.mannwochen), wochenstunden: ws, stundensatz: f.satz, kosten: num(t.mannwochen) * ws * f.satz });
     });
@@ -1106,6 +1110,31 @@
     });
 
     // Bandpreise (Nr. 4): je Band neu rechnen; maßgeblich ist der höchste Stückpreis im Band, damit kein Bandpreis unter den Selbstkosten liegt
+    // Stückkosten mit Stufen sind direkt hinter einer Sprungstelle am höchsten. Neben fünf festen Punkten rechnet der Standard daher
+    // jede Mengenstelle im Band, an der eine Position mit Treiber auf diesen Preisbaustein eine Stufe wechselt (Block 5b, R11):
+    // Ressource r0 × d1 ÷ d0 = k × Stufe, d1 = d0 + Gewicht × Planmenge × (f − 1). Höchstens 60 Stellen, gleichmäßig ausgewählt.
+    function sprungstellen(p, von, bis) {
+      var f = [];
+      alle.forEach(function (x) {
+        var v = vt[x.id]; if (!v || !v.treiber || v.treiber[p.id] === undefined || !x.ressource) return;
+        var st = v.stufe !== undefined && v.stufe !== null ? num(v.stufe) : (x.typ === 'position' || x.typ === 'fremdpersonal' ? 0 : 1);
+        if (!(st > 0)) return;
+        jahre.forEach(function (j) {
+          var d0 = 0, r0 = num(x.ressource[j]), wm = num(v.treiber[p.id]) * num(p.mengenPlan[j]);
+          Object.keys(v.treiber).forEach(function (id) { d0 += num(v.treiber[id]) * num((plan[id] || {})[j]); });
+          if (!(d0 > 0 && r0 > 0 && wm > 0)) return;
+          var rVon = r0 * (d0 + wm * (von - 1)) / d0, rBis = r0 * (d0 + wm * (bis - 1)) / d0;
+          for (var k = Math.floor(rVon / st) ; k * st <= rBis && f.length < 5000; k++) {
+            var fs = 1 + (k * st * d0 / r0 - d0) / wm, fn = fs * (1 + 1e-7) + 1e-9;
+            if (fn > von && fn <= bis) f.push(fn);
+          }
+        });
+      });
+      f.sort(function (a, b) { return a - b; });
+      if (f.length <= 60) return f;
+      var aus = []; for (var i = 0; i < 60; i++) aus.push(f[Math.round(i * (f.length - 1) / 59)]);
+      return aus;
+    }
     liste.forEach(function (p) {
       if (!Array.isArray(p.baender) || !p.baender.length) return;
       if (p.quelle !== 'kalkulation') { hinweise.push((p.name || p.id) + ': Bandpreise nur für kalkulierte Preise'); return; }
@@ -1115,8 +1144,10 @@
         : ': Bandpreise ohne Treiber – alle zugeordneten Kosten gelten als fix'));
       p.baenderPreise = p.baender.map(function (b) {
         var von = Math.max(b.von, 0.01), bis = Math.max(b.bis, von), best = null;
-        [0, 0.25, 0.5, 0.75, 1].forEach(function (t) {
-          var f = von + (bis - von) * t, scen = {}, mm = {}, U = 0, W = 0, Kb = 0, M = 0;
+        var punkte = [0, 0.25, 0.5, 0.75, 1].map(function (t) { return von + (bis - von) * t; });
+        if (!ctx.excel) punkte = punkte.concat(sprungstellen(p, von, bis));
+        punkte.forEach(function (f) {
+          var scen = {}, mm = {}, U = 0, W = 0, Kb = 0, M = 0;
           liste.forEach(function (q) { scen[q.id] = q.mengenPlan; });
           jahre.forEach(function (j) { mm[j] = p.mengenPlan[j] * f; });
           scen[p.id] = mm;
@@ -1364,6 +1395,16 @@
     ctx.saison = saisonKontext(P, ach, ctx);
     var pers = personal(P, ach, kal, schicht, ctx), sp = spitzen(P, ach, kal, pers, ctx), oh = overhead(P, ach, ctx), cx = capex(P, ach, ctx), pos = positionen(P, ach, ctx), imp = implementierung(P, ach, ctx, kal, pers, hinweise);
     var alle = [].concat(pers, oh, cx, pos, imp);
+    // R8: Abschreibung über das Vertragsende hinaus; die Monate im Vertrag tragen dann den ganzen Anschaffungswert
+    var jEnde = ach.jahre[ach.jahre.length - 1];
+    (P.capex || []).forEach(function (c) {
+      if (num(c.bisJahr) > jEnde && !(num(c.restwert) > 0)) hinweise.push('Investition ' + (c.name || c.id) + ': Abschreibung bis ' + c.bisJahr + ', der Vertrag endet ' + jEnde + '; ohne Restwert trägt der Vertrag den ganzen Anschaffungswert');
+    });
+    // R10: Anlauf auf FTE oder Stunden aus der Übergabe; enthält die Planung im Prozesszeitentool den Anlauf schon, zählt er doppelt
+    if (ctx.anlauf && ctx.anlauf.aktiv) {
+      var ueb = pers.filter(function (x) { return x.quelleFte === 'prozesszeitentool' || x.quelleStunden === 'prozesszeitentool'; }).map(function (x) { return x.name; });
+      if (ueb.length) hinweise.push('Anlauf wirkt auch auf FTE und Stunden aus der Übergabe: ' + ueb.join(', ') + '. Enthält die Planung im Prozesszeitentool den Anlauf schon, zählt er doppelt');
+    }
 
     // Zuschläge je Position und Block (Preisbildung)
     var bloecke = {};
