@@ -483,6 +483,14 @@ main { container: haupt / inline-size; }
 }
 /* bis 1.000 px Hauptbreite brechen Tabellenköpfe um, statt die Tabelle seitlich scrollen zu lassen (Block 6d) */
 @container haupt (max-width: 1000px) { table.tb th, table.tb th.z { white-space: normal; } }
+/* Abnahme 1.366 px mit offener Kennzahlenspalte: engere Zellen, Herkunft am Namen statt in eigener Spalte */
+.hk-eng { display: none; }
+@container haupt (max-width: 860px) {
+  table.tb th, table.tb td { padding-left: 6px; padding-right: 6px; }
+  table.tb th.hk, table.tb td.hk { display: none; }
+  table.tb .hk-eng { display: inline; }
+  table.tb input.zelle.kurz { width: 72px; }
+}
 @container haupt (max-width: 780px) {
   .cards { grid-template-columns: minmax(0, 1fr); }
   table.tb th { white-space: normal; }

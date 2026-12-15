@@ -13,12 +13,12 @@
     var zeigJahre = js.length <= 6;
     h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th>Abrechnung</th><th>Status</th>' +
       (zeigJahre ? js.map(function (j) { return '<th class="z">Menge ' + j + '</th>'; }).join('') : '<th>Mengen</th>') + '<th class="z">Preis</th><th class="z">Umsatz</th></tr></thead><tbody>';
-    liste.forEach(function (p) {
+    liste.forEach(function (p, i) {
       var kt = ktVon(p.id), q = kt ? kt.quelle : (p.preisVonHand !== undefined ? 'hand' : 'kalkulation');
       var getr = kt && !kt.imLaufzeitumsatz ? ' <span class="chip gelb">' + esc({ abruf: 'Abruf', unverbindlich: 'unverbindlich', alternative: 'Alternative', option: 'Option' }[kt.getrennt] || kt.getrennt) + '</span>' : '';
       h += wahlZeile('preise', p.id, sel, '<td class="name">' + esc(p.name || p.id) + (p.pcf ? '<span class="sub">PCF ' + esc(p.pcf) + '</span>' : '') + '</td><td>' + esc(TEXTE.art[p.art || 'stueck']) + (p.einheit ? ' · ' + esc(p.einheit) : '') + '</td>' +
         '<td>' + esc(TEXTE.status[p.status || 'plan']) + getr + '</td>' +
-        (zeigJahre ? js.map(function (j) { var m = kt ? kt.mengen[j] : jwVorjahr(p.mengen, j, js, null); return '<td class="z">' + zahl(m, m % 1 ? 1 : 0) + '</td>'; }).join('') : '<td>' + esc(verlaufKurz(p.mengen, 'zahl', { dez: 0 })) + '</td>') +
+        (zeigJahre ? js.map(function (j) { return '<td class="z">' + jahrZelle(['preise', i, 'mengen'], j, 'Menge ' + (p.name || p.id), 'zahl', { dez: 0 }) + '</td>'; }).join('') : '<td>' + esc(verlaufKurz(p.mengen, 'zahl', { dez: 0 })) + '</td>') +
         '<td class="z">' + (kt ? euroPreis(kt.preis, kt) : '–') + (q !== 'kalkulation' ? '<span class="sub"><span class="chip' + (q === 'hand' ? ' abw' : '') + '">' + esc(TEXTE.quelle[q]) + '</span></span>' : '') + '</td><td class="z">' + (kt ? euro(kt.umsatz) : '–') + '</td>');
     });
     // automatisch angelegter Einmalpreis der Implementierung
@@ -28,7 +28,7 @@
     });
     if (!liste.length) h += '<tr><td colspan="' + (5 + (zeigJahre ? js.length : 1)) + '" class="leer-text">Noch kein Preisbaustein. Bausteine kommen aus dem PCF-Katalog bzw. dem Mengengerüst des Kunden.</td></tr>';
     h += '</tbody>' + (R ? '<tfoot><tr><td colspan="' + (3 + (zeigJahre ? js.length : 1)) + '">Laufzeitumsatz (Preis × Planmenge)</td><td></td><td class="z">' + euro(R.laufzeitumsatz.angebot) + '</td></tr></tfoot>' : '') + '</table></div>' +
-      '<p class="hinweis">Zeile wählen für alle Felder des Bausteins. Ohne Merkmal ist der Preis kalkuliert: aus Kosten, Zuschlägen und Verteilung (' + schritt('verteilung') + ').</p></div>';
+      '<p class="hinweis">Mengen je Jahr direkt in der Tabelle; leer heißt wie Vorjahr. Ein Bereich aus Excel (Bausteine × Jahre) lässt sich mit Strg+V ab dem ersten Feld einfügen. Zeile wählen für alle Felder des Bausteins. Ohne Merkmal ist der Preis kalkuliert: aus Kosten, Zuschlägen und Verteilung (' + schritt('verteilung') + ').</p></div>';
     var i = liste.findIndex(function (p) { return p.id === sel; });
     if (i >= 0) h += pbDetail(i);
     return h;
@@ -95,7 +95,7 @@
       var ids = (P.preise || []).map(function (p) { return p.id; }), n = (P.preise || []).length + 1; while (ids.indexOf('pb' + n) >= 0) n++;
       id = 'pb' + n; (P.preise = P.preise || []).push({ id: id, name: 'Neuer Preisbaustein' });
     }, 'Preisbaustein angelegt');
-    S.sel.preise = id; zeichne();
+    S.sel.preise = id; S.fokusNach = 'preise.' + (S.P.preise.length - 1) + '.name'; zeichne();
   };
   AKTIONEN['pb-weg'] = function (t) {
     var i = +t.getAttribute('data-i'), p = S.P.preise[i];

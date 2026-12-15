@@ -126,3 +126,14 @@ Eingabe, Esc, Enter als ein Schritt, leeres Jahresfeld, Ausblenden) und 15 (Übe
 
 Tests: E2E Abschnitt 22 (Dialog, Zurück, Enter legt an, ungültige Eingabe, Kennzeichen, Öffnen, Bestätigen mit Rückgängig, Vermerk
 in Summary und Angebot, Freigabestufe unabhängig, Prüfung, 1.366 px ohne seitliches Scrollen).
+
+### Abnahme vor dem Pilot (15.12.2026)
+
+| Befund | Behoben | vorher → nachher |
+|---|---|---|
+| Mengen der Preisbausteine nur im Detail je Baustein; ein Mengengerüst aus Excel ließ sich nicht einfügen | Mengen je Jahr als Felder in der Tabelle der Preisbausteine; Strg+V füllt Bausteine × Jahre, ein Schritt | 5 Details öffnen → ein Einfügen |
+| Nach „+ …“ bleibt der Fokus auf dem Knopf | Fokus im Namensfeld des neuen Eintrags; Alt+N legt in der Ansicht einen Eintrag an | 80 → 12 Tasten je Baustein |
+| Suche: Enter nahm einen Treffer aus der Beschreibung („Betrieb“ → Sachkosten) | Titel, die mit der Eingabe beginnen, zuerst | – |
+| Mit offener Kennzahlenspalte scrollen bei 1.366 px Investitionen, Preisblatt, Risiko | unter 860 px Arbeitsbreite engere Zellen, Herkunft als Chip am Namen, Trennstellen in zwei Köpfen | 4 Ansichten → keine |
+
+Tests: E2E Abschnitt 23 (Durchlauf nur mit der Tastatur, höchstens 250 Tasten; alle Ansichten bei 1.366 px mit offener Spalte).

@@ -1003,6 +1003,67 @@ function seiteHilfen() {
     await pg.setViewportSize(vp); await pg.evaluate(() => document.querySelector('#st-tg').click());
   }
 
+  // ── 23 Abnahme vor dem Pilot: Durchlauf nur mit der Tastatur, Breite mit offener Kennzahlenspalte ──
+  {
+    const kc = await browser.newContext({ viewport: { width: 1366, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] });
+    const kp = await kc.newPage(), kf = [];
+    kp.on('pageerror', (e) => kf.push(e.message)); kp.on('console', (m) => { if (m.type() === 'error') kf.push(m.text()); });
+    await kp.addInitScript(() => { window.KALK_TEST = {}; try { localStorage.clear(); } catch (e) { /* */ } });
+    await kp.goto(URL); await kp.waitForTimeout(250);
+    let tasten = 0;
+    const taste = async (k) => { tasten++; await kp.keyboard.press(k); await kp.waitForTimeout(20); };
+    const tippe = async (t) => { tasten += t.length; await kp.keyboard.type(t); };
+    const tabZu = async (test, arg, rueck) => { for (let i = 0; i < 120; i++) { if (await kp.evaluate(test, arg)) return true; await taste(rueck ? 'Shift+Tab' : 'Tab'); } return false; };
+    const dp = (re) => (a) => new RegExp(a).test(document.activeElement.getAttribute('data-p') || '');
+    const gehe = async (w) => { await kp.evaluate(() => document.activeElement && document.activeElement.blur()); await taste('/'); await tippe(w); await taste('Enter'); await kp.waitForTimeout(60); };
+    // Neu → leer
+    await taste('Tab'); await taste('Enter');
+    ok(await tabZu(() => document.activeElement.tagName === 'BUTTON' && /Neue Kalkulation/.test(document.activeElement.textContent)), 'Abnahme Tastatur: „Neue Kalkulation“ erreichbar');
+    await taste('Enter'); await kp.waitForTimeout(80);
+    await tabZu(() => document.activeElement.id === 'ss-name'); await tippe('Tastatur-Test'); await taste('Enter'); await kp.waitForTimeout(120);
+    ok(await kp.evaluate(() => window.KALK_TEST.S.P.kopf.name === 'Tastatur-Test'), 'Abnahme Tastatur: leer angelegt');
+    // Suche: Enter nimmt den ersten Treffer, Titel vor Beschreibung
+    await gehe('Preisbausteine');
+    ok(await kp.evaluate(() => window.KALK_TEST.S.view) === 'preise', 'Abnahme Tastatur: Suche „Preisbausteine“ → Schritt 4');
+    // fünf Preisbausteine mit Alt+N; der Fokus steht im Namensfeld
+    for (let i = 1; i <= 5; i++) {
+      await taste('Alt+n'); await kp.waitForTimeout(60);
+      ok(await kp.evaluate((i) => document.activeElement.getAttribute('data-p') === 'preise.' + (i - 1) + '.name', i), 'Abnahme Tastatur: Alt+N setzt den Fokus in den Namen von Baustein ' + i);
+      await kp.keyboard.press('Control+A'); await tippe('Leistung ' + i); await taste('Enter'); await kp.waitForTimeout(40);
+    }
+    ok(await kp.evaluate(() => window.KALK_TEST.S.P.preise.map((p) => p.name).join() === 'Leistung 1,Leistung 2,Leistung 3,Leistung 4,Leistung 5'), 'Abnahme Tastatur: fünf Bausteine benannt');
+    // Excel-Bereich 5 × 3 in die Mengen der Tabelle
+    const j0 = await kp.evaluate(() => window.KALK_TEST.S.R.jahre[0]);
+    ok(await tabZu((p) => document.activeElement.getAttribute('data-p') === p, 'preise.0.mengen.' + j0, true), 'Abnahme Tastatur: erstes Mengenfeld der Tabelle erreichbar');
+    await kp.evaluate(() => navigator.clipboard.writeText('1000\t1100\t1200\n2000\t2100\t2200\n3000\t3100\t3200\n4000\t4100\t4200\n5000\t5100\t5200\n'));
+    await taste('Control+V'); await kp.waitForTimeout(120);
+    const mg = await kp.evaluate(() => window.KALK_TEST.S.P.preise.map((x) => Object.values(x.mengen || {}).join('/')).join(' | '));
+    ok(mg === '1000/1100/1200 | 2000/2100/2200 | 3000/3100/3200 | 4000/4100/4200 | 5000/5100/5200', 'Abnahme Tastatur: Excel-Bereich Bausteine × Jahre eingefügt (' + mg + ')');
+    ok(await kp.evaluate(() => window.KALK_TEST.S.undo.length && /15 Werte eingefügt/.test(window.KALK_TEST.S.undo[window.KALK_TEST.S.undo.length - 1].text)), 'Abnahme Tastatur: Einfügen ist ein Schritt');
+    // Kostenposition und Verteilung
+    await gehe('Betrieb');
+    ok(await kp.evaluate(() => window.KALK_TEST.S.view) === 'opex', 'Abnahme Tastatur: Suche „Betrieb“ → Betrieb & Leasing');
+    await taste('Alt+n'); await kp.waitForTimeout(60);
+    ok(await tabZu(dp(), '^positionen\\.\\d+\\.preisMonat$'), 'Abnahme Tastatur: Preis der neuen Position erreichbar');
+    await kp.keyboard.press('Control+A'); await tippe('5000'); await taste('Enter'); await kp.waitForTimeout(40);
+    await gehe('Verteilung');
+    ok(await tabZu(() => document.activeElement.id === 'vt-s-art'), 'Abnahme Tastatur: Sammelaktion erreichbar');
+    await kp.selectOption('#vt-s-art', 'gleich'); tasten += 2;
+    await tabZu(() => document.activeElement.getAttribute('data-act') === 'vt-sammel'); await taste('Enter'); await kp.waitForTimeout(100);
+    const er = await kp.evaluate(() => { const R = window.KALK_TEST.S.R; return R.gesperrt ? null : { u: R.laufzeitumsatz.angebot, n: R.kostentraeger.filter((k) => k.preis > 0).length }; });
+    ok(er && er.n === 5 && Math.abs(er.u - 180000) < 10, 'Abnahme Tastatur: fünf Preise, Umsatz = Kosten 180.000 € (' + JSON.stringify(er) + ')');
+    ok(tasten < 250, 'Abnahme Tastatur: ganzer Durchlauf mit ' + tasten + ' Tasten (Grenze 250)');
+    // Breite mit offener Kennzahlenspalte: 1.366 px, alle Ansichten
+    await kp.evaluate(() => { window.KALK_TEST.S.dirty = false; document.querySelector('[data-act="beispiel"]').click(); }); await kp.waitForTimeout(150);
+    if (await kp.evaluate(() => document.querySelector('#dlg').open)) { await kp.click('#dlg button.prim'); await kp.waitForTimeout(150); }
+    ok(await kp.evaluate(() => window.KALK_TEST.S.P.kopf.name === 'Referenzfall A'), 'Abnahme Breite: Beispiel geladen');
+    await kp.evaluate(() => { if (document.querySelector('#shell').classList.contains('status-zu')) document.querySelector('#st-tg').click(); });
+    const quer = await kp.evaluate(async (views) => { const r = []; for (const v of views) { location.hash = '#/' + v; window.dispatchEvent(new PopStateEvent('popstate')); await new Promise((f) => setTimeout(f, 30)); const m = document.querySelector('#main'); if (m.scrollWidth > m.clientWidth + 1 || [...m.querySelectorAll('.tw')].some((t) => t.offsetParent && t.scrollWidth > t.clientWidth + 1)) r.push(v); } return r; }, VIEWS);
+    ok(!quer.length, 'Abnahme: 1.366 px mit offener Kennzahlenspalte ohne seitliches Scrollen (' + quer.join(', ') + ')');
+    ok(!kf.length, 'Abnahme Tastatur: keine Konsolenfehler ' + kf.slice(0, 2).join(' | '));
+    await kc.close();
+  }
+
   ok(!konsole.length, 'Keine Konsolenfehler: ' + konsole.slice(0, 5).join(' | '));
   await browser.close();
 

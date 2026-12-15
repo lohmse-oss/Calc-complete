@@ -314,7 +314,11 @@
   function suchTreffer(q) {
     q = q.trim().toLowerCase(); if (!q) return [];
     var t = [];
-    REG.concat([REG_BY.start, REG_BY.ueber]).forEach(function (r) { if ((r.titel + ' ' + (r.kurz || '')).toLowerCase().indexOf(q) >= 0) t.push({ text: r.titel, wo: r.n ? 'Schritt ' + r.n : '', view: r.id }); });
+    // Reihenfolge (Abnahme Tastatur): Titel beginnt mit der Eingabe, Titel enthält sie, nur die Beschreibung enthält sie; Enter nimmt den ersten
+    var rang = function (r) { var ti = r.titel.toLowerCase(); return ti.indexOf(q) === 0 ? 0 : ti.indexOf(q) > 0 ? 1 : 2; };
+    REG.concat([REG_BY.start, REG_BY.ueber]).filter(function (r) { return (r.titel + ' ' + (r.kurz || '')).toLowerCase().indexOf(q) >= 0; })
+      .map(function (r, i) { return { r: r, k: rang(r) * 1000 + i }; }).sort(function (x, y) { return x.k - y.k; })
+      .forEach(function (o) { var r = o.r; t.push({ text: r.titel, wo: r.n ? 'Schritt ' + r.n : '', view: r.id }); });
     if (S.P) {
       var L = [['preise', 'preise', 'Preisbaustein'], ['personal', 'personal', 'Personal'], ['overhead', 'overhead', 'Overhead'], ['capex', 'capex', 'Investition']];
       L.forEach(function (l) { (S.P[l[0]] || []).forEach(function (x) { if (String(x.name || x.id).toLowerCase().indexOf(q) >= 0) t.push({ text: x.name || x.id, wo: l[2], view: l[1], sel: x.id }); }); });
@@ -417,6 +421,11 @@
       if (ziel && document.contains(ziel)) { ziel.focus(); if (ziel.select) ziel.select(); } else el.focus();
     }
     if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(el.tagName)) { e.preventDefault(); $('#q').focus(); }
+    // Alt+N: neuer Eintrag in dieser Ansicht (erster sichtbarer Knopf „+ …“); der Fokus geht in sein Namensfeld (Abnahme Tastatur)
+    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'n' || e.key === 'N') && S.P && !$('#dlg').open) {
+      var neu = Array.prototype.filter.call(document.querySelectorAll('#main [data-act$="-neu"]'), function (b) { return b.offsetParent !== null && !b.disabled && /^\+/.test(b.textContent.trim()); })[0];
+      if (neu) { e.preventDefault(); neu.click(); }
+    }
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
       // In einem Feld mit ungespeicherter Eingabe gilt das Rückgängig des Browsers; sonst das der Kalkulation
       var k = e.key.toLowerCase(), nativ = /INPUT|TEXTAREA/.test(el.tagName) && !(el.hasAttribute('data-p') && el.value === el.defaultValue);
@@ -442,6 +451,8 @@
       geheZu(t.getAttribute('data-go'), t.hasAttribute('data-sel') ? t.getAttribute('data-sel') : undefined);
       return;
     }
+    // Eingabefeld in einer wählbaren Zeile (Mengen der Preisbausteine): der Klick gilt dem Feld, nicht der Auswahl
+    if (t.tagName === 'TR' && e.target.closest('input, select, textarea, label')) return;
     var act = t.getAttribute('data-act'), f = AKTIONEN[act];
     if (f) { e.preventDefault(); f(t, e); }
   });

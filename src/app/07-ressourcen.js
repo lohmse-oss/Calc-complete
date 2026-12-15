@@ -20,14 +20,14 @@
     (P.schichtmodelle || []).forEach(function (m) { sm[m.id] = m.name || m.id; });
     var h = ansichtKopf(REG_BY.personal, 'Funktionen mit Schichtmodell, Lohnkette und Kosten je Jahr.',
       '<button type="button" class="btn" data-act="pers-neu" data-h="fremd">+ Fremdpersonal</button><button type="button" class="btn" data-act="pers-neu">+ Funktion</button>');
-    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Funktion</th><th>LG / Dienstleister</th><th>Schicht</th><th class="z">FTE netto ' + (jv || '') + '</th><th class="z">Brutto ' + (jv || '') + '</th><th class="z">€/h ' + (jv || '') + '</th><th class="z">' + kostenKopf() + '</th><th>Herkunft</th></tr></thead><tbody>';
+    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Funktion</th><th>LG / Dienstleister</th><th>Schicht</th><th class="z">FTE netto ' + (jv || '') + '</th><th class="z">Brutto ' + (jv || '') + '</th><th class="z">€/h ' + (jv || '') + '</th><th class="z">' + kostenKopf() + '</th><th class="hk">Herkunft</th></tr></thead><tbody>';
     liste.forEach(function (f) {
       var r = rVon('personal', f.id), z = r && r.jahre[jv], fremd = f.herkunft === 'fremd';
       var nettoWechsel = f.fteNetto && typeof f.fteNetto === 'object' && Object.keys(f.fteNetto).length > 1;
-      h += wahlZeile('personal', f.id, sel, '<td class="name">' + esc(f.name || f.id) + satzChip(f) + '<span class="sub">' + (fremd ? 'Fremdpersonal' : 'Eigenpersonal') + '</span></td>' +
+      h += wahlZeile('personal', f.id, sel, '<td class="name">' + esc(f.name || f.id) + satzChip(f) + hkEng(f) + '<span class="sub">' + (fremd ? 'Fremdpersonal' : 'Eigenpersonal') + '</span></td>' +
         '<td>' + (fremd ? esc(f.dienstleister || '–') : 'LG ' + esc(f.lg === undefined ? '–' : f.lg)) + '</td><td>' + esc(sm[f.schichtmodell] || '–') + '</td>' +
         '<td class="z">' + (z ? (fremd ? zahl(z.stunden, 0) + ' h' : zahl(z.fteNetto, 2)) : '–') + (nettoWechsel ? '<span class="sub">' + esc(verlaufKurz(f.fteNetto, 'zahl')) + '</span>' : '') + '</td>' +
-        '<td class="z">' + (z && !fremd ? zahl(z.fteBrutto, 2) : '–') + '</td><td class="z">' + (r ? euro(r.stundensatz[jv], 2) : '–') + '</td><td class="z">' + kostenText(r) + '</td><td>' + herkunftChip(f) + '</td>');
+        '<td class="z">' + (z && !fremd ? zahl(z.fteBrutto, 2) : '–') + '</td><td class="z">' + (r ? euro(r.stundensatz[jv], 2) : '–') + '</td><td class="z">' + kostenText(r) + '</td><td class="hk">' + herkunftChip(f) + '</td>');
     });
     if (!liste.length) h += '<tr><td colspan="8" class="leer-text">Noch keine Funktion. Mit Planung kommen Funktionen und FTE aus dem Prozesszeitentool.</td></tr>';
     var R = ok() ? S.R : null;
@@ -120,7 +120,7 @@
       if (sm) f.schichtmodell = sm.id;
       (P.personal = P.personal || []).push(f);
     }, fremd ? 'Fremdpersonal angelegt' : 'Funktion angelegt');
-    S.sel.personal = id; zeichne();
+    S.sel.personal = id; S.fokusNach = 'personal.' + (S.P.personal.length - 1) + '.name'; zeichne();
   };
   AKTIONEN['pers-weg'] = function (t) { loeschen('personal', +t.getAttribute('data-i'), 'personal', 'Funktion'); };
 
@@ -145,7 +145,7 @@
     }
     return h;
   };
-  AKTIONEN['oh-neu'] = function () { var id = neueId('oh'); aendere(function (P) { (P.overhead = P.overhead || []).push({ id: id, name: 'Neue Funktion', jahresgehalt: 50000, fte: 1 }); }, 'Overhead angelegt'); S.sel.overhead = id; zeichne(); };
+  AKTIONEN['oh-neu'] = function () { var id = neueId('oh'); aendere(function (P) { (P.overhead = P.overhead || []).push({ id: id, name: 'Neue Funktion', jahresgehalt: 50000, fte: 1 }); }, 'Overhead angelegt'); S.sel.overhead = id; S.fokusNach = 'overhead.' + (S.P.overhead.length - 1) + '.name'; zeichne(); };
   AKTIONEN['oh-weg'] = function (t) { loeschen('overhead', +t.getAttribute('data-i'), 'overhead', 'Funktion'); };
 
   // ───── Investitionen ─────
@@ -154,11 +154,11 @@
     var h = ansichtKopf(REG_BY.capex, 'Abschreibung monatlich über die Jahre der Nutzung, dazu Zinsen und Wartung, abzüglich Restwert.', '<button type="button" class="btn" data-act="cx-neu">+ Investition</button>');
     h += '<div class="card"><h3>Kapital</h3><div class="felder eng">' + feld('kapital.zins', 'Kalkulatorischer Zins', 'pct') + feld('kapital.wartung', 'Wartung vom Anschaffungswert je Jahr', 'pct') +
       feld('kapital.gwgGrenze', 'GWG-Grenze (Stückpreis)', 'euro', { platzhalter: '1.000', dez: 0 }) + '</div></div>';
-    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Investition</th><th>Kategorie</th><th class="z">Stückpreis</th><th class="z">Menge</th><th class="z">Wert</th><th>Abschreibung</th><th class="z">Restwert</th><th class="c">Zinsen</th><th class="z">' + kostenKopf() + '</th><th>Herkunft</th></tr></thead><tbody>';
+    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Investition</th><th>Kategorie</th><th class="z">Stückpreis</th><th class="z">Menge</th><th class="z">Wert</th><th>Ab&shy;schrei&shy;bung</th><th class="z">Restwert</th><th class="c">Zinsen</th><th class="z">' + kostenKopf() + '</th><th class="hk">Herkunft</th></tr></thead><tbody>';
     liste.forEach(function (c) {
       var r = rVon('capex', c.id);
-      h += wahlZeile('capex', c.id, sel, '<td class="name">' + esc(c.name || c.id) + satzChip(c) + (c.preis <= gwg ? '<span class="sub">GWG</span>' : '') + '</td><td>' + esc(c.kategorie || '–') + '</td><td class="z">' + euro(c.preis) + '</td><td class="z">' + zahl(c.menge === undefined ? 1 : c.menge) + '</td>' +
-        '<td class="z">' + euro((c.preis || 0) * (c.menge === undefined ? 1 : c.menge)) + '</td><td>' + esc((c.vonJahr || '?') + '–' + (c.bisJahr || '?')) + '</td><td class="z">' + euro(c.restwert || 0) + '</td><td class="c">' + (c.zinsen ? '✓' : '') + '</td><td class="z">' + kostenText(r) + '</td><td>' + herkunftChip(c) + '</td>');
+      h += wahlZeile('capex', c.id, sel, '<td class="name">' + esc(c.name || c.id) + satzChip(c) + hkEng(c) + (c.preis <= gwg ? '<span class="sub">GWG</span>' : '') + '</td><td>' + esc(c.kategorie || '–') + '</td><td class="z">' + euro(c.preis) + '</td><td class="z">' + zahl(c.menge === undefined ? 1 : c.menge) + '</td>' +
+        '<td class="z">' + euro((c.preis || 0) * (c.menge === undefined ? 1 : c.menge)) + '</td><td>' + esc((c.vonJahr || '?') + '–' + (c.bisJahr || '?')) + '</td><td class="z">' + euro(c.restwert || 0) + '</td><td class="c">' + (c.zinsen ? '✓' : '') + '</td><td class="z">' + kostenText(r) + '</td><td class="hk">' + herkunftChip(c) + '</td>');
     });
     if (!liste.length) h += '<tr><td colspan="10" class="leer-text">Noch keine Investition.</td></tr>';
     h += '</tbody>' + (R && liste.length ? '<tfoot><tr><td colspan="4">Summe</td><td class="z">' + euro(summe(liste.map(function (c) { return (c.preis || 0) * (c.menge === undefined ? 1 : c.menge); }))) + '</td><td colspan="3"></td><td class="z">' + euro(summeKosten(R.capex)) + '</td><td></td></tr></tfoot>' : '') + '</table></div></div>';
@@ -181,7 +181,7 @@
   AKTIONEN['cx-neu'] = function (t) {
     var id = neueId('cx'), js = jahre();
     aendere(function (P) { var c = { id: id, name: 'Neue Investition', preis: 10000, menge: 1, zinsen: true }; if (js.length) { c.vonJahr = js[0]; c.bisJahr = js[js.length - 1]; } (P.capex = P.capex || []).push(c); }, 'Investition angelegt');
-    S.sel.capex = id; if (t && t.hasAttribute('data-nach')) geheZu('capex'); else zeichne();
+    S.sel.capex = id; S.fokusNach = 'capex.' + (S.P.capex.length - 1) + '.name'; if (t && t.hasAttribute('data-nach')) geheZu('capex'); else zeichne();
   };
   AKTIONEN['cx-weg'] = function (t) { loeschen('capex', +t.getAttribute('data-i'), 'capex', 'Investition'); };
 
@@ -204,9 +204,9 @@
     h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Position</th><th>Block</th><th class="z">Preis</th><th class="z">Menge ' + (jahrSicht() || '') + '</th><th class="z">' + kostenKopf() + '</th><th></th></tr></thead><tbody>';
     zeilen.forEach(function (z) {
       var jv = jahrSicht(), m = z.b === 'capex' ? z.menge : (z.r ? z.r.ressource[jv] : null);
-      h += '<tr class="wahl" data-go="' + z.b + '" data-sel="' + esc(z.x.id) + '" tabindex="0"><td class="name">' + esc(z.x.name || z.x.id) + satzChip(z.x) + '</td><td>' + esc(REG_BY[z.b].titel) + '</td>' +
+      h += '<tr class="wahl" data-go="' + z.b + '" data-sel="' + esc(z.x.id) + '" tabindex="0"><td class="name">' + esc(z.x.name || z.x.id) + satzChip(z.x) + hkEng(z.x) + '</td><td>' + esc(REG_BY[z.b].titel) + '</td>' +
         '<td class="z"><div class="zelle-einh">' + eingabe(z.pp, 'euro', { dez: 2, klasse: 'zelle', label: 'Preis ' + z.einheit + ' ' + (z.x.name || z.x.id) }) + '<span class="dim">' + z.einheit + '</span></div></td>' +
-        '<td class="z">' + (z.mp ? eingabe(z.mp, 'zahl', { klasse: 'zelle kurz', label: 'Menge ' + (z.x.name || z.x.id), platzhalter: '1' }) : (m === null || m === undefined ? '–' : zahl(m, 2).replace(/,00$/, ''))) + '</td><td class="z">' + kostenText(z.r) + '</td><td>' + herkunftChip(z.x) + '</td></tr>';
+        '<td class="z">' + (z.mp ? eingabe(z.mp, 'zahl', { klasse: 'zelle kurz', label: 'Menge ' + (z.x.name || z.x.id), platzhalter: '1' }) : (m === null || m === undefined ? '–' : zahl(m, 2).replace(/,00$/, ''))) + '</td><td class="z">' + kostenText(z.r) + '</td><td class="hk">' + herkunftChip(z.x) + '</td></tr>';
     });
     if (!zeilen.length) h += '<tr><td colspan="6" class="leer-text">Noch keine Sachkosten.</td></tr>';
     h += '</tbody>' + (R && zeilen.length ? '<tfoot><tr><td colspan="4">Summe</td><td class="z">' + euro(summeKosten(zeilen.map(function (z) { return z.r; }).filter(Boolean))) + '</td><td></td></tr></tfoot>' : '') + '</table></div></div>';
@@ -219,11 +219,11 @@
     var opex = block === 'opex', vorlauf = block === 'opex' || block === 'miete';
     var h = ansichtKopf(REG_BY[block], { opex: 'Leasing und Verbräuche als Preis je Monat × Menge.', miete: 'Flächen als Preis je Monat × Menge, z. B. m² × Mietpreis.', fremd: 'Leistungen Dritter als Preis je Monat.', sopro: 'Sonderprozesse als Preis je Monat mit eigenen Sätzen.' }[block],
       '<button type="button" class="btn" data-act="pos-neu" data-block="' + block + '">+ Position</button>');
-    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Position</th>' + (opex ? '<th>Art</th>' : '') + '<th class="z">Preis je Monat</th><th class="z">Menge ' + (jv || '') + '</th><th class="c">Inflation</th>' + (vorlauf ? '<th class="z">Vorlauf</th>' : '') + '<th class="z">' + kostenKopf() + '</th><th>Herkunft</th></tr></thead><tbody>';
+    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Position</th>' + (opex ? '<th>Art</th>' : '') + '<th class="z">Preis je Monat</th><th class="z">Menge ' + (jv || '') + '</th><th class="c">Inflation</th>' + (vorlauf ? '<th class="z">Vorlauf</th>' : '') + '<th class="z">' + kostenKopf() + '</th><th class="hk">Herkunft</th></tr></thead><tbody>';
     liste.forEach(function (o) {
       var x = o.x, r = rVon('positionen', x.id);
-      h += wahlZeile(block, x.id, sel, '<td class="name">' + esc(x.name || x.id) + satzChip(x) + '</td>' + (opex ? '<td>' + esc(TEXTE.opexArt[x.art] || '–') + '</td>' : '') + '<td class="z">' + euro(x.preisMonat, 2) + '</td><td class="z">' + (r ? zahl(r.ressource[jv], 2).replace(/,00$/, '') : '–') + '</td>' +
-        '<td class="c">' + (x.inflation ? '✓' : '') + '</td>' + (vorlauf ? '<td class="z">' + (x.vorlaufMonate !== undefined ? zahl(x.vorlaufMonate, 1) + ' Mon.' : '<span class="dim">Standard</span>') + '</td>' : '') + '<td class="z">' + kostenText(r) + '</td><td>' + herkunftChip(x) + '</td>');
+      h += wahlZeile(block, x.id, sel, '<td class="name">' + esc(x.name || x.id) + satzChip(x) + hkEng(x) + '</td>' + (opex ? '<td>' + esc(TEXTE.opexArt[x.art] || '–') + '</td>' : '') + '<td class="z">' + euro(x.preisMonat, 2) + '</td><td class="z">' + (r ? zahl(r.ressource[jv], 2).replace(/,00$/, '') : '–') + '</td>' +
+        '<td class="c">' + (x.inflation ? '✓' : '') + '</td>' + (vorlauf ? '<td class="z">' + (x.vorlaufMonate !== undefined ? zahl(x.vorlaufMonate, 1) + ' Mon.' : '<span class="dim">Standard</span>') + '</td>' : '') + '<td class="z">' + kostenText(r) + '</td><td class="hk">' + herkunftChip(x) + '</td>');
     });
     if (!liste.length) h += '<tr><td colspan="' + (6 + (opex ? 1 : 0) + (vorlauf ? 1 : 0)) + '" class="leer-text">Noch keine Position.</td></tr>';
     var rs = R ? R.positionen.filter(function (x) { return x.block === block; }) : [];
@@ -248,7 +248,7 @@
   AKTIONEN['pos-neu'] = function (t) {
     var block = t.getAttribute('data-block'), id = neueId({ opex: 'op', miete: 'mi', fremd: 'fr', sopro: 'sp' }[block]);
     aendere(function (P) { var x = { id: id, block: block, name: 'Neue Position', preisMonat: 0, menge: 1 }; if (block === 'opex') x.art = 'verbrauch'; (P.positionen = P.positionen || []).push(x); }, 'Position angelegt');
-    S.sel[block] = id; if (t.hasAttribute('data-nach')) geheZu(block); else zeichne();
+    S.sel[block] = id; S.fokusNach = 'positionen.' + (S.P.positionen.length - 1) + '.name'; if (t.hasAttribute('data-nach')) geheZu(block); else zeichne();
   };
   AKTIONEN['pos-weg'] = function (t) { loeschen('positionen', +t.getAttribute('data-i'), S.view, 'Position'); };
 

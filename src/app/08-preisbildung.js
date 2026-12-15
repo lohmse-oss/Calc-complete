@@ -371,7 +371,7 @@
       '<button type="button" class="btn" data-act="csv-preisblatt">Als CSV</button>');
     if (!R) return h + '<div class="card"><p class="leer-text">Rechnung gesperrt, siehe Prüfungen.</p></div>';
     var L = R.laufzeitumsatz, liste = R.kostentraeger;
-    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th>Abrechnung</th><th class="z">Menge Laufzeit</th><th class="z" title="Selbstkosten je Einheit">Kosten/Einheit</th><th class="z">Preis</th><th class="z" title="Fixanteil des Preises je Einheit">davon fix</th><th class="z" title="Variabler Anteil des Preises je Einheit">variabel</th><th class="z">Umsatz</th></tr></thead><tbody>';
+    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th>Abrechnung</th><th class="z">Menge Laufzeit</th><th class="z" title="Selbstkosten je Einheit">Kosten/<wbr>Einheit</th><th class="z">Preis</th><th class="z" title="Fixanteil des Preises je Einheit">davon fix</th><th class="z" title="Variabler Anteil des Preises je Einheit">variabel</th><th class="z">Umsatz</th></tr></thead><tbody>';
     liste.forEach(function (p) {
       var jeJahr = R.jahre.some(function (j) { return p.preise[j] !== p.preis && p.preise[j] !== null; });
       var getr = p.imLaufzeitumsatz ? '' : ' <span class="chip gelb">' + esc({ abruf: 'Abruf', unverbindlich: 'unverbindlich', alternative: 'Alternative', option: 'Option' }[p.getrennt] || p.getrennt) + '</span>';

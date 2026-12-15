@@ -396,6 +396,18 @@ prüfen die OtO-Werte nur gegen V6.1 im Excel-Modus und keine schnelle Tastature
   der 23 Ansichten seitlich. Seitenhöhe 8.506 → 8.767 px (+3,1 %: Streifen +2,5 %, Reiter +1,0 %, U21 −0,4 %). E2E Abschnitt 21.
 - **Abnahme vor dem Pilot** (ergänzt): 1.366 × 768 und 1.440 × 900 ohne seitliches Scrollen in den Standardtabellen;
   Tastaturdurchlauf ohne Maus (5 Positionen anlegen, verteilen, Excel-Bereich einfügen).
+  - **Ergebnis (15.12.2026):**
+    - **Breite:** 24 Ansichten bei 1.366 und 1.440 px, Light und Voll, Detail der ersten Zeile und alle Abschnitte offen. Mit
+      geschlossener Kennzahlenspalte kein Befund. Mit offener Spalte scrollten bei 1.366 px Investitionen (+138 px), Preisblatt (+65)
+      und Risiko (+32), bei 1.440 px Investitionen (+64). Behoben: unter 860 px Arbeitsbreite engere Zellen, die Spalte „Herkunft“
+      wandert als Chip an den Namen, Trennstellen in „Abschreibung“ und „Kosten/Einheit“. Danach kein Befund.
+    - **Tastatur:** neu → leer, fünf Preisbausteine mit Namen, Mengen 5 × 3 Jahre aus Excel, eine Kostenposition, gleichmäßig
+      verteilen, Strg+Z. Vorher nicht machbar: Die Mengen standen in der Tabelle nur zur Ansicht, ein Mengengerüst aus Excel ging
+      nur je Baustein ins Detail; nach „+ Preisbaustein“ blieb der Fokus auf dem Knopf (80 Tasten bis zum Namen). Behoben:
+      Mengen je Jahr als Felder in der Tabelle (leer = wie Vorjahr, Strg+V füllt Bausteine × Jahre in einem Schritt), Alt+N legt
+      in jeder Liste einen Eintrag an und setzt den Fokus in seinen Namen (12 statt 80 Tasten je Baustein), die Suche nimmt mit
+      Enter den Treffer, dessen Titel mit der Eingabe beginnt. Ganzer Durchlauf: 177 Tasten einschließlich aller Eingaben,
+      bei 1.366 und 1.440 px. E2E Abschnitt 23.
 
 ## Etappen (ENTSCHEIDUNGEN Nr. 37)
 
@@ -413,7 +425,8 @@ prüfen die OtO-Werte nur gegen V6.1 im Excel-Modus und keine schnelle Tastature
 | Block 6 | U5 eine Kostenansicht statt sechs Ressourcenseiten, mit den Entscheidungen zu U16–U21 | erledigt |
 | Block 7 | U7 (b) Grobkalkulation mit Richtwerttabelle (Nr. 40): Startwerte aus dem PCF-Katalog und Fall C, Kennzeichen „Richtwert“ mit Bestätigen, Vermerk in Summary und Angebot; Fläche und Miete sind Eingaben | erledigt |
 | Schnittstelle | Nr. 34 Prozesszeiten in der Übergabe | nach PR #96 |
-| Pilot | ein reales Angebot vollständig in der Kalkulation, Kurzanleitung, Befunde beheben; vorher Abnahme Breite 1.366/1.440 px und Tastaturdurchlauf | offen |
+| Abnahme | Breite 1.366/1.440 px (auch mit offener Kennzahlenspalte) und Tastaturdurchlauf, Befunde behoben | erledigt |
+| Pilot | ein reales Angebot vollständig in der Kalkulation, Kurzanleitung, Befunde beheben | offen |
 | Abschluss | Excel-Modus auslagern (Nr. 35) | nach dem Pilot |
 
 - **Nicht in Etappe 1:** Stammdaten je Gesellschaft. Sie sind technisch vorgesehen und abgeschaltet und kommen mit Etappe 2.

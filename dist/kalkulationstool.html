@@ -489,6 +489,14 @@ main { container: haupt / inline-size; }
 }
 /* bis 1.000 px Hauptbreite brechen Tabellenköpfe um, statt die Tabelle seitlich scrollen zu lassen (Block 6d) */
 @container haupt (max-width: 1000px) { table.tb th, table.tb th.z { white-space: normal; } }
+/* Abnahme 1.366 px mit offener Kennzahlenspalte: engere Zellen, Herkunft am Namen statt in eigener Spalte */
+.hk-eng { display: none; }
+@container haupt (max-width: 860px) {
+  table.tb th, table.tb td { padding-left: 6px; padding-right: 6px; }
+  table.tb th.hk, table.tb td.hk { display: none; }
+  table.tb .hk-eng { display: inline; }
+  table.tb input.zelle.kurz { width: 72px; }
+}
 @container haupt (max-width: 780px) {
   .cards { grid-template-columns: minmax(0, 1fr); }
   table.tb th { white-space: normal; }
@@ -4873,6 +4881,15 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     return '<div class="feld' + (o.breit !== false ? ' breit' : '') + '">' + (tid ? '<div class="lk">' + kopf + tipp(tid, o.erkl, label) + '</div>' : kopf) +
       '<div class="verlauf" style="--vj:' + Math.min(js.length, 10) + '">' + zellen + '</div></div>';
   }
+  // Ein Jahr einer Verlaufszeile als Tabellenzelle („leer = wie Vorjahr“, Platzhalter zeigt den geltenden Wert); Reihe = Tabellenzeile,
+  // damit Strg+R, Fortschreiben und ein Excel-Bereich über Zeilen und Jahre wirken (Abnahme: Mengengerüst aus Excel)
+  function jahrZelle(p, j, label, typ, o) {
+    o = o || {};
+    var m = hole(S.P, p), js = jahre(), mo = typeof m === 'number' ? (function () { var x = {}; x[js[0]] = m; return x; })() : m;
+    var gesetzt = m !== null && typeof m === 'object' ? m[j] : (j === js[0] ? m : undefined), gilt = jwVorjahr(mo, j, js, null);
+    return '<input type="text" inputmode="decimal" class="zelle kurz" data-p="' + pAttr(pfad(p).concat([String(j)])) + '" data-t="' + typ + '" data-vl="' + pAttr(p) + '" data-j0="' + js[0] + '"' + (o.dez !== undefined ? ' data-dez="' + o.dez + '"' : '') +
+      ' aria-label="' + esc(label + ' ' + j) + '" title="' + esc(gesetzt === undefined || gesetzt === null ? (j === js[0] ? 'nicht gesetzt' : 'leer: wie Vorjahr') : '') + '" value="' + esc(gesetzt === undefined || gesetzt === null ? '' : zeigWert(gesetzt, typ, o)) + '" placeholder="' + esc(gilt === null || gilt === undefined ? '' : zeigWert(gilt, typ, o)) + '" autocomplete="off">';
+  }
   // Wert einer Verlaufszeile kurz: „4 → 3 ab 2029“
   function verlaufKurz(m, typ, o) {
     var js = jahre(); if (m === undefined || m === null) return '–';
@@ -5263,7 +5280,11 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
   function suchTreffer(q) {
     q = q.trim().toLowerCase(); if (!q) return [];
     var t = [];
-    REG.concat([REG_BY.start, REG_BY.ueber]).forEach(function (r) { if ((r.titel + ' ' + (r.kurz || '')).toLowerCase().indexOf(q) >= 0) t.push({ text: r.titel, wo: r.n ? 'Schritt ' + r.n : '', view: r.id }); });
+    // Reihenfolge (Abnahme Tastatur): Titel beginnt mit der Eingabe, Titel enthält sie, nur die Beschreibung enthält sie; Enter nimmt den ersten
+    var rang = function (r) { var ti = r.titel.toLowerCase(); return ti.indexOf(q) === 0 ? 0 : ti.indexOf(q) > 0 ? 1 : 2; };
+    REG.concat([REG_BY.start, REG_BY.ueber]).filter(function (r) { return (r.titel + ' ' + (r.kurz || '')).toLowerCase().indexOf(q) >= 0; })
+      .map(function (r, i) { return { r: r, k: rang(r) * 1000 + i }; }).sort(function (x, y) { return x.k - y.k; })
+      .forEach(function (o) { var r = o.r; t.push({ text: r.titel, wo: r.n ? 'Schritt ' + r.n : '', view: r.id }); });
     if (S.P) {
       var L = [['preise', 'preise', 'Preisbaustein'], ['personal', 'personal', 'Personal'], ['overhead', 'overhead', 'Overhead'], ['capex', 'capex', 'Investition']];
       L.forEach(function (l) { (S.P[l[0]] || []).forEach(function (x) { if (String(x.name || x.id).toLowerCase().indexOf(q) >= 0) t.push({ text: x.name || x.id, wo: l[2], view: l[1], sel: x.id }); }); });
@@ -5366,6 +5387,11 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
       if (ziel && document.contains(ziel)) { ziel.focus(); if (ziel.select) ziel.select(); } else el.focus();
     }
     if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(el.tagName)) { e.preventDefault(); $('#q').focus(); }
+    // Alt+N: neuer Eintrag in dieser Ansicht (erster sichtbarer Knopf „+ …“); der Fokus geht in sein Namensfeld (Abnahme Tastatur)
+    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'n' || e.key === 'N') && S.P && !$('#dlg').open) {
+      var neu = Array.prototype.filter.call(document.querySelectorAll('#main [data-act$="-neu"]'), function (b) { return b.offsetParent !== null && !b.disabled && /^\+/.test(b.textContent.trim()); })[0];
+      if (neu) { e.preventDefault(); neu.click(); }
+    }
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
       // In einem Feld mit ungespeicherter Eingabe gilt das Rückgängig des Browsers; sonst das der Kalkulation
       var k = e.key.toLowerCase(), nativ = /INPUT|TEXTAREA/.test(el.tagName) && !(el.hasAttribute('data-p') && el.value === el.defaultValue);
@@ -5391,6 +5417,8 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
       geheZu(t.getAttribute('data-go'), t.hasAttribute('data-sel') ? t.getAttribute('data-sel') : undefined);
       return;
     }
+    // Eingabefeld in einer wählbaren Zeile (Mengen der Preisbausteine): der Klick gilt dem Feld, nicht der Auswahl
+    if (t.tagName === 'TR' && e.target.closest('input, select, textarea, label')) return;
     var act = t.getAttribute('data-act'), f = AKTIONEN[act];
     if (f) { e.preventDefault(); f(t, e); }
   });
@@ -5906,7 +5934,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
       '<li><b>Werte je Jahr</b> (Verlaufszeile): Ein leeres Feld gilt wie das Vorjahr, der grau vorgeschlagene Wert ist der geltende. Abweichungen sind orange.</li>' +
       '<li><b>Zahlen</b> im deutschen Format eingeben, z. B. <code>1.234,5</code>; Prozentfelder in Prozent (<code>6</code> = 6 %).</li>' +
       '<li><b>Kennzahlen</b> rechts rechnen bei jeder Eingabe neu; ein Klick springt in den zuständigen Schritt.</li>' +
-      '<li><b>Tasten</b>: <code>/</code> Suche · <code>Strg+Z</code> Rückgängig · <code>Strg+Umschalt+Z</code> Wiederholen · <code>Strg+S</code> Speichern · Enter übernimmt eine Eingabe.</li>' +
+      '<li><b>Tasten</b>: <code>/</code> Suche · <code>Strg+Z</code> Rückgängig · <code>Strg+Umschalt+Z</code> Wiederholen · <code>Strg+S</code> Speichern · <code>Alt+N</code> neuer Eintrag in der Ansicht · <code>Strg+R</code> nach rechts ausfüllen · <code>Strg+V</code> Bereich aus Excel einfügen · Enter übernimmt eine Eingabe und geht zum nächsten Feld.</li>' +
       '<li><b>Speichern</b> lädt die Kalkulation als Datei herunter. Bis dahin hält der Browser einen Entwurf.</li></ul>');
   };
 
@@ -6148,12 +6176,12 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     var zeigJahre = js.length <= 6;
     h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th>Abrechnung</th><th>Status</th>' +
       (zeigJahre ? js.map(function (j) { return '<th class="z">Menge ' + j + '</th>'; }).join('') : '<th>Mengen</th>') + '<th class="z">Preis</th><th class="z">Umsatz</th></tr></thead><tbody>';
-    liste.forEach(function (p) {
+    liste.forEach(function (p, i) {
       var kt = ktVon(p.id), q = kt ? kt.quelle : (p.preisVonHand !== undefined ? 'hand' : 'kalkulation');
       var getr = kt && !kt.imLaufzeitumsatz ? ' <span class="chip gelb">' + esc({ abruf: 'Abruf', unverbindlich: 'unverbindlich', alternative: 'Alternative', option: 'Option' }[kt.getrennt] || kt.getrennt) + '</span>' : '';
       h += wahlZeile('preise', p.id, sel, '<td class="name">' + esc(p.name || p.id) + (p.pcf ? '<span class="sub">PCF ' + esc(p.pcf) + '</span>' : '') + '</td><td>' + esc(TEXTE.art[p.art || 'stueck']) + (p.einheit ? ' · ' + esc(p.einheit) : '') + '</td>' +
         '<td>' + esc(TEXTE.status[p.status || 'plan']) + getr + '</td>' +
-        (zeigJahre ? js.map(function (j) { var m = kt ? kt.mengen[j] : jwVorjahr(p.mengen, j, js, null); return '<td class="z">' + zahl(m, m % 1 ? 1 : 0) + '</td>'; }).join('') : '<td>' + esc(verlaufKurz(p.mengen, 'zahl', { dez: 0 })) + '</td>') +
+        (zeigJahre ? js.map(function (j) { return '<td class="z">' + jahrZelle(['preise', i, 'mengen'], j, 'Menge ' + (p.name || p.id), 'zahl', { dez: 0 }) + '</td>'; }).join('') : '<td>' + esc(verlaufKurz(p.mengen, 'zahl', { dez: 0 })) + '</td>') +
         '<td class="z">' + (kt ? euroPreis(kt.preis, kt) : '–') + (q !== 'kalkulation' ? '<span class="sub"><span class="chip' + (q === 'hand' ? ' abw' : '') + '">' + esc(TEXTE.quelle[q]) + '</span></span>' : '') + '</td><td class="z">' + (kt ? euro(kt.umsatz) : '–') + '</td>');
     });
     // automatisch angelegter Einmalpreis der Implementierung
@@ -6163,7 +6191,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     });
     if (!liste.length) h += '<tr><td colspan="' + (5 + (zeigJahre ? js.length : 1)) + '" class="leer-text">Noch kein Preisbaustein. Bausteine kommen aus dem PCF-Katalog bzw. dem Mengengerüst des Kunden.</td></tr>';
     h += '</tbody>' + (R ? '<tfoot><tr><td colspan="' + (3 + (zeigJahre ? js.length : 1)) + '">Laufzeitumsatz (Preis × Planmenge)</td><td></td><td class="z">' + euro(R.laufzeitumsatz.angebot) + '</td></tr></tfoot>' : '') + '</table></div>' +
-      '<p class="hinweis">Zeile wählen für alle Felder des Bausteins. Ohne Merkmal ist der Preis kalkuliert: aus Kosten, Zuschlägen und Verteilung (' + schritt('verteilung') + ').</p></div>';
+      '<p class="hinweis">Mengen je Jahr direkt in der Tabelle; leer heißt wie Vorjahr. Ein Bereich aus Excel (Bausteine × Jahre) lässt sich mit Strg+V ab dem ersten Feld einfügen. Zeile wählen für alle Felder des Bausteins. Ohne Merkmal ist der Preis kalkuliert: aus Kosten, Zuschlägen und Verteilung (' + schritt('verteilung') + ').</p></div>';
     var i = liste.findIndex(function (p) { return p.id === sel; });
     if (i >= 0) h += pbDetail(i);
     return h;
@@ -6230,7 +6258,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
       var ids = (P.preise || []).map(function (p) { return p.id; }), n = (P.preise || []).length + 1; while (ids.indexOf('pb' + n) >= 0) n++;
       id = 'pb' + n; (P.preise = P.preise || []).push({ id: id, name: 'Neuer Preisbaustein' });
     }, 'Preisbaustein angelegt');
-    S.sel.preise = id; zeichne();
+    S.sel.preise = id; S.fokusNach = 'preise.' + (S.P.preise.length - 1) + '.name'; zeichne();
   };
   AKTIONEN['pb-weg'] = function (t) {
     var i = +t.getAttribute('data-i'), p = S.P.preise[i];
@@ -6267,14 +6295,14 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     (P.schichtmodelle || []).forEach(function (m) { sm[m.id] = m.name || m.id; });
     var h = ansichtKopf(REG_BY.personal, 'Funktionen mit Schichtmodell, Lohnkette und Kosten je Jahr.',
       '<button type="button" class="btn" data-act="pers-neu" data-h="fremd">+ Fremdpersonal</button><button type="button" class="btn" data-act="pers-neu">+ Funktion</button>');
-    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Funktion</th><th>LG / Dienstleister</th><th>Schicht</th><th class="z">FTE netto ' + (jv || '') + '</th><th class="z">Brutto ' + (jv || '') + '</th><th class="z">€/h ' + (jv || '') + '</th><th class="z">' + kostenKopf() + '</th><th>Herkunft</th></tr></thead><tbody>';
+    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Funktion</th><th>LG / Dienstleister</th><th>Schicht</th><th class="z">FTE netto ' + (jv || '') + '</th><th class="z">Brutto ' + (jv || '') + '</th><th class="z">€/h ' + (jv || '') + '</th><th class="z">' + kostenKopf() + '</th><th class="hk">Herkunft</th></tr></thead><tbody>';
     liste.forEach(function (f) {
       var r = rVon('personal', f.id), z = r && r.jahre[jv], fremd = f.herkunft === 'fremd';
       var nettoWechsel = f.fteNetto && typeof f.fteNetto === 'object' && Object.keys(f.fteNetto).length > 1;
-      h += wahlZeile('personal', f.id, sel, '<td class="name">' + esc(f.name || f.id) + satzChip(f) + '<span class="sub">' + (fremd ? 'Fremdpersonal' : 'Eigenpersonal') + '</span></td>' +
+      h += wahlZeile('personal', f.id, sel, '<td class="name">' + esc(f.name || f.id) + satzChip(f) + hkEng(f) + '<span class="sub">' + (fremd ? 'Fremdpersonal' : 'Eigenpersonal') + '</span></td>' +
         '<td>' + (fremd ? esc(f.dienstleister || '–') : 'LG ' + esc(f.lg === undefined ? '–' : f.lg)) + '</td><td>' + esc(sm[f.schichtmodell] || '–') + '</td>' +
         '<td class="z">' + (z ? (fremd ? zahl(z.stunden, 0) + ' h' : zahl(z.fteNetto, 2)) : '–') + (nettoWechsel ? '<span class="sub">' + esc(verlaufKurz(f.fteNetto, 'zahl')) + '</span>' : '') + '</td>' +
-        '<td class="z">' + (z && !fremd ? zahl(z.fteBrutto, 2) : '–') + '</td><td class="z">' + (r ? euro(r.stundensatz[jv], 2) : '–') + '</td><td class="z">' + kostenText(r) + '</td><td>' + herkunftChip(f) + '</td>');
+        '<td class="z">' + (z && !fremd ? zahl(z.fteBrutto, 2) : '–') + '</td><td class="z">' + (r ? euro(r.stundensatz[jv], 2) : '–') + '</td><td class="z">' + kostenText(r) + '</td><td class="hk">' + herkunftChip(f) + '</td>');
     });
     if (!liste.length) h += '<tr><td colspan="8" class="leer-text">Noch keine Funktion. Mit Planung kommen Funktionen und FTE aus dem Prozesszeitentool.</td></tr>';
     var R = ok() ? S.R : null;
@@ -6367,7 +6395,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
       if (sm) f.schichtmodell = sm.id;
       (P.personal = P.personal || []).push(f);
     }, fremd ? 'Fremdpersonal angelegt' : 'Funktion angelegt');
-    S.sel.personal = id; zeichne();
+    S.sel.personal = id; S.fokusNach = 'personal.' + (S.P.personal.length - 1) + '.name'; zeichne();
   };
   AKTIONEN['pers-weg'] = function (t) { loeschen('personal', +t.getAttribute('data-i'), 'personal', 'Funktion'); };
 
@@ -6392,7 +6420,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     }
     return h;
   };
-  AKTIONEN['oh-neu'] = function () { var id = neueId('oh'); aendere(function (P) { (P.overhead = P.overhead || []).push({ id: id, name: 'Neue Funktion', jahresgehalt: 50000, fte: 1 }); }, 'Overhead angelegt'); S.sel.overhead = id; zeichne(); };
+  AKTIONEN['oh-neu'] = function () { var id = neueId('oh'); aendere(function (P) { (P.overhead = P.overhead || []).push({ id: id, name: 'Neue Funktion', jahresgehalt: 50000, fte: 1 }); }, 'Overhead angelegt'); S.sel.overhead = id; S.fokusNach = 'overhead.' + (S.P.overhead.length - 1) + '.name'; zeichne(); };
   AKTIONEN['oh-weg'] = function (t) { loeschen('overhead', +t.getAttribute('data-i'), 'overhead', 'Funktion'); };
 
   // ───── Investitionen ─────
@@ -6401,11 +6429,11 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     var h = ansichtKopf(REG_BY.capex, 'Abschreibung monatlich über die Jahre der Nutzung, dazu Zinsen und Wartung, abzüglich Restwert.', '<button type="button" class="btn" data-act="cx-neu">+ Investition</button>');
     h += '<div class="card"><h3>Kapital</h3><div class="felder eng">' + feld('kapital.zins', 'Kalkulatorischer Zins', 'pct') + feld('kapital.wartung', 'Wartung vom Anschaffungswert je Jahr', 'pct') +
       feld('kapital.gwgGrenze', 'GWG-Grenze (Stückpreis)', 'euro', { platzhalter: '1.000', dez: 0 }) + '</div></div>';
-    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Investition</th><th>Kategorie</th><th class="z">Stückpreis</th><th class="z">Menge</th><th class="z">Wert</th><th>Abschreibung</th><th class="z">Restwert</th><th class="c">Zinsen</th><th class="z">' + kostenKopf() + '</th><th>Herkunft</th></tr></thead><tbody>';
+    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Investition</th><th>Kategorie</th><th class="z">Stückpreis</th><th class="z">Menge</th><th class="z">Wert</th><th>Ab&shy;schrei&shy;bung</th><th class="z">Restwert</th><th class="c">Zinsen</th><th class="z">' + kostenKopf() + '</th><th class="hk">Herkunft</th></tr></thead><tbody>';
     liste.forEach(function (c) {
       var r = rVon('capex', c.id);
-      h += wahlZeile('capex', c.id, sel, '<td class="name">' + esc(c.name || c.id) + satzChip(c) + (c.preis <= gwg ? '<span class="sub">GWG</span>' : '') + '</td><td>' + esc(c.kategorie || '–') + '</td><td class="z">' + euro(c.preis) + '</td><td class="z">' + zahl(c.menge === undefined ? 1 : c.menge) + '</td>' +
-        '<td class="z">' + euro((c.preis || 0) * (c.menge === undefined ? 1 : c.menge)) + '</td><td>' + esc((c.vonJahr || '?') + '–' + (c.bisJahr || '?')) + '</td><td class="z">' + euro(c.restwert || 0) + '</td><td class="c">' + (c.zinsen ? '✓' : '') + '</td><td class="z">' + kostenText(r) + '</td><td>' + herkunftChip(c) + '</td>');
+      h += wahlZeile('capex', c.id, sel, '<td class="name">' + esc(c.name || c.id) + satzChip(c) + hkEng(c) + (c.preis <= gwg ? '<span class="sub">GWG</span>' : '') + '</td><td>' + esc(c.kategorie || '–') + '</td><td class="z">' + euro(c.preis) + '</td><td class="z">' + zahl(c.menge === undefined ? 1 : c.menge) + '</td>' +
+        '<td class="z">' + euro((c.preis || 0) * (c.menge === undefined ? 1 : c.menge)) + '</td><td>' + esc((c.vonJahr || '?') + '–' + (c.bisJahr || '?')) + '</td><td class="z">' + euro(c.restwert || 0) + '</td><td class="c">' + (c.zinsen ? '✓' : '') + '</td><td class="z">' + kostenText(r) + '</td><td class="hk">' + herkunftChip(c) + '</td>');
     });
     if (!liste.length) h += '<tr><td colspan="10" class="leer-text">Noch keine Investition.</td></tr>';
     h += '</tbody>' + (R && liste.length ? '<tfoot><tr><td colspan="4">Summe</td><td class="z">' + euro(summe(liste.map(function (c) { return (c.preis || 0) * (c.menge === undefined ? 1 : c.menge); }))) + '</td><td colspan="3"></td><td class="z">' + euro(summeKosten(R.capex)) + '</td><td></td></tr></tfoot>' : '') + '</table></div></div>';
@@ -6428,7 +6456,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
   AKTIONEN['cx-neu'] = function (t) {
     var id = neueId('cx'), js = jahre();
     aendere(function (P) { var c = { id: id, name: 'Neue Investition', preis: 10000, menge: 1, zinsen: true }; if (js.length) { c.vonJahr = js[0]; c.bisJahr = js[js.length - 1]; } (P.capex = P.capex || []).push(c); }, 'Investition angelegt');
-    S.sel.capex = id; if (t && t.hasAttribute('data-nach')) geheZu('capex'); else zeichne();
+    S.sel.capex = id; S.fokusNach = 'capex.' + (S.P.capex.length - 1) + '.name'; if (t && t.hasAttribute('data-nach')) geheZu('capex'); else zeichne();
   };
   AKTIONEN['cx-weg'] = function (t) { loeschen('capex', +t.getAttribute('data-i'), 'capex', 'Investition'); };
 
@@ -6451,9 +6479,9 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Position</th><th>Block</th><th class="z">Preis</th><th class="z">Menge ' + (jahrSicht() || '') + '</th><th class="z">' + kostenKopf() + '</th><th></th></tr></thead><tbody>';
     zeilen.forEach(function (z) {
       var jv = jahrSicht(), m = z.b === 'capex' ? z.menge : (z.r ? z.r.ressource[jv] : null);
-      h += '<tr class="wahl" data-go="' + z.b + '" data-sel="' + esc(z.x.id) + '" tabindex="0"><td class="name">' + esc(z.x.name || z.x.id) + satzChip(z.x) + '</td><td>' + esc(REG_BY[z.b].titel) + '</td>' +
+      h += '<tr class="wahl" data-go="' + z.b + '" data-sel="' + esc(z.x.id) + '" tabindex="0"><td class="name">' + esc(z.x.name || z.x.id) + satzChip(z.x) + hkEng(z.x) + '</td><td>' + esc(REG_BY[z.b].titel) + '</td>' +
         '<td class="z"><div class="zelle-einh">' + eingabe(z.pp, 'euro', { dez: 2, klasse: 'zelle', label: 'Preis ' + z.einheit + ' ' + (z.x.name || z.x.id) }) + '<span class="dim">' + z.einheit + '</span></div></td>' +
-        '<td class="z">' + (z.mp ? eingabe(z.mp, 'zahl', { klasse: 'zelle kurz', label: 'Menge ' + (z.x.name || z.x.id), platzhalter: '1' }) : (m === null || m === undefined ? '–' : zahl(m, 2).replace(/,00$/, ''))) + '</td><td class="z">' + kostenText(z.r) + '</td><td>' + herkunftChip(z.x) + '</td></tr>';
+        '<td class="z">' + (z.mp ? eingabe(z.mp, 'zahl', { klasse: 'zelle kurz', label: 'Menge ' + (z.x.name || z.x.id), platzhalter: '1' }) : (m === null || m === undefined ? '–' : zahl(m, 2).replace(/,00$/, ''))) + '</td><td class="z">' + kostenText(z.r) + '</td><td class="hk">' + herkunftChip(z.x) + '</td></tr>';
     });
     if (!zeilen.length) h += '<tr><td colspan="6" class="leer-text">Noch keine Sachkosten.</td></tr>';
     h += '</tbody>' + (R && zeilen.length ? '<tfoot><tr><td colspan="4">Summe</td><td class="z">' + euro(summeKosten(zeilen.map(function (z) { return z.r; }).filter(Boolean))) + '</td><td></td></tr></tfoot>' : '') + '</table></div></div>';
@@ -6466,11 +6494,11 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     var opex = block === 'opex', vorlauf = block === 'opex' || block === 'miete';
     var h = ansichtKopf(REG_BY[block], { opex: 'Leasing und Verbräuche als Preis je Monat × Menge.', miete: 'Flächen als Preis je Monat × Menge, z. B. m² × Mietpreis.', fremd: 'Leistungen Dritter als Preis je Monat.', sopro: 'Sonderprozesse als Preis je Monat mit eigenen Sätzen.' }[block],
       '<button type="button" class="btn" data-act="pos-neu" data-block="' + block + '">+ Position</button>');
-    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Position</th>' + (opex ? '<th>Art</th>' : '') + '<th class="z">Preis je Monat</th><th class="z">Menge ' + (jv || '') + '</th><th class="c">Inflation</th>' + (vorlauf ? '<th class="z">Vorlauf</th>' : '') + '<th class="z">' + kostenKopf() + '</th><th>Herkunft</th></tr></thead><tbody>';
+    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Position</th>' + (opex ? '<th>Art</th>' : '') + '<th class="z">Preis je Monat</th><th class="z">Menge ' + (jv || '') + '</th><th class="c">Inflation</th>' + (vorlauf ? '<th class="z">Vorlauf</th>' : '') + '<th class="z">' + kostenKopf() + '</th><th class="hk">Herkunft</th></tr></thead><tbody>';
     liste.forEach(function (o) {
       var x = o.x, r = rVon('positionen', x.id);
-      h += wahlZeile(block, x.id, sel, '<td class="name">' + esc(x.name || x.id) + satzChip(x) + '</td>' + (opex ? '<td>' + esc(TEXTE.opexArt[x.art] || '–') + '</td>' : '') + '<td class="z">' + euro(x.preisMonat, 2) + '</td><td class="z">' + (r ? zahl(r.ressource[jv], 2).replace(/,00$/, '') : '–') + '</td>' +
-        '<td class="c">' + (x.inflation ? '✓' : '') + '</td>' + (vorlauf ? '<td class="z">' + (x.vorlaufMonate !== undefined ? zahl(x.vorlaufMonate, 1) + ' Mon.' : '<span class="dim">Standard</span>') + '</td>' : '') + '<td class="z">' + kostenText(r) + '</td><td>' + herkunftChip(x) + '</td>');
+      h += wahlZeile(block, x.id, sel, '<td class="name">' + esc(x.name || x.id) + satzChip(x) + hkEng(x) + '</td>' + (opex ? '<td>' + esc(TEXTE.opexArt[x.art] || '–') + '</td>' : '') + '<td class="z">' + euro(x.preisMonat, 2) + '</td><td class="z">' + (r ? zahl(r.ressource[jv], 2).replace(/,00$/, '') : '–') + '</td>' +
+        '<td class="c">' + (x.inflation ? '✓' : '') + '</td>' + (vorlauf ? '<td class="z">' + (x.vorlaufMonate !== undefined ? zahl(x.vorlaufMonate, 1) + ' Mon.' : '<span class="dim">Standard</span>') + '</td>' : '') + '<td class="z">' + kostenText(r) + '</td><td class="hk">' + herkunftChip(x) + '</td>');
     });
     if (!liste.length) h += '<tr><td colspan="' + (6 + (opex ? 1 : 0) + (vorlauf ? 1 : 0)) + '" class="leer-text">Noch keine Position.</td></tr>';
     var rs = R ? R.positionen.filter(function (x) { return x.block === block; }) : [];
@@ -6495,7 +6523,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
   AKTIONEN['pos-neu'] = function (t) {
     var block = t.getAttribute('data-block'), id = neueId({ opex: 'op', miete: 'mi', fremd: 'fr', sopro: 'sp' }[block]);
     aendere(function (P) { var x = { id: id, block: block, name: 'Neue Position', preisMonat: 0, menge: 1 }; if (block === 'opex') x.art = 'verbrauch'; (P.positionen = P.positionen || []).push(x); }, 'Position angelegt');
-    S.sel[block] = id; if (t.hasAttribute('data-nach')) geheZu(block); else zeichne();
+    S.sel[block] = id; S.fokusNach = 'positionen.' + (S.P.positionen.length - 1) + '.name'; if (t.hasAttribute('data-nach')) geheZu(block); else zeichne();
   };
   AKTIONEN['pos-weg'] = function (t) { loeschen('positionen', +t.getAttribute('data-i'), S.view, 'Position'); };
 
@@ -6905,7 +6933,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
       '<button type="button" class="btn" data-act="csv-preisblatt">Als CSV</button>');
     if (!R) return h + '<div class="card"><p class="leer-text">Rechnung gesperrt, siehe Prüfungen.</p></div>';
     var L = R.laufzeitumsatz, liste = R.kostentraeger;
-    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th>Abrechnung</th><th class="z">Menge Laufzeit</th><th class="z" title="Selbstkosten je Einheit">Kosten/Einheit</th><th class="z">Preis</th><th class="z" title="Fixanteil des Preises je Einheit">davon fix</th><th class="z" title="Variabler Anteil des Preises je Einheit">variabel</th><th class="z">Umsatz</th></tr></thead><tbody>';
+    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th>Abrechnung</th><th class="z">Menge Laufzeit</th><th class="z" title="Selbstkosten je Einheit">Kosten/<wbr>Einheit</th><th class="z">Preis</th><th class="z" title="Fixanteil des Preises je Einheit">davon fix</th><th class="z" title="Variabler Anteil des Preises je Einheit">variabel</th><th class="z">Umsatz</th></tr></thead><tbody>';
     liste.forEach(function (p) {
       var jeJahr = R.jahre.some(function (j) { return p.preise[j] !== p.preis && p.preise[j] !== null; });
       var getr = p.imLaufzeitumsatz ? '' : ' <span class="chip gelb">' + esc({ abruf: 'Abruf', unverbindlich: 'unverbindlich', alternative: 'Alternative', option: 'Option' }[p.getrennt] || p.getrennt) + '</span>';
@@ -7278,6 +7306,8 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     else h = '<span class="chip hand">manuell</span>';
     return h + (n ? ' <span class="chip ueber" title="' + n + ' Wert' + (n === 1 ? '' : 'e') + ' weicht vom Werkzeug ab">übersteuert</span>' : '');
   }
+  // Herkunft am Namen, nur wenn die Spalte „Herkunft“ aus Platzgründen ausgeblendet ist (unter 860 px Arbeitsbreite)
+  function hkEng(x) { return ' <span class="hk-eng">' + herkunftChip(x) + '</span>'; }
   // Abgleich im Detail eines verknüpften Eintrags: führende Felder, geliefert, übersteuert mit Begründung
   function abgleichBox(liste, i) {
     var x = S.P[liste][i], q = quelleVon(x), w = x.abgleich && x.abgleich.werte;

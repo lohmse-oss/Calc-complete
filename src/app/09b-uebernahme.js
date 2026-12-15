@@ -49,6 +49,8 @@
     else h = '<span class="chip hand">manuell</span>';
     return h + (n ? ' <span class="chip ueber" title="' + n + ' Wert' + (n === 1 ? '' : 'e') + ' weicht vom Werkzeug ab">übersteuert</span>' : '');
   }
+  // Herkunft am Namen, nur wenn die Spalte „Herkunft“ aus Platzgründen ausgeblendet ist (unter 860 px Arbeitsbreite)
+  function hkEng(x) { return ' <span class="hk-eng">' + herkunftChip(x) + '</span>'; }
   // Abgleich im Detail eines verknüpften Eintrags: führende Felder, geliefert, übersteuert mit Begründung
   function abgleichBox(liste, i) {
     var x = S.P[liste][i], q = quelleVon(x), w = x.abgleich && x.abgleich.werte;
