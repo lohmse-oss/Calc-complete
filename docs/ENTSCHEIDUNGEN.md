@@ -707,6 +707,26 @@ Nr. 34 wartet auf PR #96, Nr. 35 auf den Pilot.
   - **Messung U16 danach** (gleiche 8 Ansichten): 8.767 px (+3,1 %). Ohne Streifen und Reiter 8.471 px (−0,4 %, U21); der Streifen
     kostet 214 px (+2,5 %), die Reiterzeilen 82 px (+1,0 %). Keine Ansicht ist so viel höher, dass eine eigene Verdichtung nötig wäre.
 
+### 40 Richtwerte der Grobkalkulation (U7 b, Block 7)
+
+- **Ausgangslage** (Prüfung 15.12.2026): Aus früheren Kalkulationen lässt sich nichts ableiten. Fall A und B sind gebaute
+  Testfälle; Fall C ist der einzige echte Fall und hat weder Flächen in m² noch Leistungswerte. Der Prozessplaner führt im PCF-Katalog
+  Zeiten je Prozessschritt (MTM-Bausteine, dort „Richtwerte“), der Lagerplaner eine Miete in €/m² und Monat.
+- **Herkunft** (15.12.2026):
+  - **Entscheidung:** Das Werkzeug liefert eine Richtwerttabelle mit Quelle und Stand je Wert. Jeder Wert ist im Projekt
+    änderbar. Jede Position, die die Grobkalkulation erzeugt, trägt die Herkunft „Richtwert“. Richtwerte aus früheren Kalkulationen
+    kommen dazu, wenn genug vergleichbare Akten vorliegen.
+  - **Verworfen:** Ableitung aus früheren Kalkulationen sofort; beides sofort.
+- **Startwerte** (15.12.2026):
+  - **Entscheidung:** Minuten je Einheit für die üblichen Prozessarten kommen aus den Katalogzeiten des PCF-Katalogs im
+    Prozessplaner. Miete, Overhead-Quote, Stapler und Sachkosten kommen aus den Vorgaben des Lagerplaners und aus Fall C. Jeder Wert
+    nennt seine Quelle und ist als „vorläufig, vom Fachbereich zu bestätigen“ markiert.
+  - **Verworfen:** leere Tabelle, die der Fachbereich füllt; alle Werte nur aus Fall C.
+- **Freigabe und Abgabe** (15.12.2026):
+  - **Entscheidung:** Es gibt nur einen Vermerk. Angebotsunterlage und Summary nennen den Anteil der Kosten aus Richtwerten. Die
+    Freigabestufe ändert sich nicht.
+  - **Verworfen:** mindestens Vertriebsleitung bei Richtwerten in den Preisen; keine Abgabe mit Richtwerten.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

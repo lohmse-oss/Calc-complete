@@ -411,7 +411,7 @@ prüfen die OtO-Werte nur gegen V6.1 im Excel-Modus und keine schnelle Tastature
 | Block 5b | Hinweise und Eingabehilfen: R8–R13, U13–U15 | erledigt |
 | Vorlagen | R14, U16, U17, U18, U20, U21 einzeln zur Entscheidung | erledigt (Nr. 39) |
 | Block 6 | U5 eine Kostenansicht statt sechs Ressourcenseiten, mit den Entscheidungen zu U16–U21 | erledigt |
-| Block 7 | U7 (b) Grobkalkulation; Vorlage zur Herkunft der Richtwerte vorher | offen |
+| Block 7 | U7 (b) Grobkalkulation; Herkunft der Richtwerte entschieden (Nr. 40): mitgelieferte Vorgaben, Startwerte aus dem PCF-Katalog, nur Vermerk | in Arbeit |
 | Schnittstelle | Nr. 34 Prozesszeiten in der Übergabe | nach PR #96 |
 | Pilot | ein reales Angebot vollständig in der Kalkulation, Kurzanleitung, Befunde beheben; vorher Abnahme Breite 1.366/1.440 px und Tastaturdurchlauf | offen |
 | Abschluss | Excel-Modus auslagern (Nr. 35) | nach dem Pilot |
