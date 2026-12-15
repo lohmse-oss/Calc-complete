@@ -375,14 +375,22 @@ prüfen die OtO-Werte nur gegen V6.1 im Excel-Modus und keine schnelle Tastature
       mit Menge, ohne leere an den größten Anteil.
     - Tests: `block5b-test.js` (16 Prüfungen, 7 davon scheitern mit dem alten Kern), E2E Abschnitt 20 (1.573 Prüfungen).
 - **Entscheidungsvorlagen vor Block 6** (einzeln vorzulegen):
-  - R14 Umlagen im Risikolauf: umsatzproportional (heute) oder als Betrag wie in der Überleitung.
+  - R14 Umlagen im Risikolauf: umsatzproportional (heute) oder als Betrag wie in der Überleitung. **Entschieden:** umsatzproportional
+    bleibt (ENTSCHEIDUNGEN Nr. 39).
   - U17 Kennzahlen: waagerechte Leiste unter dem Kopf statt rechter Spalte, oder rechte Spalte unter 1.500 px eingeklappt mit
-    den drei wichtigsten Kennzahlen im Kopf.
-  - U18 Navigation: Arbeitsräume (Vorschlag: sechs) statt 22 Schritte, mit U5 als Kern.
-  - U20 Werkzeugleiste der Jahreswerte: nur über Symbol am Feld und Tastenkürzel, oder weiter beim Fokus, aber neben dem Feld.
-  - U21 Statuszeile unter Jahresfeldern: ersetzen durch Zeichen am Feld mit Tooltip, oder behalten.
+    den drei wichtigsten Kennzahlen im Kopf. **Entschieden:** unter 1.500 px eingeklappt, Streifen oben im Arbeitsbereich (Nr. 39).
+  - U18 Navigation: Arbeitsräume (Vorschlag: sechs) statt 22 Schritte, mit U5 als Kern. **Entschieden:** 16 Schritte in den
+    sechs Gruppen (Nr. 39).
+  - U20 Werkzeugleiste der Jahreswerte: nur über Symbol am Feld und Tastenkürzel, oder weiter beim Fokus, aber neben dem Feld. **Entschieden:**
+    Zeichen ⋯ am Feld, Leiste per Klick oder Alt+↓ (Nr. 39).
+  - U21 Statuszeile unter Jahresfeldern: ersetzen durch Zeichen am Feld mit Tooltip, oder behalten. **Entschieden:** Δ am Feld,
+    Zeile entfällt (Nr. 39).
   - U16 Dichte: Karten- und Feldabstände enger, Messung vorher und nachher; waagerechte Feldzeilen nur, wenn die Messung es trägt.
-- **Block 6** wird U5 mit den Entscheidungen zu U17–U21 und U19 (Detail seitlich, häufige Felder in der Tabelle).
+    **Entschieden:** keine allgemeine Verdichtung, neue Messung nach Block 6 (Nr. 39).
+- **Block 6** wird U5 mit den Entscheidungen zu U17–U21 und U19 (Detail seitlich, häufige Felder in der Tabelle). Umfang nach
+  Nr. 39: Navigation mit 16 Schritten (Kalender, Lohn & Schicht; Personal & Overhead; Sachkosten & Investitionen mit Block-Filter),
+  Kennzahlenstreifen und eingeklappte Spalte unter 1.500 px, Zeichen ⋯ für die Werkzeugleiste, Δ statt Statuszeile, Kalendertabelle
+  ohne seitliches Scrollen, danach Messung der Seitenhöhen (U16).
 - **Abnahme vor dem Pilot** (ergänzt): 1.366 × 768 und 1.440 × 900 ohne seitliches Scrollen in den Standardtabellen;
   Tastaturdurchlauf ohne Maus (5 Positionen anlegen, verteilen, Excel-Bereich einfügen).
 
@@ -398,7 +406,7 @@ prüfen die OtO-Werte nur gegen V6.1 im Excel-Modus und keine schnelle Tastature
 | Block 5 | U11 Light-Modus, U9 Erklärtexte als Tooltip (entschieden: Nr. 38) | erledigt |
 | Block 5a | Rechenfehler aus der Fremdeinschätzung: R1–R7, U12 | erledigt |
 | Block 5b | Hinweise und Eingabehilfen: R8–R13, U13–U15 | erledigt |
-| Vorlagen | R14, U16, U17, U18, U20, U21 einzeln zur Entscheidung | vor Block 6 |
+| Vorlagen | R14, U16, U17, U18, U20, U21 einzeln zur Entscheidung | erledigt (Nr. 39) |
 | Block 6 | U5 eine Kostenansicht statt sechs Ressourcenseiten, mit den Entscheidungen zu U16–U21 | offen |
 | Block 7 | U7 (b) Grobkalkulation; Vorlage zur Herkunft der Richtwerte vorher | offen |
 | Schnittstelle | Nr. 34 Prozesszeiten in der Übergabe | nach PR #96 |

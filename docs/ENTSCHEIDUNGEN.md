@@ -648,6 +648,45 @@ Nr. 34 wartet auf PR #96, Nr. 35 auf den Pilot.
   - **Verworfen:** drei Stufen; vier Stufen wie im Prozesszeitentool; Start in „Voll“.
 - **U10** ist mit Nr. 37 entschieden.
 
+### 39 Vorlagen aus der Fremdeinschätzung vor Block 6 (R14, U16–U21)
+
+- **R14 Umlagen im Risikolauf** (15.12.2026):
+  - **Entscheidung:** Umlagen (HV, BU, NL) gehen im Risikolauf im Verhältnis zum Umsatz mit: Plan-Quote × simulierter Umsatz, wie bisher.
+    Das bildet die Projekt-GuV ab, wenn der Konzern HV und BU im Ist als Prozent vom Umsatz belastet. Am Planpunkt gleich der Überleitung.
+  - **Verworfen:** fester Planbetrag (Konzernsicht, vorsichtiger); Umlagen mit den Selbstkosten.
+  - **Wirkung** in Fall A (Ergebnis vor Risiko, Menge −20 % / +20 %): Umsatzanteil −35 / 837 T€, fester Betrag −98 / 900 T€,
+    mit den Kosten −77 / 878 T€.
+- **U17 Kennzahlen** (15.12.2026):
+  - **Entscheidung:** Unter 1.500 px Fensterbreite startet die rechte Kennzahlenspalte eingeklappt; ›  klappt sie auf, die Wahl wird
+    gemerkt. Oben im Arbeitsbereich steht immer ein schmaler Streifen mit Angebot, EBITA-Marge, Freigabe und Abweichung. Ab 1.500 px
+    bleibt die Spalte offen wie bisher.
+  - **Grund:** Arbeitsbreite bei 1.366 px 818 → 1.074 px; seitlich scrollen dann statt 6 Ansichten nur noch der Kalender (eigener
+    Mangel, auch bei 1.920 px, Block 6). Die Kopfzeile ist seit U14 bei 1.280 px voll.
+  - **Verworfen:** waagerechte Leiste bei jeder Breite statt der Spalte; Spalte offen wie heute.
+- **U18 Navigation** (15.12.2026):
+  - **Entscheidung:** gebündelt wird, wo es dieselben Daten sind; die sechs Gruppen bleiben als Überschriften, aus 22 werden 16 Schritte:
+    Kalender, Lohn & Schicht (ein Schritt); Personal & Overhead (ein Schritt); Sachkosten & Investitionen als eine Kostenansicht mit
+    Block-Filter für Investitionen, Betrieb & Leasing, Flächen & Miete, Fremdleistungen und Sonderprozesse (U5). Implementierung,
+    Preisbildung, Bewertung und Abgabe bleiben einzelne Schritte. Arbeitsliste, „Gehe zu“ und Suche zeigen weiter auf einen Schritt.
+  - **Verworfen:** sechs Arbeitsräume mit Tabs (Zielbild der Fremdeinschätzung); nur U5 (18 Schritte).
+- **U20 Werkzeugleiste der Jahreswerte** (15.12.2026):
+  - **Entscheidung:** Beim Fokus auf ein Jahresfeld erscheint nur ein Zeichen ⋯ am rechten Rand des Feldes (Tooltip nennt Strg+R,
+    Strg+V, Alt+↓). Klick darauf oder Alt+↓ öffnet die Leiste. Strg+R und Strg+V wirken weiter direkt. Nichts verdeckt die Zeile
+    darunter.
+  - **Verworfen:** Leiste beim Fokus über dem Feld nach kurzem Verweilen; Leiste bei jedem Fokus wie bisher.
+- **U21 Statuszeile unter Jahresfeldern** (15.12.2026):
+  - **Entscheidung:** Die Zeile entfällt (18 px je Jahreszeile). Grau bleibt der übernommene Wert (Vorjahr oder Standard). Ein
+    gegenüber dem Vorjahr geänderter Wert trägt ein Zeichen Δ in der Feldecke, dazu die Farbe; Tooltip und Vorlesetext nennen
+    „geändert gegenüber Vorjahr“. Startwert und Standard stehen im Tooltip des ersten Feldes.
+  - **Verworfen:** Zeile nur bei „geändert“; Zeile behalten.
+- **U16 Dichte** (15.12.2026):
+  - **Entscheidung:** keine allgemeine Verdichtung. Platz entsteht durch U17, U18 mit U5 und U21. Nach Block 6 wird neu gemessen;
+    verdichtet wird dann nur eine Ansicht, die nachweislich zu hoch ist.
+  - **Messung** (1.366 × 768, Kennzahlenspalte eingeklappt, Seitenhöhe über 8 Ansichten): heute 8.506 px; mit U21 −0,4 %; dazu engere
+    Karten- und Feldabstände −3,6 % (Kalender −10 %); dazu waagerechte Feldzeilen nur −1,5 %, Kalender +8 %. Die „~40 % weniger“ der
+    Fremdeinschätzung trägt die Messung nicht.
+  - **Verworfen:** engere Abstände überall; zusätzlich waagerechte Feldzeilen.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.
