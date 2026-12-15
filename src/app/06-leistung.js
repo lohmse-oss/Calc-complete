@@ -29,7 +29,7 @@
     });
     if (!liste.length) h += '<tr><td colspan="' + (5 + (zeigJahre ? js.length : 1)) + '" class="leer-text">Noch kein Preisbaustein. Bausteine kommen aus dem PCF-Katalog bzw. dem Mengengerüst des Kunden.</td></tr>';
     h += '</tbody>' + (R ? '<tfoot><tr><td colspan="' + (3 + (zeigJahre ? js.length : 1)) + '">Laufzeitumsatz (Preis × Planmenge)</td><td></td><td class="z">' + euro(R.laufzeitumsatz.angebot) + '</td></tr></tfoot>' : '') + '</table></div>' +
-      '<p class="hinweis">Mengen je Jahr direkt in der Tabelle; leer heißt wie Vorjahr. Ein Bereich aus Excel (Bausteine × Jahre) lässt sich mit Strg+V ab dem ersten Feld einfügen. Zeile wählen für alle Felder des Bausteins. Ohne Merkmal ist der Preis kalkuliert: aus Kosten, Zuschlägen und Verteilung (' + schritt('verteilung') + ').</p></div>';
+      '<p class="hinweis tt">Mengen je Jahr direkt in der Tabelle; leer heißt wie Vorjahr. Ein Bereich aus Excel (Bausteine × Jahre) lässt sich mit Strg+V ab dem ersten Feld einfügen. Zeile wählen für alle Felder des Bausteins. Ohne Merkmal ist der Preis kalkuliert: aus Kosten, Zuschlägen und Verteilung (' + schritt('verteilung') + ').</p></div>';
     var i = liste.findIndex(function (p) { return p.id === sel; });
     if (i >= 0) h += pbDetail(i);
     return h;
@@ -71,7 +71,7 @@
   var MONATE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
   function saisonBox(P, p, i) {
     var b = ['preise', i], sa = p.saison, h = '<h3 style="margin-top:14px" id="saison-' + esc(p.id) + '">Saisonprofil' + lightMarke('saison') + '</h3>';
-    if (!Array.isArray(sa)) return h + '<p class="hinweis">Gleichmäßig über das Jahr. Mit einem Profil rechnet der Kern die Spitzen-FTE und ihre Kosten (Personal → Saisonspitzen).</p>' +
+    if (!Array.isArray(sa)) return h + '<p class="hinweis tt">Gleichmäßig über das Jahr. Mit einem Profil rechnet der Kern die Spitzen-FTE und ihre Kosten (Personal → Saisonspitzen).</p>' +
       '<button type="button" class="btn klein" data-act="saison-neu" data-i="' + i + '">+ Saisonprofil</button>';
     var mw = summe(sa.map(function (x) { return typeof x === 'number' ? x : 0; })) / 12 || 1;
     h += '<div class="tw"><table class="tb saison"><thead><tr>' + MONATE.map(function (m) { return '<th class="z">' + m + '</th>'; }).join('') + '</tr></thead><tbody><tr>' +
@@ -80,7 +80,7 @@
       '</tr></tbody></table></div>';
     // betroffene Funktionen des eigenen Personals (Anteil in der Verteilung)
     var betr = (P.personal || []).filter(function (f) { var v = (P.verteilung || {})[f.id]; return f.herkunft !== 'fremd' && v && v.anteile && v.anteile[p.id] > 0; });
-    h += '<p class="hinweis">Relativ: 1,2 heißt 20 % über einem Monat mit 1; der Kern normiert je Jahr auf die Monate im Vertrag. ' +
+    h += '<p class="hinweis tt">Relativ: 1,2 heißt 20 % über einem Monat mit 1; der Kern normiert je Jahr auf die Monate im Vertrag. ' +
       (betr.length ? 'Wirkt auf ' + betr.map(function (f) { return esc(f.name || f.id) + ' (' + pct(P.verteilung[f.id].anteile[p.id], 0) + ')'; }).join(', ') + '.' : 'Keine Funktion des eigenen Personals ist diesem Preisbaustein zugeordnet.') + '</p>' +
       '<div class="aktionen"><button type="button" class="btn klein" data-go="personal" data-sel="" data-feld="spitze.art">Spitzen ansehen</button><button type="button" class="btn klein weg" data-act="saison-weg" data-i="' + i + '">Profil entfernen</button></div>';
     return h;

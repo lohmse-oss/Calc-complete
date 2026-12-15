@@ -58,7 +58,7 @@
     $$('#main .tw').forEach(function (tw) {
       if (tw.scrollWidth > tw.clientWidth + 1 && !tw.querySelector('input, button, select, a[href], [tabindex]')) {
         var k = tw.closest('.card'), t = k && k.querySelector('h3');
-        tw.tabIndex = 0; tw.setAttribute('role', 'region'); tw.setAttribute('aria-label', (t ? t.textContent : 'Tabelle') + ' (seitlich scrollbar)');
+        tw.tabIndex = 0; tw.setAttribute('role', 'region'); tw.setAttribute('aria-label', (t ? textOhneTipp(t) : 'Tabelle') + ' (seitlich scrollbar)');
       }
     });
   }
@@ -77,6 +77,7 @@
     main.innerHTML = (S.P && S.streifen ? S.streifen : '') + html;
     main.setAttribute('data-view', S.view);
     main.scrollTop = gleich ? scroll : 0;
+    begriffeMachen(main);
     if (NACH_ZEICHNEN[S.view]) NACH_ZEICHNEN[S.view]();
     scrollTabellenErreichbar();
     if (fk) {
@@ -365,7 +366,7 @@
     var r = liesEingabe(el);
     if (r.fehler) { el.classList.add('fehl'); melde(r.fehler); return; }
     el.classList.remove('fehl');
-    var p = el.getAttribute('data-p'), vl = el.getAttribute('data-vl'), lbl = el.getAttribute('aria-label') || (el.id && $('label[for="' + el.id + '"]') ? $('label[for="' + el.id + '"]').textContent : '');
+    var p = el.getAttribute('data-p'), vl = el.getAttribute('data-vl'), lbl = el.getAttribute('aria-label') || (el.id && $('label[for="' + el.id + '"]') ? textOhneTipp($('label[for="' + el.id + '"]')) : '');
     var alt = hole(S.P, p); if ((alt === undefined || alt === null) && vl && typeof hole(S.P, vl) === 'number') alt = hole(S.P, vl);
     aendere(function (P) { setzeFeld(P, el, r.wert); }, lbl ? lbl.trim() + ': ' + wertText(el, alt) + ' → ' + wertText(el, r.wert) : '');
   });

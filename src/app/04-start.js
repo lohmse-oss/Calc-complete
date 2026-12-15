@@ -18,7 +18,7 @@
   function ansichtKopf(r, text, aktionen) {
     var g = GRUPPEN.filter(function (x) { return x.id === r.g; })[0];
     // U14: Der Titel steht in der Kopfzeile; hier nur Satz und Aktionen in einer Zeile (Überschrift für Vorleser bleibt)
-    return reiter(r) + '<div class="ak"><div><h2 class="sr-only">' + esc(r.titel) + (g ? ' (' + esc(g.titel) + ', Schritt ' + r.n + ')' : '') + '</h2>' + (text ? '<p>' + text + '</p>' : '') + '</div>' +
+    return reiter(r) + '<div class="ak"><div><h2 class="sr-only">' + esc(r.titel) + (g ? ' (' + esc(g.titel) + ', Schritt ' + r.n + ')' : '') + '</h2>' + (text ? '<p class="hinweis tt" data-an="@titel">' + text + '</p>' : '') + '</div>' +
       (aktionen ? '<div class="aktionen">' + aktionen + '</div>' : '') + '</div>' + lightBanner(r.id);
   }
   // Kurzer Stand je Arbeitsschritt (Kachel auf der Startseite)

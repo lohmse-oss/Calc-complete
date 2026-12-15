@@ -808,7 +808,7 @@ function seiteHilfen() {
           const ein = f ? Array.from(f.querySelectorAll('input, select, textarea')) : [];
           if (!t || t.getAttribute('role') !== 'tooltip' || !t.textContent.trim()) r.fehler.push(v + ': ' + id + ' ohne Text');
           else if (getComputedStyle(t).display !== 'none') r.fehler.push(v + ': ' + id + ' ohne Zeigen sichtbar');
-          if (!/^Erläuterung zu /.test(b.getAttribute('aria-label') || '')) r.fehler.push(v + ': ' + id + ' ohne Namen');
+          if (!/^Erläuterung zu /.test(b.getAttribute('aria-label') || '') && !(b.classList.contains('begriff') && b.textContent.trim())) r.fehler.push(v + ': ' + id + ' ohne Namen');
           if (ein.length && !ein.every((e) => (e.getAttribute('aria-describedby') || '').split(' ').includes(id))) r.fehler.push(v + ': ' + id + ' nicht an der Eingabe');
         });
         r.erklUnterEingabe += Array.from(document.querySelectorAll('#main .feld .erkl')).filter((e) => e.closest('.feld').querySelector('input, select, textarea')).length;
@@ -1103,13 +1103,45 @@ function seiteHilfen() {
     ok(f[2] === '{"2028":1,"2029":1,"2030":1,"2031":2,"2032":2,"2033":2,"2034":2,"2035":2,"2036":2,"2037":2}', 'Raster: zweimal Rückgängig stellt den Stand vor Strg+D her');
     for (const [v, z] of [['overhead', 'FTE je Jahr'], ['miete', 'Menge je Jahr'], ['preise', 'Planmenge je Jahr']]) {
       await geh(v); await rp.waitForTimeout(60); await rp.click('.umsch button[data-an="1"]'); await rp.waitForTimeout(60);
-      ok(await rp.evaluate(() => document.querySelector('.jraster h3').textContent) === z && await quer() <= 1, 'Raster: ' + v + ' „' + z + '“ ohne seitliches Scrollen');
+      ok(await rp.evaluate(() => document.querySelector('.jraster h3 .tipp.begriff').textContent) === z && await quer() <= 1, 'Raster: ' + v + ' „' + z + '“ ohne seitliches Scrollen');
     }
     await rp.click('table.jraster .btn-link'); await rp.waitForTimeout(80);
     ok(await rp.evaluate(() => !!document.querySelector('.card.detail') && !document.querySelector('table.jraster')), 'Raster: Name öffnet das Detail in der Liste');
     ok(await rp.evaluate(() => JSON.parse(localStorage.getItem('kalk-raster') || '{}').personal === true), 'Raster: Umschaltung je Ansicht im Browser gespeichert');
     ok(!rf.length, 'Raster: keine Konsolenfehler ' + rf.slice(0, 2).join(' | '));
     await rc.close();
+  }
+
+  // ── 25 Erklärtexte am Begriff (Nr. 42): Tooltip beim Zeigen und bei Fokus, Esc schließt, Pflichttexte bleiben sichtbar ──
+  {
+    const tc = await browser.newContext({ viewport: { width: 1366, height: 800 } });
+    const tp = await tc.newPage(), tf = [];
+    tp.on('pageerror', (e) => tf.push(e.message)); tp.on('console', (m) => { if (m.type() === 'error') tf.push(m.text()); });
+    await tp.addInitScript(() => { window.KALK_TEST = {}; });
+    await tp.goto(URL); await tp.evaluate(() => { localStorage.clear(); localStorage.setItem('kalk-stufe', 'voll'); }); await tp.reload(); await tp.waitForTimeout(250);
+    await tp.evaluate(() => document.querySelector('[data-act="beispiel"]').click()); await tp.waitForTimeout(150);
+    if (await tp.evaluate(() => document.querySelector('#dlg').open)) { await tp.click('#dlg button.prim'); await tp.waitForTimeout(150); }
+    const geh = async (v) => { await tp.evaluate((v) => { location.hash = '#/' + v; window.dispatchEvent(new PopStateEvent('popstate')); }, v); await tp.waitForTimeout(50); };
+    const rest = [];
+    for (const v of VIEWS) { await geh(v); if (await tp.evaluate(() => document.querySelectorAll('.hinweis.tt').length)) rest.push(v); }
+    ok(!rest.length, 'Begriff: jeder markierte Erklärtext hat seinen Begriff gefunden (' + rest.join(', ') + ')');
+    await geh('zuschlaege');
+    const sichtbar = () => tp.evaluate(() => { const t = document.querySelector('.tipp.begriff') && [...document.querySelectorAll('.bgw > .tipp-text')].find((x) => /HV, BU, NL/.test(x.textContent)); return t ? getComputedStyle(t).display !== 'none' : null; });
+    ok(await sichtbar() === false, 'Begriff: Formel der Satzmatrix ist zunächst verborgen');
+    await tp.hover('.tipp.begriff >> text=Satzmatrix'); await tp.waitForTimeout(60);
+    ok(await sichtbar() === true, 'Begriff: Zeigen auf „Satzmatrix“ öffnet die Formel ohne Klick');
+    await tp.mouse.move(5, 790); await tp.focus('.tipp.begriff >> text=Satzmatrix'); await tp.keyboard.press('Shift+Tab'); await tp.keyboard.press('Tab'); await tp.waitForTimeout(40);
+    ok(await sichtbar() === true, 'Begriff: Tastaturfokus öffnet die Formel');
+    await tp.keyboard.press('Escape'); await tp.waitForTimeout(40);
+    ok(await sichtbar() === false, 'Begriff: Esc schließt');
+    await geh('personal');
+    ok(await tp.evaluate(() => { const b = document.querySelector('#h-titel .tipp.begriff'); return !!b && /Funktionen mit Schichtmodell/.test(document.getElementById(b.getAttribute('aria-describedby')).textContent) && !document.querySelector('#main .ak p'); }), 'Begriff: Einleitungssatz am Titel der Ansicht, nicht mehr im Inhalt');
+    await geh('risiko');
+    ok(await tp.evaluate(() => [...document.querySelectorAll('#main p.hinweis')].some((p) => p.offsetParent && /Ergebnis im Plan/.test(p.textContent))), 'Begriff: Texte mit Ergebnissen bleiben sichtbar (Kipppunkte)');
+    await geh('staende');
+    ok(await tp.evaluate(() => [...document.querySelectorAll('#main p.hinweis')].some((p) => p.offsetParent && /Freigabestufe heute/.test(p.textContent))), 'Begriff: Freigaberegel bleibt sichtbar');
+    ok(!tf.length, 'Begriff: keine Konsolenfehler ' + tf.slice(0, 2).join(' | '));
+    await tc.close();
   }
 
   ok(!konsole.length, 'Keine Konsolenfehler: ' + konsole.slice(0, 5).join(' | '));

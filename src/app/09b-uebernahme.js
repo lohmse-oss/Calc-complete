@@ -67,7 +67,7 @@
           '<td>' + (u ? eingabe([liste, i, 'uebersteuert', f], 'text', { klasse: 'zelle' + (u.begruendung ? '' : ' fehl-leer'), label: 'Begründung ' + (FELD_TEXT[f] || f), platzhalter: 'Begründung (Pflicht)' }) : '') + '</td>' +
           '<td class="c">' + (u ? '<button type="button" class="btn klein" data-act="ue-zurueck" data-l="' + liste + '" data-i="' + i + '" data-f="' + f + '" title="Wert des Werkzeugs wieder übernehmen">Wert des Werkzeugs</button>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
-      '<p class="hinweis">Führend ist ' + esc(QUELLEN[q].titel) + ' für ' + UE.FUEHREND[liste].map(function (f) { return FELD_TEXT[f]; }).join(', ') + '. Ein abweichender Wert bleibt bei der nächsten Übernahme; liefert das Werkzeug dann etwas anderes, zeigt der Dialog den Konflikt.' +
+      '<p class="hinweis tt">Führend ist ' + esc(QUELLEN[q].titel) + ' für ' + UE.FUEHREND[liste].map(function (f) { return FELD_TEXT[f]; }).join(', ') + '. Ein abweichender Wert bleibt bei der nächsten Übernahme; liefert das Werkzeug dann etwas anderes, zeigt der Dialog den Konflikt.' +
       (st && st.uebernommen ? ' Übernommen ' + esc(datumZeit(st.uebernommen)) + (st.datei ? ' aus ' + esc(st.datei) : '') + '.' : '') + '</p></div>';
     return h;
   }
@@ -102,11 +102,11 @@
     h += '<div class="cards">' + Object.keys(QUELLEN).map(function (q) {
       var st = Q[q], n = V.filter(function (v) { return v.quelle === q; }).length, nu = ue.filter(function (u) { return u.quelle === q; }).length;
       return '<div class="card quelle"><div class="card-kopf"><h3>' + esc(QUELLEN[q].titel) + '</h3><div class="aktionen">' + (st || n ? '<span class="chip ok">übernommen</span>' : '<span class="chip">noch nicht übernommen</span>') + '</div></div>' +
-        '<p class="hinweis" style="margin-top:0">' + esc(QUELLEN[q].liefert) + '</p><div class="felder eng" style="margin-top:10px">' +
+        '<p class="hinweis tt">' + esc(QUELLEN[q].liefert) + '</p><div class="felder eng" style="margin-top:10px">' +
         anzeige('Übernommen', st && st.uebernommen ? esc(datumZeit(st.uebernommen)) : '–') + anzeige('Datei', st && st.datei ? esc(st.datei) : '–') +
         (q === 'lagerplaner' ? anzeige('Erstellt im Lagerplaner', st && st.erstellt ? esc(datumZeit(st.erstellt)) : '–') + anzeige('Preisstand', st && st.preisstand ? esc(st.preisstand) : '–') : '') +
         anzeige('Verknüpfte Einträge', String(n)) + anzeige('Übersteuert', nu ? '<span class="amber">' + nu + '</span>' : '0') + '</div>' +
-        '<p class="hinweis">Die Kalkulation pflegt: ' + esc(QUELLEN[q].pflegt) + '.</p></div>';
+        '<p class="hinweis tt">Die Kalkulation pflegt: ' + esc(QUELLEN[q].pflegt) + '.</p></div>';
     }).join('') + '</div>';
 
     if (ue.length) {
@@ -117,7 +117,7 @@
             '<td>' + esc(FELD_TEXT[u.feld] || u.feld) + '</td><td class="z">' + esc(feldWert(u.feld, u.wert)) + '</td><td class="z">' + esc(feldWert(u.feld, u.geliefert)) + '</td>' +
             '<td>' + eingabe(up.pfad.concat(['uebersteuert', u.feld]), 'text', { klasse: 'zelle' + (u.begruendung ? '' : ' fehl-leer'), label: 'Begründung ' + u.name + ' ' + (FELD_TEXT[u.feld] || u.feld), platzhalter: 'Begründung (Pflicht)' }) + '</td>' +
             '<td class="c"><button type="button" class="btn klein" data-act="ue-zurueck" data-l="' + u.liste + '" data-i="' + i + '" data-f="' + u.feld + '">Wert des Werkzeugs</button></td></tr>';
-        }).join('') + '</tbody></table></div><p class="hinweis">Ein übersteuerter Wert bleibt bei jeder neuen Übernahme. Ohne Begründung ist er in den Prüfungen gelb.</p></div>';
+        }).join('') + '</tbody></table></div><p class="hinweis tt">Ein übersteuerter Wert bleibt bei jeder neuen Übernahme. Ohne Begründung ist er in den Prüfungen gelb.</p></div>';
     }
 
     h += '<div class="card"><h3>Verknüpfte Einträge</h3>';
@@ -134,7 +134,7 @@
             '<td>' + (REG_BY[reg] ? REG_BY[reg].n + ' ' + esc(REG_BY[reg].titel) : esc(reg)) + '</td><td>' + esc(werte || '–') + '</td><td>' + herkunftChip(x) + '</td></tr>';
         }).join('') + '</tbody></table></div>';
     }
-    h += '<p class="hinweis">Einträge, die ein Werkzeug nicht mehr liefert, entfernt die nächste Übernahme samt Verteilung. Einträge ohne Verknüpfung bleiben unberührt.</p></div>';
+    h += '<p class="hinweis tt">Einträge, die ein Werkzeug nicht mehr liefert, entfernt die nächste Übernahme samt Verteilung. Einträge ohne Verknüpfung bleiben unberührt.</p></div>';
     return h;
   };
 

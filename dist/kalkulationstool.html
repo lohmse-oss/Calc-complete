@@ -637,6 +637,18 @@ table.tb input.zelle.abw { background: var(--abw-bg); border-color: var(--abw-li
 table.tb.jraster th, table.tb.jraster td { padding-left: 3px; padding-right: 3px; }
 table.tb.jraster input.zelle.kurz { width: 70px; }
 table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
+
+/* Erklärtexte am Begriff (ENTSCHEIDUNGEN Nr. 42): der Begriff selbst zeigt den Text, gepunktet unterstrichen */
+.bgw { position: relative; }
+.tipp.begriff { width: auto; height: auto; padding: 0; border: 0; border-bottom: 1px dotted currentColor; border-radius: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: inherit; line-height: inherit; cursor: help; }
+.tipp.begriff:hover, .tipp.begriff.offen, .tipp.begriff:focus-visible { background: none; color: var(--blue2); border-bottom: 1px solid var(--blue2); }
+.bgw > .tipp-text { max-width: 380px; white-space: normal; text-transform: none; letter-spacing: normal; text-align: left; font-style: normal; }
+.bgw > .tipp-text .abs { display: block; }
+.bgw > .tipp-text .abs + .abs { margin-top: 6px; }
+.bgw > .tipp-text b { color: #fff; }
+#h-titel .tipp.begriff { border-bottom-color: rgba(255,255,255,.45); }
+#h-titel .bgw > .tipp-text { position: fixed; z-index: 60; font-size: 12.5px; font-weight: 400; }
+#h-titel .tipp.begriff:hover, #h-titel .tipp.begriff.offen, #h-titel .tipp.begriff:focus-visible { color: #fff; border-bottom: 1px solid #fff; }
 </style>
 </head>
 <body>
@@ -4852,6 +4864,41 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     return '<button type="button" class="tipp" aria-label="Erläuterung zu ' + esc(label) + '" aria-describedby="' + tid + '" aria-expanded="false">i</button>' +
       '<span class="tipp-text" role="tooltip" id="' + tid + '">' + text + '</span>';
   }
+  // Erklärtexte am Begriff (Nr. 42): Ein Hinweis mit Klasse „tt“ wird nach dem Zeichnen zum Tooltip an einem Begriff.
+  // data-an nennt den Begriff (Spaltenkopf, Beschriftung, Überschrift in derselben Karte; „@titel“ = Titel der Ansicht in der
+  // Kopfzeile); ohne data-an hängt er an der letzten Überschrift davor. Findet sich kein Begriff, bleibt der Text sichtbar.
+  var bgNr = 0;
+  function ohneTrenn(t) { return String(t || '').replace(/­/g, '').replace(/\s+/g, ' ').trim(); }
+  function begriffZiel(p) {
+    var an = p.getAttribute('data-an'), karte = p.closest('.card, .ss, dialog') || $('#main');
+    if (an === '@titel') return $('#h-titel');
+    if (an) return [].slice.call(karte.querySelectorAll('th, label, .lbl, h3, h4, summary, b')).filter(function (e) { return ohneTrenn(e.textContent) === an || ohneTrenn(textVorn(e)) === an; })[0] || $('#h-titel');
+    var hs = [].slice.call(karte.querySelectorAll('h3, h4')).filter(function (h) { return h.compareDocumentPosition(p) & 4; });
+    return hs[hs.length - 1] || $('#h-titel');
+  }
+  function textVorn(e) { var t = [].slice.call(e.childNodes).filter(function (n) { return n.nodeType === 3 && n.textContent.trim(); })[0]; return t ? t.textContent : ''; }
+  // Text eines Elements ohne die Tooltips darin (Überschrift als Name einer Tabelle, Beschriftung in Meldungen)
+  function textOhneTipp(e) { if (!e) return ''; var c = e.cloneNode(true); $$('.tipp-text', c).forEach(function (x) { x.remove(); }); return c.textContent; }
+  function begriffeMachen(wurzel) {
+    $$('.hinweis.tt', wurzel).forEach(function (p) {
+      var z = begriffZiel(p); if (!z) { p.classList.remove('tt'); return; }
+      var vorh = z.querySelector(':scope > .bgw > .tipp-text');
+      if (vorh) { vorh.insertAdjacentHTML('beforeend', '<span class="abs">' + p.innerHTML + '</span>'); p.remove(); return; }
+      var tn = [].slice.call(z.childNodes).filter(function (n) { return n.nodeType === 3 && n.textContent.trim(); })[0];
+      if (!tn) { p.classList.remove('tt'); return; }
+      var id = 'bg-' + (++bgNr), w = document.createElement('span'), roh = tn.textContent, m = roh.match(/^(\s*)([\s\S]*?)(\s*)$/);
+      w.className = 'bgw';
+      w.innerHTML = '<button type="button" class="tipp begriff" aria-describedby="' + id + '" aria-expanded="false">' + esc(m[2]) + '</button>' +
+        '<span class="tipp-text" role="tooltip" id="' + id + '"><span class="abs">' + p.innerHTML + '</span></span>';
+      if (m[1]) z.insertBefore(document.createTextNode(m[1]), tn);
+      z.insertBefore(w, tn);
+      if (m[3]) z.insertBefore(document.createTextNode(m[3]), tn);
+      z.removeChild(tn); p.remove();
+      // Beschriftung eines Feldes: Die Eingabe nennt den Text ebenfalls (aria-describedby)
+      var ein = z.tagName === 'LABEL' && z.htmlFor ? document.getElementById(z.htmlFor) : null;
+      if (ein) ein.setAttribute('aria-describedby', ((ein.getAttribute('aria-describedby') || '') + ' ' + id).trim());
+    });
+  }
   function beschrVon() { return [].slice.call(arguments).filter(Boolean).join(' '); }
   // Feld mit Beschriftung über der Eingabe
   function feld(p, label, typ, o) {
@@ -4960,6 +5007,8 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   // Tooltips der Erläuterungen: Klick hält offen, Esc schließt, Ausrichtung nach rechts, wenn der Platz fehlt
   function tippLage(b) {
     var t = b.nextElementSibling, m = document.querySelector('main'); if (!t || !m) return;
+    // Titel in der Kopfzeile: Die Kopfzeile schneidet ab, der Text steht deshalb fest unter dem Begriff
+    if (b.closest('#h-titel')) { var r = b.getBoundingClientRect(); t.style.left = Math.max(8, r.left) + 'px'; t.style.top = (r.bottom + 10) + 'px'; return; }
     t.classList.toggle('rechts', b.getBoundingClientRect().left + 300 > m.getBoundingClientRect().right - 8);
   }
   function tippeZu(ausser) { $$('.tipp.offen').forEach(function (b) { if (b !== ausser) { b.classList.remove('offen'); b.setAttribute('aria-expanded', 'false'); } }); }
@@ -5039,7 +5088,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     $$('#main .tw').forEach(function (tw) {
       if (tw.scrollWidth > tw.clientWidth + 1 && !tw.querySelector('input, button, select, a[href], [tabindex]')) {
         var k = tw.closest('.card'), t = k && k.querySelector('h3');
-        tw.tabIndex = 0; tw.setAttribute('role', 'region'); tw.setAttribute('aria-label', (t ? t.textContent : 'Tabelle') + ' (seitlich scrollbar)');
+        tw.tabIndex = 0; tw.setAttribute('role', 'region'); tw.setAttribute('aria-label', (t ? textOhneTipp(t) : 'Tabelle') + ' (seitlich scrollbar)');
       }
     });
   }
@@ -5058,6 +5107,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     main.innerHTML = (S.P && S.streifen ? S.streifen : '') + html;
     main.setAttribute('data-view', S.view);
     main.scrollTop = gleich ? scroll : 0;
+    begriffeMachen(main);
     if (NACH_ZEICHNEN[S.view]) NACH_ZEICHNEN[S.view]();
     scrollTabellenErreichbar();
     if (fk) {
@@ -5346,7 +5396,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     var r = liesEingabe(el);
     if (r.fehler) { el.classList.add('fehl'); melde(r.fehler); return; }
     el.classList.remove('fehl');
-    var p = el.getAttribute('data-p'), vl = el.getAttribute('data-vl'), lbl = el.getAttribute('aria-label') || (el.id && $('label[for="' + el.id + '"]') ? $('label[for="' + el.id + '"]').textContent : '');
+    var p = el.getAttribute('data-p'), vl = el.getAttribute('data-vl'), lbl = el.getAttribute('aria-label') || (el.id && $('label[for="' + el.id + '"]') ? textOhneTipp($('label[for="' + el.id + '"]')) : '');
     var alt = hole(S.P, p); if ((alt === undefined || alt === null) && vl && typeof hole(S.P, vl) === 'number') alt = hole(S.P, vl);
     aendere(function (P) { setzeFeld(P, el, r.wert); }, lbl ? lbl.trim() + ': ' + wertText(el, alt) + ' → ' + wertText(el, r.wert) : '');
   });
@@ -5840,7 +5890,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     });
     if (!zeilen.length) h += '<tr><td colspan="' + (js.length + 1) + '" class="leer-text">Noch kein Eintrag.</td></tr>';
     h += '</tbody>' + (zeilen.length > 1 ? '<tfoot><tr><td>Summe</td>' + js.map(function (j) { return '<td class="z">' + (summen[j] !== undefined ? zahl(summen[j], w[3]) : '–') + '</td>'; }).join('') + '</tr></tfoot>' : '') + '</table></div>';
-    return h + '<p class="hinweis">Leer heißt wie Vorjahr (grau der geltende Wert); hervorgehoben sind Jahre mit neuem Wert. Pfeiltasten wechseln die Zelle, Strg+V fügt einen Bereich aus Excel ein (Einträge × Jahre), Strg+R füllt nach rechts, Strg+D übernimmt den Wert darüber. Der Name öffnet das Detail.</p></div>';
+    return h + '<p class="hinweis tt">Leer heißt wie Vorjahr (grau der geltende Wert); hervorgehoben sind Jahre mit neuem Wert. Pfeiltasten wechseln die Zelle, Strg+V fügt einen Bereich aus Excel ein (Einträge × Jahre), Strg+R füllt nach rechts, Strg+D übernimmt den Wert darüber. Der Name öffnet das Detail.</p></div>';
   }
 
   // Pfeiltasten im Raster: hoch/runter immer, links/rechts am Anfang bzw. Ende der Eingabe
@@ -5888,7 +5938,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   function ansichtKopf(r, text, aktionen) {
     var g = GRUPPEN.filter(function (x) { return x.id === r.g; })[0];
     // U14: Der Titel steht in der Kopfzeile; hier nur Satz und Aktionen in einer Zeile (Überschrift für Vorleser bleibt)
-    return reiter(r) + '<div class="ak"><div><h2 class="sr-only">' + esc(r.titel) + (g ? ' (' + esc(g.titel) + ', Schritt ' + r.n + ')' : '') + '</h2>' + (text ? '<p>' + text + '</p>' : '') + '</div>' +
+    return reiter(r) + '<div class="ak"><div><h2 class="sr-only">' + esc(r.titel) + (g ? ' (' + esc(g.titel) + ', Schritt ' + r.n + ')' : '') + '</h2>' + (text ? '<p class="hinweis tt" data-an="@titel">' + text + '</p>' : '') + '</div>' +
       (aktionen ? '<div class="aktionen">' + aktionen + '</div>' : '') + '</div>' + lightBanner(r.id);
   }
   // Kurzer Stand je Arbeitsschritt (Kachel auf der Startseite)
@@ -6066,7 +6116,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       h += verlauf('preisformel.lohnsteigerung', 'Lohnsteigerung der Formel', 'pct', { erkl: 'leer: Lohnsteigerung (Standard) aus Kalender & Lohn' });
       h += verlauf('preisformel.inflation', 'Inflation der Formel', 'pct', { erkl: 'leer: Inflation aus Kalender & Lohn' });
     }
-    h += '</div><p class="hinweis">Festpreis: ein Preis über die Laufzeit. Preis je Jahr: eigener Preis für jedes Jahr. Gleitklausel: Basispreis × (Festanteil + Personalanteil × Lohnindex + Rest × Inflationsindex), als Kostenelementeklausel nur für Kosten, die tatsächlich steigen. Kundenformel: nur der Personalanteil gleitet, abzüglich Produktivitätsabschlag.</p></div>';
+    h += '</div><p class="hinweis tt">Festpreis: ein Preis über die Laufzeit. Preis je Jahr: eigener Preis für jedes Jahr. Gleitklausel: Basispreis × (Festanteil + Personalanteil × Lohnindex + Rest × Inflationsindex), als Kostenelementeklausel nur für Kosten, die tatsächlich steigen. Kundenformel: nur der Personalanteil gleitet, abzüglich Produktivitätsabschlag.</p></div>';
     h += '<div class="card"><h3>Freigabe und Währung</h3><div class="felder">' +
       feld('zielmarge', 'Zielmarge (EBITA vom Umsatz)', 'pct', { erkl: 'Wert der Gesellschaft, EBITA vor kalkulatorischen Zinsen; Preise unter der Kalkulation gibt die Vertriebsleitung frei, solange sie gehalten wird' }) +
       feld('stammdatenStand', 'Stand der Stammdaten', 'text', { platzhalter: 'z. B. 2026-12' }) +
@@ -6109,7 +6159,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       verlauf('kalender.inflation', 'Inflation', 'pct', { erkl: 'Monatspositionen mit „Inflation“ steigen ab dem zweiten Jahr' }) + '</div></div>';
     h += '<div class="card"><h3>Produktive Stunden je Jahr</h3>' + (R ? '<div class="tw"><table class="tb eng"><thead><tr><th>Jahr</th><th class="z">Tage</th><th class="z">Wochen&shy;ende</th><th class="z">Feier&shy;tage</th><th class="z">Anwesen&shy;heit</th><th class="z">Prod. Stun&shy;den</th><th class="z">Bez. Abwe&shy;sen&shy;heit</th></tr></thead><tbody>' +
       js.map(function (j) { var c = R.kalender[j]; return '<tr><td>' + j + '</td><td class="z">' + c.tage + '</td><td class="z">' + c.wochenende + '</td><td class="z">' + zahl(c.feiertage, 1) + '</td><td class="z">' + zahl(c.anwesenheit, 1) + '</td><td class="z">' + zahl(c.prodStunden, 0) + '</td><td class="z">' + pct(c.quoteBezahlteAbwesenheit) + '</td></tr>'; }).join('') +
-      '</tbody></table></div><p class="hinweis">Anwesenheit = Tage − Wochenende − Feiertage − Urlaub − Freistellung − Krankheit; Quote der bezahlten Abwesenheit = (Feiertage + Urlaub + Freistellung + Krankheit) ÷ Anwesenheit → Soziallöhne.</p>' : '<p class="leer-text">Rechnung gesperrt, siehe Prüfungen.</p>') + '</div></div>';
+      '</tbody></table></div><p class="hinweis tt" data-an="Anwesenheit">Anwesenheit = Tage − Wochenende − Feiertage − Urlaub − Freistellung − Krankheit; Quote der bezahlten Abwesenheit = (Feiertage + Urlaub + Freistellung + Krankheit) ÷ Anwesenheit → Soziallöhne.</p>' : '<p class="leer-text">Rechnung gesperrt, siehe Prüfungen.</p>') + '</div></div>';
     // Tarif je Lohngruppe
     var tarif = L.tarif || {}, lgs = Object.keys(tarif).sort(function (a, b) { return (+a || 0) - (+b || 0) || (a < b ? -1 : 1); });
     var nutzer = function (lg) { return (P.personal || []).filter(function (f) { return f.herkunft !== 'fremd' && String(f.lg) === String(lg); }).map(function (f) { return f.name || f.id; }); };
@@ -6124,17 +6174,17 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
             '<td class="z">' + eingabe(['lohn', 'steigerung', lg], 'pct', { wert: stv, klasse: 'zelle', label: 'Steigerung LG ' + lg, platzhalter: L.steigerungStandard !== undefined ? zeigWert(L.steigerungStandard, 'pct') + ' (Standard)' : 'Standard' }) + '</td>' +
             '<td>' + (esc(nutzer(lg).join(', ')) || '<span class="dim">–</span>') + '</td><td class="c"><button type="button" class="ib weg" data-act="lg-weg" data-id="' + esc(lg) + '" aria-label="Lohngruppe ' + esc(lg) + ' löschen" title="Lohngruppe löschen">✕</button></td></tr>';
         }).join('') + '</tbody></table></div>' : '<p class="leer-text">Noch keine Lohngruppe. Tarif aus dem Tarifvertrag des Standorts eintragen.</p>') +
-      '<p class="hinweis">Leere Steigerung: Lohnsteigerung (Standard). Der Tarif gilt im Startjahr; die Folgejahre rechnet der Kern mit der Steigerung. Nennt die Projektakte für ein Jahr einen eigenen Tarif (abgeschlossener Tarifvertrag), steht er unter dem Startwert und gilt in seinem Jahr.</p></div>';
+      '<p class="hinweis tt" data-an="Steigerung">Leere Steigerung: Lohnsteigerung (Standard). Der Tarif gilt im Startjahr; die Folgejahre rechnet der Kern mit der Steigerung. Nennt die Projektakte für ein Jahr einen eigenen Tarif (abgeschlossener Tarifvertrag), steht er unter dem Startwert und gilt in seinem Jahr.</p></div>';
     h += '<div class="card"><h3>Lohnnebenkosten und Steigerungen</h3><div class="felder eng">' +
       feld('lohn.steigerungStandard', 'Lohnsteigerung (Standard)', 'pct') + feld('lohn.steigerungOverhead', 'Gehaltssteigerung Overhead', 'pct') +
       feld('lohn.praemien', 'Prämien vom Lohn', 'pct') + feld('lohn.svAG', 'Sozialversicherung AG', 'pct') + feld('lohn.uvAG', 'davon Unfallversicherung', 'pct', { erkl: 'zählt auch auf steuerfreie Zuschläge' }) +
       feld('lohn.lohnnebengemeinkosten', 'Lohnnebengemeinkosten', 'pct') +
       feld('lohn.abwesenheitBasis', 'Bezahlte Abwesenheit auf', 'wahl', { werte: [['voll', 'Lohn mit Zuschlägen'], ['grundlohn', 'nur Grundlohn (V6.1)']], leer: false }) + '</div>' +
-      '<p class="hinweis">Urlaub, Feiertage und Krankheit werden mit dem Lohn bezahlt, der ohne den Ausfall gezahlt worden wäre: mit regelmäßigen Schichtzuschlägen und Prämien (§ 11 BUrlG, §§ 2, 4 EFZG). „Nur Grundlohn“, wenn der Tarifvertrag es so regelt. Auf den steuerfreien Teil der Schichtzuschläge (§ 3b EStG) rechnet der Kern keine Sozialversicherung, bis zu einem Grundlohn von 25 €/h und außer der Unfallversicherung (§ 1 SvEV).</p>' +
+      '<p class="hinweis tt" data-an="Bezahlte Abwesenheit auf">Urlaub, Feiertage und Krankheit werden mit dem Lohn bezahlt, der ohne den Ausfall gezahlt worden wäre: mit regelmäßigen Schichtzuschlägen und Prämien (§ 11 BUrlG, §§ 2, 4 EFZG). „Nur Grundlohn“, wenn der Tarifvertrag es so regelt. Auf den steuerfreien Teil der Schichtzuschläge (§ 3b EStG) rechnet der Kern keine Sozialversicherung, bis zu einem Grundlohn von 25 €/h und außer der Unfallversicherung (§ 1 SvEV).</p>' +
       '<h3 style="margin-top:14px">Abwesenheiten des Overheads</h3><div class="felder eng">' +
       ['urlaub', 'freistellung', 'krankheit'].map(function (f) { return feld('kalender.overhead.' + f, { urlaub: 'Urlaub', freistellung: 'Freistellung', krankheit: 'Krankheit' }[f], 'zahl', { einheit: 'Tage', platzhalter: zeigWert(hole(P, 'kalender.' + f), 'zahl') || 'wie direkt' }); }).join('') +
       feld('kalender.overhead.stundenTag', 'Stunden je Tag', 'zahl', { einheit: 'h', platzhalter: zeigWert(hole(P, 'kalender.stundenTag'), 'zahl') || '8' }) +
-      '</div><p class="hinweis">Nur für den Stundensatz des Overheads im Implementierungsteam; leer wie beim direkten Personal.</p></div></div>';
+      '</div><p class="hinweis tt">Nur für den Stundensatz des Overheads im Implementierungsteam; leer wie beim direkten Personal.</p></div></div>';
     return h;
   };
   AKTIONEN['lg-neu'] = function () {
@@ -6190,7 +6240,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       h += '<div class="card"><h3>Zuschlagszonen</h3><div class="zonen">' + zf.namen.map(function (n) {
         return '<label><i class="zf" style="background:' + zf.farbe[n] + '"></i>' + esc(n) + ' ' + eingabe(['schichtzonen', 'zuschlaege', n], 'pct', { label: 'Zuschlag Zone ' + n }) +
           ' <span class="dim">steuerfrei</span> ' + eingabe(['schichtzonen', 'steuerfrei', n], 'pct', { label: 'steuerfreier Satz Zone ' + n, platzhalter: '§3b' }) + '</label>';
-      }).join('') + '</div><p class="hinweis">Die Zonen (Nacht, Sonntag, Feiertag …) liegen farbig unter dem Raster; der Zuschlag je Zone gewichtet sich mit den belegten Stunden. ' +
+      }).join('') + '</div><p class="hinweis tt">Die Zonen (Nacht, Sonntag, Feiertag …) liegen farbig unter dem Raster; der Zuschlag je Zone gewichtet sich mit den belegten Stunden. ' +
         'Steuerfrei leer: je Stunde der kleinere Wert aus Zuschlag und Höchstsatz nach § 3b EStG (Nacht 20–6 Uhr 25 %, 0–4 Uhr 40 % bei Beginn vor 0 Uhr, Sonntag 50 %, Samstag 0 %); ein Wert übersteuert die Zone, z. B. wenn der Tarifvertrag die Nachtzeit anders legt.</p></div>';
     }
     return h;
@@ -6296,7 +6346,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     });
     if (!liste.length) h += '<tr><td colspan="' + (5 + (zeigJahre ? js.length : 1)) + '" class="leer-text">Noch kein Preisbaustein. Bausteine kommen aus dem PCF-Katalog bzw. dem Mengengerüst des Kunden.</td></tr>';
     h += '</tbody>' + (R ? '<tfoot><tr><td colspan="' + (3 + (zeigJahre ? js.length : 1)) + '">Laufzeitumsatz (Preis × Planmenge)</td><td></td><td class="z">' + euro(R.laufzeitumsatz.angebot) + '</td></tr></tfoot>' : '') + '</table></div>' +
-      '<p class="hinweis">Mengen je Jahr direkt in der Tabelle; leer heißt wie Vorjahr. Ein Bereich aus Excel (Bausteine × Jahre) lässt sich mit Strg+V ab dem ersten Feld einfügen. Zeile wählen für alle Felder des Bausteins. Ohne Merkmal ist der Preis kalkuliert: aus Kosten, Zuschlägen und Verteilung (' + schritt('verteilung') + ').</p></div>';
+      '<p class="hinweis tt">Mengen je Jahr direkt in der Tabelle; leer heißt wie Vorjahr. Ein Bereich aus Excel (Bausteine × Jahre) lässt sich mit Strg+V ab dem ersten Feld einfügen. Zeile wählen für alle Felder des Bausteins. Ohne Merkmal ist der Preis kalkuliert: aus Kosten, Zuschlägen und Verteilung (' + schritt('verteilung') + ').</p></div>';
     var i = liste.findIndex(function (p) { return p.id === sel; });
     if (i >= 0) h += pbDetail(i);
     return h;
@@ -6338,7 +6388,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   var MONATE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
   function saisonBox(P, p, i) {
     var b = ['preise', i], sa = p.saison, h = '<h3 style="margin-top:14px" id="saison-' + esc(p.id) + '">Saisonprofil' + lightMarke('saison') + '</h3>';
-    if (!Array.isArray(sa)) return h + '<p class="hinweis">Gleichmäßig über das Jahr. Mit einem Profil rechnet der Kern die Spitzen-FTE und ihre Kosten (Personal → Saisonspitzen).</p>' +
+    if (!Array.isArray(sa)) return h + '<p class="hinweis tt">Gleichmäßig über das Jahr. Mit einem Profil rechnet der Kern die Spitzen-FTE und ihre Kosten (Personal → Saisonspitzen).</p>' +
       '<button type="button" class="btn klein" data-act="saison-neu" data-i="' + i + '">+ Saisonprofil</button>';
     var mw = summe(sa.map(function (x) { return typeof x === 'number' ? x : 0; })) / 12 || 1;
     h += '<div class="tw"><table class="tb saison"><thead><tr>' + MONATE.map(function (m) { return '<th class="z">' + m + '</th>'; }).join('') + '</tr></thead><tbody><tr>' +
@@ -6347,7 +6397,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       '</tr></tbody></table></div>';
     // betroffene Funktionen des eigenen Personals (Anteil in der Verteilung)
     var betr = (P.personal || []).filter(function (f) { var v = (P.verteilung || {})[f.id]; return f.herkunft !== 'fremd' && v && v.anteile && v.anteile[p.id] > 0; });
-    h += '<p class="hinweis">Relativ: 1,2 heißt 20 % über einem Monat mit 1; der Kern normiert je Jahr auf die Monate im Vertrag. ' +
+    h += '<p class="hinweis tt">Relativ: 1,2 heißt 20 % über einem Monat mit 1; der Kern normiert je Jahr auf die Monate im Vertrag. ' +
       (betr.length ? 'Wirkt auf ' + betr.map(function (f) { return esc(f.name || f.id) + ' (' + pct(P.verteilung[f.id].anteile[p.id], 0) + ')'; }).join(', ') + '.' : 'Keine Funktion des eigenen Personals ist diesem Preisbaustein zugeordnet.') + '</p>' +
       '<div class="aktionen"><button type="button" class="btn klein" data-go="personal" data-sel="" data-feld="spitze.art">Spitzen ansehen</button><button type="button" class="btn klein weg" data-act="saison-weg" data-i="' + i + '">Profil entfernen</button></div>';
     return h;
@@ -6414,7 +6464,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     var R = ok() ? S.R : null;
     h += '</tbody>' + (R && liste.length ? '<tfoot><tr><td colspan="3">Summe</td><td class="z">' + zahl(summe(R.personal.map(function (r) { return r.jahre[jv] && r.jahre[jv].fteNetto; })), 2) + '</td><td class="z">' +
       zahl(summe(R.personal.map(function (r) { return r.jahre[jv] && r.jahre[jv].fteBrutto; })), 2) + '</td><td></td><td class="z">' + euro(summeKosten(R.personal)) + '</td><td></td></tr></tfoot>' : '') + '</table></div>' +
-      '<p class="hinweis">LG = Lohngruppe. FTE je Jahr; „wie Vorjahr“ ist der Standard. Zeile wählen für Verlauf, Lohnkette und Rechenweg; das Jahr wählt die Kopfzeile.</p></div>';
+      '<p class="hinweis tt" data-an="LG / Dienstleister">LG = Lohngruppe. FTE je Jahr; „wie Vorjahr“ ist der Standard. Zeile wählen für Verlauf, Lohnkette und Rechenweg; das Jahr wählt die Kopfzeile.</p></div>';
     if (zeige('saison')) h += spitzenKarte(P, R);
     var i = liste.findIndex(function (f) { return f.id === sel; });
     if (i >= 0) h += persDetail(i);
@@ -6426,7 +6476,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     if (!eigen.length) return '';
     var h = '<div class="card" id="spitze-karte"><h3>Saisonspitzen' + lightMarke('saison') + '</h3>';
     if (!(P.preise || []).some(function (p) { return Array.isArray(p.saison); })) {
-      return h + '<p class="hinweis">Ohne Saisonprofil rechnet die Kalkulation mit dem Jahresmittel. Ein Profil am Preisbaustein ergibt Spitzen-FTE und ihre Kosten.</p>' +
+      return h + '<p class="hinweis tt">Ohne Saisonprofil rechnet die Kalkulation mit dem Jahresmittel. Ein Profil am Preisbaustein ergibt Spitzen-FTE und ihre Kosten.</p>' +
         '<button type="button" class="btn klein" data-go="preise">Zu den Preisbausteinen</button></div>';
     }
     var SpR = R && R.spitze, lgs = [];
@@ -6446,7 +6496,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
             lg && art === 'ueberstunden' ? eingabe(b.concat('zuschlag'), 'pct', { klasse: 'zelle', label: 'Überstundenzuschlag ' + lbl, platzhalter: zahl(((P.spitze || {}).zuschlag !== undefined ? P.spitze.zuschlag : K.SPITZE_VORGABE.zuschlag) * 100, 0) }) : '–') + '</td>' +
           '<td class="z">' + (SpR ? zahl(fte, 2) : '–') + '</td><td class="z">' + (SpR ? '+' + pct(q, 1) : '–') + '</td><td class="z">' + (SpR ? euro(k) : '–') + '</td></tr>';
       }).join('') + '</tbody>' + (SpR ? '<tfoot><tr><td colspan="6">Summe</td><td class="z">' + euro(SpR.kostenSumme) + '</td></tr></tfoot>' : '') + '</table></div>' +
-      '<p class="hinweis">Die Besetzung bleibt der Jahreswert. Der Bedarf darüber (Saison, mit Anlauf je Monat) wird nach der Regel abgedeckt; die Kosten stehen bei der Funktion. Spitzen-FTE im stärksten Monat.</p></div>';
+      '<p class="hinweis tt">Die Besetzung bleibt der Jahreswert. Der Bedarf darüber (Saison, mit Anlauf je Monat) wird nach der Regel abgedeckt; die Kosten stehen bei der Funktion. Spitzen-FTE im stärksten Monat.</p></div>';
     return h;
   }
   function persDetail(i) {
@@ -6554,7 +6604,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
         feld(b.concat('zinsen'), 'Zinsen', 'bool', { text: 'kalkulatorische Zinsen rechnen' }) + (zeige('lose') ? feld(b.concat('los'), 'Los oder Bereich', 'text') : '') + '</div>' + abgleichBox('capex', i) + zuschlagBox('capex', i);
       if (r) h += '<h3 style="margin-top:14px">Zeitstrahl</h3><div class="tw"><table class="tb"><thead><tr><th>Jahr</th><th class="z">Abschreibung</th><th class="z">Wartung</th><th class="z">Zinsen</th><th class="z">Restwert</th><th class="z">Kosten</th></tr></thead><tbody>' +
         js.map(function (j) { var z = r.jahre[j]; return '<tr><td>' + j + '</td><td class="z">' + euro(z.afa) + '</td><td class="z">' + euro(z.wartung) + '</td><td class="z">' + euro(z.zinsen) + '</td><td class="z">' + (z.restwert ? '− ' + euro(z.restwert) : euro(0)) + '</td><td class="z">' + euro(r.kosten[j]) + '</td></tr>'; }).join('') +
-        '</tbody></table></div><p class="hinweis">Kosten = Abschreibung + Wartung + Zinsen − Restwert (anteilig je Monat der Abschreibung). Wert ' + euro(r.wert) + ' über ' + zahl(r.monate, 1) + ' Monate.</p>';
+        '</tbody></table></div><p class="hinweis tt">Kosten = Abschreibung + Wartung + Zinsen − Restwert (anteilig je Monat der Abschreibung). Wert ' + euro(r.wert) + ' über ' + zahl(r.monate, 1) + ' Monate.</p>';
       h += '</div>';
     }
     return h;
@@ -6611,7 +6661,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     if (!liste.length) h += '<tr><td colspan="' + (6 + (opex ? 1 : 0) + (vorlauf ? 1 : 0)) + '" class="leer-text">Noch keine Position.</td></tr>';
     var rs = R ? R.positionen.filter(function (x) { return x.block === block; }) : [];
     h += '</tbody>' + (R && liste.length ? '<tfoot><tr><td colspan="' + (4 + (opex ? 1 : 0) + (vorlauf ? 1 : 0)) + '">Summe</td><td class="z">' + euro(summeKosten(rs)) + '</td><td></td></tr></tfoot>' : '') + '</table></div>' +
-      (vorlauf ? '<p class="hinweis">Vorlauf: Monate vor SOP in der Projektierungsphase; „Standard“ sind die Monate aus ' + schritt('impl') + '.</p>' : '') + '</div>';
+      (vorlauf ? '<p class="hinweis tt" data-an="Vorlauf">Vorlauf: Monate vor SOP in der Projektierungsphase; „Standard“ sind die Monate aus ' + schritt('impl') + '.</p>' : '') + '</div>';
     var o = liste.filter(function (y) { return y.x.id === sel; })[0];
     if (o) {
       var x = o.x, b = ['positionen', o.i], r = rVon('positionen', x.id);
@@ -6622,7 +6672,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
         (vorlauf ? feld(b.concat('vorlaufMonate'), 'Vorlauf vor SOP', 'zahl', { einheit: 'Mon.', platzhalter: 'Standard' }) : '') + (zeige('lose') ? feld(b.concat('los'), 'Los oder Bereich', 'text') : '') +
         verlauf(b.concat('menge'), 'Menge', 'zahl', { standard: 1, erkl: 'leer im Startjahr: 1' }) + '</div>' + abgleichBox('positionen', o.i) + zuschlagBox('positionen', o.i) +
         (r ? '<div class="kacheln" style="margin-top:12px">' + jahre().map(function (j) { return kachel(String(j), euro(r.kosten[j]), zahl(r.ressource[j], 2).replace(/,00$/, '') + ' × ' + zahl(S.R.monate[j], 1) + ' Mon.', j === jv); }).join('') + '</div>' +
-          '<p class="hinweis">Kosten = Preis je Monat' + (x.inflation ? ' (ab dem zweiten Jahr mit Inflation)' : '') + ' × Menge × Monate im Jahr.</p>' : '') + '</div>';
+          '<p class="hinweis tt">Kosten = Preis je Monat' + (x.inflation ? ' (ab dem zweiten Jahr mit Inflation)' : '') + ' × Menge × Monate im Jahr.</p>' : '') + '</div>';
     }
     return h;
   }
@@ -6798,12 +6848,12 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
               return '<td class="z satz' + (gesetzt !== undefined && gesetzt !== null && !std && Math.abs(gesetzt - (fbw || 0)) > 1e-12 ? ' abw' : '') + '"><input type="text" inputmode="decimal" class="num" data-p="' + pAttr(['saetze', b, f, String(j)]) + '" data-t="pct" data-vl="' + pAttr(['saetze', b, f]) + '" data-jall="' + js.join(',') + '"' +
                 ' aria-label="' + esc(txt + ' ' + name + ' ' + j) + '" value="' + esc(gesetzt === undefined || gesetzt === null ? '' : zeigWert(gesetzt, 'pct')) + '" placeholder="' + esc(fbw === undefined ? '' : zeigWert(fbw, 'pct')) + '" autocomplete="off"></td>';
             }).join('') + '</tr>';
-          }).join('') + '</tbody></table><p class="hinweis">Werte in %. ' + (std ? 'Ein leeres Jahr gilt als 0.' : 'Ein leeres Jahr gilt wie der Standard (grau).') +
+          }).join('') + '</tbody></table><p class="hinweis tt">Werte in %. ' + (std ? 'Ein leeres Jahr gilt als 0.' : 'Ein leeres Jahr gilt wie der Standard (grau).') +
           ' So lassen sich wie in den Jahresköpfen von OPEX, FREMD und MIETE der Mappe einzelne Jahre abweichend setzen, etwa das Anlaufjahr ohne Gewinn. Beim Festpreis zählt die Summe über die Laufzeit.</p></div></td></tr>';
       }
     });
-    h += '</tbody></table></div><p class="hinweis">HV, BU, NL = Umlagen Hauptverwaltung, Business Unit, Niederlassung. Umsatz = Kosten ÷ (1 − Gewinn − Risiko − Umlagen); Verhandlung = Umsatz ÷ (1 − Verhandlung) − Umsatz.</p>' +
-      '<p class="hinweis">Schnellwahl: <b>ohne Marge</b> setzt Gewinn, Risiko und Verhandlung auf 0, die Umlagen bleiben (Durchlaufposten). <b>ohne Zuschläge</b> setzt auch die Umlagen auf 0; das ist nur richtig, wenn die Gesellschaft auf diesen Umsatz keine Umlage erhebt. ' +
+    h += '</tbody></table></div><p class="hinweis tt">HV, BU, NL = Umlagen Hauptverwaltung, Business Unit, Niederlassung. Umsatz = Kosten ÷ (1 − Gewinn − Risiko − Umlagen); Verhandlung = Umsatz ÷ (1 − Verhandlung) − Umsatz.</p>' +
+      '<p class="hinweis tt" data-an="Schnellwahl">Schnellwahl: <b>ohne Marge</b> setzt Gewinn, Risiko und Verhandlung auf 0, die Umlagen bleiben (Durchlaufposten). <b>ohne Zuschläge</b> setzt auch die Umlagen auf 0; das ist nur richtig, wenn die Gesellschaft auf diesen Umsatz keine Umlage erhebt. ' +
       '<b>Kosten + Handling</b>: Preis = Kosten × (1 + Handling); daraus werden die Umlagen gedeckt, der Rest ist Gewinn (vorbelegt so, dass der Gewinn 0 ist). ⋯ öffnet die Sätze je Jahr. Verh. = Verhandlungsaufschlag; Summe = Gewinn + Risiko + Umlagen. Wirkung: EBITA mit der Zeile gegenüber dem Standard. Die Zielmarge gilt für das ganze Angebot.</p></div>';
     // Eigene Sätze je Kostenposition
     var AP = R ? R.saetzeAbweichungen.filter(function (a) { return a.ebene === 'position'; }) : [];
@@ -6834,19 +6884,19 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     h += '<div class="card"><h3>Preisbildung über die Laufzeit</h3><div class="wf" role="table" aria-label="Wasserfall der Preisbildung">' + stufen.map(function (x) {
       return '<div class="zr" role="row"><div class="wl' + (x.sum ? ' sum' : '') + '" role="rowheader">' + esc(x.l) + '</div><div class="wb" role="cell"><i class="' + (x.sum ? 'sum' : '') + '" style="left:' + (x.a / max * 100).toFixed(3) + '%;width:' + Math.max(x.w / max * 100, 0.3).toFixed(3) + '%" tabindex="0" data-tip="' + esc(euro(x.w) + '|' + x.l.replace(/^[=+−] /, '') + (x.sum ? '' : '|' + pct(x.w / t.mitV) + ' vom Angebot')) + '"></i></div>' +
         '<div class="wv' + (x.sum ? ' sum' : '') + '" role="cell">' + euro(x.w) + (x.s ? '<small>' + esc(x.s) + '</small>' : '') + '</div></div>';
-    }).join('') + '</div><p class="hinweis">EBITA = Umsatz − Selbstkosten ohne kalkulatorische Zinsen − Risiko − Umlagen. Maßgeblich ist der Laufzeitumsatz aus gerundeten Preisen × Planmengen.' +
+    }).join('') + '</div><p class="hinweis tt">EBITA = Umsatz − Selbstkosten ohne kalkulatorische Zinsen − Risiko − Umlagen. Maßgeblich ist der Laufzeitumsatz aus gerundeten Preisen × Planmengen.' +
       (t.zinsen ? ' Die kalkulatorischen Zinsen (' + euro(t.zinsen) + ') stecken in den Selbstkosten und damit in den Preisen, sind aber keine Aufwendungen und zählen nicht gegen das EBITA.' : '') + '</p></div>';
     // Abrufstunden zu Vollkosten (Nr. 24)
     var AG = U.abrufGemeinkosten || {}, ABR = P.abruf || {}, unter = typeof ABR.gemeinkosten === 'number' && ABR.gemeinkosten < AG.kalkuliert - 1e-9;
     h += '<div class="card"><h3>Abrufstunden</h3><div class="felder eng">' +
       feld('abruf.gemeinkosten', 'Gemeinkostenzuschlag', 'pct', { platzhalter: zeigWert(AG.kalkuliert || 0, 'pct') + ' (kalkuliert)', erkl: 'leer: Overhead ÷ direkte Personalkosten' }) +
       feld('abruf.begruendung', 'Begründung', 'text', { klasse: unter && !ABR.begruendung ? 'fehlt' : '', platzhalter: unter ? 'Begründung fehlt' : 'nur bei kleinerem Satz' }) + '</div>' +
-      '<p class="hinweis">Abrufstunden werden zu Vollkosten bepreist: AG-Lohn der Funktion × (1 + Gemeinkostenzuschlag ' + pct(AG.satz || 0) + '), darauf die Zuschläge im Hundert. Der Zuschlag deckt Teamleitung, Disposition und Arbeitsmittel des Standorts; derselbe Satz dient für Nachträge. Ein kleinerer Satz (Teilkosten) braucht eine Begründung und steht gelb in der Überleitung.</p>' +
+      '<p class="hinweis tt">Abrufstunden werden zu Vollkosten bepreist: AG-Lohn der Funktion × (1 + Gemeinkostenzuschlag ' + pct(AG.satz || 0) + '), darauf die Zuschläge im Hundert. Der Zuschlag deckt Teamleitung, Disposition und Arbeitsmittel des Standorts; derselbe Satz dient für Nachträge. Ein kleinerer Satz (Teilkosten) braucht eine Begründung und steht gelb in der Überleitung.</p>' +
       '<h3 style="margin-top:14px">Regiesätze der Geräte</h3><div class="felder eng">' +
       feld('abruf.ffzAuslastung', 'Auslastung', 'pct', { platzhalter: '40', erkl: 'Anteil der Einsatzzeit, in der das Gerät genutzt wird' }) +
       feld('abruf.ffzBetriebskosten', 'Betriebskosten', 'pct', { platzhalter: '20', erkl: 'Zuschlag für Energie, Reifen, Schäden' }) +
       feld('abruf.ffzSchichten', 'Schichten je Tag', 'zahl', { platzhalter: '1' }) + '</div>' + regieTabelle(S.R.regiesaetze) +
-      '<p class="hinweis">Regiesatz = Kosten des Geräts je Jahr ÷ Anzahl ÷ (Arbeitstage Kunde × Schichten × Stunden je Tag × Auslastung), Vollkosten mit Betriebskosten (wie OPEX der Mappe V6.1). Ein Preisbaustein mit Status Abruf und Gerät rechnet damit seinen Stundenpreis.</p></div>';
+      '<p class="hinweis tt">Regiesatz = Kosten des Geräts je Jahr ÷ Anzahl ÷ (Arbeitstage Kunde × Schichten × Stunden je Tag × Auslastung), Vollkosten mit Betriebskosten (wie OPEX der Mappe V6.1). Ein Preisbaustein mit Status Abruf und Gerät rechnet damit seinen Stundenpreis.</p></div>';
     // Beträge je Kostenblock
     var mitKosten = K.BLOECKE.filter(function (b) { return B[b].kosten; });
     h += '<div class="card"><h3>Beträge je Kostenblock</h3><div class="tw"><table class="tb"><thead><tr><th>Kostenblock</th><th class="z">Kosten</th><th class="z">Zuschläge</th><th class="z">Umsatz</th><th class="z">Anteil</th></tr></thead><tbody>' +
@@ -6926,7 +6976,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       h += '<tr class="grp" data-act="vt-grp" data-g="' + g[0] + '"><td colspan="' + (pbs.length + 5) + '">' + (auf ? '▾ ' : '▸ ') + esc(g[1]) + ' · ' + xs.length + (offenG ? ' · <span class="neg">' + offenG + ' offen</span>' : '') + '</td></tr>' + (auf ? rows : '');
     });
     if (nurOffen && !zeilen) h += '<tr><td colspan="' + (pbs.length + 5) + '" class="leer-text">Keine offene Kostenposition.</td></tr>';
-    h += '</tbody></table></div><p class="hinweis">Anteile in Prozent der Kosten einer Position; leere Felder sind 0. Fix: Anteil, der bei anderer Menge bleibt (100 % = alles fix). Gruppenkopf klappt ein. ' +
+    h += '</tbody></table></div><p class="hinweis tt" data-an="Fix">Anteile in Prozent der Kosten einer Position; leere Felder sind 0. Fix: Anteil, der bei anderer Menge bleibt (100 % = alles fix). Gruppenkopf klappt ein. ' +
       'Geschlüsselte Positionen rechnen ihre Anteile je Jahr aus der übrigen Verteilung; „lösen“ macht daraus feste Anteile.</p></div>';
     return h;
   };
@@ -7051,7 +7101,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
         '<td class="z">' + euroPreis(p.preisFix, p) + '</td><td class="z">' + euroPreis(p.preisVariabel, p) + '</td><td class="z">' + euro(p.umsatz) + (p.imLaufzeitumsatz && L.angebot ? '<span class="sub">' + pct(p.umsatz / L.angebot) + '</span>' : '') + '</td>');
     });
     h += '</tbody><tfoot><tr><td colspan="7">Laufzeitumsatz <span class="dim">· ohne Verhandlung (Walkaway) ' + euro(L.walkaway) + '</span></td><td class="z">' + euro(L.angebot) + '</td></tr></tfoot></table></div>' +
-      '<p class="hinweis">Fix und variabel je Einheit beziehen sich auf den kalkulierten Preis. Zeile wählen für Rechenweg, Kostenarten und Preis-Mengen-Kurve.</p></div>';
+      '<p class="hinweis tt">Fix und variabel je Einheit beziehen sich auf den kalkulierten Preis. Zeile wählen für Rechenweg, Kostenarten und Preis-Mengen-Kurve.</p></div>';
     var p = liste.filter(function (x) { return x.id === sel; })[0];
     if (p) h += preisDetail(p);
     return h;
@@ -7358,7 +7408,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
         '<tr><td></td><td>EBITA (Laufzeitumsatz − Selbstkosten ohne kalkulatorische Zinsen − Risiko − Umlagen)</td><td class="z">' + euro(U.ebita) + '</td><td>' + pct(U.marge) + ' · ohne Verhandlung ' + pct(U.margeWalkaway) + '</td></tr></tfoot></table></div>' +
         '<h3 style="margin-top:14px">EBITA je Jahr</h3><div class="tw"><table class="tb"><thead><tr><th>Jahr</th><th class="z">Umsatz</th><th class="z" title="ohne kalkulatorische Zinsen">Selbstkosten</th><th class="z">Risiko</th><th class="z">Umlagen</th><th class="z">EBITA</th><th class="z">Marge</th></tr></thead><tbody>' +
         R.jahre.map(function (j) { var m = U.margeJahr[j]; return '<tr><td>' + j + '</td><td class="z">' + euro(m.umsatz) + '</td><td class="z">' + euro(m.selbstkosten) + '</td><td class="z">' + euro(m.risiko) + '</td><td class="z">' + euro(m.umlagen) + '</td><td class="z' + (m.ebita < 0 ? ' neg' : '') + '">' + euro(m.ebita) + '</td><td class="z">' + pct(m.marge) + '</td></tr>'; }).join('') +
-        '</tbody></table></div><p class="hinweis">Selbstkosten ohne kalkulatorische Zinsen' + (U.zinsen ? ' (' + euro(U.zinsen) + ' über die Laufzeit; sie stecken in den Preisen, sind aber keine Aufwendungen)' : '') + '. Die Implementierung im ersten Jahr drückt dort die Marge; über die Laufzeit gleicht der Einmalpreis sie aus.</p></div>';
+        '</tbody></table></div><p class="hinweis tt">Selbstkosten ohne kalkulatorische Zinsen' + (U.zinsen ? ' (' + euro(U.zinsen) + ' über die Laufzeit; sie stecken in den Preisen, sind aber keine Aufwendungen)' : '') + '. Die Implementierung im ersten Jahr drückt dort die Marge; über die Laufzeit gleicht der Einmalpreis sie aus.</p></div>';
     }
     return h;
   };
@@ -7432,7 +7482,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
           '<td>' + (u ? eingabe([liste, i, 'uebersteuert', f], 'text', { klasse: 'zelle' + (u.begruendung ? '' : ' fehl-leer'), label: 'Begründung ' + (FELD_TEXT[f] || f), platzhalter: 'Begründung (Pflicht)' }) : '') + '</td>' +
           '<td class="c">' + (u ? '<button type="button" class="btn klein" data-act="ue-zurueck" data-l="' + liste + '" data-i="' + i + '" data-f="' + f + '" title="Wert des Werkzeugs wieder übernehmen">Wert des Werkzeugs</button>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
-      '<p class="hinweis">Führend ist ' + esc(QUELLEN[q].titel) + ' für ' + UE.FUEHREND[liste].map(function (f) { return FELD_TEXT[f]; }).join(', ') + '. Ein abweichender Wert bleibt bei der nächsten Übernahme; liefert das Werkzeug dann etwas anderes, zeigt der Dialog den Konflikt.' +
+      '<p class="hinweis tt">Führend ist ' + esc(QUELLEN[q].titel) + ' für ' + UE.FUEHREND[liste].map(function (f) { return FELD_TEXT[f]; }).join(', ') + '. Ein abweichender Wert bleibt bei der nächsten Übernahme; liefert das Werkzeug dann etwas anderes, zeigt der Dialog den Konflikt.' +
       (st && st.uebernommen ? ' Übernommen ' + esc(datumZeit(st.uebernommen)) + (st.datei ? ' aus ' + esc(st.datei) : '') + '.' : '') + '</p></div>';
     return h;
   }
@@ -7467,11 +7517,11 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     h += '<div class="cards">' + Object.keys(QUELLEN).map(function (q) {
       var st = Q[q], n = V.filter(function (v) { return v.quelle === q; }).length, nu = ue.filter(function (u) { return u.quelle === q; }).length;
       return '<div class="card quelle"><div class="card-kopf"><h3>' + esc(QUELLEN[q].titel) + '</h3><div class="aktionen">' + (st || n ? '<span class="chip ok">übernommen</span>' : '<span class="chip">noch nicht übernommen</span>') + '</div></div>' +
-        '<p class="hinweis" style="margin-top:0">' + esc(QUELLEN[q].liefert) + '</p><div class="felder eng" style="margin-top:10px">' +
+        '<p class="hinweis tt">' + esc(QUELLEN[q].liefert) + '</p><div class="felder eng" style="margin-top:10px">' +
         anzeige('Übernommen', st && st.uebernommen ? esc(datumZeit(st.uebernommen)) : '–') + anzeige('Datei', st && st.datei ? esc(st.datei) : '–') +
         (q === 'lagerplaner' ? anzeige('Erstellt im Lagerplaner', st && st.erstellt ? esc(datumZeit(st.erstellt)) : '–') + anzeige('Preisstand', st && st.preisstand ? esc(st.preisstand) : '–') : '') +
         anzeige('Verknüpfte Einträge', String(n)) + anzeige('Übersteuert', nu ? '<span class="amber">' + nu + '</span>' : '0') + '</div>' +
-        '<p class="hinweis">Die Kalkulation pflegt: ' + esc(QUELLEN[q].pflegt) + '.</p></div>';
+        '<p class="hinweis tt">Die Kalkulation pflegt: ' + esc(QUELLEN[q].pflegt) + '.</p></div>';
     }).join('') + '</div>';
 
     if (ue.length) {
@@ -7482,7 +7532,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
             '<td>' + esc(FELD_TEXT[u.feld] || u.feld) + '</td><td class="z">' + esc(feldWert(u.feld, u.wert)) + '</td><td class="z">' + esc(feldWert(u.feld, u.geliefert)) + '</td>' +
             '<td>' + eingabe(up.pfad.concat(['uebersteuert', u.feld]), 'text', { klasse: 'zelle' + (u.begruendung ? '' : ' fehl-leer'), label: 'Begründung ' + u.name + ' ' + (FELD_TEXT[u.feld] || u.feld), platzhalter: 'Begründung (Pflicht)' }) + '</td>' +
             '<td class="c"><button type="button" class="btn klein" data-act="ue-zurueck" data-l="' + u.liste + '" data-i="' + i + '" data-f="' + u.feld + '">Wert des Werkzeugs</button></td></tr>';
-        }).join('') + '</tbody></table></div><p class="hinweis">Ein übersteuerter Wert bleibt bei jeder neuen Übernahme. Ohne Begründung ist er in den Prüfungen gelb.</p></div>';
+        }).join('') + '</tbody></table></div><p class="hinweis tt">Ein übersteuerter Wert bleibt bei jeder neuen Übernahme. Ohne Begründung ist er in den Prüfungen gelb.</p></div>';
     }
 
     h += '<div class="card"><h3>Verknüpfte Einträge</h3>';
@@ -7499,7 +7549,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
             '<td>' + (REG_BY[reg] ? REG_BY[reg].n + ' ' + esc(REG_BY[reg].titel) : esc(reg)) + '</td><td>' + esc(werte || '–') + '</td><td>' + herkunftChip(x) + '</td></tr>';
         }).join('') + '</tbody></table></div>';
     }
-    h += '<p class="hinweis">Einträge, die ein Werkzeug nicht mehr liefert, entfernt die nächste Übernahme samt Verteilung. Einträge ohne Verknüpfung bleiben unberührt.</p></div>';
+    h += '<p class="hinweis tt">Einträge, die ein Werkzeug nicht mehr liefert, entfernt die nächste Übernahme samt Verteilung. Einträge ohne Verknüpfung bleiben unberührt.</p></div>';
     return h;
   };
 
@@ -7828,7 +7878,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
           '<td class="z">' + eingabe(b.concat('hi'), typ, { klasse: 'zelle', label: p.label + ' obere Grenze', einheit: art === 'faktor' ? '% Plan' : art === 'delta' ? 'Pp.' : 'Tage' }) + '</td>' +
           '<td>' + eingabe(b.concat('begruendung'), 'text', { klasse: 'zelle' + (L[i].begruendung ? '' : ' fehl-leer'), label: p.label + ' Begründung', platzhalter: 'Quelle der Spanne' }) + '</td>' +
           '<td class="c"><button type="button" class="btn klein" data-act="rk-vorschlag" data-id="' + esc(p.id) + '" title="Spanne des Projekts entfernen">Vorschlag</button></td></tr>';
-      }).join('') + '</tbody></table></div><p class="hinweis">Vorschläge liegen symmetrisch um den Plan. Spannen aus der Nachkalkulation laufender Projekte kommen mit den Stammdaten der Gesellschaft; erst mit ihnen gibt die Simulation ein Urteil über den Risikosatz.</p></div>';
+      }).join('') + '</tbody></table></div><p class="hinweis tt">Vorschläge liegen symmetrisch um den Plan. Spannen aus der Nachkalkulation laufender Projekte kommen mit den Stammdaten der Gesellschaft; erst mit ihnen gibt die Simulation ein Urteil über den Risikosatz.</p></div>';
     // Ereignisse (in Light nur, wenn genutzt)
     var E = (P.risiko && P.risiko.ereignisse) || [];
     if (zeige('ereignisse')) {
@@ -7859,11 +7909,11 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
         anzeige('Urteil', rp.urteil ? esc(rp.urteil) : '<span class="dim">kein Urteil</span>', { erkl: esc((rp.gruende || []).join('; ')) }) + '</div>' + rkVorschlagHtml() +
         '<h3 style="margin-top:12px">Preisuntergrenze je Preisbaustein</h3><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th class="z">Preis</th><th class="z">Walkaway</th><th class="z">Preisuntergrenze</th><th class="z">Spielraum zum Walkaway</th></tr></thead><tbody>' +
         mc.preise.map(function (p) { var kt = ktVon(p.id); return '<tr><td class="name">' + esc(p.name) + '</td><td class="z">' + euroPreis(p.preis, kt) + '</td><td class="z">' + euroPreis(p.walkaway, kt) + '</td><td class="z">' + euroPreis(p.preisuntergrenze, kt) + '</td><td class="z' + (p.spielraum < 0 ? ' neg' : '') + '">' + euroPreis(p.spielraum, kt) + '</td></tr>'; }).join('') +
-        '</tbody></table></div><p class="hinweis">Preisuntergrenze: Preis, der bei ' + pct(rp.sicherheit, 0) + ' der Läufe die Selbstkosten, Umlagen und die Zielmarge deckt. Negativer Spielraum: Schon der Walkaway liegt darunter.</p>' +
+        '</tbody></table></div><p class="hinweis tt" data-an="Preisuntergrenze">Preisuntergrenze: Preis, der bei ' + pct(rp.sicherheit, 0) + ' der Läufe die Selbstkosten, Umlagen und die Zielmarge deckt. Negativer Spielraum: Schon der Walkaway liegt darunter.</p>' +
         '<h3 style="margin-top:12px">Einfluss auf das Ergebnis</h3><div class="tw"><table class="tb"><thead><tr><th>Parameter</th><th class="z">Rangkorrelation</th><th class="z">Anteil der Streuung</th></tr></thead><tbody>' +
         mc.einfluss.slice(0, 8).map(function (e) { return '<tr><td>' + esc(e.label) + '</td><td class="z">' + zahl(e.rho, 2) + '</td><td class="z">' + pct(e.anteil, 0) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
         (mc.hinweise.length ? '<ul class="hinweis">' + mc.hinweise.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '');
-    } else h += rkVorschlagHtml() + '<p class="hinweis">Zieht je Lauf alle Parameter aus ihren Spannen (Tarif und Inflation korreliert), lässt Ereignisse mit ihrer Wahrscheinlichkeit eintreten und bewertet das feste Angebot mit Gleitklausel, Mengenbändern und Mindestmengen.</p>';
+    } else h += rkVorschlagHtml() + '<p class="hinweis tt">Zieht je Lauf alle Parameter aus ihren Spannen (Tarif und Inflation korreliert), lässt Ereignisse mit ihrer Wahrscheinlichkeit eintreten und bewertet das feste Angebot mit Gleitklausel, Mengenbändern und Mindestmengen.</p>';
     h += '</div>';
     return h;
   };
@@ -7931,7 +7981,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
         (k.mc && k.mc.risikopruefung.grundlage !== 'nachkalkulation' ? '<p class="hinweis">Grundlage sind angenommene Spannen, nicht die Nachkalkulation: Der Vorschlag gilt „bei diesen Annahmen“.</p>' : '') +
         (gleich ? '' : '<div class="aktionen"><button type="button" class="btn prim" data-act="rk-uebernehmen">Übernehmen</button><button type="button" class="btn" data-act="rk-behalten">Satz behalten und begründen</button></div>') + '</div>';
     } else if (k) h += '<p class="hinweis">Kein Vorschlag: ' + esc(k.grund || '') + '</p>';
-    else h += '<p class="hinweis">Rechnet die Simulation beim jeweils vorgeschlagenen Satz erneut, bis der Satz den nötigen Risikobetrag deckt (meist 3–4 Runden, einige Sekunden). Höherer Satz heißt höhere Preise und damit im festen Angebot etwas mehr Streuung.</p>' +
+    else h += '<p class="hinweis tt">Rechnet die Simulation beim jeweils vorgeschlagenen Satz erneut, bis der Satz den nötigen Risikobetrag deckt (meist 3–4 Runden, einige Sekunden). Höherer Satz heißt höhere Preise und damit im festen Angebot etwas mehr Streuung.</p>' +
       '<div class="aktionen"><button type="button" class="btn" data-act="rk-kalibrieren">Risikosatz vorschlagen</button></div>';
     if (vs) {
       var weicht = typeof akt === 'number' && Math.abs(akt - vs.satz) >= 0.00005;
@@ -8051,7 +8101,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
         return '<tr><td>' + esc(z.label) + '</td>' + z.werte.map(function (w, i) { return '<td class="z">' + (istZahl(w) ? fm(w) : '–') + (i && istZahl(w) && istZahl(z.werte[0]) && Math.abs(w - z.werte[0]) > 1e-9 ? '<small class="dim"> ' + (z.einheit === '%' ? ppVz(w - z.werte[0]) : z.einheit === 'FTE' ? zahl(w - z.werte[0], 2) : euroVz(w - z.werte[0])) + '</small>' : '') + '</td>'; }).join('') + '</tr>';
       }).join('') + '<tr><td></td><td></td>' + VS.map(function (v, i) {
         return '<td class="z"><button type="button" class="btn klein" data-act="vr-uebernehmen" data-k="' + i + '" title="Variante in den Arbeitsstand übernehmen">übernehmen</button> <button type="button" class="ib weg" data-act="vr-weg" data-k="' + i + '" aria-label="Variante ' + esc(v.name) + ' löschen">✕</button></td>';
-      }).join('') + '</tr></tbody></table></div><p class="hinweis">Eine Variante speichert nur ihre Änderung gegenüber dem Arbeitsstand; ändert sich der Arbeitsstand, rechnet sie auf dem neuen Stand weiter.</p></div>';
+      }).join('') + '</tr></tbody></table></div><p class="hinweis tt">Eine Variante speichert nur ihre Änderung gegenüber dem Arbeitsstand; ändert sich der Arbeitsstand, rechnet sie auf dem neuen Stand weiter.</p></div>';
     } else h += '<div class="card"><h3>Vergleich</h3><p class="leer-text">Noch keine Variante gesichert.</p></div>';
     return h;
   };
@@ -8112,7 +8162,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       anzeige('Umsatz je FTE und Jahr', euro(O.umsatzJeFte)) + '</div>' + (R.regiesaetze.length ? '<h3 style="margin-top:12px">Regiesätze der Geräte</h3>' + regieTabelle(R.regiesaetze) : '') + '</div>';
     h += '<div class="card"><h3>Gewinn und Verlust je Jahr</h3><div class="tw"><table class="tb"><thead><tr><th>Jahr</th><th class="z">Monate</th><th class="z">Umsatz</th><th class="z">Selbstkosten</th><th class="z">Risiko</th><th class="z">Umlagen</th><th class="z">EBITA</th><th class="z">Marge</th></tr></thead><tbody>' +
       js.map(function (j) { var m = U.margeJahr[j]; return '<tr><td>' + j + '</td><td class="z">' + zahl(R.monate[j], 1) + '</td><td class="z">' + euro(m.umsatz) + '</td><td class="z">' + euro(m.selbstkosten) + '</td><td class="z">' + euro(m.risiko) + '</td><td class="z">' + euro(m.umlagen) + '</td><td class="z' + (m.ebita < 0 ? ' neg' : '') + '">' + euro(m.ebita) + '</td><td class="z">' + pct(m.marge) + '</td></tr>'; }).join('') +
-      '</tbody><tfoot><tr><td>Laufzeit</td><td class="z">' + zahl(R.laufzeitMonate, 1) + '</td><td class="z">' + euro(U.laufzeitumsatz) + '</td><td class="z">' + euro(U.selbstkosten) + '</td><td class="z">' + euro(U.risiko) + '</td><td class="z">' + euro(U.umlagen) + '</td><td class="z">' + euro(U.ebita) + '</td><td class="z">' + pct(U.marge) + '</td></tr></tfoot></table></div>' + (U.zinsen ? '<p class="hinweis">Selbstkosten ohne kalkulatorische Zinsen (' + euro(U.zinsen) + '): EBITA vor Zinsen (Nr. 25). Die Kennzahl Selbstkosten am Rand enthält sie.</p>' : '') + '</div>';
+      '</tbody><tfoot><tr><td>Laufzeit</td><td class="z">' + zahl(R.laufzeitMonate, 1) + '</td><td class="z">' + euro(U.laufzeitumsatz) + '</td><td class="z">' + euro(U.selbstkosten) + '</td><td class="z">' + euro(U.risiko) + '</td><td class="z">' + euro(U.umlagen) + '</td><td class="z">' + euro(U.ebita) + '</td><td class="z">' + pct(U.marge) + '</td></tr></tfoot></table></div>' + (U.zinsen ? '<p class="hinweis tt" data-an="EBITA">Selbstkosten ohne kalkulatorische Zinsen (' + euro(U.zinsen) + '): EBITA vor Zinsen (Nr. 25). Die Kennzahl Selbstkosten am Rand enthält sie.</p>' : '') + '</div>';
     var Op = R.option;
     if (Op && !Op.fehler) {
       h += '<div class="card"><h3>Optionszeitraum bis ' + datumDe(Op.bis) + '</h3><div class="felder eng">' + anzeige('Umsatz der Option', euro(Op.umsatz)) + anzeige('EBITA der Option', euro(Op.ebita), { erkl: pct(Op.marge) }) + '</div>' +
@@ -8174,7 +8224,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       feld('ergebnis.wettbewerbspreis', 'Preisniveau des Wettbewerbs (Laufzeit)', 'euro', { dez: 0, erkl: 'soweit bekannt' }) + feld('ergebnis.wettbewerber', 'Wettbewerber', 'text') +
       feld('ergebnis.begruendung', 'Gründe des Kunden', 'textlang', { breit: true }) + '</div>' +
       (istZahl(E.wettbewerbspreis) && E.stand && standIndex(E.stand) >= 0 ? '<p class="hinweis">Abstand zum Wettbewerb: ' + euroVz(L[standIndex(E.stand)].kennzahlen.laufzeitumsatz - E.wettbewerbspreis) + ' (' + pct((L[standIndex(E.stand)].kennzahlen.laufzeitumsatz - E.wettbewerbspreis) / E.wettbewerbspreis) + ').</p>' : '') +
-      '<p class="hinweis">Der Ausgang zählt nicht zu den Eingaben der Rechnung. Er ist die Grundlage für Richtwerte aus früheren Angeboten und die Nachkalkulation.</p></div>';
+      '<p class="hinweis tt">Der Ausgang zählt nicht zu den Eingaben der Rechnung. Er ist die Grundlage für Richtwerte aus früheren Angeboten und die Nachkalkulation.</p></div>';
     return h;
   };
   function stripVerwaltung(P) { var o = kopie(P); delete o.varianten; delete o.staende; delete o.ergebnis; return o; }
@@ -8261,7 +8311,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     var P = S.P, R = ok() ? S.R : null, KF = P.kundenformat || {};
     if (!zeige('kundenformat')) return '<div class="card no-print"><h3>Kostenausweis im Format des Kunden (Open Book)</h3><p class="hinweis">In Light ausgeblendet. <button type="button" class="btn klein" data-act="stufe" data-s="voll">Voll anzeigen</button></p></div>';
     var h = '<div class="card no-print"><h3>Kostenausweis im Format des Kunden (Open Book)' + lightMarke('kundenformat') + '</h3>' +
-      '<p class="hinweis" style="margin-top:0">Offen (Entscheidung 10): Ob Selbstkosten oder Sätze des Kunden ausgewiesen werden, ist noch nicht festgelegt. Bis dahin hier je Angebot wählen; die Differenz zum Preis bleibt in der Überleitung sichtbar.</p><div class="felder">' +
+      '<p class="hinweis tt">Offen (Entscheidung 10): Ob Selbstkosten oder Sätze des Kunden ausgewiesen werden, ist noch nicht festgelegt. Bis dahin hier je Angebot wählen; die Differenz zum Preis bleibt in der Überleitung sichtbar.</p><div class="felder">' +
       feld('kundenformat.ausweis', 'Regel des Ausweises', 'wahl', { werte: werteVon(TEXTE.ausweis, K.AUSWEIS), leer: 'Selbstkosten (Standard)' }) + feld('kundenformat.ohneZuordnung', 'Kategorie ohne Zuordnung', 'text', { platzhalter: 'Sonstiges' }) + '</div>' +
       '<h3 style="margin-top:12px">Kategorie des Kunden je Kostenart</h3><div class="felder eng">' + Object.keys(K.KOSTENARTEN).map(function (a) {
         return feld(['kundenformat', 'kategorien', a], K.KOSTENARTEN[a], 'text', { platzhalter: K.KOSTENARTEN[a] });
@@ -8417,7 +8467,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   function rwTabelle() {
     return '<details class="rw"><summary>Richtwerttabelle (Stand ' + esc(GR.STAND) + ', ' + esc(GR.STATUS) + ')</summary><div class="tw"><table class="tb"><thead><tr><th>Richtwert</th><th class="z">Wert</th><th>Quelle</th></tr></thead><tbody>' +
       GR.tabelle().map(function (z) { return '<tr><td>' + esc(z.name) + '</td><td class="z">' + rwWert(z) + '</td><td>' + esc(z.quelle) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
-      '<p class="hinweis">Leistungswerte: Summe der Katalogzeiten eines Standardablaufs; Schritte je LKW, je Auftrag oder je Nachschub über die Annahmen auf die Einheit umgerechnet. Stunden = Menge × Minuten ÷ 60 ÷ (1 − Verteilzeit). Miete, Fläche und Mengen sind Eingaben.</p></details>';
+      '<p class="hinweis tt">Leistungswerte: Summe der Katalogzeiten eines Standardablaufs; Schritte je LKW, je Auftrag oder je Nachschub über die Annahmen auf die Einheit umgerechnet. Stunden = Menge × Minuten ÷ 60 ÷ (1 − Verteilzeit). Miete, Fläche und Mengen sind Eingaben.</p></details>';
   }
 
   // Eingabe im Schnellstart (Weg b). v: Projekt, Kunde, Zielmarge und Laufzeit aus dem ersten Dialog

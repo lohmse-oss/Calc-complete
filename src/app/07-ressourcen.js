@@ -34,7 +34,7 @@
     var R = ok() ? S.R : null;
     h += '</tbody>' + (R && liste.length ? '<tfoot><tr><td colspan="3">Summe</td><td class="z">' + zahl(summe(R.personal.map(function (r) { return r.jahre[jv] && r.jahre[jv].fteNetto; })), 2) + '</td><td class="z">' +
       zahl(summe(R.personal.map(function (r) { return r.jahre[jv] && r.jahre[jv].fteBrutto; })), 2) + '</td><td></td><td class="z">' + euro(summeKosten(R.personal)) + '</td><td></td></tr></tfoot>' : '') + '</table></div>' +
-      '<p class="hinweis">LG = Lohngruppe. FTE je Jahr; „wie Vorjahr“ ist der Standard. Zeile wählen für Verlauf, Lohnkette und Rechenweg; das Jahr wählt die Kopfzeile.</p></div>';
+      '<p class="hinweis tt" data-an="LG / Dienstleister">LG = Lohngruppe. FTE je Jahr; „wie Vorjahr“ ist der Standard. Zeile wählen für Verlauf, Lohnkette und Rechenweg; das Jahr wählt die Kopfzeile.</p></div>';
     if (zeige('saison')) h += spitzenKarte(P, R);
     var i = liste.findIndex(function (f) { return f.id === sel; });
     if (i >= 0) h += persDetail(i);
@@ -46,7 +46,7 @@
     if (!eigen.length) return '';
     var h = '<div class="card" id="spitze-karte"><h3>Saisonspitzen' + lightMarke('saison') + '</h3>';
     if (!(P.preise || []).some(function (p) { return Array.isArray(p.saison); })) {
-      return h + '<p class="hinweis">Ohne Saisonprofil rechnet die Kalkulation mit dem Jahresmittel. Ein Profil am Preisbaustein ergibt Spitzen-FTE und ihre Kosten.</p>' +
+      return h + '<p class="hinweis tt">Ohne Saisonprofil rechnet die Kalkulation mit dem Jahresmittel. Ein Profil am Preisbaustein ergibt Spitzen-FTE und ihre Kosten.</p>' +
         '<button type="button" class="btn klein" data-go="preise">Zu den Preisbausteinen</button></div>';
     }
     var SpR = R && R.spitze, lgs = [];
@@ -66,7 +66,7 @@
             lg && art === 'ueberstunden' ? eingabe(b.concat('zuschlag'), 'pct', { klasse: 'zelle', label: 'Überstundenzuschlag ' + lbl, platzhalter: zahl(((P.spitze || {}).zuschlag !== undefined ? P.spitze.zuschlag : K.SPITZE_VORGABE.zuschlag) * 100, 0) }) : '–') + '</td>' +
           '<td class="z">' + (SpR ? zahl(fte, 2) : '–') + '</td><td class="z">' + (SpR ? '+' + pct(q, 1) : '–') + '</td><td class="z">' + (SpR ? euro(k) : '–') + '</td></tr>';
       }).join('') + '</tbody>' + (SpR ? '<tfoot><tr><td colspan="6">Summe</td><td class="z">' + euro(SpR.kostenSumme) + '</td></tr></tfoot>' : '') + '</table></div>' +
-      '<p class="hinweis">Die Besetzung bleibt der Jahreswert. Der Bedarf darüber (Saison, mit Anlauf je Monat) wird nach der Regel abgedeckt; die Kosten stehen bei der Funktion. Spitzen-FTE im stärksten Monat.</p></div>';
+      '<p class="hinweis tt">Die Besetzung bleibt der Jahreswert. Der Bedarf darüber (Saison, mit Anlauf je Monat) wird nach der Regel abgedeckt; die Kosten stehen bei der Funktion. Spitzen-FTE im stärksten Monat.</p></div>';
     return h;
   }
   function persDetail(i) {
@@ -174,7 +174,7 @@
         feld(b.concat('zinsen'), 'Zinsen', 'bool', { text: 'kalkulatorische Zinsen rechnen' }) + (zeige('lose') ? feld(b.concat('los'), 'Los oder Bereich', 'text') : '') + '</div>' + abgleichBox('capex', i) + zuschlagBox('capex', i);
       if (r) h += '<h3 style="margin-top:14px">Zeitstrahl</h3><div class="tw"><table class="tb"><thead><tr><th>Jahr</th><th class="z">Abschreibung</th><th class="z">Wartung</th><th class="z">Zinsen</th><th class="z">Restwert</th><th class="z">Kosten</th></tr></thead><tbody>' +
         js.map(function (j) { var z = r.jahre[j]; return '<tr><td>' + j + '</td><td class="z">' + euro(z.afa) + '</td><td class="z">' + euro(z.wartung) + '</td><td class="z">' + euro(z.zinsen) + '</td><td class="z">' + (z.restwert ? '− ' + euro(z.restwert) : euro(0)) + '</td><td class="z">' + euro(r.kosten[j]) + '</td></tr>'; }).join('') +
-        '</tbody></table></div><p class="hinweis">Kosten = Abschreibung + Wartung + Zinsen − Restwert (anteilig je Monat der Abschreibung). Wert ' + euro(r.wert) + ' über ' + zahl(r.monate, 1) + ' Monate.</p>';
+        '</tbody></table></div><p class="hinweis tt">Kosten = Abschreibung + Wartung + Zinsen − Restwert (anteilig je Monat der Abschreibung). Wert ' + euro(r.wert) + ' über ' + zahl(r.monate, 1) + ' Monate.</p>';
       h += '</div>';
     }
     return h;
@@ -231,7 +231,7 @@
     if (!liste.length) h += '<tr><td colspan="' + (6 + (opex ? 1 : 0) + (vorlauf ? 1 : 0)) + '" class="leer-text">Noch keine Position.</td></tr>';
     var rs = R ? R.positionen.filter(function (x) { return x.block === block; }) : [];
     h += '</tbody>' + (R && liste.length ? '<tfoot><tr><td colspan="' + (4 + (opex ? 1 : 0) + (vorlauf ? 1 : 0)) + '">Summe</td><td class="z">' + euro(summeKosten(rs)) + '</td><td></td></tr></tfoot>' : '') + '</table></div>' +
-      (vorlauf ? '<p class="hinweis">Vorlauf: Monate vor SOP in der Projektierungsphase; „Standard“ sind die Monate aus ' + schritt('impl') + '.</p>' : '') + '</div>';
+      (vorlauf ? '<p class="hinweis tt" data-an="Vorlauf">Vorlauf: Monate vor SOP in der Projektierungsphase; „Standard“ sind die Monate aus ' + schritt('impl') + '.</p>' : '') + '</div>';
     var o = liste.filter(function (y) { return y.x.id === sel; })[0];
     if (o) {
       var x = o.x, b = ['positionen', o.i], r = rVon('positionen', x.id);
@@ -242,7 +242,7 @@
         (vorlauf ? feld(b.concat('vorlaufMonate'), 'Vorlauf vor SOP', 'zahl', { einheit: 'Mon.', platzhalter: 'Standard' }) : '') + (zeige('lose') ? feld(b.concat('los'), 'Los oder Bereich', 'text') : '') +
         verlauf(b.concat('menge'), 'Menge', 'zahl', { standard: 1, erkl: 'leer im Startjahr: 1' }) + '</div>' + abgleichBox('positionen', o.i) + zuschlagBox('positionen', o.i) +
         (r ? '<div class="kacheln" style="margin-top:12px">' + jahre().map(function (j) { return kachel(String(j), euro(r.kosten[j]), zahl(r.ressource[j], 2).replace(/,00$/, '') + ' × ' + zahl(S.R.monate[j], 1) + ' Mon.', j === jv); }).join('') + '</div>' +
-          '<p class="hinweis">Kosten = Preis je Monat' + (x.inflation ? ' (ab dem zweiten Jahr mit Inflation)' : '') + ' × Menge × Monate im Jahr.</p>' : '') + '</div>';
+          '<p class="hinweis tt">Kosten = Preis je Monat' + (x.inflation ? ' (ab dem zweiten Jahr mit Inflation)' : '') + ' × Menge × Monate im Jahr.</p>' : '') + '</div>';
     }
     return h;
   }

@@ -41,6 +41,41 @@
     return '<button type="button" class="tipp" aria-label="Erläuterung zu ' + esc(label) + '" aria-describedby="' + tid + '" aria-expanded="false">i</button>' +
       '<span class="tipp-text" role="tooltip" id="' + tid + '">' + text + '</span>';
   }
+  // Erklärtexte am Begriff (Nr. 42): Ein Hinweis mit Klasse „tt“ wird nach dem Zeichnen zum Tooltip an einem Begriff.
+  // data-an nennt den Begriff (Spaltenkopf, Beschriftung, Überschrift in derselben Karte; „@titel“ = Titel der Ansicht in der
+  // Kopfzeile); ohne data-an hängt er an der letzten Überschrift davor. Findet sich kein Begriff, bleibt der Text sichtbar.
+  var bgNr = 0;
+  function ohneTrenn(t) { return String(t || '').replace(/­/g, '').replace(/\s+/g, ' ').trim(); }
+  function begriffZiel(p) {
+    var an = p.getAttribute('data-an'), karte = p.closest('.card, .ss, dialog') || $('#main');
+    if (an === '@titel') return $('#h-titel');
+    if (an) return [].slice.call(karte.querySelectorAll('th, label, .lbl, h3, h4, summary, b')).filter(function (e) { return ohneTrenn(e.textContent) === an || ohneTrenn(textVorn(e)) === an; })[0] || $('#h-titel');
+    var hs = [].slice.call(karte.querySelectorAll('h3, h4')).filter(function (h) { return h.compareDocumentPosition(p) & 4; });
+    return hs[hs.length - 1] || $('#h-titel');
+  }
+  function textVorn(e) { var t = [].slice.call(e.childNodes).filter(function (n) { return n.nodeType === 3 && n.textContent.trim(); })[0]; return t ? t.textContent : ''; }
+  // Text eines Elements ohne die Tooltips darin (Überschrift als Name einer Tabelle, Beschriftung in Meldungen)
+  function textOhneTipp(e) { if (!e) return ''; var c = e.cloneNode(true); $$('.tipp-text', c).forEach(function (x) { x.remove(); }); return c.textContent; }
+  function begriffeMachen(wurzel) {
+    $$('.hinweis.tt', wurzel).forEach(function (p) {
+      var z = begriffZiel(p); if (!z) { p.classList.remove('tt'); return; }
+      var vorh = z.querySelector(':scope > .bgw > .tipp-text');
+      if (vorh) { vorh.insertAdjacentHTML('beforeend', '<span class="abs">' + p.innerHTML + '</span>'); p.remove(); return; }
+      var tn = [].slice.call(z.childNodes).filter(function (n) { return n.nodeType === 3 && n.textContent.trim(); })[0];
+      if (!tn) { p.classList.remove('tt'); return; }
+      var id = 'bg-' + (++bgNr), w = document.createElement('span'), roh = tn.textContent, m = roh.match(/^(\s*)([\s\S]*?)(\s*)$/);
+      w.className = 'bgw';
+      w.innerHTML = '<button type="button" class="tipp begriff" aria-describedby="' + id + '" aria-expanded="false">' + esc(m[2]) + '</button>' +
+        '<span class="tipp-text" role="tooltip" id="' + id + '"><span class="abs">' + p.innerHTML + '</span></span>';
+      if (m[1]) z.insertBefore(document.createTextNode(m[1]), tn);
+      z.insertBefore(w, tn);
+      if (m[3]) z.insertBefore(document.createTextNode(m[3]), tn);
+      z.removeChild(tn); p.remove();
+      // Beschriftung eines Feldes: Die Eingabe nennt den Text ebenfalls (aria-describedby)
+      var ein = z.tagName === 'LABEL' && z.htmlFor ? document.getElementById(z.htmlFor) : null;
+      if (ein) ein.setAttribute('aria-describedby', ((ein.getAttribute('aria-describedby') || '') + ' ' + id).trim());
+    });
+  }
   function beschrVon() { return [].slice.call(arguments).filter(Boolean).join(' '); }
   // Feld mit Beschriftung über der Eingabe
   function feld(p, label, typ, o) {
@@ -149,6 +184,8 @@
   // Tooltips der Erläuterungen: Klick hält offen, Esc schließt, Ausrichtung nach rechts, wenn der Platz fehlt
   function tippLage(b) {
     var t = b.nextElementSibling, m = document.querySelector('main'); if (!t || !m) return;
+    // Titel in der Kopfzeile: Die Kopfzeile schneidet ab, der Text steht deshalb fest unter dem Begriff
+    if (b.closest('#h-titel')) { var r = b.getBoundingClientRect(); t.style.left = Math.max(8, r.left) + 'px'; t.style.top = (r.bottom + 10) + 'px'; return; }
     t.classList.toggle('rechts', b.getBoundingClientRect().left + 300 > m.getBoundingClientRect().right - 8);
   }
   function tippeZu(ausser) { $$('.tipp.offen').forEach(function (b) { if (b !== ausser) { b.classList.remove('offen'); b.setAttribute('aria-expanded', 'false'); } }); }

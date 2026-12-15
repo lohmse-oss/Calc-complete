@@ -631,3 +631,15 @@ table.tb input.zelle.abw { background: var(--abw-bg); border-color: var(--abw-li
 table.tb.jraster th, table.tb.jraster td { padding-left: 3px; padding-right: 3px; }
 table.tb.jraster input.zelle.kurz { width: 70px; }
 table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
+
+/* Erklärtexte am Begriff (ENTSCHEIDUNGEN Nr. 42): der Begriff selbst zeigt den Text, gepunktet unterstrichen */
+.bgw { position: relative; }
+.tipp.begriff { width: auto; height: auto; padding: 0; border: 0; border-bottom: 1px dotted currentColor; border-radius: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: inherit; line-height: inherit; cursor: help; }
+.tipp.begriff:hover, .tipp.begriff.offen, .tipp.begriff:focus-visible { background: none; color: var(--blue2); border-bottom: 1px solid var(--blue2); }
+.bgw > .tipp-text { max-width: 380px; white-space: normal; text-transform: none; letter-spacing: normal; text-align: left; font-style: normal; }
+.bgw > .tipp-text .abs { display: block; }
+.bgw > .tipp-text .abs + .abs { margin-top: 6px; }
+.bgw > .tipp-text b { color: #fff; }
+#h-titel .tipp.begriff { border-bottom-color: rgba(255,255,255,.45); }
+#h-titel .bgw > .tipp-text { position: fixed; z-index: 60; font-size: 12.5px; font-weight: 400; }
+#h-titel .tipp.begriff:hover, #h-titel .tipp.begriff.offen, #h-titel .tipp.begriff:focus-visible { color: #fff; border-bottom: 1px solid #fff; }

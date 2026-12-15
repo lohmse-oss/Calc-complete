@@ -76,7 +76,7 @@
           '<td class="z">' + eingabe(b.concat('hi'), typ, { klasse: 'zelle', label: p.label + ' obere Grenze', einheit: art === 'faktor' ? '% Plan' : art === 'delta' ? 'Pp.' : 'Tage' }) + '</td>' +
           '<td>' + eingabe(b.concat('begruendung'), 'text', { klasse: 'zelle' + (L[i].begruendung ? '' : ' fehl-leer'), label: p.label + ' Begründung', platzhalter: 'Quelle der Spanne' }) + '</td>' +
           '<td class="c"><button type="button" class="btn klein" data-act="rk-vorschlag" data-id="' + esc(p.id) + '" title="Spanne des Projekts entfernen">Vorschlag</button></td></tr>';
-      }).join('') + '</tbody></table></div><p class="hinweis">Vorschläge liegen symmetrisch um den Plan. Spannen aus der Nachkalkulation laufender Projekte kommen mit den Stammdaten der Gesellschaft; erst mit ihnen gibt die Simulation ein Urteil über den Risikosatz.</p></div>';
+      }).join('') + '</tbody></table></div><p class="hinweis tt">Vorschläge liegen symmetrisch um den Plan. Spannen aus der Nachkalkulation laufender Projekte kommen mit den Stammdaten der Gesellschaft; erst mit ihnen gibt die Simulation ein Urteil über den Risikosatz.</p></div>';
     // Ereignisse (in Light nur, wenn genutzt)
     var E = (P.risiko && P.risiko.ereignisse) || [];
     if (zeige('ereignisse')) {
@@ -107,11 +107,11 @@
         anzeige('Urteil', rp.urteil ? esc(rp.urteil) : '<span class="dim">kein Urteil</span>', { erkl: esc((rp.gruende || []).join('; ')) }) + '</div>' + rkVorschlagHtml() +
         '<h3 style="margin-top:12px">Preisuntergrenze je Preisbaustein</h3><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th class="z">Preis</th><th class="z">Walkaway</th><th class="z">Preisuntergrenze</th><th class="z">Spielraum zum Walkaway</th></tr></thead><tbody>' +
         mc.preise.map(function (p) { var kt = ktVon(p.id); return '<tr><td class="name">' + esc(p.name) + '</td><td class="z">' + euroPreis(p.preis, kt) + '</td><td class="z">' + euroPreis(p.walkaway, kt) + '</td><td class="z">' + euroPreis(p.preisuntergrenze, kt) + '</td><td class="z' + (p.spielraum < 0 ? ' neg' : '') + '">' + euroPreis(p.spielraum, kt) + '</td></tr>'; }).join('') +
-        '</tbody></table></div><p class="hinweis">Preisuntergrenze: Preis, der bei ' + pct(rp.sicherheit, 0) + ' der Läufe die Selbstkosten, Umlagen und die Zielmarge deckt. Negativer Spielraum: Schon der Walkaway liegt darunter.</p>' +
+        '</tbody></table></div><p class="hinweis tt" data-an="Preisuntergrenze">Preisuntergrenze: Preis, der bei ' + pct(rp.sicherheit, 0) + ' der Läufe die Selbstkosten, Umlagen und die Zielmarge deckt. Negativer Spielraum: Schon der Walkaway liegt darunter.</p>' +
         '<h3 style="margin-top:12px">Einfluss auf das Ergebnis</h3><div class="tw"><table class="tb"><thead><tr><th>Parameter</th><th class="z">Rangkorrelation</th><th class="z">Anteil der Streuung</th></tr></thead><tbody>' +
         mc.einfluss.slice(0, 8).map(function (e) { return '<tr><td>' + esc(e.label) + '</td><td class="z">' + zahl(e.rho, 2) + '</td><td class="z">' + pct(e.anteil, 0) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
         (mc.hinweise.length ? '<ul class="hinweis">' + mc.hinweise.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '');
-    } else h += rkVorschlagHtml() + '<p class="hinweis">Zieht je Lauf alle Parameter aus ihren Spannen (Tarif und Inflation korreliert), lässt Ereignisse mit ihrer Wahrscheinlichkeit eintreten und bewertet das feste Angebot mit Gleitklausel, Mengenbändern und Mindestmengen.</p>';
+    } else h += rkVorschlagHtml() + '<p class="hinweis tt">Zieht je Lauf alle Parameter aus ihren Spannen (Tarif und Inflation korreliert), lässt Ereignisse mit ihrer Wahrscheinlichkeit eintreten und bewertet das feste Angebot mit Gleitklausel, Mengenbändern und Mindestmengen.</p>';
     h += '</div>';
     return h;
   };
@@ -179,7 +179,7 @@
         (k.mc && k.mc.risikopruefung.grundlage !== 'nachkalkulation' ? '<p class="hinweis">Grundlage sind angenommene Spannen, nicht die Nachkalkulation: Der Vorschlag gilt „bei diesen Annahmen“.</p>' : '') +
         (gleich ? '' : '<div class="aktionen"><button type="button" class="btn prim" data-act="rk-uebernehmen">Übernehmen</button><button type="button" class="btn" data-act="rk-behalten">Satz behalten und begründen</button></div>') + '</div>';
     } else if (k) h += '<p class="hinweis">Kein Vorschlag: ' + esc(k.grund || '') + '</p>';
-    else h += '<p class="hinweis">Rechnet die Simulation beim jeweils vorgeschlagenen Satz erneut, bis der Satz den nötigen Risikobetrag deckt (meist 3–4 Runden, einige Sekunden). Höherer Satz heißt höhere Preise und damit im festen Angebot etwas mehr Streuung.</p>' +
+    else h += '<p class="hinweis tt">Rechnet die Simulation beim jeweils vorgeschlagenen Satz erneut, bis der Satz den nötigen Risikobetrag deckt (meist 3–4 Runden, einige Sekunden). Höherer Satz heißt höhere Preise und damit im festen Angebot etwas mehr Streuung.</p>' +
       '<div class="aktionen"><button type="button" class="btn" data-act="rk-kalibrieren">Risikosatz vorschlagen</button></div>';
     if (vs) {
       var weicht = typeof akt === 'number' && Math.abs(akt - vs.satz) >= 0.00005;
@@ -299,7 +299,7 @@
         return '<tr><td>' + esc(z.label) + '</td>' + z.werte.map(function (w, i) { return '<td class="z">' + (istZahl(w) ? fm(w) : '–') + (i && istZahl(w) && istZahl(z.werte[0]) && Math.abs(w - z.werte[0]) > 1e-9 ? '<small class="dim"> ' + (z.einheit === '%' ? ppVz(w - z.werte[0]) : z.einheit === 'FTE' ? zahl(w - z.werte[0], 2) : euroVz(w - z.werte[0])) + '</small>' : '') + '</td>'; }).join('') + '</tr>';
       }).join('') + '<tr><td></td><td></td>' + VS.map(function (v, i) {
         return '<td class="z"><button type="button" class="btn klein" data-act="vr-uebernehmen" data-k="' + i + '" title="Variante in den Arbeitsstand übernehmen">übernehmen</button> <button type="button" class="ib weg" data-act="vr-weg" data-k="' + i + '" aria-label="Variante ' + esc(v.name) + ' löschen">✕</button></td>';
-      }).join('') + '</tr></tbody></table></div><p class="hinweis">Eine Variante speichert nur ihre Änderung gegenüber dem Arbeitsstand; ändert sich der Arbeitsstand, rechnet sie auf dem neuen Stand weiter.</p></div>';
+      }).join('') + '</tr></tbody></table></div><p class="hinweis tt">Eine Variante speichert nur ihre Änderung gegenüber dem Arbeitsstand; ändert sich der Arbeitsstand, rechnet sie auf dem neuen Stand weiter.</p></div>';
     } else h += '<div class="card"><h3>Vergleich</h3><p class="leer-text">Noch keine Variante gesichert.</p></div>';
     return h;
   };

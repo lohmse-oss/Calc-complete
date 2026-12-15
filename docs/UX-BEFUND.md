@@ -146,3 +146,11 @@ Tests: E2E Abschnitt 23 (Durchlauf nur mit der Tastatur, höchstens 250 Tasten; 
 | Preisbausteine zeigten Mengen in der Tabelle nur bis 6 Jahre | Raster zeigt alle Jahre | – |
 
 Tests: E2E Abschnitt 24.
+
+### Erklärtexte am Begriff (15.12.2026, Nr. 42)
+
+| Befund | Behoben | vorher → nachher |
+|---|---|---|
+| Viele sichtbare Erklärtexte (Einleitung, Formeln, Bedienung) kosten Höhe und Mauswege | Tooltip am Begriff selbst, Einleitungssatz am Titel der Ansicht; Pflichttexte bleiben | 83 → 32 Texte, 2.261 → 762 px in 24 Ansichten |
+
+Tests: E2E Abschnitt 25.

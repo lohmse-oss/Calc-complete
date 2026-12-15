@@ -65,7 +65,7 @@
   function rwTabelle() {
     return '<details class="rw"><summary>Richtwerttabelle (Stand ' + esc(GR.STAND) + ', ' + esc(GR.STATUS) + ')</summary><div class="tw"><table class="tb"><thead><tr><th>Richtwert</th><th class="z">Wert</th><th>Quelle</th></tr></thead><tbody>' +
       GR.tabelle().map(function (z) { return '<tr><td>' + esc(z.name) + '</td><td class="z">' + rwWert(z) + '</td><td>' + esc(z.quelle) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
-      '<p class="hinweis">Leistungswerte: Summe der Katalogzeiten eines Standardablaufs; Schritte je LKW, je Auftrag oder je Nachschub über die Annahmen auf die Einheit umgerechnet. Stunden = Menge × Minuten ÷ 60 ÷ (1 − Verteilzeit). Miete, Fläche und Mengen sind Eingaben.</p></details>';
+      '<p class="hinweis tt">Leistungswerte: Summe der Katalogzeiten eines Standardablaufs; Schritte je LKW, je Auftrag oder je Nachschub über die Annahmen auf die Einheit umgerechnet. Stunden = Menge × Minuten ÷ 60 ÷ (1 − Verteilzeit). Miete, Fläche und Mengen sind Eingaben.</p></details>';
   }
 
   // Eingabe im Schnellstart (Weg b). v: Projekt, Kunde, Zielmarge und Laufzeit aus dem ersten Dialog

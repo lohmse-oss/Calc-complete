@@ -49,7 +49,7 @@
     });
     if (!zeilen.length) h += '<tr><td colspan="' + (js.length + 1) + '" class="leer-text">Noch kein Eintrag.</td></tr>';
     h += '</tbody>' + (zeilen.length > 1 ? '<tfoot><tr><td>Summe</td>' + js.map(function (j) { return '<td class="z">' + (summen[j] !== undefined ? zahl(summen[j], w[3]) : '–') + '</td>'; }).join('') + '</tr></tfoot>' : '') + '</table></div>';
-    return h + '<p class="hinweis">Leer heißt wie Vorjahr (grau der geltende Wert); hervorgehoben sind Jahre mit neuem Wert. Pfeiltasten wechseln die Zelle, Strg+V fügt einen Bereich aus Excel ein (Einträge × Jahre), Strg+R füllt nach rechts, Strg+D übernimmt den Wert darüber. Der Name öffnet das Detail.</p></div>';
+    return h + '<p class="hinweis tt">Leer heißt wie Vorjahr (grau der geltende Wert); hervorgehoben sind Jahre mit neuem Wert. Pfeiltasten wechseln die Zelle, Strg+V fügt einen Bereich aus Excel ein (Einträge × Jahre), Strg+R füllt nach rechts, Strg+D übernimmt den Wert darüber. Der Name öffnet das Detail.</p></div>';
   }
 
   // Pfeiltasten im Raster: hoch/runter immer, links/rechts am Anfang bzw. Ende der Eingabe

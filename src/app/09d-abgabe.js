@@ -27,7 +27,7 @@
       anzeige('Umsatz je FTE und Jahr', euro(O.umsatzJeFte)) + '</div>' + (R.regiesaetze.length ? '<h3 style="margin-top:12px">Regiesätze der Geräte</h3>' + regieTabelle(R.regiesaetze) : '') + '</div>';
     h += '<div class="card"><h3>Gewinn und Verlust je Jahr</h3><div class="tw"><table class="tb"><thead><tr><th>Jahr</th><th class="z">Monate</th><th class="z">Umsatz</th><th class="z">Selbstkosten</th><th class="z">Risiko</th><th class="z">Umlagen</th><th class="z">EBITA</th><th class="z">Marge</th></tr></thead><tbody>' +
       js.map(function (j) { var m = U.margeJahr[j]; return '<tr><td>' + j + '</td><td class="z">' + zahl(R.monate[j], 1) + '</td><td class="z">' + euro(m.umsatz) + '</td><td class="z">' + euro(m.selbstkosten) + '</td><td class="z">' + euro(m.risiko) + '</td><td class="z">' + euro(m.umlagen) + '</td><td class="z' + (m.ebita < 0 ? ' neg' : '') + '">' + euro(m.ebita) + '</td><td class="z">' + pct(m.marge) + '</td></tr>'; }).join('') +
-      '</tbody><tfoot><tr><td>Laufzeit</td><td class="z">' + zahl(R.laufzeitMonate, 1) + '</td><td class="z">' + euro(U.laufzeitumsatz) + '</td><td class="z">' + euro(U.selbstkosten) + '</td><td class="z">' + euro(U.risiko) + '</td><td class="z">' + euro(U.umlagen) + '</td><td class="z">' + euro(U.ebita) + '</td><td class="z">' + pct(U.marge) + '</td></tr></tfoot></table></div>' + (U.zinsen ? '<p class="hinweis">Selbstkosten ohne kalkulatorische Zinsen (' + euro(U.zinsen) + '): EBITA vor Zinsen (Nr. 25). Die Kennzahl Selbstkosten am Rand enthält sie.</p>' : '') + '</div>';
+      '</tbody><tfoot><tr><td>Laufzeit</td><td class="z">' + zahl(R.laufzeitMonate, 1) + '</td><td class="z">' + euro(U.laufzeitumsatz) + '</td><td class="z">' + euro(U.selbstkosten) + '</td><td class="z">' + euro(U.risiko) + '</td><td class="z">' + euro(U.umlagen) + '</td><td class="z">' + euro(U.ebita) + '</td><td class="z">' + pct(U.marge) + '</td></tr></tfoot></table></div>' + (U.zinsen ? '<p class="hinweis tt" data-an="EBITA">Selbstkosten ohne kalkulatorische Zinsen (' + euro(U.zinsen) + '): EBITA vor Zinsen (Nr. 25). Die Kennzahl Selbstkosten am Rand enthält sie.</p>' : '') + '</div>';
     var Op = R.option;
     if (Op && !Op.fehler) {
       h += '<div class="card"><h3>Optionszeitraum bis ' + datumDe(Op.bis) + '</h3><div class="felder eng">' + anzeige('Umsatz der Option', euro(Op.umsatz)) + anzeige('EBITA der Option', euro(Op.ebita), { erkl: pct(Op.marge) }) + '</div>' +
@@ -89,7 +89,7 @@
       feld('ergebnis.wettbewerbspreis', 'Preisniveau des Wettbewerbs (Laufzeit)', 'euro', { dez: 0, erkl: 'soweit bekannt' }) + feld('ergebnis.wettbewerber', 'Wettbewerber', 'text') +
       feld('ergebnis.begruendung', 'Gründe des Kunden', 'textlang', { breit: true }) + '</div>' +
       (istZahl(E.wettbewerbspreis) && E.stand && standIndex(E.stand) >= 0 ? '<p class="hinweis">Abstand zum Wettbewerb: ' + euroVz(L[standIndex(E.stand)].kennzahlen.laufzeitumsatz - E.wettbewerbspreis) + ' (' + pct((L[standIndex(E.stand)].kennzahlen.laufzeitumsatz - E.wettbewerbspreis) / E.wettbewerbspreis) + ').</p>' : '') +
-      '<p class="hinweis">Der Ausgang zählt nicht zu den Eingaben der Rechnung. Er ist die Grundlage für Richtwerte aus früheren Angeboten und die Nachkalkulation.</p></div>';
+      '<p class="hinweis tt">Der Ausgang zählt nicht zu den Eingaben der Rechnung. Er ist die Grundlage für Richtwerte aus früheren Angeboten und die Nachkalkulation.</p></div>';
     return h;
   };
   function stripVerwaltung(P) { var o = kopie(P); delete o.varianten; delete o.staende; delete o.ergebnis; return o; }
@@ -176,7 +176,7 @@
     var P = S.P, R = ok() ? S.R : null, KF = P.kundenformat || {};
     if (!zeige('kundenformat')) return '<div class="card no-print"><h3>Kostenausweis im Format des Kunden (Open Book)</h3><p class="hinweis">In Light ausgeblendet. <button type="button" class="btn klein" data-act="stufe" data-s="voll">Voll anzeigen</button></p></div>';
     var h = '<div class="card no-print"><h3>Kostenausweis im Format des Kunden (Open Book)' + lightMarke('kundenformat') + '</h3>' +
-      '<p class="hinweis" style="margin-top:0">Offen (Entscheidung 10): Ob Selbstkosten oder Sätze des Kunden ausgewiesen werden, ist noch nicht festgelegt. Bis dahin hier je Angebot wählen; die Differenz zum Preis bleibt in der Überleitung sichtbar.</p><div class="felder">' +
+      '<p class="hinweis tt">Offen (Entscheidung 10): Ob Selbstkosten oder Sätze des Kunden ausgewiesen werden, ist noch nicht festgelegt. Bis dahin hier je Angebot wählen; die Differenz zum Preis bleibt in der Überleitung sichtbar.</p><div class="felder">' +
       feld('kundenformat.ausweis', 'Regel des Ausweises', 'wahl', { werte: werteVon(TEXTE.ausweis, K.AUSWEIS), leer: 'Selbstkosten (Standard)' }) + feld('kundenformat.ohneZuordnung', 'Kategorie ohne Zuordnung', 'text', { platzhalter: 'Sonstiges' }) + '</div>' +
       '<h3 style="margin-top:12px">Kategorie des Kunden je Kostenart</h3><div class="felder eng">' + Object.keys(K.KOSTENARTEN).map(function (a) {
         return feld(['kundenformat', 'kategorien', a], K.KOSTENARTEN[a], 'text', { platzhalter: K.KOSTENARTEN[a] });

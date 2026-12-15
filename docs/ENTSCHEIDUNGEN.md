@@ -773,6 +773,23 @@ Nr. 34 wartet auf PR #96, Nr. 35 auf den Pilot.
 - **Zurückgestellt:** Kurzschreibweise (z. B. „3×2; 4“) bis zum Pilot.
 - Tests: E2E Abschnitt 24.
 
+### 42 Erklärtexte am Begriff (15.12.2026)
+
+- **Anlass:** Nach Nr. 38 standen noch 83 Erklärtexte sichtbar in den Ansichten (rund 10.400 Zeichen, 2.260 px Höhe in 24 Ansichten
+  bei 1.366 px; dazu 18 in offenen Details): Einleitungssätze, Formeln und Begriffe, Bedienhinweise. Ziel: weniger Scrollen und
+  kürzere Mauswege, keine zusätzlichen Klicks.
+- **Entscheidung:** Alle Erklärtexte außer Pflicht werden zum Tooltip am Begriff. Der Begriff selbst (Spaltenkopf, Beschriftung,
+  Kartenüberschrift) ist gepunktet unterstrichen und zeigt den Text beim Zeigen und bei Tastaturfokus; Klick hält ihn offen (Touch),
+  Esc schließt. Der Einleitungssatz einer Ansicht hängt am Titel in der Kopfzeile.
+- **Sichtbar bleiben:** Texte mit Ergebnissen, nach denen gehandelt wird (z. B. Kipppunkte „Ergebnis im Plan …“, Laufzeitumsatz der
+  Preisanlage, „Gilt 2028: Gewinn …“, Freigabestufe heute), Regeln zu Geld und Freigabe (Nr. 38: Freigabestufen, vier Augen, Walkaway,
+  Einmalpreis/Umlage der Implementierung), Leer-Zustände mit Handlungsanweisung, Status- und Fehlermeldungen, die Hilfe.
+- **Verworfen:** einheitlich ⓘ neben jedem Begriff (ein zusätzliches Ziel je Text).
+- **Umsetzung:** Ein Hinweis mit Klasse `tt` wird nach dem Zeichnen zum Tooltip (`begriffeMachen()` in `src/app/02-felder.js`);
+  `data-an` nennt den Begriff, ohne Angabe gilt die letzte Überschrift davor, ohne Überschrift der Titel der Ansicht. Mehrere Texte
+  am selben Begriff stehen untereinander im Tooltip. Ergebnis: 32 statt 83 sichtbare Texte, 762 statt 2.261 px (−66 %).
+- Tests: E2E Abschnitt 25.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.
