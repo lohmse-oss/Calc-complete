@@ -44,6 +44,8 @@ Offen ist außerdem, **wer die Stammdaten pflegt und wie sie verteilt werden** (
 | Rollen der Freigabe und Mindestrolle je Stufe (Nr. 28) | Geschäftsführung | regulär: Kalkulation, unter Kalkulation: Vertriebsleitung bzw. Geschäftsführung |
 | Sicherheit der Preisuntergrenze (Vorschlag 90 %), Korrelation Tarif–Inflation (Vorschlag 0,5), ab welcher Wahrscheinlichkeit des Verfehlens der Risikosatz steigt (Nr. 6) | Controlling | Vorschläge im Kern |
 | Eigene Abwesenheiten des Overheads (Befund B15: 11 gegen 10 Krankheitstage): gewollt oder Altlast? | Controlling | Kern folgt der V6.1 |
+| Richtwerttabelle der Grobkalkulation (Nr. 40, `src/grobkalkulation.js`): Standardabläufe je Prozessart, Annahmen 10 Positionen je Auftrag und 20 Picks je Nachschub, Stapler-Leasing 1.500 € (Gerät in Fall C nicht benannt), Overhead-Quote und Sachkosten aus nur einem Fall, 10 Feiertage | Fachbereich Logistik / Controlling | vorläufig mit Quelle je Wert; erzeugte Einträge als „Richtwert“ gekennzeichnet, Anteil im Vermerk |
+| Miete je m² für die Grobkalkulation | Immobilien | keine Quelle (Lagerplaner-Vorgabe 0, Fall C ohne Miete): Eingabe je Angebot |
 
 ## 3 Bekannte Abweichungen zur V6.1
 

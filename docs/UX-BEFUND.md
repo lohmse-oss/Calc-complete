@@ -72,7 +72,7 @@ außer bei U7.
 | **U4** | **Prüfungen am Ort:** Feld mit rotem oder gelbem Rand und Hinweistext. „Gehe zu“ setzt den Fokus auf das Feld. Wo möglich, gibt es „beheben“ (z. B. Verteilung auf 100 % ergänzen). | H4 | mittel | M | ja, mit U1 |
 | **U5** | **Eine Kostenansicht statt sechs Ressourcenseiten:** eine Tabelle aller Kostenpositionen. Sie lässt sich nach Art, Kostenblock und Leistung filtern und gruppieren, zeigt Summen je Gruppe und öffnet das Detail seitlich. Die bisherigen Seiten bleiben als gefilterte Sicht erhalten, und die Navigation schrumpft von 22 auf etwa 15 Schritte. | H1 | hoch | L | ja, nach U1–U3 |
 | **U6** | **Jahreswerte schneller:** „→ ausfüllen“ je Zeile; Einfügen eines Excel-Bereichs (Tabulator/Zeilen) ab der Fokuszelle; Wert mit Steigerung %/Jahr fortschreiben. Das Einfügen zählt als ein Rückgängig-Schritt. | H5 | mittel | S | **ja** |
-| **U7** | **Schnellstart:** Ein Assistent führt zu drei Wegen: (a) Übernahme der Übergabedateien (empfohlen), (b) Grobkalkulation aus Fläche, Mengen und Richtwerten, (c) leere Kalkulation. Für (b) braucht es Richtwerte aus den Stammdaten; diese sind technisch vorgesehen, aber abgeschaltet (OFFENE-PUNKTE). | H6 | hoch | M, (b) erst mit Stammdaten | (a) und (c) jetzt, (b) später |
+| **U7** | **Schnellstart:** Ein Assistent führt zu drei Wegen: (a) Übernahme der Übergabedateien (empfohlen), (b) Grobkalkulation aus Fläche, Mengen und Richtwerten, (c) leere Kalkulation. Für (b) braucht es Richtwerte; sie kommen als mitgelieferte Richtwerttabelle (Nr. 40). | H6 | hoch | M | (a) und (c) Block 4, (b) Block 7 |
 | **U8** | **Wochenraster per Tastatur:** Pfeiltasten bewegen, Leertaste schaltet um, Umschalt+Pfeil markiert einen Bereich. | H7 | niedrig | S | ja |
 
 Empfohlene Reihenfolge: zuerst U2, U6 und U8 (schnell, wenig Risiko), dann U1 mit U4, danach U3 und U7 (a/c), zuletzt
@@ -113,7 +113,16 @@ Tests: E2E Abschnitt 13:
 | Nr. | Umgesetzt | vorher → nachher |
 |---|---|---|
 | U3 | Beim Fokus auf ein Zahlenfeld steht über dem Feld die Wirkung eines Schritts auf Angebot, EBITA und Marge. Ein Schritt ist +1 % des Werts, bei Prozentfeldern +1 Prozentpunkt, bei ganzen Zahlen +1. Leere Jahresfelder rechnen vom geltenden Wert aus, den der Platzhalter zeigt. Beim Tippen zeigt die Vorschau die Wirkung des eingegebenen Werts, mit Wechsel der Freigabestufe, bevor er übernommen wird. Enter übernimmt, Esc verwirft. Jede Wirkung ist eine vollständige Durchrechnung auf einer Kopie (rund 1 ms). | Wirkung erst nach dem Übernehmen an den Kennzahlen → vorher am Feld |
-| U7 | „Neu“ öffnet den Schnellstart. **Aus Übergaben** (empfohlen): Die Kalkulation entsteht erst mit der gelesenen Übergabe und übernimmt deren Laufzeit und Projekt; eine abgebrochene Dateiauswahl legt nichts an. **Leer**: mit Projekt, Kunde, Laufzeit und Zielmarge, danach führt die Arbeitsliste. **Grobkalkulation** ist als Weg sichtbar und kommt mit den Stammdaten. | Neu → leere Projektseite, Übergabe als eigener Weg → ein Dialog mit drei Wegen |
+| U7 | „Neu“ öffnet den Schnellstart. **Aus Übergaben** (empfohlen): Die Kalkulation entsteht erst mit der gelesenen Übergabe und übernimmt deren Laufzeit und Projekt; eine abgebrochene Dateiauswahl legt nichts an. **Leer**: mit Projekt, Kunde, Laufzeit und Zielmarge, danach führt die Arbeitsliste. **Grobkalkulation** ist als Weg sichtbar und kommt mit den Stammdaten (umgesetzt in Block 7, siehe unten). | Neu → leere Projektseite, Übergabe als eigener Weg → ein Dialog mit drei Wegen |
 
 Tests: E2E Abschnitte 5 (Schnellstart leer, Enter wählt „leer“), 14 (Wirkung wie der Kern, Vorschau ohne Änderung, ungültige
 Eingabe, Esc, Enter als ein Schritt, leeres Jahresfeld, Ausblenden) und 15 (Übergabe gewählt, Abbruch der Dateiauswahl).
+
+### Block 7 (15.12.2026): U7 (b) Grobkalkulation
+
+| Nr. | Umgesetzt | vorher → nachher |
+|---|---|---|
+| U7 b | Schnellstart „Grobkalkulation …“: Fläche, Miete, Nebenkosten, Schichten und Mengen je Jahr für sechs Prozessarten; Projekt, Kunde, Zielmarge und Laufzeit kommen aus dem ersten Dialog. Leistungswerte, Tarife, Overhead, Stapler und Sachkosten aus der Richtwerttabelle (ENTSCHEIDUNGEN Nr. 40). Erzeugte Einträge tragen den Chip „Richtwert“ und „Richtwert bestätigen“; Karte in *Projekt & Zeitraum* mit Anteil, Einträgen und Richtwerttabelle; Vermerk in Summary und Angebotsunterlage. | Weg gesperrt („kommt mit den Stammdaten“) → erster Preis aus wenigen Angaben in einem Dialog |
+
+Tests: E2E Abschnitt 22 (Dialog, Zurück, Enter legt an, ungültige Eingabe, Kennzeichen, Öffnen, Bestätigen mit Rückgängig, Vermerk
+in Summary und Angebot, Freigabestufe unabhängig, Prüfung, 1.366 px ohne seitliches Scrollen).

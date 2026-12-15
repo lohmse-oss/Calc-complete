@@ -226,6 +226,7 @@ Direktes Personal: Eigenpersonal mit Lohnkette oder Fremdpersonal mit Stundensat
 | `personal[].abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
 | `personal[].abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |
 | `personal[].uebersteuert` | je Feld |  |  | Begründung je übersteuertem Feld |
+| `personal[].richtwert` | Text |  |  | Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40); entfällt, wenn der Wert bestätigt ist |
 
 ### `overhead`
 
@@ -249,6 +250,7 @@ Overhead (indirektes Personal, Standortteam).
 | `overhead[].saetze.verhandlung` | Zahl ≥ 0 oder je Jahr |  |  | Verhandlungsaufschlag, Anteil im Hundert, eine Zahl oder je Jahr |
 | `overhead[].saetze.handling` | Zahl ≥ 0 oder je Jahr |  |  | Handling: Aufschlag auf die Kosten (Preis = Kosten × (1 + Satz)); Umlagen bleiben, Risiko und Verhandlung 0, Gewinn ist der Rest |
 | `overhead[].saetze.begruendung` | Text |  |  | Begründung der Abweichung vom Kostenblock |
+| `overhead[].richtwert` | Text |  |  | Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40); entfällt, wenn der Wert bestätigt ist |
 
 ### `kapital`
 
@@ -323,6 +325,21 @@ Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse.
 | `positionen[].abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
 | `positionen[].abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |
 | `positionen[].uebersteuert` | je Feld |  |  | Begründung je übersteuertem Feld |
+| `positionen[].richtwert` | Text |  |  | Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40); entfällt, wenn der Wert bestätigt ist |
+
+### `grob`
+
+Grobkalkulation aus Richtwerten (U7 b, Nr. 40): Eingaben und Stand der Richtwerttabelle.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `grob` | Objekt |  |  | Grobkalkulation aus Richtwerten (U7 b, Nr. 40): Eingaben und Stand der Richtwerttabelle |
+| `grob.stand` | Text |  |  | Stand der Richtwerttabelle |
+| `grob.flaeche` | Zahl ≥ 0 |  |  | Fläche in m² |
+| `grob.miete` | Zahl ≥ 0 |  |  | Miete in € je m² und Monat |
+| `grob.nebenkosten` | Zahl ≥ 0 |  |  | Nebenkosten in € je m² und Monat |
+| `grob.schichten` | ganze Zahl |  |  | Schichten je Tag, Montag bis Freitag |
+| `grob.feiertage` | Zahl ≥ 0 |  |  | Feiertage je Jahr aus der Richtwerttabelle; entfällt, wenn der Kalender bestätigt ist |
 
 ### `implementierung`
 

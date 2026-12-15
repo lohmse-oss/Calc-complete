@@ -133,11 +133,12 @@
       los: LOS(), bereiche: liste('Bereiche aus dem Prozesszeitentool', T('Bereich')),
       pzt: T('Zeilen-Kennung im Prozesszeitentool (Übernahme)'), quelleFte: T('Herkunft der FTE (Übernahme)'),
       funktionPzt: T('Bezeichnung im Prozesszeitentool'), schichtmodellName: T('Schichtmodell im Prozesszeitentool'), land: T('Land der Zeile im Prozesszeitentool'),
-      saetze: SATZ_POSITION(), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT()
+      saetze: SATZ_POSITION(), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(), richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40); entfällt, wenn der Wert bestätigt ist')
     }), { raum: 'kostenposition' }),
     overhead: liste('Overhead (indirektes Personal, Standortteam)', objekt('Funktion', {
       id: T('Kennung (Namensraum der Kostenpositionen)', { pflicht: true }), name: T('Bezeichnung'),
-      jahresgehalt: SATZ('Jahresgehalt'), zuschlag: SATZ('Zuschlag auf das Gehalt'), fte: JW('FTE, ein Wert oder je Jahr', { min: 0 }), los: LOS(), saetze: SATZ_POSITION()
+      jahresgehalt: SATZ('Jahresgehalt'), zuschlag: SATZ('Zuschlag auf das Gehalt'), fte: JW('FTE, ein Wert oder je Jahr', { min: 0 }), los: LOS(), saetze: SATZ_POSITION(),
+      richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40); entfällt, wenn der Wert bestätigt ist')
     }), { raum: 'kostenposition' }),
     kapital: objekt('Kapitalkosten', {
       zins: SATZ('kalkulatorischer Zins'), wartung: SATZ('Wartung vom Anschaffungswert je Jahr'),
@@ -156,8 +157,13 @@
       art: feld('wahl', 'Art bei OPEX (Leasing zählt in den OtO-Wert „Leasing p. a.“)', { werte: K.OPEX_ARTEN, nur: { feld: 'block', werte: ['opex'], stufe: 'fehler' } }),
       preisMonat: SATZ('Preis je Monat'), menge: JW('Menge, ein Wert oder je Jahr', { min: 0 }), inflation: feld('bool', 'Preis steigt mit der Inflation'),
       vorlaufMonate: SATZ('Monate vor SOP in der Projektierungsphase (höchstens die Monate des Blocks)'), los: LOS(), saetze: SATZ_POSITION(),
-      lp: T('Kennung im Lagerplaner (Übernahme)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT()
+      lp: T('Kennung im Lagerplaner (Übernahme)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(), richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40); entfällt, wenn der Wert bestätigt ist')
     }), { raum: 'kostenposition' }),
+    grob: objekt('Grobkalkulation aus Richtwerten (U7 b, Nr. 40): Eingaben und Stand der Richtwerttabelle', {
+      stand: T('Stand der Richtwerttabelle'), flaeche: SATZ('Fläche in m²'), miete: SATZ('Miete in € je m² und Monat'),
+      nebenkosten: SATZ('Nebenkosten in € je m² und Monat'), schichten: feld('ganz', 'Schichten je Tag, Montag bis Freitag'),
+      feiertage: SATZ('Feiertage je Jahr aus der Richtwerttabelle; entfällt, wenn der Kalender bestätigt ist')
+    }),
     implementierung: objekt('Projektierungsphase und Implementierung', {
       monate: SATZ('Projektierungsmonate vor SOP'),
       monateBlock: objekt('Monate je Block, ohne Angabe die Projektierungsmonate', { opex: SATZ('Monate für OPEX'), miete: SATZ('Monate für Miete') }),

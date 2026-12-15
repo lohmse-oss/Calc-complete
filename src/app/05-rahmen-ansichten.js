@@ -11,6 +11,7 @@
       (zeige('option') ? feld('zeitraum.optionBis', 'Option bis (über das Ende hinaus)', 'datum', { erkl: 'Verlängerung, die der Kunde ziehen kann: getrennt bewertet, nicht im Laufzeitumsatz (Management-Summary)' }) + lightMarke('option') : '') + '</div>' +
       '<div class="feld breit" style="margin-top:10px"><span class="lbl">Projektjahre' + (R ? ' · ' + zahl(R.laufzeitMonate, 1) + ' Monate' : '') + '</span><div style="display:flex;gap:6px;flex-wrap:wrap">' + jahrText + '</div>' +
       '<span class="erkl">Erstes Jahr auf eine Nachkommastelle abgerundet, letztes aufgerundet (wie die Mappe).</span></div></div>';
+    h += grobKarte();
     h += anlaufKarte(P, R);
     h += '<div class="card"><h3>Preisregel</h3><div class="felder">' + feld('preisregel', 'Preisregel des Angebots', 'wahl', { werte: werteVon(TEXTE.regel, K.REGELN), leer: 'Festpreis (Standard)' }) +
       feld('nachkommastellen', 'Nachkommastellen der Preise', 'ganz', { platzhalter: 'automatisch', erkl: 'leer: unter ' + K.STELLEN_GRENZE + ' € vier Stellen, sonst zwei; je Preisbaustein übersteuerbar' });

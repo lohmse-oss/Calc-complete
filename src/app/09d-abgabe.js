@@ -13,7 +13,7 @@
     var R = S.R, O = R.oto, U = R.ueberleitung, f = U.freigabe, js = R.jahre;
     h += '<div class="card"><h3>' + esc(titel() || 'Kalkulation') + '</h3><div class="felder eng">' + anzeige('Kunde', esc(k.kunde || '–')) + anzeige('Standort', esc(k.standort || '–')) +
       anzeige('Laufzeit', datumDe(P.zeitraum.sop) + ' bis ' + datumDe(P.zeitraum.eop), { erkl: zahl(R.laufzeitMonate, 1) + ' Monate' }) + anzeige('Preisregel', esc(TEXTE.regel[P.preisregel || 'festpreis'])) +
-      anzeige('Freigabe', esc(FREIGABE[f.stufe] || f.stufe), { erkl: esc(f.grund) }) + anzeige('Stammdaten', esc(P.stammdatenStand || '–')) + '</div></div>';
+      anzeige('Freigabe', esc(FREIGABE[f.stufe] || f.stufe), { erkl: esc(f.grund) }) + anzeige('Stammdaten', esc(P.stammdatenStand || '–')) + '</div>' + (rwVermerk(P, R) ? '<p class="vermerk" id="sum-rw">' + esc(rwVermerk(P, R)) + '. Die Einträge stehen unter ' + esc(REG_BY.projekt.titel) + ' (' + schritt('projekt') + ').</p>' : '') + '</div>';
     h += '<div class="card"><h3>OtO-Werte p. a.' + (O.waehrung && O.waehrung !== 'EUR' ? ' (' + esc(O.waehrung) + ', Kurs ' + zahl(O.kurs, 4) + ')' : '') + '</h3><div class="tw"><table class="tb"><thead><tr><th><span class="sr-only">Kennzahl</span></th><th class="z">Angebot</th><th class="z">Walkaway</th></tr></thead><tbody>' +
       '<tr><td>Umsatz p. a.</td><td class="z">' + waehrungsWert(O.angebot.umsatz) + '</td><td class="z">' + waehrungsWert(O.walkaway.umsatz) + '</td></tr>' +
       '<tr><td>Gross Profit p. a.</td><td class="z">' + waehrungsWert(O.angebot.grossProfit) + '</td><td class="z">' + waehrungsWert(O.walkaway.grossProfit) + '</td></tr>' +
@@ -167,7 +167,7 @@
       (sonst.length ? '<h3 style="margin-top:12px">Leistungen auf Abruf, Optionen, unverbindlich</h3>' + tab(sonst, false) : '') +
       (R && R.option && !R.option.fehler ? '<h3 style="margin-top:12px">Optionszeitraum bis ' + datumDe(R.option.bis) + '</h3><div class="tw"><table class="tb"><thead><tr><th>Leistung</th>' + R.option.jahre.map(function (j) { return '<th class="z">' + j + (R.option.monate[j] < 12 ? ' (' + zahl(R.option.monate[j], 0) + ' Mon.)' : '') + '</th>'; }).join('') + '</tr></thead><tbody>' +
         R.option.preise.map(function (p) { return '<tr><td class="name">' + esc(p.name) + '</td>' + R.option.jahre.map(function (j) { return '<td class="z">' + euroPreis(p.preise[j], stellen(p)) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '') +
-      '<p class="vermerk">' + esc(E.vermerk) + (E.stand ? ' · Prüfsumme ' + esc(E.stand.pruefsumme) : '') + '</p></div>';
+      '<p class="vermerk">' + esc(E.vermerk) + (E.stand ? ' · Prüfsumme ' + esc(E.stand.pruefsumme) : '') + (R && !R.gesperrt && rwVermerk(EP, R) ? '<br><span id="ang-rw">' + esc(rwVermerk(EP, R)) + '</span>' : '') + '</p></div>';
     h += kostenausweisKarte();
     return h;
   };

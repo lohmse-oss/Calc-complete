@@ -955,6 +955,54 @@ function seiteHilfen() {
     await pg.setViewportSize(vp); await pg.evaluate(() => document.querySelector('#st-tg').click());
   }
 
+  // ── 22 Block 7: Grobkalkulation aus Fläche, Mengen und Richtwerten (U7 b, ENTSCHEIDUNGEN Nr. 40) ──
+  {
+    const S = () => pg.evaluate(() => { const P = window.KALK_TEST.S.P; return { name: P.kopf.name, ziel: P.zielmarge, preise: P.preise.map((p) => p.id), rw: [].concat(P.personal, P.overhead, P.positionen).filter((x) => x.richtwert).map((x) => x.id), view: window.KALK_TEST.S.view, undo: window.KALK_TEST.S.undo.length }; });
+    await pg.click('#dd-datei summary'); await pg.click('#dd-datei [data-act="neu"]'); await pg.waitForTimeout(100);
+    if (await pg.evaluate(() => document.querySelector('#dlg').open && !document.querySelector('#ss'))) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(100); }
+    ok(await pg.evaluate(() => [...document.querySelectorAll('#dlg button')].map((b) => b.textContent).join('|')) === 'Übergabe wählen …|Leer anlegen|Grobkalkulation …|Abbrechen', 'Block 7: Schnellstart bietet die Grobkalkulation an');
+    await pg.fill('#ss-name', 'Grob-Test'); await pg.fill('#ss-ziel', '8');
+    await pg.click('#dlg button[value="2"]'); await pg.waitForTimeout(100);
+    ok(await pg.evaluate(() => !!document.querySelector('#dlg[open] #gk') && document.querySelectorAll('#gk input[id^="gk-m-"]').length === 6), 'Block 7: Eingabe mit Fläche, Miete, Schichten und sechs Mengen');
+    // Zurück behält die Angaben des ersten Dialogs
+    await pg.click('#dlg button[value="1"]'); await pg.waitForTimeout(100);
+    ok(await pg.evaluate(() => document.querySelector('#ss-name').value === 'Grob-Test' && document.querySelector('#ss-ziel').value === '8'), 'Block 7: Zurück behält Projekt und Zielmarge');
+    await pg.click('#dlg button[value="2"]'); await pg.waitForTimeout(100);
+    await pg.fill('#gk-flaeche', '5.000'); await pg.fill('#gk-miete', '6,50'); await pg.fill('#gk-nk', 'abc'); await pg.selectOption('#gk-schichten', '2');
+    await pg.fill('#gk-m-we', '40.000'); await pg.fill('#gk-m-einlagerung', '40000'); await pg.fill('#gk-m-kommission', '300000'); await pg.fill('#gk-m-verladung', '30000');
+    await pg.press('#gk-m-verladung', 'Enter'); await pg.waitForTimeout(200);
+    const g = await S();
+    ok(g.name === 'Grob-Test' && g.ziel === 0.08 && g.preise.join() === 'pb-we,pb-einlagerung,pb-kommission,pb-verladung' && g.view === 'projekt' && g.undo === 0, 'Block 7: Enter legt die Grobkalkulation an (' + JSON.stringify(g) + ')');
+    ok(g.rw.join() === 'p-lager,p-stapler,oh-grob,op-stapler,op-sachkosten', 'Block 7: erzeugte Einträge als Richtwert gekennzeichnet, Miete nicht');
+    ok(await pg.evaluate(() => /Nebenkosten „abc“ nicht übernommen/.test(document.querySelector('#toast') ? document.querySelector('#toast').textContent : document.body.textContent)), 'Block 7: ungültige Eingabe gemeldet');
+    ok(await pg.evaluate(() => document.querySelectorAll('#grob-karte > .tw tbody tr').length === 5 && /\d+ % der Kosten/.test(document.querySelector('#grob-karte').textContent)), 'Block 7: Karte mit Anteil und fünf Einträgen');
+    // Chip in der Liste, Bestätigen im Detail, Rückgängig
+    await pg.click('#grob-karte button[data-act="rw-zeige"][data-l="personal"][data-i="0"]'); await pg.evaluate(() => E2E.warte());
+    ok(await pg.evaluate(() => window.KALK_TEST.S.view === 'personal' && document.querySelectorAll('#main .chip.rw').length >= 2), 'Block 7: Öffnen führt zum Eintrag, Liste zeigt „Richtwert“');
+    await pg.click('#main .detail button[data-act="rw-ok"]'); await pg.evaluate(() => E2E.warte());
+    ok((await S()).rw.indexOf('p-lager') < 0, 'Block 7: Richtwert bestätigt');
+    await pg.evaluate(() => E2E.taste('z'));
+    ok((await S()).rw.indexOf('p-lager') === 0, 'Block 7: Bestätigen ist rückgängig zu machen');
+    // Vermerk in Summary und Angebotsunterlage; Freigabestufe unverändert
+    await pg.evaluate(() => E2E.geh('summary'));
+    const sumText = await pg.evaluate(() => (document.querySelector('#sum-rw') || {}).textContent || '');
+    ok(/^Grobkalkulation: \d+ % der Kosten aus Richtwerten/.test(sumText), 'Block 7: Vermerk in der Summary (' + sumText + ')');
+    await pg.evaluate(() => E2E.geh('angebot'));
+    ok(await pg.evaluate(() => /^Grobkalkulation: \d+ % der Kosten aus Richtwerten/.test((document.querySelector('#ang-rw') || {}).textContent || '')), 'Block 7: Vermerk in der Angebotsunterlage');
+    const stufe = await pg.evaluate(() => { const T = window.KALK_TEST, P = JSON.parse(JSON.stringify(T.S.P)); [].concat(P.personal, P.overhead, P.positionen).forEach((x) => delete x.richtwert); return [T.S.R.ueberleitung.freigabe.stufe, window.PZKALK.rechne(P).ueberleitung.freigabe.stufe]; });
+    ok(stufe[0] === stufe[1], 'Block 7: Freigabestufe hängt nicht an den Richtwerten (' + stufe.join(' / ') + ')');
+    // Prüfung: zur Kenntnis, Feiertage mit Bestätigen
+    await pg.evaluate(() => E2E.geh('pruefung'));
+    ok(await pg.evaluate(() => /Grobkalkulation: 5 Einträge aus Richtwerten/.test(document.querySelector('#main').textContent) && /10 Feiertage je Jahr als Richtwert/.test(document.querySelector('#main').textContent)), 'Block 7: Prüfung nennt Richtwerte und Feiertage zur Kenntnis');
+    // Breite: Projekt mit Grobkalkulation ohne seitliches Scrollen
+    const vp = pg.viewportSize(); await pg.evaluate(() => { if (!document.querySelector('#shell').classList.contains('status-zu')) document.querySelector('#st-tg').click(); });
+    await pg.setViewportSize({ width: 1366, height: 800 }); await pg.evaluate(() => E2E.geh('projekt'));
+    await pg.click('#grob-karte details.rw summary');
+    ok(await pg.evaluate(() => { const m = document.querySelector('#main'); return m.scrollWidth <= m.clientWidth + 1 && [...m.querySelectorAll('#grob-karte .tw')].every((t) => t.scrollWidth <= t.clientWidth + 1); }), 'Block 7: Karte und Richtwerttabelle bei 1.366 px ohne seitliches Scrollen');
+    ok(await pg.evaluate(() => document.querySelectorAll('#grob-karte details.rw tbody tr').length >= 20), 'Block 7: Richtwerttabelle mit Quelle je Wert');
+    await pg.setViewportSize(vp); await pg.evaluate(() => document.querySelector('#st-tg').click());
+  }
+
   ok(!konsole.length, 'Keine Konsolenfehler: ' + konsole.slice(0, 5).join(' | '));
   await browser.close();
 

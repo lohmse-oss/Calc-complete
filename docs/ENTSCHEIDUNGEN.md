@@ -726,6 +726,35 @@ Nr. 34 wartet auf PR #96, Nr. 35 auf den Pilot.
   - **Entscheidung:** Es gibt nur einen Vermerk. Angebotsunterlage und Summary nennen den Anteil der Kosten aus Richtwerten. Die
     Freigabestufe ändert sich nicht.
   - **Verworfen:** mindestens Vertriebsleitung bei Richtwerten in den Preisen; keine Abgabe mit Richtwerten.
+- **Korrektur zur Vorlage** (15.12.2026): Die Vorlage nannte die Miete aus den Vorgaben des Lagerplaners. Dort steht als Vorgabe 0 €
+  je m², und Fall C hat keine Miete. Für die Miete gibt es also keine Quelle. **Fläche, Miete und Nebenkosten sind deshalb Eingaben**
+  und tragen kein Kennzeichen „Richtwert“.
+- **Umsetzung (Block 7, 15.12.2026):**
+  - **Modul** `src/grobkalkulation.js` (`PZKALKGROB`): Richtwerttabelle mit Wert, Einheit und Quelle je Zeile, Stand 15.12.2026,
+    „vorläufig, vom Fachbereich zu bestätigen“; `erzeuge(e)` legt die Projektakte an, `anteil(P, R)` liefert den Vermerk.
+  - **Leistungswerte:** Summe der Katalogzeiten eines Standardablaufs je Prozessart aus dem PCF-Katalog (Fassung 2.8a, Stand
+    03.12.2026), nur Regelfälle ohne Alternativen und ohne Sonderfälle. Minuten je Einheit: Wareneingang 4,75 je Ladeeinheit,
+    Einlagerung 2,82, Kommissionierung 1,00 je Pickposition (mit Nachschub), Auftragsbereitstellung 5,15, Verladung 2,83 je
+    Ladeeinheit, Versandverpackung 3,57 je Packstück. Schritte je LKW, je Auftrag oder je Nachschub sind über drei Annahmen auf die
+    Einheit umgelegt: 33 Ladeeinheiten je LKW (Sattelauflieger), 10 Positionen je Auftrag, 20 Picks je Nachschub. Die beiden letzten
+    sind reine Annahmen. Alle 87 Schritte stimmen in Kennung und Sekunden mit dem Katalog überein (`tools/pcf-abgleich.js`).
+    Stunden = Menge × Minuten ÷ 60 ÷ (1 − Verteilzeit 7 %), wie im Prozesszeitentool.
+  - **Personal:** Lager (Lohngruppe 4, Tarif 17,59 €) und Staplerfahrer (Lohngruppe 6, 19,43 €) aus Fall C; FTE netto je Jahr aus
+    den Stunden und den Leistungsstunden des Schichtmodells (Montag bis Freitag, 1 bis 3 Schichten zu 8 Stunden), Zuschlagszonen wie
+    Fall A. Overhead 1 FTE je 22,4 Brutto-FTE (Teamleitung, 65.000 €), Verbräuche 271 € je Brutto-FTE und Monat, beides Fall C.
+  - **Stapler:** ein Gerät je gleichzeitig eingesetzter Fahrkraft zu 1.500 € Leasing im Monat. Die Quelle ist schwach: Es ist die
+    größte Leasingposition in Fall C, das Gerät ist dort nicht benannt.
+  - **Feiertage:** 10 je Jahr (Fall C, Werktage). Ohne sie wäre die Anwesenheit zu hoch und das Personal um etwa 4 % zu niedrig.
+    Die Prüfung nennt sie zur Kenntnis mit „Bestätigen“.
+  - **Kennzeichen:** Personal, Overhead, Stapler und Verbräuche tragen `richtwert` mit der Kennung des Werts. Listen zeigen den Chip
+    „Richtwert“, das Detail „Richtwert bestätigen“ (ein Schritt, rückgängig zu machen). Die Karte „Grobkalkulation“ in
+    *Projekt & Zeitraum* zeigt Anteil, Einträge und die Richtwerttabelle mit Quellen.
+  - **Vermerk:** Summary und Angebotsunterlage nennen „Grobkalkulation: X % der Kosten aus Richtwerten“. Die Prüfung führt die
+    Einträge zur Kenntnis; die Freigabestufe ändert sich nicht. Beispiel (5.000 m² zu 6,50 €, 2 Schichten, 40.000 Ladeeinheiten
+    Wareneingang und Einlagerung, 300.000 Pickpositionen, je 30.000 Bereitstellung und Verladung): 54 % der Kosten aus Richtwerten.
+  - **Schnellstart:** Weg (b) übernimmt Projekt, Kunde, Zielmarge und Laufzeit aus dem ersten Dialog; „Zurück“ behält sie.
+    Gewinn-, Risiko- und Umlagesätze bleiben wie bei „leer“ offen, bis Stammdaten vorliegen.
+  - Tests: `test/grob-test.js` (64 Prüfungen, Werte gegen Fall C nachgerechnet), E2E Abschnitt 22.
 
 ## Noch offen (Werte, keine Grundsatzfragen)
 

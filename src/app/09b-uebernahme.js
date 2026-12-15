@@ -45,6 +45,7 @@
     var n = uebersteuertVon(x.id).length, h;
     if (x.lp) h = '<span class="chip lp" title="aus dem Lagerplaner übernommen">Lagerplaner</span>';
     else if (x.pzt || x.quelleFte === 'prozesszeitentool' || (x.fteBrutto !== undefined && x.fteBrutto !== null)) h = '<span class="chip pzt" title="aus dem Prozesszeitentool übernommen">PZT</span>';
+    else if (x.richtwert) h = rwChip(x).trim();
     else h = '<span class="chip hand">manuell</span>';
     return h + (n ? ' <span class="chip ueber" title="' + n + ' Wert' + (n === 1 ? '' : 'e') + ' weicht vom Werkzeug ab">übersteuert</span>' : '');
   }

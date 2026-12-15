@@ -73,31 +73,41 @@
     };
   }
 
-  // ───── Schnellstart (U7, ENTSCHEIDUNGEN Nr. 36) ─────
+  // ───── Schnellstart (U7, ENTSCHEIDUNGEN Nr. 36 und 40) ─────
   // Drei Wege: (a) aus Übergaben (empfohlen): Die neue Kalkulation entsteht erst mit der gelesenen Übergabe und übernimmt deren Laufzeit
-  // und Projekt; (c) leer mit Projekt, Kunde, Laufzeit und Zielmarge; (b) Grobkalkulation aus Richtwerten erst mit aktiven Stammdaten.
-  function schnellstart() {
-    var A = leereAkte();
+  // und Projekt; (c) leer mit Projekt, Kunde, Laufzeit und Zielmarge; (b) Grobkalkulation aus Fläche, Mengen und Richtwerten (09f-grob.js)
+  // mit denselben Angaben. v: Werte, mit denen der Dialog nach „Zurück“ wieder öffnet.
+  function schnellstart(v) {
+    var A = leereAkte(); v = v || {};
+    var wert = function (x) { return x === undefined || x === null ? '' : ' value="' + esc(x) + '"'; };
     var html = '<div id="ss" class="ss"><div class="ss-weg empf"><b>Aus Übergaben <span class="chip ok">empfohlen</span></b><span>Prozesszeitentool oder Lagerplaner liefern Laufzeit, Mengen, Personal, Flächen und Investitionen. Weitere Übergaben kommen danach unter „Übernahme &amp; Abgleich“ dazu.</span></div>' +
       '<div class="ss-weg"><b>Leer beginnen</b><span>Mit diesen Angaben; alles Weitere führt die Arbeitsliste.</span><div class="felder eng">' +
-      '<div class="feld breit"><label for="ss-name">Projekt</label><input type="text" id="ss-name" autocomplete="off"></div>' +
-      '<div class="feld"><label for="ss-kunde">Kunde</label><input type="text" id="ss-kunde" autocomplete="off"></div>' +
-      '<div class="feld"><label for="ss-ziel">Zielmarge (EBITA vom Umsatz)</label><span class="einheit"><input type="text" id="ss-ziel" class="num" inputmode="decimal" autocomplete="off" placeholder="z. B. 8"><span>%</span></span></div>' +
-      '<div class="feld"><label for="ss-sop">Start (SOP)</label><input type="date" id="ss-sop" value="' + esc(A.zeitraum.sop) + '"></div>' +
-      '<div class="feld"><label for="ss-eop">Ende</label><input type="date" id="ss-eop" value="' + esc(A.zeitraum.eop) + '"></div></div></div>' +
-      '<div class="ss-weg aus"><b>Grobkalkulation aus Fläche und Mengen</b><span>Kommt mit den Richtwerten der Stammdaten.</span></div></div>';
-    var antwort = frage('Neue Kalkulation', html, [{ wert: 'ue', text: 'Übergabe wählen …', prim: true }, { wert: 'leer', text: 'Leer anlegen' }, { wert: null, text: 'Abbrechen' }]);
+      '<div class="feld breit"><label for="ss-name">Projekt</label><input type="text" id="ss-name" autocomplete="off"' + wert(v.name) + '></div>' +
+      '<div class="feld"><label for="ss-kunde">Kunde</label><input type="text" id="ss-kunde" autocomplete="off"' + wert(v.kunde) + '></div>' +
+      '<div class="feld"><label for="ss-ziel">Zielmarge (EBITA vom Umsatz)</label><span class="einheit"><input type="text" id="ss-ziel" class="num" inputmode="decimal" autocomplete="off" placeholder="z. B. 8"' + wert(v.zielText) + '><span>%</span></span></div>' +
+      '<div class="feld"><label for="ss-sop">Start (SOP)</label><input type="date" id="ss-sop" value="' + esc(v.sopText || A.zeitraum.sop) + '"></div>' +
+      '<div class="feld"><label for="ss-eop">Ende</label><input type="date" id="ss-eop" value="' + esc(v.eopText || A.zeitraum.eop) + '"></div></div></div>' +
+      (GR ? '<div class="ss-weg"><b>Grobkalkulation aus Fläche und Mengen</b><span>Mit den Angaben oben; dazu Fläche, Miete, Schichten und Mengen je Jahr. Leistungswerte, Tarife und Overhead kommen aus Richtwerten (vorläufig).</span></div>' : '') + '</div>';
+    var knoepfe = [{ wert: 'ue', text: 'Übergabe wählen …', prim: true }, { wert: 'leer', text: 'Leer anlegen' }];
+    if (GR) knoepfe.push({ wert: 'grob', text: 'Grobkalkulation …' });
+    var antwort = frage('Neue Kalkulation', html, knoepfe.concat([{ wert: null, text: 'Abbrechen' }]));
     // Enter in einem Feld legt leer an (sonst schickte das Formular den ersten Knopf, die Dateiauswahl)
     $('#ss').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); $('#dlg button[value="1"]').click(); } });
     antwort.then(function (w) {
       if (w === 'ue') { S.neuAusUebergabe = true; $('#file-ue').click(); return; }
-      if (w !== 'leer') return;
-      var v = function (id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
-      var P = leereAkte(), sop = v('ss-sop'), eop = v('ss-eop'), z = liesZahl(v('ss-ziel')), hin = [];
-      if (v('ss-name')) P.kopf.name = v('ss-name');
-      if (v('ss-kunde')) P.kopf.kunde = v('ss-kunde');
-      if (/^\d{4}-\d{2}-\d{2}$/.test(sop) && /^\d{4}-\d{2}-\d{2}$/.test(eop) && sop <= eop) P.zeitraum = { sop: sop, eop: eop }; else if (sop || eop) hin.push('Laufzeit ungültig, Vorgabe gesetzt');
-      if (istZahl(z) && z >= 0 && z < 100) P.zielmarge = Math.round(z * 1e8) / 1e10; else if (v('ss-ziel')) hin.push('Zielmarge „' + v('ss-ziel') + '“ nicht übernommen');
+      if (w !== 'leer' && w !== 'grob') return;
+      var t = function (id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
+      var sop = t('ss-sop'), eop = t('ss-eop'), z = liesZahl(t('ss-ziel')), hin = [];
+      var e = { name: t('ss-name') || undefined, kunde: t('ss-kunde') || undefined, zielText: t('ss-ziel'), sopText: sop, eopText: eop };
+      if (/^\d{4}-\d{2}-\d{2}$/.test(sop) && /^\d{4}-\d{2}-\d{2}$/.test(eop) && sop <= eop) { e.sop = sop; e.eop = eop; } else if (sop || eop) hin.push('Laufzeit ungültig, Vorgabe gesetzt');
+      if (istZahl(z) && z >= 0 && z < 100) e.zielmarge = Math.round(z * 1e8) / 1e10; else if (t('ss-ziel')) hin.push('Zielmarge „' + t('ss-ziel') + '“ nicht übernommen');
+      e.hinweise = hin;
+      if (w === 'grob') { grobDialog(e); return; }
+      var P = leereAkte();
+      if (e.name) P.kopf.name = e.name;
+      if (e.kunde) P.kopf.kunde = e.kunde;
+      if (e.sop) P.zeitraum = { sop: e.sop, eop: e.eop };
+      if (e.zielmarge !== undefined) P.zielmarge = e.zielmarge;
       lade(P, { titel: '' }, 'neu'); geheZu('start');
       melde('Neue Kalkulation angelegt' + (hin.length ? ' – ' + hin.join(', ') : ''));
     });

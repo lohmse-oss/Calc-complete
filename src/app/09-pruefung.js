@@ -105,6 +105,11 @@
     // Anlauf (Nr. 33): ältere Kalkulationen ohne P.anlauf rechnen mit voller Leistung ab Start
     if (!P.anlauf && (P.personal || []).length) add('info', 'Kein Anlauf angesetzt: volle Leistung ab Start. Vorgabe für neue Kalkulationen ' + pct(K.ANLAUF_VORGABE.leistungsgrad, 0) + ' → 100 % in ' + K.ANLAUF_VORGABE.monate + ' Monaten', 'projekt', 'Regel',
       { fix: { text: 'Vorgabe ansetzen', tu: function (Q) { Q.anlauf = { leistungsgrad: K.ANLAUF_VORGABE.leistungsgrad, monate: K.ANLAUF_VORGABE.monate }; } } });
+    // Grobkalkulation (Nr. 40): Einträge aus Richtwerten zur Kenntnis, bis sie bestätigt sind
+    var rwz = rwEintraege(P);
+    if (rwz.length) add('info', 'Grobkalkulation: ' + rwz.length + ' Eintr' + (rwz.length === 1 ? 'ag' : 'äge') + ' aus Richtwerten (' + rwz.map(function (o) { return o.x.name || o.x.id; }).join(', ') + '), vom Fachbereich zu bestätigen', 'projekt', 'Regel');
+    if (P.grob && typeof P.grob.feiertage === 'number' && (P.kalender || {}).feiertage === P.grob.feiertage) add('info', 'Grobkalkulation: ' + zahl(P.grob.feiertage, 0) + ' Feiertage je Jahr als Richtwert; je Bundesland und Jahr prüfen', 'kalender', 'Regel',
+      { feld: 'kalender.feiertage', fix: { text: 'Bestätigen', tu: function (Q) { delete Q.grob.feiertage; } } });
     // Risikosatz und Vorschlag der Simulation (Nr. 31): Abweichung nur mit Begründung
     var vs = (P.risiko || {}).vorschlag;
     if (vs && typeof vs.satz === 'number' && R && !R.gesperrt) {

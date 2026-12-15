@@ -55,7 +55,8 @@ Kennzahlen ›“. Jede Zahl führt zu ihrem Schritt. Die Wahl offen/zu bleibt i
 Vorjahr geänderter Wert trägt Δ an der Jahreszahl und die Farbe; der Tooltip nennt Startwert, Standard, „wie Vorjahr“ oder „geändert“.
 
 Stufe 2 und Teile von 3 sind Fenster in die Planungswerkzeuge: Sie zeigen die übernommenen Ergebnisse und springen zur Pflege.
-Ohne Planungsdatei lassen sich dieselben Werte direkt erfassen (Grobkalkulation), mit Hinweis „nicht geplant“.
+Ohne Planungsdatei lassen sich dieselben Werte direkt erfassen. Die Grobkalkulation im Schnellstart legt sie aus Fläche, Mengen und
+Richtwerten an; jeder erzeugte Eintrag trägt das Kennzeichen „Richtwert“, bis er bestätigt ist (ENTSCHEIDUNGEN Nr. 40).
 
 ## 3 Zentrale Ansichten
 

@@ -253,6 +253,8 @@ table.tb td input.zelle, table.tb td select.zelle { height: 28px; }
 .chip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 10px; font-size: 11px; font-weight: 700; white-space: nowrap; background: #eceef6; color: var(--muted); }
 .chip.pzt { background: var(--info-bg); color: var(--info-ink); }
 .chip.hand { background: #eceef6; color: #4a4f72; }
+.chip.rw { background: #efe7f7; color: #55287a; }
+.btn-link { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--ink-brand); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; text-align: left; }
 .chip.abw { background: #fdecd3; color: var(--abw-ink); }
 .chip.ok { background: var(--ok-bg); color: var(--ok); }
 .chip.rot { background: #fbe6e9; color: #9a0015; }
@@ -2429,11 +2431,12 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
       los: LOS(), bereiche: liste('Bereiche aus dem Prozesszeitentool', T('Bereich')),
       pzt: T('Zeilen-Kennung im Prozesszeitentool (Übernahme)'), quelleFte: T('Herkunft der FTE (Übernahme)'),
       funktionPzt: T('Bezeichnung im Prozesszeitentool'), schichtmodellName: T('Schichtmodell im Prozesszeitentool'), land: T('Land der Zeile im Prozesszeitentool'),
-      saetze: SATZ_POSITION(), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT()
+      saetze: SATZ_POSITION(), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(), richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40); entfällt, wenn der Wert bestätigt ist')
     }), { raum: 'kostenposition' }),
     overhead: liste('Overhead (indirektes Personal, Standortteam)', objekt('Funktion', {
       id: T('Kennung (Namensraum der Kostenpositionen)', { pflicht: true }), name: T('Bezeichnung'),
-      jahresgehalt: SATZ('Jahresgehalt'), zuschlag: SATZ('Zuschlag auf das Gehalt'), fte: JW('FTE, ein Wert oder je Jahr', { min: 0 }), los: LOS(), saetze: SATZ_POSITION()
+      jahresgehalt: SATZ('Jahresgehalt'), zuschlag: SATZ('Zuschlag auf das Gehalt'), fte: JW('FTE, ein Wert oder je Jahr', { min: 0 }), los: LOS(), saetze: SATZ_POSITION(),
+      richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40); entfällt, wenn der Wert bestätigt ist')
     }), { raum: 'kostenposition' }),
     kapital: objekt('Kapitalkosten', {
       zins: SATZ('kalkulatorischer Zins'), wartung: SATZ('Wartung vom Anschaffungswert je Jahr'),
@@ -2452,8 +2455,13 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
       art: feld('wahl', 'Art bei OPEX (Leasing zählt in den OtO-Wert „Leasing p. a.“)', { werte: K.OPEX_ARTEN, nur: { feld: 'block', werte: ['opex'], stufe: 'fehler' } }),
       preisMonat: SATZ('Preis je Monat'), menge: JW('Menge, ein Wert oder je Jahr', { min: 0 }), inflation: feld('bool', 'Preis steigt mit der Inflation'),
       vorlaufMonate: SATZ('Monate vor SOP in der Projektierungsphase (höchstens die Monate des Blocks)'), los: LOS(), saetze: SATZ_POSITION(),
-      lp: T('Kennung im Lagerplaner (Übernahme)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT()
+      lp: T('Kennung im Lagerplaner (Übernahme)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(), richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40); entfällt, wenn der Wert bestätigt ist')
     }), { raum: 'kostenposition' }),
+    grob: objekt('Grobkalkulation aus Richtwerten (U7 b, Nr. 40): Eingaben und Stand der Richtwerttabelle', {
+      stand: T('Stand der Richtwerttabelle'), flaeche: SATZ('Fläche in m²'), miete: SATZ('Miete in € je m² und Monat'),
+      nebenkosten: SATZ('Nebenkosten in € je m² und Monat'), schichten: feld('ganz', 'Schichten je Tag, Montag bis Freitag'),
+      feiertage: SATZ('Feiertage je Jahr aus der Richtwerttabelle; entfällt, wenn der Kalender bestätigt ist')
+    }),
     implementierung: objekt('Projektierungsphase und Implementierung', {
       monate: SATZ('Projektierungsmonate vor SOP'),
       monateBlock: objekt('Monate je Block, ohne Angabe die Projektierungsmonate', { opex: SATZ('Monate für OPEX'), miete: SATZ('Monate für Miete') }),
@@ -4335,6 +4343,260 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKSTAMM = API;
 })(typeof window !== 'undefined' ? window : this);
 </script>
+<script id="js-grob">/* Grobkalkulation aus Fläche, Mengen und Richtwerten (U7 b, ENTSCHEIDUNGEN Nr. 40).
+ * Das Werkzeug liefert eine Richtwerttabelle mit Quelle und Stand je Wert. Alle Werte sind vorläufig und vom Fachbereich zu bestätigen.
+ * Leistungswerte (Minuten je Einheit) sind Summen von Katalogzeiten des PCF-Katalogs über einen Standardablauf je Prozessart; die
+ * Häufigkeit je Einheit steht an jedem Schritt (je Einheit, je LKW, je Auftrag, je Nachschub). Die übrigen Werte kommen aus Fall C
+ * (anonymisiert), Fall A (Excel-Vorlage V6.1) und dem Prozesszeitentool. Miete und Fläche sind Eingaben: Keine Quelle trägt einen Mietwert.
+ * Reine Funktionen ohne Oberfläche; Browser: window.PZKALKGROB (lädt nach window.PZKALK), Node: require.
+ *
+ *   STAND, STATUS                 Stand und Status der Richtwerttabelle
+ *   ANNAHMEN, PROZESSE, WERTE     Richtwerttabelle (Wert, Einheit, Quelle)
+ *   minuten(p, a)                 Minuten je Einheit einer Prozessart aus ihren Schritten → { minuten, schritte: [{ ta, name, sekunden, je, faktor }] }
+ *   tabelle()                     alle Richtwerte als Zeilen { id, name, wert, einheit, quelle } für die Anzeige
+ *   erzeuge(e)                    Projektakte aus den Eingaben → { projekt, hinweise }
+ *                                 e: { name, kunde, sop, eop, zielmarge, flaeche, miete, nebenkosten, schichten (1–3), mengen: { Prozess-Kennung: Zahl je Jahr oder { Jahr: Zahl } } }
+ *   anteil(P, R)                  Anteil der Kosten aus Richtwerten über die Laufzeit → { anteil, kosten, gesamt, eintraege: [Name] }
+ */
+(function (root) {
+  'use strict';
+  var K = root.PZKALK || (typeof require !== 'undefined' ? require('./kalk-kern.js') : null);
+  var STAND = '15.12.2026', STATUS = 'vorläufig, vom Fachbereich zu bestätigen';
+  var PCF = 'PCF-Katalog (Leadec Logistics Process Framework 2.8a, Stand 03.12.2026)';
+  var FALL_C = 'Fall C (echter Fall, anonymisiert)';
+
+  // Häufigkeit eines Schritts je Einheit der Prozessart
+  var ANNAHMEN = {
+    leJeLkw: { name: 'Ladeeinheiten je LKW', wert: 33, einheit: 'LE', quelle: 'Sattelauflieger mit 33 Europaletten' },
+    posJeAuftrag: { name: 'Positionen je Kommissionierauftrag', wert: 10, einheit: 'Positionen', quelle: 'Annahme' },
+    picksJeNachschub: { name: 'Picks je Nachschub-Ladeeinheit', wert: 20, einheit: 'Picks', quelle: 'Annahme' }
+  };
+  var JE = { e: null, lkw: 'leJeLkw', auftrag: 'posJeAuftrag', nachschub: 'picksJeNachschub' };
+  var JE_TEXT = { e: 'je Einheit', lkw: 'je LKW', auftrag: 'je Auftrag', nachschub: 'je Nachschub' };
+
+  // Standardablauf je Prozessart: [Tätigkeit im PCF-Katalog, Sekunden, Häufigkeit, Bezeichnung]. Regelfälle ohne Alternativen;
+  // Sonderfälle (Prüflos, Lademitteltausch, Charge, Gefahrstoff, Container, Bahn) gehören nicht zum Standard.
+  var PROZESSE = [
+    { id: 'we', name: 'Wareneingang', einheit: 'Ladeeinheit', funktion: 'lager', hinweis: 'eine Wareneingangsposition je Ladeeinheit', schritte: [
+      ['TA-IN-03-01', 48, 'lkw', 'Anlieferdaten prüfen'], ['TA-IN-03-08', 58, 'lkw', 'Lieferschein abgleichen'], ['TA-IN-03-11', 38, 'lkw', 'Bestellbezug prüfen'],
+      ['TA-IN-03-02', 135, 'lkw', 'Bereitstellungsfläche räumen'], ['TA-IN-03-03', 42, 'lkw', 'Entlademittel bereitstellen'], ['TA-IN-03-18', 55, 'lkw', 'LKW an der Rampe andocken und Tor öffnen'],
+      ['TA-IN-03-04', 40, 'lkw', 'Ladungssicherung lösen'], ['TA-IN-03-07', 4, 'lkw', 'Entladung quittieren'], ['TA-IN-03-09', 3, 'lkw', 'Sendung scannen'],
+      ['TA-IN-03-10', 15, 'lkw', 'Mengen zählen'], ['TA-IN-03-12', 8, 'lkw', 'Anzahl Ladungsträger erfassen'], ['TA-IN-03-13', 13, 'lkw', 'Mitgeführtes Leergut erfassen'],
+      ['TA-IN-03-21', 45, 'lkw', 'Lieferschein abzeichnen'], ['TA-IN-03-05', 14, 'e', 'Ladungsträger entnehmen'],
+      ['TA-IN-04-01', 18, 'e', 'Wareneingangsbeleg aufrufen'], ['TA-IN-04-02', 21, 'e', 'Wareneingang im ERP buchen'], ['TA-IN-04-03', 20, 'e', 'WE-Etiketten generieren'],
+      ['TA-IN-04-04', 7, 'e', 'Etiketten an Ladungsträger anbringen'], ['TA-IN-04-05', 38, 'e', 'Prüflospflicht im System prüfen'], ['TA-IN-04-08', 53, 'e', 'Sichtprüfung Verpackung vornehmen'],
+      ['TA-IN-04-15', 21, 'e', 'Wareneingangsabschluss melden'], ['TA-IN-04-13', 75, 'e', 'Palette auf Einlagerübergabeplatz verfahren'], ['TA-IN-04-14', 3, 'e', 'Übergabescan an Lager durchführen']
+    ] },
+    { id: 'einlagerung', name: 'Einlagerung', einheit: 'Ladeeinheit', funktion: 'stapler', schritte: [
+      ['TA-WH-01-01', 18, 'e', 'Einlagerstrategie im WMS abrufen'], ['TA-WH-01-02', 21, 'e', 'Lagerplatz systemisch reservieren'], ['TA-WH-01-03', 43, 'e', 'Fachhöhen- und Restriktionsprüfung'],
+      ['TA-WH-01-04', 14, 'e', 'Ladungsträger mit FFZ aufnehmen'], ['TA-WH-01-05', 45, 'e', 'Transportfahrt zur Lagergasse'], ['TA-WH-01-06', 13, 'e', 'Lagerfach anfahren und Last auf Fachhöhe heben'],
+      ['TA-WH-01-07', 11, 'e', 'Ladungsträger im Regalfach absetzen'], ['TA-WH-01-08', 3, 'e', 'Lagerplatzbarcode scannen'], ['TA-WH-01-09', 1, 'e', 'Einlagerung im WMS bestätigen']
+    ] },
+    { id: 'kommission', name: 'Kommissionierung', einheit: 'Pickposition', funktion: 'lager', hinweis: 'Person zur Ware mit Kommissionierwagen, mit Nachschub', schritte: [
+      ['TA-WH-04-05', 10, 'e', 'Entnahmefach anfahren'], ['TA-WH-04-06', 3, 'e', 'Lagerfach scannen'], ['TA-WH-04-07', 10, 'e', 'Artikelmenge aus Fach greifen'],
+      ['TA-WH-04-08', 7, 'e', 'Artikelbarcode scannen'], ['TA-WH-04-09', 2, 'e', 'Ware in Sammelbehälter ablegen'], ['TA-WH-04-11', 6, 'e', 'Pickauftrag im WMS schließen'],
+      ['TA-WH-04-01', 43, 'auftrag', 'Picklisten nach Priorität bündeln'], ['TA-WH-04-02', 20, 'auftrag', 'Auftrag auf MDE-Terminal zuweisen'],
+      ['TA-WH-04-04', 28, 'auftrag', 'Kommissionierroute im WMS erzeugen'], ['TA-WH-04-03', 50, 'auftrag', 'Kommissionierwagen rüsten'],
+      ['TA-WH-04-12', 16, 'nachschub', 'Nachschubbedarf am Kommissionierplatz auslösen'], ['TA-WH-04-13', 72, 'nachschub', 'Nachschubeinheit aus dem Reservelager entnehmen'],
+      ['TA-WH-04-14', 61, 'nachschub', 'Nachschubeinheit am Kommissionierplatz einstellen'], ['TA-WH-04-15', 3, 'nachschub', 'Nachschub per Scan bestätigen']
+    ] },
+    { id: 'bereitstellung', name: 'Auftragsbereitstellung', einheit: 'Ladeeinheit', funktion: 'stapler', schritte: [
+      ['TA-WH-05-01', 55, 'e', 'Bereitstellbedarf ermitteln'], ['TA-WH-05-02', 36, 'e', 'Fahrauftrag zur Fläche erzeugen'], ['TA-WH-05-03', 48, 'e', 'Dringlichkeit prüfen und freigeben'],
+      ['TA-WH-05-04', 14, 'e', 'Kommissionierte Einheiten aufnehmen'], ['TA-WH-05-05', 45, 'e', 'Transport zur Übergabezone'], ['TA-WH-05-06', 16, 'e', 'Waren an Pufferplatz abstellen'],
+      ['TA-WH-05-07', 3, 'e', 'Bereitstellplatz scannen'], ['TA-WH-05-11', 7, 'e', 'Zusatzetikett anbringen'], ['TA-WH-05-08', 21, 'e', 'Bereitstellstatus im System setzen'],
+      ['TA-WH-05-09', 58, 'e', 'Vollständigkeit der Übergabe prüfen'], ['TA-WH-05-10', 6, 'e', 'Übergabeprotokoll quittieren']
+    ] },
+    { id: 'verladung', name: 'Verladung', einheit: 'Ladeeinheit', funktion: 'stapler', schritte: [
+      ['TA-OB-03-01', 75, 'e', 'Versandeinheit in Spur verfahren'], ['TA-OB-03-05', 75, 'e', 'Paletten per FFZ in LKW einbringen'], ['TA-OB-03-14', 5, 'e', 'Versandetikett und Lieferschein per Scan abgleichen'],
+      ['TA-OB-03-31', 55, 'lkw', 'LKW an der Rampe andocken und Tor öffnen'], ['TA-OB-03-21', 83, 'lkw', 'Laderaum vor Beladung prüfen'], ['TA-OB-03-22', 33, 'lkw', 'Ladungssicherungsmittel am Fahrzeug prüfen'],
+      ['TA-OB-03-23', 4, 'lkw', 'Laderaumprüfung bestätigen und Beladung freigeben'], ['TA-OB-03-02', 3, 'lkw', 'Spur-Barcode scannen'], ['TA-OB-03-03', 45, 'lkw', 'Verladereihenfolge im Tourenplan abgleichen'],
+      ['TA-OB-03-15', 43, 'lkw', 'Packstückanzahl gegen Tourenplan prüfen'], ['TA-OB-03-06', 10, 'lkw', 'Formschluss und Antirutschmatten legen'], ['TA-OB-03-07', 40, 'lkw', 'Zurrgurte spannen und Sicherung prüfen'],
+      ['TA-OB-03-08', 38, 'lkw', 'Ladungssicherungsprotokoll erstellen'], ['TA-OB-03-10', 36, 'lkw', 'Warenausgang im ERP buchen'], ['TA-OB-03-13', 21, 'lkw', 'Tor im System freigeben'],
+      ['TA-OB-03-09', 1, 'lkw', 'Verladescan im System abschließen'], ['TA-OB-03-11', 45, 'lkw', 'Versandpapiere an den Fahrer übergeben'], ['TA-OB-03-12', 20, 'lkw', 'Überladebrücke einfahren und Tor schließen'],
+      ['TA-OB-03-17', 18, 'lkw', 'Abfahrt dokumentieren']
+    ] },
+    { id: 'verpackung', name: 'Versandverpackung', einheit: 'Packstück', funktion: 'lager', schritte: [
+      ['TA-OB-02-01', 7, 'e', 'Pick-Einheiten an Packstation übernehmen'], ['TA-OB-02-02', 3, 'e', 'Packstück-Barcode scannen'], ['TA-OB-02-03', 43, 'e', 'Sendungsvollständigkeit gegen Schein prüfen'],
+      ['TA-OB-02-04', 7, 'e', 'Versandkarton oder Palette bestücken'], ['TA-OB-02-05', 50, 'e', 'Kantenschutz und Stretchfolie anbringen'], ['TA-OB-02-06', 20, 'e', 'Umreifung mit Spannband durchführen'],
+      ['TA-OB-02-07', 38, 'e', 'Versandpackstück wiegen und vermessen'], ['TA-OB-02-08', 20, 'e', 'Versand- und Routingetikett drucken'], ['TA-OB-02-09', 7, 'e', 'Etikett normgerecht aufbringen'],
+      ['TA-OB-02-10', 1, 'e', 'Packstückdaten im WMS abschließen'], ['TA-OB-02-11', 18, 'e', 'Sendungsdaten an den Spediteur übermitteln']
+    ] }
+  ];
+
+  // Übrige Richtwerte. Fall C: 22,4 Brutto-FTE 2029; Verbräuche ohne Leasing 72.902 € im Jahr 2029.
+  var WERTE = {
+    feiertage: { name: 'Feiertage an Werktagen je Jahr', wert: 10, einheit: 'Tage', quelle: FALL_C + ': 10 Feiertage an Werktagen 2029–2031 (2028: 9); je Bundesland und Jahr prüfen' },
+    verteilzeit: { name: 'Verteilzeit (Anteil an der Anwesenheit)', wert: 0.07, einheit: '%', quelle: 'Prozesszeitentool: Standard-Verteilzeit, Plausibilitätsbereich 6–8 %' },
+    leistungsfaktor: { name: 'Leistungsfaktor', wert: 1, einheit: '%', quelle: 'Annahme; der Hochlauf steht in der Anlaufkurve' },
+    tarifLager: { name: 'Tarif Lager (Lohngruppe 4)', wert: 17.59, einheit: '€/h', quelle: FALL_C + ': Tarif der Lohngruppe 4 im Startjahr' },
+    tarifStapler: { name: 'Tarif Staplerfahrer (Lohngruppe 6)', wert: 19.43, einheit: '€/h', quelle: FALL_C + ': Tarif der Lohngruppe 6 im Startjahr' },
+    svAG: { name: 'Sozialversicherung Arbeitgeber', wert: 0.2386, einheit: '%', quelle: 'Fall A und Fall C' },
+    praemien: { name: 'Prämien vom Lohn', wert: 0.027, einheit: '%', quelle: 'Fall A und Fall C' },
+    lohnnebengemeinkosten: { name: 'Lohnnebengemeinkosten', wert: 0.005, einheit: '%', quelle: 'Fall A und Fall C' },
+    steigerung: { name: 'Lohn- und Gehaltssteigerung je Jahr', wert: 0.025, einheit: '%', quelle: 'Fall A und Fall C' },
+    overheadJe: { name: 'direkte Brutto-FTE je Overhead-FTE', wert: 22.4, einheit: 'FTE', quelle: FALL_C + ': 1 Overhead-FTE auf 22,4 Brutto-FTE (2029)' },
+    overheadGehalt: { name: 'Jahresgehalt Teamleitung', wert: 65000, einheit: '€', quelle: FALL_C },
+    staplerLeasing: { name: 'Leasing je Stapler und Monat', wert: 1500, einheit: '€', quelle: FALL_C + ': größte Leasingposition (Gerät im Fall nicht benannt)' },
+    staplerJe: { name: 'Stapler je gleichzeitig eingesetzter Fahrkraft', wert: 1, einheit: 'Stück', quelle: 'Annahme: ein Gerät je Fahrkraft in der Schicht, aufgerundet' },
+    sachkosten: { name: 'Verbräuche und Betrieb je Brutto-FTE und Monat', wert: 271, einheit: '€', quelle: FALL_C + ': Verbräuche ohne Leasing 2029 ÷ Brutto-FTE ÷ 12' }
+  };
+  // Zuschlagszonen und Sätze der Excel-Vorlage V6.1 (wie Fall A): A Montag–Freitag, B Samstag, C Sonntag; 1 Früh (6–14), 2 Spät (14–23), 3 Nacht
+  var ZONEN_SATZ = { A1: 0, A2: 0, A3: 0.3, B1: 0.25, B2: 0.25, B3: 0.3, C1: 0.8, C2: 0.8, C3: 0.8 };
+  function zonen() {
+    return ['A', 'A', 'A', 'A', 'A', 'B', 'C'].map(function (t) {
+      var z = []; for (var h = 0; h < 24; h++) z.push(t + (h >= 6 && h < 14 ? '1' : (h >= 14 && h < 23 ? '2' : '3'))); return z;
+    });
+  }
+  // Schichtmodell Montag bis Freitag mit 1–3 Schichten zu 8 Stunden (Früh ab 6, Spät ab 14, Nacht ab 22)
+  function belegung(n) {
+    var von = 6, bis = 6 + 8 * n;
+    return [0, 1, 2, 3, 4, 5, 6].map(function (d) {
+      var z = []; for (var h = 0; h < 24; h++) z.push(0);
+      if (d > 4) return z;
+      for (var t = von; t < bis; t++) { if (t < 24) z[t] = 1; }
+      return z;
+    }).map(function (z, d, alle) {
+      // Nacht über Mitternacht: die Stunden 0–6 gehören zum Folgetag (Dienstag bis Samstag früh)
+      if (n === 3 && d >= 1 && d <= 5) for (var h = 0; h < 6; h++) z[h] = 1;
+      return z;
+    });
+  }
+
+  var num = function (v) { return typeof v === 'number' && isFinite(v) ? v : 0; };
+  var r6 = function (x) { return Math.round(x * 1e6) / 1e6; };
+
+  function minuten(p, a) {
+    a = a || {};
+    var schritte = p.schritte.map(function (s) {
+      var k = JE[s[2]], n = k ? (a[k] !== undefined ? a[k] : ANNAHMEN[k].wert) : 1, f = n > 0 ? 1 / n : 0;
+      return { ta: s[0], name: s[3], sekunden: s[1], je: JE_TEXT[s[2]], faktor: f };
+    });
+    var sek = schritte.reduce(function (x, s) { return x + s.sekunden * s.faktor; }, 0);
+    return { minuten: r6(sek / 60), schritte: schritte };
+  }
+
+  function tabelle() {
+    var z = PROZESSE.map(function (p) { return { id: 'prozess.' + p.id, name: p.name + ' je ' + p.einheit, wert: minuten(p).minuten, einheit: 'min', quelle: PCF + ', ' + p.schritte.length + ' Schritte' + (p.hinweis ? '; ' + p.hinweis : '') }; });
+    Object.keys(ANNAHMEN).forEach(function (k) { var a = ANNAHMEN[k]; z.push({ id: 'annahme.' + k, name: a.name, wert: a.wert, einheit: a.einheit, quelle: a.quelle }); });
+    Object.keys(WERTE).forEach(function (k) { var w = WERTE[k]; z.push({ id: k, name: w.name, wert: w.wert, einheit: w.einheit, quelle: w.quelle }); });
+    z.push({ id: 'schichtzonen', name: 'Schichtzuschläge: Nacht 30 %, Samstag 25 %, Sonntag 80 %', wert: null, einheit: '', quelle: 'Excel-Vorlage V6.1 (wie Fall A)' });
+    return z;
+  }
+
+  // Menge eines Jahres: Zahl = Jahresmenge, in Teiljahren anteilig; { Jahr: Zahl } = Menge des Jahres
+  function mengeJahr(m, j, monate) {
+    if (typeof m === 'number') return m * monate / 12;
+    if (m && typeof m === 'object') return num(m[j]);
+    return 0;
+  }
+  // Anteile normiert, Summe genau 1 (Rest auf den größten Anteil)
+  function anteile(gew) {
+    var ks = Object.keys(gew).filter(function (k) { return gew[k] > 0; }), s = ks.reduce(function (x, k) { return x + gew[k]; }, 0), o = {};
+    if (!s) return null;
+    ks.forEach(function (k) { o[k] = r6(gew[k] / s); });
+    var g = ks.reduce(function (a, k) { return o[k] > o[a] ? k : a; }, ks[0]), sum = ks.reduce(function (x, k) { return x + o[k]; }, 0);
+    o[g] = r6(o[g] + 1 - sum);
+    return o;
+  }
+
+  function erzeuge(e) {
+    e = e || {};
+    var hin = [], j0 = new Date().getFullYear() + 1;
+    var sop = /^\d{4}-\d{2}-\d{2}$/.test(e.sop || '') ? e.sop : j0 + '-01-01', eop = /^\d{4}-\d{2}-\d{2}$/.test(e.eop || '') && e.eop >= sop ? e.eop : (+sop.slice(0, 4) + 2) + '-12-31';
+    var n = [1, 2, 3].indexOf(e.schichten) >= 0 ? e.schichten : 1, W = function (k) { return WERTE[k].wert; };
+    var P = {
+      kopf: { name: e.name || 'Grobkalkulation', kunde: e.kunde || undefined },
+      zeitraum: { sop: sop, eop: eop },
+      kalender: { feiertage: WERTE.feiertage.wert, urlaub: 30, krankheit: 10, freistellung: 0, stundenTag: 8, azSchicht: 8, kundenAT: 250, inflation: 0.02 },
+      saetze: { standard: {} },
+      anlauf: { leistungsgrad: K.ANLAUF_VORGABE.leistungsgrad, monate: K.ANLAUF_VORGABE.monate },
+      lohn: { tarif: { 4: {}, 6: {} }, steigerungStandard: W('steigerung'), steigerungOverhead: W('steigerung'), praemien: W('praemien'), svAG: W('svAG'), lohnnebengemeinkosten: W('lohnnebengemeinkosten') },
+      schichtzonen: { zonen: zonen(), zuschlaege: JSON.parse(JSON.stringify(ZONEN_SATZ)) },
+      schichtmodelle: [{ id: 'sm-grob', name: 'MO-FR ' + n, belegung: belegung(n) }],
+      grob: { stand: STAND, schichten: n, feiertage: WERTE.feiertage.wert },
+      preise: [], personal: [], overhead: [], capex: [], positionen: [], verteilung: {}
+    };
+    if (!P.kopf.kunde) delete P.kopf.kunde;
+    if (typeof e.zielmarge === 'number' && e.zielmarge >= 0 && e.zielmarge < 1) P.zielmarge = e.zielmarge;
+    var y0 = sop.slice(0, 4); P.lohn.tarif[4][y0] = W('tarifLager'); P.lohn.tarif[6][y0] = W('tarifStapler');
+    // erster Durchlauf: Kalender, Schichtmodell und Monate je Jahr
+    var F = [{ id: 'p-lager', name: 'Lager', lg: 4, funktion: 'lager' }, { id: 'p-stapler', name: 'Staplerfahrer', lg: 6, funktion: 'stapler' }];
+    P.personal = F.map(function (f) { return { id: f.id, name: f.name, lg: f.lg, schichtmodell: 'sm-grob', fteNetto: 1, richtwert: 'funktion.' + f.funktion }; });
+    var R0 = K.rechne(P), js = R0.jahre, mon = R0.monate, prod = {}, ls = R0.schicht && R0.schicht['sm-grob'] ? R0.schicht['sm-grob'].leistungsstunden : 0;
+    js.forEach(function (j) { prod[j] = R0.kalender[j].prodStunden; });
+    if (!ls) hin.push('Schichtmodell ohne Leistungsstunden');
+    // Stunden je Prozess und Jahr: Grundzeit ÷ ((1 − Verteilzeit) × Leistungsfaktor), wie im Prozesszeitentool
+    var teiler = (1 - W('verteilzeit')) * W('leistungsfaktor'), mengen = e.mengen || {}, H = {}, aktiv = [];
+    PROZESSE.forEach(function (p) {
+      var m = mengen[p.id], mi = minuten(p).minuten, h = {}, summe = 0;
+      js.forEach(function (j) { var q = Math.max(0, mengeJahr(m, j, mon[j])); h[j] = q * mi / 60 / teiler; summe += h[j]; });
+      if (!summe) return;
+      aktiv.push(p); H[p.id] = h;
+      P.preise.push({ id: 'pb-' + p.id, name: p.name + ' je ' + p.einheit, mengen: js.reduce(function (o, j) { o[j] = Math.round(mengeJahr(m, j, mon[j])); return o; }, {}) });
+    });
+    if (!aktiv.length) hin.push('Keine Mengen: Ohne Mengen entsteht kein Preisbaustein und kein Personal');
+    // Personal: FTE netto je Jahr = Stunden × 12 ÷ (Leistungsstunden des Schichtmodells × Monate); brutto rechnet der Kern
+    var brutto = {}, netto = {};
+    js.forEach(function (j) { brutto[j] = 0; });
+    P.personal = [];
+    F.forEach(function (f) {
+      var ps = aktiv.filter(function (p) { return p.funktion === f.funktion; }); if (!ps.length) return;
+      var fte = {}, gew = {}; netto[f.funktion] = {};
+      js.forEach(function (j) {
+        var h = ps.reduce(function (x, p) { return x + H[p.id][j]; }, 0);
+        fte[j] = ls && mon[j] ? r6(h * 12 / (ls * mon[j])) : 0; netto[f.funktion][j] = fte[j];
+        brutto[j] += prod[j] && mon[j] ? h * 12 / (prod[j] * mon[j]) : 0;
+      });
+      ps.forEach(function (p) { gew['pb-' + p.id] = js.reduce(function (x, j) { return x + H[p.id][j]; }, 0); });
+      P.personal.push({ id: f.id, name: f.name, lg: f.lg, schichtmodell: 'sm-grob', fteNetto: fte, richtwert: 'funktion.' + f.funktion });
+      P.verteilung[f.id] = { fix: 0, anteile: anteile(gew) };
+    });
+    var alle = {}; aktiv.forEach(function (p) { alle['pb-' + p.id] = js.reduce(function (x, j) { return x + H[p.id][j]; }, 0); });
+    var umlage = anteile(alle);
+    var fest = function (id) { if (umlage) P.verteilung[id] = { fix: 1, anteile: umlage }; };
+    // Overhead nach dem Verhältnis aus Fall C
+    if (aktiv.length) {
+      P.overhead.push({ id: 'oh-grob', name: 'Teamleitung', jahresgehalt: W('overheadGehalt'), fte: js.reduce(function (o, j) { o[j] = r6(brutto[j] / W('overheadJe')); return o; }, {}), richtwert: 'overheadJe' });
+      fest('oh-grob');
+    }
+    // Stapler: ein Gerät je gleichzeitig eingesetzter Fahrkraft (FTE netto je Schicht, aufgerundet)
+    if (netto.stapler) {
+      var geraete = js.reduce(function (o, j) { o[j] = Math.ceil(netto.stapler[j] / n * W('staplerJe') - 1e-9); return o; }, {});
+      P.positionen.push({ id: 'op-stapler', block: 'opex', art: 'leasing', name: 'Leasing Stapler', preisMonat: W('staplerLeasing'), menge: geraete, inflation: false, richtwert: 'staplerLeasing' });
+      var gs = {}; aktiv.forEach(function (p) { if (p.funktion === 'stapler') gs['pb-' + p.id] = alle['pb-' + p.id]; });
+      P.verteilung['op-stapler'] = { fix: 1, anteile: anteile(gs) };
+    }
+    if (aktiv.length) {
+      P.positionen.push({ id: 'op-sachkosten', block: 'opex', art: 'verbrauch', name: 'Verbräuche und Betrieb', preisMonat: W('sachkosten'), menge: js.reduce(function (o, j) { o[j] = Math.round(brutto[j] * 10) / 10; return o; }, {}), inflation: true, richtwert: 'sachkosten' });
+      fest('op-sachkosten');
+    }
+    // Fläche und Miete sind Eingaben, keine Richtwerte
+    var fl = num(e.flaeche), mi = num(e.miete), nk = num(e.nebenkosten);
+    if (fl > 0) {
+      P.grob.flaeche = fl;
+      if (mi > 0) { P.grob.miete = mi; P.positionen.push({ id: 'mi-halle', block: 'miete', name: 'Halle', preisMonat: mi, menge: fl, inflation: true }); fest('mi-halle'); }
+      else hin.push('Miete fehlt: Fläche ohne Mietkosten angelegt');
+      if (nk > 0) { P.grob.nebenkosten = nk; P.positionen.push({ id: 'mi-nebenkosten', block: 'miete', name: 'Nebenkosten Halle', preisMonat: nk, menge: fl, inflation: true }); fest('mi-nebenkosten'); }
+    } else hin.push('Keine Fläche: ohne Miete angelegt');
+    return { projekt: P, hinweise: hin };
+  }
+
+  // Anteil der Kosten aus Richtwerten über die Laufzeit (Vermerk in Summary und Angebotsunterlage)
+  function anteil(P, R) {
+    if (!P || !R || R.gesperrt) return null;
+    var rw = {}, namen = [];
+    ['personal', 'overhead', 'positionen', 'capex'].forEach(function (l) { (P[l] || []).forEach(function (x) { if (x && x.richtwert) { rw[x.id] = true; namen.push(x.name || x.id); } }); });
+    var kosten = 0, gesamt = 0;
+    ['personal', 'overhead', 'positionen', 'capex'].forEach(function (l) {
+      (R[l] || []).forEach(function (x) { var s = R.jahre.reduce(function (a, j) { return a + num(x.kosten && x.kosten[j]); }, 0); gesamt += s; if (rw[x.id]) kosten += s; });
+    });
+    return { anteil: gesamt > 0 ? kosten / gesamt : 0, kosten: kosten, gesamt: gesamt, eintraege: namen };
+  }
+
+  var API = { STAND: STAND, STATUS: STATUS, PCF: PCF, ANNAHMEN: ANNAHMEN, PROZESSE: PROZESSE, WERTE: WERTE, ZONEN_SATZ: ZONEN_SATZ, minuten: minuten, tabelle: tabelle, erzeuge: erzeuge, anteil: anteil };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKGROB = API;
+})(typeof window !== 'undefined' ? window : this);
+</script>
 <script>window.KALK_BEISPIEL = {"format":"calc-projekt","formatVersion":1,"werkzeug":"calc-complete","gespeichert":"2026-12-10T08:00:00.000Z","titel":"Referenzfall A","projekt":{"zeitraum":{"sop":"2028-01-01","eop":"2030-06-30"},"kalender":{"feiertage":{"2028":12,"2029":12,"2030":12},"urlaub":30,"freistellung":0,"krankheit":10,"stundenTag":8,"kundenAT":250,"azSchicht":8,"inflation":0.02},"saetze":{"standard":{"gewinn":0.06,"risiko":0.01,"hv":0.05,"bu":0.025,"nl":0.02,"verhandlung":0.04},"opex":{"gewinn":0.04},"capex":{"risiko":0.02}},"lohn":{"tarif":{"6":{"2028":19.3337123535937},"7":{"2028":20.3708613655741}},"steigerungStandard":0.025,"steigerungOverhead":0.025,"praemien":0.027,"svAG":0.2386,"lohnnebengemeinkosten":0.005},"schichtzonen":{"zonen":[["A3","A3","A3","A3","A3","A3","A1","A1","A1","A1","A1","A1","A1","A1","A2","A2","A2","A2","A2","A2","A2","A2","A2","A3"],["A3","A3","A3","A3","A3","A3","A1","A1","A1","A1","A1","A1","A1","A1","A2","A2","A2","A2","A2","A2","A2","A2","A2","A3"],["A3","A3","A3","A3","A3","A3","A1","A1","A1","A1","A1","A1","A1","A1","A2","A2","A2","A2","A2","A2","A2","A2","A2","A3"],["A3","A3","A3","A3","A3","A3","A1","A1","A1","A1","A1","A1","A1","A1","A2","A2","A2","A2","A2","A2","A2","A2","A2","A3"],["A3","A3","A3","A3","A3","A3","A1","A1","A1","A1","A1","A1","A1","A1","A2","A2","A2","A2","A2","A2","A2","A2","A2","A3"],["B3","B3","B3","B3","B3","B3","B1","B1","B1","B1","B1","B1","B1","B1","B2","B2","B2","B2","B2","B2","B2","B2","B2","B3"],["C3","C3","C3","C3","C3","C3","C1","C1","C1","C1","C1","C1","C1","C1","C2","C2","C2","C2","C2","C2","C2","C2","C2","C3"]],"zuschlaege":{"A1":0,"A2":0,"A3":0.3,"B1":0.25,"B2":0.25,"B3":0.3,"C1":0.8,"C2":0.8,"C3":0.8}},"schichtmodelle":[{"id":"sm1","name":"MO-FR 1","belegung":[[0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]],"wochenKorrektur":null},{"id":"sm2","name":"SO-SA 3","belegung":[[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1]],"wochenKorrektur":50}],"personal":[{"id":"p-lager","name":"Lager","lg":6,"zulage":0.5,"schichtmodell":"sm2","fteNetto":{"2028":4}},{"id":"p-stapler","name":"Stapler","lg":7,"zulage":0,"schichtmodell":"sm1","fteNetto":{"2028":2,"2029":3}}],"overhead":[{"id":"oh-tl","name":"Teamleiter","jahresgehalt":55000,"zuschlag":0.05,"fte":1},{"id":"oh-dispo","name":"Disponent","jahresgehalt":48000,"zuschlag":0,"fte":0.5}],"implementierung":{"monate":6,"umlage":"jahr1"},"kapital":{"zins":0.06,"roce":0,"wartung":0.07},"capex":[{"id":"cx-ffz","name":"Schubmaststapler","kategorie":"FFZ & Fahrzeuge","preis":45000,"menge":2,"vonJahr":2028,"bisJahr":2030,"restwert":5000,"zinsen":true},{"id":"cx-it","name":"Scanner","kategorie":"IT","preis":800,"menge":10,"vonJahr":2028,"bisJahr":2029,"zinsen":false}],"positionen":[{"id":"op-leasing","block":"opex","art":"leasing","name":"Leasing Stapler","preisMonat":1200,"menge":3},{"id":"op-strom","block":"opex","art":"verbrauch","name":"Strom","preisMonat":2500,"menge":1,"inflation":true},{"id":"fr-reinigung","block":"fremd","name":"Reinigung","preisMonat":1500,"menge":1,"inflation":true},{"id":"mi-halle","block":"miete","name":"Halle","preisMonat":27500,"menge":1,"inflation":true},{"id":"mi-buero","block":"miete","name":"Büro","preisMonat":2400,"menge":1}],"preise":[{"id":"pb1","name":"Wareneingang Palette","mengen":{"2028":40000,"2029":42000,"2030":21000}},{"id":"pb2","name":"Kommission Position","mengen":{"2028":300000,"2029":310000,"2030":160000}},{"id":"pb3","name":"Fixpauschale Monat","mengen":{"2028":12,"2029":12,"2030":6}}],"verteilung":{"oh-tl":{"fix":1,"anteile":{"pb3":1}},"oh-dispo":{"fix":1,"anteile":{"pb3":1}},"p-lager":{"fix":0.2,"anteile":{"pb1":0.4,"pb2":0.6}},"p-stapler":{"fix":0.5,"anteile":{"pb1":1}},"cx-ffz":{"fix":1,"anteile":{"pb1":0.5,"pb2":0.5}},"cx-it":{"fix":1,"anteile":{"pb3":1}},"op-leasing":{"fix":1,"anteile":{"pb1":1}},"op-strom":{"fix":0,"anteile":{"pb1":0.3,"pb2":0.7}},"fr-reinigung":{"fix":1,"anteile":{"pb3":1}},"mi-halle":{"fix":1,"anteile":{"pb1":0.5,"pb2":0.5}},"mi-buero":{"fix":1,"anteile":{"pb3":1}}},"kopf":{"name":"Referenzfall A","kunde":"Beispielkunde (fiktiv)","standort":"Musterstadt","bearbeiter":"Kalkulation"},"zielmarge":0.08}};</script>
 <script>window.KALK_VERSION = '0.3.0';</script>
 <!-- Oberfläche (src/app/*.js) -->
@@ -4343,7 +4605,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
   /* Grundlagen der Oberfläche: Zustand, Formate, Eingaben lesen, Ändern mit Rückgängig, Entwurf im Browser.
    * Die Teildateien src/app/NN-*.js teilen sich diesen Gültigkeitsbereich (build.js fügt sie zusammen).
    * Rechnen: window.PZKALK (src/kalk-kern.js), Prüfen und Datei: window.PZKALKSCHEMA (src/schema.js). */
-  var K = window.PZKALK, SC = window.PZKALKSCHEMA, V = window.PZKALKV, RS = window.PZKALKRISIKO, MC = window.PZKALKMC, SD = window.PZKALKSTAMM;
+  var K = window.PZKALK, SC = window.PZKALKSCHEMA, V = window.PZKALKV, RS = window.PZKALKRISIKO, MC = window.PZKALKMC, SD = window.PZKALKSTAMM, GR = window.PZKALKGROB;
   // Schalter: Stammdaten je Gesellschaft sind technisch vorgesehen (src/stammdaten.js), aber noch nicht zur Nutzung freigegeben
   // (docs/OFFENE-PUNKTE.md). Nur der Oberflächentest schaltet sie über window.KALK_TEST.stammdaten ein.
   var FUNKTIONEN = { stammdaten: !!(window.KALK_TEST && window.KALK_TEST.stammdaten) };
@@ -5661,6 +5923,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
       (zeige('option') ? feld('zeitraum.optionBis', 'Option bis (über das Ende hinaus)', 'datum', { erkl: 'Verlängerung, die der Kunde ziehen kann: getrennt bewertet, nicht im Laufzeitumsatz (Management-Summary)' }) + lightMarke('option') : '') + '</div>' +
       '<div class="feld breit" style="margin-top:10px"><span class="lbl">Projektjahre' + (R ? ' · ' + zahl(R.laufzeitMonate, 1) + ' Monate' : '') + '</span><div style="display:flex;gap:6px;flex-wrap:wrap">' + jahrText + '</div>' +
       '<span class="erkl">Erstes Jahr auf eine Nachkommastelle abgerundet, letztes aufgerundet (wie die Mappe).</span></div></div>';
+    h += grobKarte();
     h += anlaufKarte(P, R);
     h += '<div class="card"><h3>Preisregel</h3><div class="felder">' + feld('preisregel', 'Preisregel des Angebots', 'wahl', { werte: werteVon(TEXTE.regel, K.REGELN), leer: 'Festpreis (Standard)' }) +
       feld('nachkommastellen', 'Nachkommastellen der Preise', 'ganz', { platzhalter: 'automatisch', erkl: 'leer: unter ' + K.STELLEN_GRENZE + ' € vier Stellen, sonst zwei; je Preisbaustein übersteuerbar' });
@@ -6055,7 +6318,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
   function persDetail(i) {
     var P = S.P, f = P.personal[i], b = ['personal', i], r = rVon('personal', f.id), js = jahre(), jv = jahrSicht(), fremd = f.herkunft === 'fremd';
     var lgs = Object.keys((P.lohn || {}).tarif || {}).map(function (lg) { return [lg, 'LG ' + lg]; });
-    var h = '<div class="card detail">' + detailKopf(f.name || f.id, 'personal', 'pers-weg', i, herkunftChip(f));
+    var h = '<div class="card detail">' + detailKopf(f.name || f.id, 'personal', 'pers-weg', i, rwKnopf('personal', i) + herkunftChip(f));
     h += '<div class="felder">' + feld(b.concat('name'), 'Funktion', 'text') + feld(b.concat('herkunft'), 'Herkunft', 'wahl', { werte: werteVon(TEXTE.herkunft, K.HERKUNFT), leer: false }) +
       feld(b.concat('schichtmodell'), 'Schichtmodell', 'wahl', { werte: (P.schichtmodelle || []).map(function (m) { return [m.id, m.name || m.id]; }), leer: 'keins' });
     if (!fremd) h += feld(b.concat('lg'), 'Lohngruppe', 'wahl', { werte: lgs, leer: 'wählen', nach: 'lgZahl' }) + feld(b.concat('zulage'), 'Zulage vom Grundlohn', 'pct');
@@ -6115,14 +6378,14 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Funktion</th><th class="z">Jahresgehalt</th><th class="z">Zuschlag</th><th class="z">FTE ' + (jv || '') + '</th><th class="z">' + kostenKopf() + '</th></tr></thead><tbody>';
     liste.forEach(function (f) {
       var r = rVon('overhead', f.id);
-      h += wahlZeile('overhead', f.id, sel, '<td class="name">' + esc(f.name || f.id) + satzChip(f) + '</td><td class="z">' + euro(f.jahresgehalt) + '</td><td class="z">' + pct(f.zuschlag || 0) + '</td><td class="z">' + (r ? zahl(r.ressource[jv], 2) : '–') + '</td><td class="z">' + kostenText(r) + '</td>');
+      h += wahlZeile('overhead', f.id, sel, '<td class="name">' + esc(f.name || f.id) + satzChip(f) + rwChip(f) + '</td><td class="z">' + euro(f.jahresgehalt) + '</td><td class="z">' + pct(f.zuschlag || 0) + '</td><td class="z">' + (r ? zahl(r.ressource[jv], 2) : '–') + '</td><td class="z">' + kostenText(r) + '</td>');
     });
     if (!liste.length) h += '<tr><td colspan="5" class="leer-text">Noch kein Overhead.</td></tr>';
     h += '</tbody>' + (R && liste.length ? '<tfoot><tr><td colspan="3">Summe</td><td class="z">' + zahl(summe(R.overhead.map(function (r) { return r.ressource[jv]; })), 2) + '</td><td class="z">' + euro(summeKosten(R.overhead)) + '</td></tr></tfoot>' : '') + '</table></div></div>';
     var i = liste.findIndex(function (f) { return f.id === sel; });
     if (i >= 0) {
       var f = liste[i], b = ['overhead', i], r = rVon('overhead', f.id), L = P.lohn || {};
-      h += '<div class="card detail">' + detailKopf(f.name || f.id, 'overhead', 'oh-weg', i) + '<div class="felder">' + feld(b.concat('name'), 'Funktion', 'text') +
+      h += '<div class="card detail">' + detailKopf(f.name || f.id, 'overhead', 'oh-weg', i, rwKnopf('overhead', i)) + '<div class="felder">' + feld(b.concat('name'), 'Funktion', 'text') +
         feld(b.concat('jahresgehalt'), 'Jahresgehalt (Startjahr)', 'euro', { dez: 0 }) + feld(b.concat('zuschlag'), 'Zuschlag auf das Gehalt', 'pct') + (zeige('lose') ? feld(b.concat('los'), 'Los oder Bereich', 'text') : '') +
         verlauf(b.concat('fte'), 'FTE', 'zahl') + '</div>' + zuschlagBox('overhead', i) +
         (r ? '<details class="rw" open><summary>Rechenweg ' + jv + '</summary><div class="rechenweg">Kosten = Jahresgehalt × (1 + Steigerung ' + pct(L.steigerungOverhead || 0) + ')<sup>Jahre</sup> × (1 + Zuschlag ' + pct(f.zuschlag || 0) + ') × (1 + SV-AG ' + pct(L.svAG || 0) + ') × FTE <code>' + zahl(r.ressource[jv], 2) + '</code> × <code>' + zahl(S.R.monate[jv], 1) + '/12</code> = <b>' + euro(r.kosten[jv]) + '</b></div></details>' : '') + '</div>';
@@ -6149,7 +6412,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     var i = liste.findIndex(function (c) { return c.id === sel; });
     if (i >= 0) {
       var c = liste[i], b = ['capex', i], r = rVon('capex', c.id), jo = js.map(function (j) { return [j, String(j)]; });
-      h += '<div class="card detail">' + detailKopf(c.name || c.id, 'capex', 'cx-weg', i, herkunftChip(c)) + '<div class="felder">' + feld(b.concat('name'), 'Bezeichnung', 'text') + feld(b.concat('kategorie'), 'Kategorie', 'text', { platzhalter: 'z. B. FFZ & Fahrzeuge' }) +
+      h += '<div class="card detail">' + detailKopf(c.name || c.id, 'capex', 'cx-weg', i, rwKnopf('capex', i) + herkunftChip(c)) + '<div class="felder">' + feld(b.concat('name'), 'Bezeichnung', 'text') + feld(b.concat('kategorie'), 'Kategorie', 'text', { platzhalter: 'z. B. FFZ & Fahrzeuge' }) +
         feld(b.concat('preis'), 'Stückpreis', 'euro', { dez: 2 }) + feld(b.concat('menge'), 'Menge', 'zahl', { platzhalter: '1' }) +
         feld(b.concat('vonJahr'), 'Abschreibung ab', 'wahl', { werte: jo, leer: 'wählen', nach: 'jahrZahl' }) + feld(b.concat('bisJahr'), 'Abschreibung bis', 'wahl', { werte: jo, leer: 'wählen', nach: 'jahrZahl' }) +
         feld(b.concat('einsatzBisJahr'), 'Einsatz bis (Wartung)', 'wahl', { werte: jo, leer: 'Ende der Laufzeit', nach: 'jahrZahl' }) + feld(b.concat('restwert'), 'Restwert am Ende', 'euro', { dez: 0 }) +
@@ -6216,7 +6479,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     var o = liste.filter(function (y) { return y.x.id === sel; })[0];
     if (o) {
       var x = o.x, b = ['positionen', o.i], r = rVon('positionen', x.id);
-      h += '<div class="card detail">' + detailKopf(x.name || x.id, block, 'pos-weg', o.i, herkunftChip(x)) + '<div class="felder">' + feld(b.concat('name'), 'Bezeichnung', 'text') +
+      h += '<div class="card detail">' + detailKopf(x.name || x.id, block, 'pos-weg', o.i, rwKnopf('positionen', o.i) + herkunftChip(x)) + '<div class="felder">' + feld(b.concat('name'), 'Bezeichnung', 'text') +
         (opex ? feld(b.concat('art'), 'Art', 'wahl', { werte: werteVon(TEXTE.opexArt, K.OPEX_ARTEN), leer: 'ohne' }) : '') +
         feld(b.concat('block'), 'Kostenblock', 'wahl', { werte: werteVon(TEXTE.block, K.POS_BLOECKE), leer: false, nach: 'blockWechsel' }) +
         feld(b.concat('preisMonat'), 'Preis je Monat', 'euro', { dez: 2 }) + feld(b.concat('inflation'), 'Inflation', 'bool', { text: 'Preis steigt mit der Inflation' }) +
@@ -6835,6 +7098,11 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     // Anlauf (Nr. 33): ältere Kalkulationen ohne P.anlauf rechnen mit voller Leistung ab Start
     if (!P.anlauf && (P.personal || []).length) add('info', 'Kein Anlauf angesetzt: volle Leistung ab Start. Vorgabe für neue Kalkulationen ' + pct(K.ANLAUF_VORGABE.leistungsgrad, 0) + ' → 100 % in ' + K.ANLAUF_VORGABE.monate + ' Monaten', 'projekt', 'Regel',
       { fix: { text: 'Vorgabe ansetzen', tu: function (Q) { Q.anlauf = { leistungsgrad: K.ANLAUF_VORGABE.leistungsgrad, monate: K.ANLAUF_VORGABE.monate }; } } });
+    // Grobkalkulation (Nr. 40): Einträge aus Richtwerten zur Kenntnis, bis sie bestätigt sind
+    var rwz = rwEintraege(P);
+    if (rwz.length) add('info', 'Grobkalkulation: ' + rwz.length + ' Eintr' + (rwz.length === 1 ? 'ag' : 'äge') + ' aus Richtwerten (' + rwz.map(function (o) { return o.x.name || o.x.id; }).join(', ') + '), vom Fachbereich zu bestätigen', 'projekt', 'Regel');
+    if (P.grob && typeof P.grob.feiertage === 'number' && (P.kalender || {}).feiertage === P.grob.feiertage) add('info', 'Grobkalkulation: ' + zahl(P.grob.feiertage, 0) + ' Feiertage je Jahr als Richtwert; je Bundesland und Jahr prüfen', 'kalender', 'Regel',
+      { feld: 'kalender.feiertage', fix: { text: 'Bestätigen', tu: function (Q) { delete Q.grob.feiertage; } } });
     // Risikosatz und Vorschlag der Simulation (Nr. 31): Abweichung nur mit Begründung
     var vs = (P.risiko || {}).vorschlag;
     if (vs && typeof vs.satz === 'number' && R && !R.gesperrt) {
@@ -7006,6 +7274,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     var n = uebersteuertVon(x.id).length, h;
     if (x.lp) h = '<span class="chip lp" title="aus dem Lagerplaner übernommen">Lagerplaner</span>';
     else if (x.pzt || x.quelleFte === 'prozesszeitentool' || (x.fteBrutto !== undefined && x.fteBrutto !== null)) h = '<span class="chip pzt" title="aus dem Prozesszeitentool übernommen">PZT</span>';
+    else if (x.richtwert) h = rwChip(x).trim();
     else h = '<span class="chip hand">manuell</span>';
     return h + (n ? ' <span class="chip ueber" title="' + n + ' Wert' + (n === 1 ? '' : 'e') + ' weicht vom Werkzeug ab">übersteuert</span>' : '');
   }
@@ -7691,7 +7960,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     var R = S.R, O = R.oto, U = R.ueberleitung, f = U.freigabe, js = R.jahre;
     h += '<div class="card"><h3>' + esc(titel() || 'Kalkulation') + '</h3><div class="felder eng">' + anzeige('Kunde', esc(k.kunde || '–')) + anzeige('Standort', esc(k.standort || '–')) +
       anzeige('Laufzeit', datumDe(P.zeitraum.sop) + ' bis ' + datumDe(P.zeitraum.eop), { erkl: zahl(R.laufzeitMonate, 1) + ' Monate' }) + anzeige('Preisregel', esc(TEXTE.regel[P.preisregel || 'festpreis'])) +
-      anzeige('Freigabe', esc(FREIGABE[f.stufe] || f.stufe), { erkl: esc(f.grund) }) + anzeige('Stammdaten', esc(P.stammdatenStand || '–')) + '</div></div>';
+      anzeige('Freigabe', esc(FREIGABE[f.stufe] || f.stufe), { erkl: esc(f.grund) }) + anzeige('Stammdaten', esc(P.stammdatenStand || '–')) + '</div>' + (rwVermerk(P, R) ? '<p class="vermerk" id="sum-rw">' + esc(rwVermerk(P, R)) + '. Die Einträge stehen unter ' + esc(REG_BY.projekt.titel) + ' (' + schritt('projekt') + ').</p>' : '') + '</div>';
     h += '<div class="card"><h3>OtO-Werte p. a.' + (O.waehrung && O.waehrung !== 'EUR' ? ' (' + esc(O.waehrung) + ', Kurs ' + zahl(O.kurs, 4) + ')' : '') + '</h3><div class="tw"><table class="tb"><thead><tr><th><span class="sr-only">Kennzahl</span></th><th class="z">Angebot</th><th class="z">Walkaway</th></tr></thead><tbody>' +
       '<tr><td>Umsatz p. a.</td><td class="z">' + waehrungsWert(O.angebot.umsatz) + '</td><td class="z">' + waehrungsWert(O.walkaway.umsatz) + '</td></tr>' +
       '<tr><td>Gross Profit p. a.</td><td class="z">' + waehrungsWert(O.angebot.grossProfit) + '</td><td class="z">' + waehrungsWert(O.walkaway.grossProfit) + '</td></tr>' +
@@ -7845,7 +8114,7 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
       (sonst.length ? '<h3 style="margin-top:12px">Leistungen auf Abruf, Optionen, unverbindlich</h3>' + tab(sonst, false) : '') +
       (R && R.option && !R.option.fehler ? '<h3 style="margin-top:12px">Optionszeitraum bis ' + datumDe(R.option.bis) + '</h3><div class="tw"><table class="tb"><thead><tr><th>Leistung</th>' + R.option.jahre.map(function (j) { return '<th class="z">' + j + (R.option.monate[j] < 12 ? ' (' + zahl(R.option.monate[j], 0) + ' Mon.)' : '') + '</th>'; }).join('') + '</tr></thead><tbody>' +
         R.option.preise.map(function (p) { return '<tr><td class="name">' + esc(p.name) + '</td>' + R.option.jahre.map(function (j) { return '<td class="z">' + euroPreis(p.preise[j], stellen(p)) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '') +
-      '<p class="vermerk">' + esc(E.vermerk) + (E.stand ? ' · Prüfsumme ' + esc(E.stand.pruefsumme) : '') + '</p></div>';
+      '<p class="vermerk">' + esc(E.vermerk) + (E.stand ? ' · Prüfsumme ' + esc(E.stand.pruefsumme) : '') + (R && !R.gesperrt && rwVermerk(EP, R) ? '<br><span id="ang-rw">' + esc(rwVermerk(EP, R)) + '</span>' : '') + '</p></div>';
     h += kostenausweisKarte();
     return h;
   };
@@ -7943,6 +8212,108 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     };
   });
 
+  /* Grobkalkulation aus Fläche, Mengen und Richtwerten (U7 b, ENTSCHEIDUNGEN Nr. 40; Modul src/grobkalkulation.js).
+   * Eingabe im Schnellstart, Kennzeichen „Richtwert“ an den erzeugten Einträgen mit Bestätigen, Vermerk des Kostenanteils aus
+   * Richtwerten in Projekt, Summary und Angebotsunterlage. Die Freigabestufe ändert sich dadurch nicht. */
+  var RW_LISTEN = ['personal', 'overhead', 'positionen', 'capex'];
+  function rwAnsicht(liste, x) { return liste === 'positionen' ? x.block : liste; }
+  function rwChip(x) { return x && x.richtwert ? ' <span class="chip rw" title="aus der Richtwerttabelle der Grobkalkulation; vorläufig, vom Fachbereich zu bestätigen">Richtwert</span>' : ''; }
+  function rwKnopf(liste, i) {
+    var x = S.P[liste][i];
+    return x && x.richtwert ? '<button type="button" class="btn klein" data-act="rw-ok" data-l="' + liste + '" data-i="' + i + '" title="Wert geprüft: Kennzeichen „Richtwert“ entfernen">Richtwert bestätigen</button>' : '';
+  }
+  function rwEintraege(P) {
+    var z = [];
+    RW_LISTEN.forEach(function (l) { (P[l] || []).forEach(function (x, i) { if (x && x.richtwert) z.push({ liste: l, i: i, x: x }); }); });
+    return z;
+  }
+  // Anteil der Kosten aus Richtwerten; null ohne Richtwerte oder bei gesperrter Rechnung
+  function rwAnteil(P, R) {
+    if (!GR || !P || !rwEintraege(P).length) return null;
+    return GR.anteil(P, R);
+  }
+  function rwVermerk(P, R) {
+    var a = rwAnteil(P, R);
+    return a ? 'Grobkalkulation: ' + pct(a.anteil, 0) + ' der Kosten aus Richtwerten (vorläufig, Stand ' + GR.STAND + ')' : '';
+  }
+  AKTIONEN['rw-ok'] = function (t) {
+    var l = t.getAttribute('data-l'), i = +t.getAttribute('data-i'), x = S.P[l] && S.P[l][i];
+    if (!x || !x.richtwert) return;
+    aendere(function (P) { delete P[l][i].richtwert; }, 'Richtwert bestätigt: ' + (x.name || x.id));
+  };
+  AKTIONEN['rw-zeige'] = function (t) {
+    var l = t.getAttribute('data-l'), x = S.P[l] && S.P[l][+t.getAttribute('data-i')];
+    if (!x) return;
+    var v = rwAnsicht(l, x); S.sel[v] = x.id; geheZu(v);
+  };
+
+  // Karte in „Projekt & Zeitraum“: Vermerk, Einträge aus Richtwerten, Richtwerttabelle mit Quelle
+  function grobKarte() {
+    var P = S.P, z = rwEintraege(P), R = ok() ? S.R : null;
+    if (!GR || (!P.grob && !z.length)) return '';
+    var a = R ? rwAnteil(P, R) : null, g = P.grob || {};
+    var h = '<div class="card voll" id="grob-karte"><h3>Grobkalkulation</h3>';
+    h += '<p>' + (z.length ? (a ? '<b>' + pct(a.anteil, 0) + ' der Kosten</b> stammen aus Richtwerten. ' : '') + 'Jeder Eintrag bleibt als „Richtwert“ gekennzeichnet, bis er bestätigt ist; Summary und Angebotsunterlage nennen den Anteil. Die Freigabestufe ändert sich dadurch nicht.'
+      : 'Alle Einträge aus Richtwerten sind bestätigt.') + (g.stand ? ' Richtwerte Stand ' + esc(g.stand) + '.' : '') + (typeof g.feiertage === 'number' && (P.kalender || {}).feiertage === g.feiertage ? ' Kalender mit ' + zahl(g.feiertage, 0) + ' Feiertagen je Jahr als Richtwert (' + schritt('kalender') + ').' : '') + '</p>';
+    if (z.length) {
+      h += '<div class="tw"><table class="tb"><thead><tr><th>Eintrag</th><th>Richtwert</th><th class="z">Kosten Laufzeit</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' + z.map(function (o) {
+        var r = R ? (R[o.liste] || []).filter(function (y) { return y.id === o.x.id; })[0] : null;
+        var k = r ? R.jahre.reduce(function (s, j) { return s + ((r.kosten || {})[j] || 0); }, 0) : null;
+        return '<tr><td class="name"><button type="button" class="btn-link" data-act="rw-zeige" data-l="' + o.liste + '" data-i="' + o.i + '" title="Eintrag öffnen">' + esc(o.x.name || o.x.id) + '</button></td><td>' + esc(rwName(o.x.richtwert)) + '</td><td class="z">' + euro(k) + '</td>' +
+          '<td class="c">' + rwKnopf(o.liste, o.i) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+    }
+    return h + rwTabelle() + '</div>';
+  }
+  function rwName(k) {
+    if (k === 'funktion.lager') return 'Leistungswerte Lager, Tarif Lohngruppe 4';
+    if (k === 'funktion.stapler') return 'Leistungswerte Stapler, Tarif Lohngruppe 6';
+    return GR && GR.WERTE[k] ? GR.WERTE[k].name : k;
+  }
+  function rwWert(z) {
+    if (z.wert === null || z.wert === undefined) return '–';
+    if (z.einheit === '%') return pct(z.wert, z.wert < 0.1 ? 2 : 1);
+    if (z.einheit === '€' || z.einheit === '€/h') return euro(z.wert, z.wert < 100 ? 2 : 0) + (z.einheit === '€/h' ? '/h' : '');
+    return zahl(z.wert, z.einheit === 'min' ? 2 : (z.wert % 1 ? 1 : 0)) + (z.einheit ? ' ' + esc(z.einheit) : '');
+  }
+  function rwTabelle() {
+    return '<details class="rw"><summary>Richtwerttabelle (Stand ' + esc(GR.STAND) + ', ' + esc(GR.STATUS) + ')</summary><div class="tw"><table class="tb"><thead><tr><th>Richtwert</th><th class="z">Wert</th><th>Quelle</th></tr></thead><tbody>' +
+      GR.tabelle().map(function (z) { return '<tr><td>' + esc(z.name) + '</td><td class="z">' + rwWert(z) + '</td><td>' + esc(z.quelle) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      '<p class="hinweis">Leistungswerte: Summe der Katalogzeiten eines Standardablaufs; Schritte je LKW, je Auftrag oder je Nachschub über die Annahmen auf die Einheit umgerechnet. Stunden = Menge × Minuten ÷ 60 ÷ (1 − Verteilzeit). Miete, Fläche und Mengen sind Eingaben.</p></details>';
+  }
+
+  // Eingabe im Schnellstart (Weg b). v: Projekt, Kunde, Zielmarge und Laufzeit aus dem ersten Dialog
+  function grobDialog(v) {
+    v = v || {};
+    var feldZ = function (id, label, einheit, erkl, platz) {
+      return '<div class="feld"><label for="' + id + '">' + label + '</label><span class="einheit"><input type="text" id="' + id + '" class="num" inputmode="decimal" autocomplete="off"' + (platz ? ' placeholder="' + esc(platz) + '"' : '') + '>' + (einheit ? '<span>' + einheit + '</span>' : '') + '</span>' + (erkl ? '<span class="erkl">' + erkl + '</span>' : '') + '</div>';
+    };
+    var html = '<div id="gk" class="ss"><p class="hinweis" style="margin:0">Leistungswerte, Tarife, Overhead, Stapler und Sachkosten kommen aus der Richtwerttabelle (Stand ' + esc(GR.STAND) + ', vorläufig). Jeder erzeugte Eintrag trägt das Kennzeichen „Richtwert“ und bleibt änderbar.</p>' +
+      '<div class="ss-weg"><b>Fläche und Schichten</b><div class="felder eng">' + feldZ('gk-flaeche', 'Fläche', 'm²') + feldZ('gk-miete', 'Miete je m² und Monat', '€', 'keine Vorgabe: Wert des Standorts', 'z. B. 6,50') + feldZ('gk-nk', 'Nebenkosten je m² und Monat', '€') +
+      '<div class="feld"><label for="gk-schichten">Schichten Montag bis Freitag</label><select id="gk-schichten"><option value="1">1 Schicht (6–14 Uhr)</option><option value="2" selected>2 Schichten (6–22 Uhr)</option><option value="3">3 Schichten (rund um die Uhr)</option></select></div></div></div>' +
+      '<div class="ss-weg"><b>Mengen je Jahr</b><span>Teiljahre anteilig; leer: Prozess entfällt.</span><div class="felder eng">' +
+      GR.PROZESSE.map(function (p) { return feldZ('gk-m-' + p.id, esc(p.name), esc(p.einheit === 'Ladeeinheit' ? 'LE' : p.einheit === 'Pickposition' ? 'Pos.' : 'Stück'), zahl(GR.minuten(p).minuten, 2) + ' min je ' + esc(p.einheit)); }).join('') + '</div></div></div>';
+    var antwort = frage('Grobkalkulation aus Fläche und Mengen', html, [{ wert: 'ok', text: 'Anlegen', prim: true }, { wert: 'zurueck', text: 'Zurück' }, { wert: null, text: 'Abbrechen' }]);
+    $('#gk').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); $('#dlg button[value="0"]').click(); } });
+    antwort.then(function (w) {
+      if (w === 'zurueck') { schnellstart(v); return; }
+      if (w !== 'ok') return;
+      var t = function (id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
+      var hin = [], zahlVon = function (id, name) {
+        var s = t(id); if (!s) return undefined;
+        var x = liesZahl(s); if (istZahl(x) && x >= 0) return x;
+        hin.push(name + ' „' + s + '“ nicht übernommen'); return undefined;
+      };
+      var e = { name: v.name, kunde: v.kunde, sop: v.sop, eop: v.eop, zielmarge: v.zielmarge, schichten: +t('gk-schichten') || 2, mengen: {},
+        flaeche: zahlVon('gk-flaeche', 'Fläche'), miete: zahlVon('gk-miete', 'Miete'), nebenkosten: zahlVon('gk-nk', 'Nebenkosten') };
+      GR.PROZESSE.forEach(function (p) { var m = zahlVon('gk-m-' + p.id, p.name); if (m) e.mengen[p.id] = m; });
+      var G = GR.erzeuge(e);
+      lade(G.projekt, { titel: '' }, 'neu'); geheZu('projekt');
+      var vm = rwVermerk(S.P, S.R);
+      melde('Grobkalkulation angelegt' + (vm ? ': ' + vm.replace(/^Grobkalkulation: /, '') : '') + (hin.concat(v.hinweise || [], G.hinweise).length ? ' – ' + hin.concat(v.hinweise || [], G.hinweise).join(', ') : ''));
+    });
+  }
+
   /* Datei: Speichern (.calc.json), Öffnen, Neu, Beispiel, Export als CSV, Drucken und der Start der Oberfläche.
    * Diese Teildatei schließt den gemeinsamen Gültigkeitsbereich und muss die letzte bleiben. */
   function herunterladen(name, text, typ) {
@@ -8018,31 +8389,41 @@ div.lb { background: var(--info-bg); color: var(--info-ink); border-radius: var(
     };
   }
 
-  // ───── Schnellstart (U7, ENTSCHEIDUNGEN Nr. 36) ─────
+  // ───── Schnellstart (U7, ENTSCHEIDUNGEN Nr. 36 und 40) ─────
   // Drei Wege: (a) aus Übergaben (empfohlen): Die neue Kalkulation entsteht erst mit der gelesenen Übergabe und übernimmt deren Laufzeit
-  // und Projekt; (c) leer mit Projekt, Kunde, Laufzeit und Zielmarge; (b) Grobkalkulation aus Richtwerten erst mit aktiven Stammdaten.
-  function schnellstart() {
-    var A = leereAkte();
+  // und Projekt; (c) leer mit Projekt, Kunde, Laufzeit und Zielmarge; (b) Grobkalkulation aus Fläche, Mengen und Richtwerten (09f-grob.js)
+  // mit denselben Angaben. v: Werte, mit denen der Dialog nach „Zurück“ wieder öffnet.
+  function schnellstart(v) {
+    var A = leereAkte(); v = v || {};
+    var wert = function (x) { return x === undefined || x === null ? '' : ' value="' + esc(x) + '"'; };
     var html = '<div id="ss" class="ss"><div class="ss-weg empf"><b>Aus Übergaben <span class="chip ok">empfohlen</span></b><span>Prozesszeitentool oder Lagerplaner liefern Laufzeit, Mengen, Personal, Flächen und Investitionen. Weitere Übergaben kommen danach unter „Übernahme &amp; Abgleich“ dazu.</span></div>' +
       '<div class="ss-weg"><b>Leer beginnen</b><span>Mit diesen Angaben; alles Weitere führt die Arbeitsliste.</span><div class="felder eng">' +
-      '<div class="feld breit"><label for="ss-name">Projekt</label><input type="text" id="ss-name" autocomplete="off"></div>' +
-      '<div class="feld"><label for="ss-kunde">Kunde</label><input type="text" id="ss-kunde" autocomplete="off"></div>' +
-      '<div class="feld"><label for="ss-ziel">Zielmarge (EBITA vom Umsatz)</label><span class="einheit"><input type="text" id="ss-ziel" class="num" inputmode="decimal" autocomplete="off" placeholder="z. B. 8"><span>%</span></span></div>' +
-      '<div class="feld"><label for="ss-sop">Start (SOP)</label><input type="date" id="ss-sop" value="' + esc(A.zeitraum.sop) + '"></div>' +
-      '<div class="feld"><label for="ss-eop">Ende</label><input type="date" id="ss-eop" value="' + esc(A.zeitraum.eop) + '"></div></div></div>' +
-      '<div class="ss-weg aus"><b>Grobkalkulation aus Fläche und Mengen</b><span>Kommt mit den Richtwerten der Stammdaten.</span></div></div>';
-    var antwort = frage('Neue Kalkulation', html, [{ wert: 'ue', text: 'Übergabe wählen …', prim: true }, { wert: 'leer', text: 'Leer anlegen' }, { wert: null, text: 'Abbrechen' }]);
+      '<div class="feld breit"><label for="ss-name">Projekt</label><input type="text" id="ss-name" autocomplete="off"' + wert(v.name) + '></div>' +
+      '<div class="feld"><label for="ss-kunde">Kunde</label><input type="text" id="ss-kunde" autocomplete="off"' + wert(v.kunde) + '></div>' +
+      '<div class="feld"><label for="ss-ziel">Zielmarge (EBITA vom Umsatz)</label><span class="einheit"><input type="text" id="ss-ziel" class="num" inputmode="decimal" autocomplete="off" placeholder="z. B. 8"' + wert(v.zielText) + '><span>%</span></span></div>' +
+      '<div class="feld"><label for="ss-sop">Start (SOP)</label><input type="date" id="ss-sop" value="' + esc(v.sopText || A.zeitraum.sop) + '"></div>' +
+      '<div class="feld"><label for="ss-eop">Ende</label><input type="date" id="ss-eop" value="' + esc(v.eopText || A.zeitraum.eop) + '"></div></div></div>' +
+      (GR ? '<div class="ss-weg"><b>Grobkalkulation aus Fläche und Mengen</b><span>Mit den Angaben oben; dazu Fläche, Miete, Schichten und Mengen je Jahr. Leistungswerte, Tarife und Overhead kommen aus Richtwerten (vorläufig).</span></div>' : '') + '</div>';
+    var knoepfe = [{ wert: 'ue', text: 'Übergabe wählen …', prim: true }, { wert: 'leer', text: 'Leer anlegen' }];
+    if (GR) knoepfe.push({ wert: 'grob', text: 'Grobkalkulation …' });
+    var antwort = frage('Neue Kalkulation', html, knoepfe.concat([{ wert: null, text: 'Abbrechen' }]));
     // Enter in einem Feld legt leer an (sonst schickte das Formular den ersten Knopf, die Dateiauswahl)
     $('#ss').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); $('#dlg button[value="1"]').click(); } });
     antwort.then(function (w) {
       if (w === 'ue') { S.neuAusUebergabe = true; $('#file-ue').click(); return; }
-      if (w !== 'leer') return;
-      var v = function (id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
-      var P = leereAkte(), sop = v('ss-sop'), eop = v('ss-eop'), z = liesZahl(v('ss-ziel')), hin = [];
-      if (v('ss-name')) P.kopf.name = v('ss-name');
-      if (v('ss-kunde')) P.kopf.kunde = v('ss-kunde');
-      if (/^\d{4}-\d{2}-\d{2}$/.test(sop) && /^\d{4}-\d{2}-\d{2}$/.test(eop) && sop <= eop) P.zeitraum = { sop: sop, eop: eop }; else if (sop || eop) hin.push('Laufzeit ungültig, Vorgabe gesetzt');
-      if (istZahl(z) && z >= 0 && z < 100) P.zielmarge = Math.round(z * 1e8) / 1e10; else if (v('ss-ziel')) hin.push('Zielmarge „' + v('ss-ziel') + '“ nicht übernommen');
+      if (w !== 'leer' && w !== 'grob') return;
+      var t = function (id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
+      var sop = t('ss-sop'), eop = t('ss-eop'), z = liesZahl(t('ss-ziel')), hin = [];
+      var e = { name: t('ss-name') || undefined, kunde: t('ss-kunde') || undefined, zielText: t('ss-ziel'), sopText: sop, eopText: eop };
+      if (/^\d{4}-\d{2}-\d{2}$/.test(sop) && /^\d{4}-\d{2}-\d{2}$/.test(eop) && sop <= eop) { e.sop = sop; e.eop = eop; } else if (sop || eop) hin.push('Laufzeit ungültig, Vorgabe gesetzt');
+      if (istZahl(z) && z >= 0 && z < 100) e.zielmarge = Math.round(z * 1e8) / 1e10; else if (t('ss-ziel')) hin.push('Zielmarge „' + t('ss-ziel') + '“ nicht übernommen');
+      e.hinweise = hin;
+      if (w === 'grob') { grobDialog(e); return; }
+      var P = leereAkte();
+      if (e.name) P.kopf.name = e.name;
+      if (e.kunde) P.kopf.kunde = e.kunde;
+      if (e.sop) P.zeitraum = { sop: e.sop, eop: e.eop };
+      if (e.zielmarge !== undefined) P.zielmarge = e.zielmarge;
       lade(P, { titel: '' }, 'neu'); geheZu('start');
       melde('Neue Kalkulation angelegt' + (hin.length ? ' – ' + hin.join(', ') : ''));
     });

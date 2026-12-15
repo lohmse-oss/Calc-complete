@@ -45,6 +45,7 @@ function baue() {
     '/*__RISIKO__*/': safe(rd('src/risiko.js')),
     '/*__MC__*/': safe(rd('src/monte-carlo.js')),
     '/*__STAMMDATEN__*/': safe(rd('src/stammdaten.js')),
+    '/*__GROB__*/': safe(rd('src/grobkalkulation.js')),
     '/*__BEISPIEL__*/': safe(JSON.stringify(beispiel())),
     '/*__APP__*/': safe(appTeile().map((f) => rd('src/app/' + f)).join('\n'))
   };
