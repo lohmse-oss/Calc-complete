@@ -814,7 +814,7 @@ Nr. 34 wartet auf PR #96, Nr. 35 auf den Pilot.
   | Regel | Befund in der Kalkulation | Maßnahme |
   |---|---|---|
   | Kein Register ohne eigene Entscheidung; Doppelungen zusammenführen | 16 Schritte, keine Doppelung gefunden | keine |
-  | Gruppen folgen dem Arbeitsfluss; keine Gruppe mit nur einem Eintrag | Gruppe „Leistung“ hat nur „Preisbausteine & Mengen“ | Vorschlag offen (unten) |
+  | Gruppen folgen dem Arbeitsfluss; keine Gruppe mit nur einem Eintrag | Gruppe „Leistung“ hatte nur „Preisbausteine & Mengen“ | **umgesetzt:** Schritt 4 steht am Ende von „Rahmen“ |
   | Konfigurator-Muster: Ergebnis neben der Eingabe, Kennzahlen rechts, Sprung zur Eingabe | Kennzahlenspalte, Wirkung am Feld (Nr. 37), Sprünge aus den Prüfungen | erfüllt |
   | Vorgaben: Vorschau „aktuell → neu“, Rückgängig, laufende Prüfung als Hinweis mit Sprungziel | Schnellwahl der Zuschläge mit Wirkung, Übernahme-Dialog mit allen Änderungen, Prüfungen mit Ampel | erfüllt |
   | Massenimport: Einfügen oder CSV, Spaltenerkennung, Zuordnung im Dialog, Vorschau, benannte Fehlerzeilen, Ergänzen oder Ersetzen, ein Rückgängig | Preisbausteine nur einzeln oder per Strg+V in vorhandene Zeilen | **umgesetzt:** „Import …“ in *4 Preisbausteine & Mengen* |
@@ -833,8 +833,8 @@ Nr. 34 wartet auf PR #96, Nr. 35 auf den Pilot.
 - **Prozesszeitentool angeglichen** (Zweig `claude/design-angleichung`): Import „Preisbausteine & Mengengerüst“ im Cockpit nach
   demselben Muster (Preisbaustein, BME, Zuschlag, Jahresmengen); die Gruppe „Prüfung“ mit nur einem Eintrag entfällt, *14 Prüfung*
   steht am Ende der Analyse. Die Richtlinie steht dort in `docs/OBERFLAECHE.md`.
-- **Offen zur Entscheidung:** Gruppe „Leistung“ mit nur einem Eintrag. Vorschlag: „Preisbausteine & Mengen“ in die Gruppe
-  „Rahmen“ als deren letzten Schritt (Projekt → Übernahme → Kalender → Leistung); die Nummern bleiben.
+- **Gruppe „Leistung“ aufgelöst** (Freigabe 16.12.2026): *4 Preisbausteine & Mengen* steht als letzter Schritt in „Rahmen“
+  (Projekt → Übernahme → Kalender → Leistung); die Nummern bleiben. Damit fünf Gruppen statt sechs.
 
 ## Noch offen (Werte, keine Grundsatzfragen)
 

@@ -39,7 +39,7 @@ Start ─ Projekt (Hero: Name, Stand, Ampel) · Assistent starten · Planungsdat
 6 Abgabe        Management-Summary (DE/EN) · OtO · Prüfungen & Freigabe · Export
 ```
 
-**Stand nach Block 6** (ENTSCHEIDUNGEN Nr. 39): 16 Schritte in sechs Gruppen. Gebündelt sind Kalender, Lohn & Schicht (Reiter
+**Stand nach Block 6** (ENTSCHEIDUNGEN Nr. 39): 16 Schritte in sechs Gruppen; seit Nr. 44 fünf Gruppen („Preisbausteine & Mengen“ steht am Ende von „Rahmen“). Gebündelt sind Kalender, Lohn & Schicht (Reiter
 Kalender & Lohn, Schichtmodelle), Personal & Overhead (Reiter Personal direkt, Overhead) sowie Sachkosten & Investitionen (Reiter
 Übersicht, Investitionen, Betrieb & Leasing, Flächen & Miete, Fremdleistungen, Sonderprozesse). Die Reiter sind eine Tab-Liste mit
 Pfeiltasten; jeder Reiter hat seine Adresse und Ampel, die Navigation zeigt die Ampel des ganzen Schritts und öffnet den zuletzt
