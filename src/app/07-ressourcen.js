@@ -29,7 +29,7 @@
       h += wahlZeile('personal', f.id, sel, '<td class="name">' + esc(f.name || f.id) + satzChip(f) + hkEng(f) + '<span class="sub">' + (fremd ? 'Fremdpersonal' : 'Eigenpersonal') + '</span></td>' +
         '<td>' + (fremd ? esc(f.dienstleister || '–') : lgWerte.length ? eingabe(['personal', i, 'lg'], 'wahl', { werte: lgWerte, leer: 'wählen', nach: 'lgZahl', klasse: 'zelle', label: 'Lohngruppe ' + (f.name || f.id) }) : 'LG ' + esc(f.lg === undefined ? '–' : f.lg)) + '</td><td>' + esc(sm[f.schichtmodell] || '–') + '</td>' +
         '<td class="z">' + (z ? (fremd ? zahl(z.stunden, 0) + ' h' : zahl(z.fteNetto, 2)) : '–') + (nettoWechsel ? '<span class="sub">' + esc(verlaufKurz(f.fteNetto, 'zahl')) + '</span>' : '') + '</td>' +
-        '<td class="z">' + (z && !fremd ? zahl(z.fteBrutto, 2) : '–') + '</td><td class="z">' + (r ? euro(r.stundensatz[jv], 2) : '–') + '</td><td class="z">' + kostenText(r) + '</td><td class="hk">' + herkunftChip(f) + '</td>');
+        '<td class="z">' + (z && !fremd ? zahl(z.fteBrutto, 2) : '–') + '</td><td class="z">' + (r ? euro(r.stundensatz[jv], 2) : '–') + '</td><td class="z">' + kostenText(r) + '</td><td class="hk">' + herkunftKnopf('personal', f) + '</td>');
     });
     if (!liste.length) h += '<tr><td colspan="8" class="leer-text">Noch keine Funktion. Mit Planung kommen Funktionen und FTE aus dem Prozesszeitentool.</td></tr>';
     var R = ok() ? S.R : null;
@@ -161,7 +161,7 @@
     liste.forEach(function (c) {
       var r = rVon('capex', c.id);
       h += wahlZeile('capex', c.id, sel, '<td class="name">' + esc(c.name || c.id) + satzChip(c) + hkEng(c) + (c.preis <= gwg ? '<span class="sub">GWG</span>' : '') + '</td><td>' + esc(c.kategorie || '–') + '</td><td class="z">' + euro(c.preis) + '</td><td class="z">' + zahl(c.menge === undefined ? 1 : c.menge) + '</td>' +
-        '<td class="z">' + euro((c.preis || 0) * (c.menge === undefined ? 1 : c.menge)) + '</td><td>' + esc((c.vonJahr || '?') + '–' + (c.bisJahr || '?')) + '</td><td class="z">' + euro(c.restwert || 0) + '</td><td class="c">' + (c.zinsen ? '✓' : '') + '</td><td class="z">' + kostenText(r) + '</td><td class="hk">' + herkunftChip(c) + '</td>');
+        '<td class="z">' + euro((c.preis || 0) * (c.menge === undefined ? 1 : c.menge)) + '</td><td>' + esc((c.vonJahr || '?') + '–' + (c.bisJahr || '?')) + '</td><td class="z">' + euro(c.restwert || 0) + '</td><td class="c">' + (c.zinsen ? '✓' : '') + '</td><td class="z">' + kostenText(r) + '</td><td class="hk">' + herkunftKnopf('capex', c) + '</td>');
     });
     if (!liste.length) h += '<tr><td colspan="10" class="leer-text">Noch keine Investition.</td></tr>';
     h += '</tbody>' + (R && liste.length ? '<tfoot><tr><td colspan="4">Summe</td><td class="z">' + euro(summe(liste.map(function (c) { return (c.preis || 0) * (c.menge === undefined ? 1 : c.menge); }))) + '</td><td colspan="3"></td><td class="z">' + euro(summeKosten(R.capex)) + '</td><td></td></tr></tfoot>' : '') + '</table></div></div>';
@@ -227,7 +227,7 @@
     liste.forEach(function (o) {
       var x = o.x, r = rVon('positionen', x.id);
       h += wahlZeile(block, x.id, sel, '<td class="name">' + esc(x.name || x.id) + satzChip(x) + hkEng(x) + '</td>' + (opex ? '<td>' + esc(TEXTE.opexArt[x.art] || '–') + '</td>' : '') + '<td class="z">' + euro(x.preisMonat, 2) + '</td><td class="z">' + (r ? zahl(r.ressource[jv], 2).replace(/,00$/, '') : '–') + '</td>' +
-        '<td class="c">' + (x.inflation ? '✓' : '') + '</td>' + (vorlauf ? '<td class="z">' + (x.vorlaufMonate !== undefined ? zahl(x.vorlaufMonate, 1) + ' Mon.' : '<span class="dim">Standard</span>') + '</td>' : '') + '<td class="z">' + kostenText(r) + '</td><td class="hk">' + herkunftChip(x) + '</td>');
+        '<td class="c">' + (x.inflation ? '✓' : '') + '</td>' + (vorlauf ? '<td class="z">' + (x.vorlaufMonate !== undefined ? zahl(x.vorlaufMonate, 1) + ' Mon.' : '<span class="dim">Standard</span>') + '</td>' : '') + '<td class="z">' + kostenText(r) + '</td><td class="hk">' + herkunftKnopf('positionen', x) + '</td>');
     });
     if (!liste.length) h += '<tr><td colspan="' + (6 + (opex ? 1 : 0) + (vorlauf ? 1 : 0)) + '" class="leer-text">Noch keine Position.</td></tr>';
     var rs = R ? R.positionen.filter(function (x) { return x.block === block; }) : [];

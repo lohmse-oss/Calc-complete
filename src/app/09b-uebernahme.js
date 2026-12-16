@@ -52,25 +52,95 @@
   // Herkunft am Namen, nur wenn die Spalte „Herkunft“ aus Platzgründen ausgeblendet ist (unter 860 px Arbeitsbreite)
   function hkEng(x) { return ' <span class="hk-eng">' + herkunftChip(x) + '</span>'; }
   // Abgleich im Detail eines verknüpften Eintrags: führende Felder, geliefert, übersteuert mit Begründung
-  function abgleichBox(liste, i) {
+  function abgleichBox(liste, i, kompakt) {
     var x = S.P[liste][i], q = quelleVon(x), w = x.abgleich && x.abgleich.werte;
     if (!q) return '';
     var ue = uebersteuertVon(x.id), felder = UE.FUEHREND[liste].filter(function (f) { return (w && f in w) || ue.some(function (u) { return u.feld === f; }); });
     var st = (S.P.quellen || {})[q];
-    var h = '<div class="abgleich"><h3>Abgleich mit ' + esc(QUELLEN[q].dem) + '</h3>';
+    var h = '<div class="abgleich"><h3>' + (kompakt ? esc(x.name || x.id) + ' <span class="sub">Abgleich mit ' + esc(QUELLEN[q].dem) + '</span>' : 'Abgleich mit ' + esc(QUELLEN[q].dem)) + '</h3>';
     if (!w) return h + '<p class="hinweis">Ohne festgehaltene Werte (frühere Übernahme): Die nächste Übernahme setzt die führenden Felder auf die Werte des Werkzeugs.</p></div>';
-    h += '<div class="tw"><table class="tb"><thead><tr><th>Feld</th><th class="z">Kalkulation</th><th class="z">Geliefert</th><th>Stand</th><th>Begründung</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
+    h += '<div class="tw"><table class="tb"><thead><tr><th>Feld</th><th class="z">Kalkulation</th><th class="z">Geliefert</th>' + (kompakt ? '' : '<th>Stand</th>') + '<th>Begründung</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
       felder.map(function (f) {
         var u = ue.filter(function (y) { return y.feld === f; })[0];
         return '<tr><td>' + esc(FELD_TEXT[f] || f) + '</td><td class="z">' + esc(feldWert(f, x[f])) + '</td><td class="z">' + esc(feldWert(f, w[f])) + '</td>' +
-          '<td>' + (u ? '<span class="chip ueber">übersteuert</span>' : '<span class="chip ok">wie geliefert</span>') + '</td>' +
-          '<td>' + (u ? eingabe([liste, i, 'uebersteuert', f], 'text', { klasse: 'zelle' + (u.begruendung ? '' : ' fehl-leer'), label: 'Begründung ' + (FELD_TEXT[f] || f), platzhalter: 'Begründung (Pflicht)' }) : '') + '</td>' +
+          (kompakt ? '' : '<td>' + (u ? '<span class="chip ueber">übersteuert</span>' : '<span class="chip ok">wie geliefert</span>') + '</td>') +
+          '<td>' + (u ? eingabe([liste, i, 'uebersteuert', f], 'text', { klasse: 'zelle' + (u.begruendung ? '' : ' fehl-leer'), label: 'Begründung ' + (FELD_TEXT[f] || f), platzhalter: 'Begründung (Pflicht)' }) : (kompakt ? '<span class="chip ok">wie geliefert</span>' : '')) + '</td>' +
           '<td class="c">' + (u ? '<button type="button" class="btn klein" data-act="ue-zurueck" data-l="' + liste + '" data-i="' + i + '" data-f="' + f + '" title="Wert des Werkzeugs wieder übernehmen">Wert des Werkzeugs</button>' : '') + '</td></tr>';
-      }).join('') + '</tbody></table></div>' +
+      }).join('') + '</tbody></table></div>' + (kompakt ? '</div>' :
       '<p class="hinweis tt">Führend ist ' + esc(QUELLEN[q].titel) + ' für ' + UE.FUEHREND[liste].map(function (f) { return FELD_TEXT[f]; }).join(', ') + '. Ein abweichender Wert bleibt bei der nächsten Übernahme; liefert das Werkzeug dann etwas anderes, zeigt der Dialog den Konflikt.' +
-      (st && st.uebernommen ? ' Übernommen ' + esc(datumZeit(st.uebernommen)) + (st.datei ? ' aus ' + esc(st.datei) : '') + '.' : '') + '</p></div>';
+      (st && st.uebernommen ? ' Übernommen ' + esc(datumZeit(st.uebernommen)) + (st.datei ? ' aus ' + esc(st.datei) : '') + '.' : '') + '</p></div>');
     return h;
   }
+  // Schwebender Abgleich (Pilot): Die Herkunftsmarke eines verknüpften Eintrags öffnet den Abgleich an der Zeile, ohne Auswahl
+  // und Detail. Enter oder „Fertig“ übernimmt, Esc nimmt alle Änderungen seit dem Öffnen zurück, ein Klick daneben schließt.
+  function herkunftKnopf(liste, x) {
+    var i = (S.P[liste] || []).indexOf(x);
+    if (!quelleVon(x) || i < 0 || !(x.abgleich && x.abgleich.werte)) return herkunftChip(x);
+    var k = liste + ':' + x.id, auf = !!(S.uePop && S.uePop.k === k);
+    return '<button type="button" class="hk-knopf" data-act="ue-pop" data-k="' + esc(k) + '" data-l="' + liste + '" data-i="' + i + '" aria-haspopup="dialog" aria-expanded="' + auf + '"' + (auf ? ' aria-controls="ue-pop"' : '') +
+      ' title="Abgleich mit dem Werkzeug: Werte, Begründung, Wert des Werkzeugs">' + herkunftChip(x) + '</button>';
+  }
+  function uePopKnopf(main) { return S.uePop ? main.querySelector('[data-act="ue-pop"][data-k="' + CSS.escape(S.uePop.k) + '"]') : null; }
+  function uePopLage() {
+    var main = $('#main'), b = uePopKnopf(main), p = $('#ue-pop');
+    if (!p || !b) return;
+    var r = b.getBoundingClientRect(), m = main.getBoundingClientRect();
+    if (r.bottom < m.top || r.top > m.bottom) { uePopZu(false); return; }
+    var w = p.offsetWidth, hh = p.offsetHeight, l = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)), t = r.bottom + 4;
+    if (t + hh > innerHeight - 8 && r.top - hh - 4 >= 8) t = r.top - hh - 4;
+    p.style.left = l + 'px'; p.style.top = Math.max(8, t) + 'px';
+  }
+  // aus zeichneJetzt (03-rahmen.js): schwebenden Abgleich ans Ende der Ansicht setzen und an seine Marke legen
+  function uePopNachZeichnen(main) {
+    if (!S.uePop) return;
+    var o = S.uePop, b = uePopKnopf(main), x = S.P && (S.P[o.l] || [])[o.i];
+    if (!b || b.offsetParent === null || !x || o.l + ':' + x.id !== o.k) { S.uePop = null; return; }
+    main.insertAdjacentHTML('beforeend', '<div class="ue-pop" id="ue-pop" role="dialog" aria-label="Abgleich ' + esc(x.name || x.id) + '">' + abgleichBox(o.l, o.i, true) +
+      '<p class="ue-pop-fuss"><span class="hinweis">Enter übernimmt · Esc nimmt zurück</span><button type="button" class="btn prim klein" data-act="ue-pop-zu">Fertig</button></p></div>');
+    begriffeMachen($('#ue-pop'));
+    uePopLage();
+  }
+  // nach dem Fokus der Ansicht: beim Öffnen ins erste Feld, beim Schließen zurück auf die Marke
+  function uePopFokus(main, warDrin) {
+    var f = S.uePopFokus, p0 = $('#ue-pop'); S.uePopFokus = null;
+    if (!f && warDrin && p0 && !p0.contains(document.activeElement)) f = 'innen';   // Feld oder Knopf ist mit dem Neuzeichnen weg: im Abgleich bleiben
+    if (!f) return;
+    if (f === 'innen') { var p = $('#ue-pop'), e = p && (p.querySelector('input:not([disabled])') || p.querySelector('[data-act="ue-pop-zu"]')); if (e) { e.focus({ preventScroll: true }); if (e.select) e.select(); } }
+    else { var b = main.querySelector('[data-act="ue-pop"][data-k="' + CSS.escape(f) + '"]'); if (b) b.focus({ preventScroll: true }); }
+  }
+  function uePopZu(fokus) {
+    if (!S.uePop) return;
+    if (fokus) S.uePopFokus = S.uePop.k;
+    S.uePop = null; zeichne();
+  }
+  function uePopVerwerfen() {
+    var o = S.uePop, el = document.activeElement;
+    if (!o) return;
+    if (el && el.tagName === 'INPUT' && el.closest('#ue-pop')) el.value = el.defaultValue;   // getippt, noch nicht übernommen
+    var n = S.undo.length - o.undo;
+    uePopZu(true);
+    if (n > 0) verlaufGehe(-n);
+  }
+  AKTIONEN['ue-pop'] = function (t) {
+    var k = t.getAttribute('data-k');
+    if (S.uePop && S.uePop.k === k) { uePopZu(true); return; }
+    S.uePop = { k: k, l: t.getAttribute('data-l'), i: +t.getAttribute('data-i'), undo: S.undo.length };
+    S.uePopFokus = 'innen'; zeichne();
+  };
+  AKTIONEN['ue-pop-zu'] = function () { uePopZu(true); };
+  document.addEventListener('keydown', function (e) {
+    if (!S.uePop) return;
+    var el = e.target, drin = el.closest && el.closest('#ue-pop');
+    if (e.key === 'Escape' && !$('#dlg').open) { e.preventDefault(); e.stopPropagation(); uePopVerwerfen(); }
+    else if (e.key === 'Enter' && drin && el.tagName === 'INPUT' && el.type === 'text') { e.preventDefault(); e.stopPropagation(); el.blur(); uePopZu(true); }
+  }, true);
+  document.addEventListener('click', function (e) {
+    if (!S.uePop || !e.target.closest || !document.contains(e.target)) return;
+    if (e.target.closest('#ue-pop, [data-act="ue-pop"], dialog')) return;
+    uePopZu(false);
+  });
+  $('#main').addEventListener('scroll', uePopLage);
+  window.addEventListener('resize', uePopLage);
   AKTIONEN['ue-zurueck'] = function (t) {
     var l = t.getAttribute('data-l'), i = +t.getAttribute('data-i'), f = t.getAttribute('data-f');
     aendere(function (P) {

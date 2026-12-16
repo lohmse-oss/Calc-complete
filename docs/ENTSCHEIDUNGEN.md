@@ -864,6 +864,25 @@ aber nicht vorbelegt.
 
 Prozesszeitentool und Lagerplaner: siehe dort `README.md` bzw. `docs/REFERENZEN.md` (Zweig `claude/unified-costing-pricing-tool-iic5yg`).
 
+## L. Schwebende Felder als Pilot (16.12.2026)
+
+Anlass: Frage, ob Eingaben, die nur bei Bedarf schwebend aufgehen, die Oberfläche verschlanken. Pilot an je einer Stelle, mit
+Messung vorher/nachher; Regel gemeinsam mit dem Prozesszeitentool in dessen `docs/OBERFLAECHE.md` (Abschnitt *Schwebendes Feld*).
+
+- **Abgleich an der Zeile:** In *5 Personal*, *6 Sachkosten & Investitionen* und den Positionslisten ist die Herkunftsmarke
+  eines übernommenen Eintrags ein Knopf (`herkunftKnopf`, `09b-uebernahme.js`). Er öffnet den Abgleich mit dem Werkzeug schwebend
+  an der Zeile: Feld, Kalkulation, Geliefert, Begründung, „Wert des Werkzeugs“. Der Fokus steht sofort in der ersten
+  Begründung. Enter oder „Fertig“ übernimmt, **Esc nimmt alle Änderungen seit dem Öffnen zurück** (über den Verlauf),
+  Klick daneben schließt. Das Detail mit demselben Abgleich bleibt.
+- **Technik:** Das Feld ist Teil des Zeichnens (Zustand `S.uePop`); es steht am Ende der Ansicht, fest positioniert an der
+  Marke, und wandert beim Scrollen mit. Der Fokus bleibt nach jedem Neuzeichnen im Feld.
+- **Messung** (Beispiel mit Lagerplaner-Übergabe, Rahmen übersteuert, Begründung eintragen; 1.366 px): vorher Zeile wählen
+  und zur Begründung im Detail: 2 Klicks, 820 px Scrollen, 590 px Mausweg; nachher 1 Klick, kein Scrollen, kein weiterer
+  Mausweg. Breite der Tabelle unverändert (Überlauf 1 px wie vorher).
+- **Bewertung:** Schwebend lohnt sich, wo es seitliches Scrollen oder den Weg ins Detail ersetzt. Für Werte der Hauptaufgabe
+  nicht: dort kostet das Öffnen einen Klick mehr (im Prozesszeitentool 1 → 2 Klicks für den Leistungsfaktor eines Jahres,
+  dafür 212 px weniger seitliches Scrollen).
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

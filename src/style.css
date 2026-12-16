@@ -663,3 +663,15 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
 .imp-k { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .imp-b { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .imp-zelle select { margin-top: 4px; width: 100%; }
+/* Schwebender Abgleich (Pilot): Herkunftsmarke als Knopf, Abgleich an der Zeile statt im Detail */
+.hk-knopf { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; text-align: left; padding: 2px; margin: -3px; border: 1px solid var(--line); border-radius: 12px; background: none; cursor: pointer; font: inherit; color: inherit; }
+.hk-knopf:hover, .hk-knopf[aria-expanded="true"] { border-color: var(--blue2); background: var(--card); }
+.hk-knopf:focus-visible { outline: 2px solid var(--blue2); outline-offset: 1px; }
+.ue-pop { position: fixed; z-index: 60; width: min(620px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: var(--rc); box-shadow: var(--shadow-md); padding: 12px 14px 10px; }
+.ue-pop .abgleich { margin-top: 0; }
+.ue-pop .abgleich h3 .sub { display: inline; margin-left: 6px; font-weight: 400; color: var(--muted); }
+.ue-pop .tb td, .ue-pop .tb th { padding-top: 4px; padding-bottom: 4px; }
+.ue-pop .tb input.zelle { width: 100%; min-width: 150px; }
+.ue-pop .tb td:last-child { white-space: nowrap; }
+.ue-pop-fuss { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 0; }
+.ue-pop-fuss .hinweis { margin: 0; font-size: 11.5px; }

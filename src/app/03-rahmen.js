@@ -64,7 +64,7 @@
   }
   function zeichneJetzt() {
     var main = $('#main'), ae = document.activeElement, fk = ae && ae !== document.body ? (ae.getAttribute('data-p') || ae.id || '') : '';
-    var sel = ae && typeof ae.selectionStart === 'number' ? [ae.selectionStart, ae.selectionEnd] : null;
+    var sel = ae && typeof ae.selectionStart === 'number' ? [ae.selectionStart, ae.selectionEnd] : null, imPop = !!(ae && ae.closest && ae.closest('#ue-pop'));
     var scroll = main.scrollTop, gleich = main.getAttribute('data-view') === S.view;
     // U12: Was im aktiven Feld getippt, aber noch nicht übernommen ist (schnelle Eingabe, während ein Neuzeichnen ansteht), bleibt erhalten
     // Fokus ohne Pfad und Kennung (Auswahlliste, Knopf): nach dem Neuzeichnen dasselbe Element über seine Position in der Ansicht
@@ -80,8 +80,9 @@
     begriffeMachen(main);
     if (NACH_ZEICHNEN[S.view]) NACH_ZEICHNEN[S.view]();
     scrollTabellenErreichbar();
+    uePopNachZeichnen(main);   // schwebender Abgleich (09b-uebernahme.js)
     if (fk) {
-      var el = main.querySelector('[data-p="' + fk.replace(/"/g, '\\"') + '"]') || document.getElementById(fk);
+      var fkSel = '[data-p="' + fk.replace(/"/g, '\\"') + '"]', el = (imPop && main.querySelector('#ue-pop ' + fkSel)) || main.querySelector(fkSel) || document.getElementById(fk);
       if (el && el !== document.activeElement) {
         if (offen !== null && el.tagName === 'INPUT' && el.type === 'text' && !el.disabled) el.value = offen;
         el.focus({ preventScroll: true }); if (sel && typeof el.setSelectionRange === 'function' && el.type === 'text') try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { /* */ }
@@ -90,6 +91,7 @@
     if (!fk && fkPos >= 0 && gleich) { var ziel0 = main.querySelectorAll(FOKUSBAR)[fkPos]; if (ziel0) ziel0.focus({ preventScroll: true }); }
     fokusAuftrag(main);
     schnellNachZeichnen(main);   // Y3 geänderte Felder, Z2 Blättern im Detail (03f-schnell.js)
+    uePopFokus(main, imPop);
   }
   // Fokus, den eine Aktion für nach dem Zeichnen bestellt hat: Reiter (Pfeiltasten) oder Feld („Gehe zu“)
   function fokusAuftrag(main) {

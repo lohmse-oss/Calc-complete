@@ -182,6 +182,37 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   fr = await pg.evaluate((i) => window.KALK_TEST.S.P.capex[i], iFrame);
   ok(fr.preis === 52 && !fr.uebersteuert && !(await pg.textContent('#main')).includes('Übersteuerungen'), '„Wert des Werkzeugs“ nimmt die Lieferung');
 
+  // Schwebender Abgleich (Pilot): Herkunftsmarke öffnet den Abgleich an der Zeile; Enter übernimmt, Esc nimmt zurück, Klick daneben schließt
+  const uA = (await st()).undo, KN = '#main [data-act="ue-pop"][data-k="capex:lp-bom-frame"]';
+  await geh('capex'); await tippe('[data-p="capex.' + iFrame + '.preis"]', '50');
+  await pg.click(KN); await pg.waitForTimeout(80);
+  const pop = await pg.evaluate((kn) => {
+    const p = document.querySelector('#ue-pop'), b = document.querySelector(kn); if (!p) return null;
+    const r = p.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    return { an: b.getAttribute('aria-expanded'), fokus: document.activeElement.getAttribute('data-p'), innen: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight,
+      nah: Math.abs(r.top - rb.bottom) < 8 || Math.abs(rb.top - r.bottom) < 8, text: p.textContent };
+  }, KN);
+  ok(pop && pop.an === 'true' && pop.innen && pop.nah && /Stückpreis50,00 €52,00 €/.test(pop.text), 'Marke öffnet den Abgleich an der Zeile: 50,00 € statt 52,00 €');
+  ok(pop.fokus === 'capex.' + iFrame + '.uebersteuert.preis', 'Fokus im Feld Begründung');
+  await pg.keyboard.type('Pilot'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(120);
+  fr = await pg.evaluate((i) => window.KALK_TEST.S.P.capex[i], iFrame);
+  ok(fr.uebersteuert.preis === 'Pilot' && !(await pg.$('#ue-pop')) && await pg.evaluate((kn) => document.activeElement === document.querySelector(kn), KN), 'Enter übernimmt die Begründung, schließt, Fokus zurück an der Marke');
+  await pg.keyboard.press('Enter'); await pg.waitForTimeout(80);
+  ok(!!(await pg.$('#ue-pop')), 'Enter auf der Marke öffnet');
+  await pg.click('#ue-pop [data-act="ue-zurueck"]'); await pg.waitForTimeout(100);
+  fr = await pg.evaluate((i) => window.KALK_TEST.S.P.capex[i], iFrame);
+  ok(fr.preis === 52 && !fr.uebersteuert && (await pg.textContent('#ue-pop')).includes('wie geliefert'), '„Wert des Werkzeugs“ im schwebenden Abgleich, er bleibt offen');
+  await pg.keyboard.press('Escape'); await pg.waitForTimeout(120);
+  fr = await pg.evaluate((i) => window.KALK_TEST.S.P.capex[i], iFrame);
+  ok(fr.preis === 50 && fr.uebersteuert.preis === 'Pilot' && !(await pg.$('#ue-pop')) && (await st()).undo === uA + 2, 'Esc nimmt alles seit dem Öffnen zurück und schließt');
+  await pg.click(KN); await pg.waitForTimeout(80);
+  await pg.click('#main .card h3 >> nth=0'); await pg.waitForTimeout(80);
+  ok(!(await pg.$('#ue-pop')), 'Klick daneben schließt');
+  ok((await pg.$$('#main [data-act="ue-pop"]')).length === (await pg.evaluate(() => window.KALK_TEST.S.P.capex.filter((c) => c.lp && c.abgleich && c.abgleich.werte).length)), 'Marke als Knopf nur an verknüpften Einträgen');
+  await pg.evaluate(() => document.activeElement.blur()); await pg.keyboard.press('Control+z'); await pg.keyboard.press('Control+z'); await pg.waitForTimeout(120);
+  fr = await pg.evaluate((i) => window.KALK_TEST.S.P.capex[i], iFrame);
+  ok(fr.preis === 52 && !fr.uebersteuert && (await st()).undo === uA, 'Stand wie vor dem Pilotteil');
+
   // Gleiche Lieferung noch einmal: keine Änderung, Abbrechen ändert nichts
   const u1 = (await st()).undo;
   await pg.setInputFiles('#file-ue', json('lager-2.json', LP2)); await pg.waitForTimeout(150);
