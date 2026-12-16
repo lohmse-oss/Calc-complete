@@ -187,7 +187,9 @@ ok(Rk && Rk.zuordnung.length === U0.zeilen.length, 'Beschädigt PZT: alle lesbar
 ok(Rk && !K.rechne(Rk.projekt).gesperrt, 'Beschädigt PZT: das Ergebnis rechnet');
 const B1 = UE.bereinige(kaputtPzt), B2 = UE.bereinige(B1);
 ok(JSON.stringify(B1) === JSON.stringify(B2), 'Bereinigen ist idempotent (zweiter Aufruf ändert nichts)');
-ok(JSON.stringify(UE.bereinige(U0)) === JSON.stringify(U0), 'Bereinigen lässt eine heile Übergabe unverändert');
+const fastGleich = (a, b) => typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) <= 1e-11 * Math.max(1, Math.abs(b)) :
+  a && b && typeof a === 'object' ? Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => fastGleich(a[k], b[k])) : a === b;
+ok(fastGleich(UE.bereinige(U0), U0), 'Bereinigen lässt eine heile Übergabe unverändert (bis auf geglättete Rechenreste)');
 ok(UE.leer({ format: 'lp-uebergabe', flaechen: [null], investitionen: 'x', ffz: [{ anzahl: 2 }] }) === true, 'Beschädigt LP: leer() wirft nicht, Einträge ohne Kennung zählen nicht');
 const kaputtLp = copy(ULP); kaputtLp.ffz = 7; kaputtLp.investitionen.push(null, copy(kaputtLp.investitionen[0])); kaputtLp.investitionen[1].menge = '12';
 kaputtLp.projekt = Object.assign({}, kaputtLp.projekt, { sop: '1.1.2027', name: 42 });
@@ -199,6 +201,23 @@ const lpNull = copy(ULP); lpNull.ffz.forEach((f) => { f.laufzeitMonate = null; }
 const Bn = UE.bereinige(lpNull);
 ok(!(Bn._lesehinweise || []).some((h) => /laufzeitMonate/.test(h)) && !('laufzeitMonate' in Bn.ffz[0]), 'null = keine Angabe: still übergangen, kein Lesehinweis');
 ok((Bn._lesehinweise || []).some((h) => /„preis“ negativ/.test(h)) && Bn.investitionen[0].preis === undefined, 'negativer Preis: übergangen und benannt (statt „Restwert größer als Anschaffungswert“)');
+
+// Rechenreste der Werkzeuge (Volltest 16.12.2026: Brutto-FTE 1,9999999999999964 / 2 / 1,999999999999992) sind keine Änderung
+const rest = copy(U0), z0 = rest.zeilen[0], fb = z0.fteBrutto;
+const glatt0 = {}; Object.keys(fb).forEach((y) => { glatt0[y] = fb[y]; });
+Object.keys(fb).forEach((y, i) => { fb[y] = fb[y] * (1 + (i % 2 ? 4e-15 : -2e-15)); });
+const pzR = projektPzt(), R1 = UE.uebernimm(pzR, U0, LG), R2 = UE.uebernimm(copy(R1.projekt), rest, LG);
+ok(Object.keys(fb).every((y) => UE.bereinige(rest).zeilen[0].fteBrutto[y] === +glatt0[y].toPrecision(12)), 'Rechenreste: Jahreswerte auf 12 gültige Stellen geglättet');
+ok(!R2.aenderungen.some((a) => /fteBrutto/.test(a.pfad)), 'Rechenreste: erneute Übernahme meldet keine geänderte Brutto-FTE (' + JSON.stringify(R2.aenderungen.filter((a) => /fteBrutto/.test(a.pfad))).slice(0, 200) + ')');
+const echt = copy(U0), yE = Object.keys(echt.zeilen[0].fteBrutto)[1]; echt.zeilen[0].fteBrutto[yE] += 0.5;
+ok(UE.uebernimm(copy(R1.projekt), echt, LG).aenderungen.some((a) => /fteBrutto\./.test(a.pfad)), 'Gegenprobe: eine echte Änderung der Brutto-FTE wird gemeldet');
+
+// R15: Brutto-FTE aus dem Prozesszeitentool gegen seine Abdeckungsstunden (Volltest 16.12.2026: Brutto = Netto, keine Abwesenheit geplant)
+const deckt = (U) => K.rechne(UE.uebernimm(projektPzt(), U, LG).projekt).hinweise.filter((h) => /decken die Abdeckungsstunden nicht/.test(h));
+ok(deckt(U0).length === 0, 'R15: Beispielübergabe mit Abwesenheit: kein Hinweis (' + deckt(U0).join(' | ').slice(0, 200) + ')');
+const ohneAbw = copy(U0); ohneAbw.zeilen.forEach((z) => { z.fteBrutto = copy(z.fteNetto); });
+const h13 = deckt(ohneAbw);
+ok(h13.length > 0 && /h gefordert, .* FTE × .* h produktiv = .* h, .* % zu wenig\)\. Enthält die Planung im Prozesszeitentool die Abwesenheit/.test(h13[0]), 'R15: Brutto = Netto: Hinweis mit gefordert, gedeckt und Fehlbetrag (' + (h13[0] || '').slice(0, 220) + ')');
 
 console.log(fails ? fails + ' von ' + n + ' Prüfungen fehlgeschlagen' : 'Übernahme aus dem Prozesszeitentool: alle ' + n + ' Prüfungen bestanden');
 process.exit(fails ? 1 : 0);

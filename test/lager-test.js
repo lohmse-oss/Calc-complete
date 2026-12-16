@@ -126,14 +126,15 @@ ok(T4.projekt.personal.find((f) => f.id === f3b.id).fteBrutto[2028] === 6 && T4.
 const T5 = UE.uebernimm(T2, PZT2, Object.assign({ uebersteuerung: 'uebernehmen' }, LG));
 ok(T5.projekt.personal.find((f) => f.id === f3b.id).fteBrutto[2028] === 5.6 && !T5.projekt.personal.find((f) => f.id === f3b.id).uebersteuert, 'PZT: alle übernommen');
 // Jahreswerte gleichen sich je Jahr ab: nur das übersteuerte Jahr bleibt
+const gl = (v) => +v.toPrecision(12);   // die Übernahme glättet Rechenreste auf 12 gültige Stellen
 const PZT3 = copy(PZT), z3 = PZT3.zeilen.find((z) => z.id === 'f3|24/7'); z3.fteBrutto[2027] += 1; z3.fteBrutto[2029] += 1;
 const T8 = UE.uebernimm(T2, PZT3, LG), f8 = T8.projekt.personal.find((f) => f.id === f3b.id);
-ok(f8.fteBrutto[2027] === z3.fteBrutto[2027] && f8.fteBrutto[2029] === z3.fteBrutto[2029] && f8.fteBrutto[2028] === 6, 'PZT: Jahre ohne Übersteuerung folgen dem Werkzeug, 2028 bleibt');
-ok(T8.konflikte.length === 0 && f8.uebersteuert.fteBrutto === 'Springer für Inventur' && f8.abgleich.werte.fteBrutto[2027] === z3.fteBrutto[2027], 'PZT: kein Konflikt, Begründung bleibt, Abgleich auf dem neuen Stand');
+ok(f8.fteBrutto[2027] === gl(z3.fteBrutto[2027]) && f8.fteBrutto[2029] === gl(z3.fteBrutto[2029]) && f8.fteBrutto[2028] === 6, 'PZT: Jahre ohne Übersteuerung folgen dem Werkzeug, 2028 bleibt');
+ok(T8.konflikte.length === 0 && f8.uebersteuert.fteBrutto === 'Springer für Inventur' && f8.abgleich.werte.fteBrutto[2027] === gl(z3.fteBrutto[2027]), 'PZT: kein Konflikt, Begründung bleibt, Abgleich auf dem neuen Stand');
 ok(T8.aenderungen.some((a) => /fteBrutto/.test(a.pfad)), 'PZT: geänderte Jahre stehen in den Änderungen');
 z3.fteBrutto[2028] = 5.6;
 const T9 = UE.uebernimm(T2, PZT3, LG), f9 = T9.projekt.personal.find((f) => f.id === f3b.id);
-ok(T9.konflikte.length === 1 && f9.fteBrutto[2028] === 6 && f9.fteBrutto[2027] === z3.fteBrutto[2027] && T9.konflikte[0].kalkulation[2027] === z3.fteBrutto[2027], 'PZT: Konflikt nur im übersteuerten Jahr, die übrigen Jahre folgen');
+ok(T9.konflikte.length === 1 && f9.fteBrutto[2028] === 6 && f9.fteBrutto[2027] === gl(z3.fteBrutto[2027]) && T9.konflikte[0].kalkulation[2027] === gl(z3.fteBrutto[2027]), 'PZT: Konflikt nur im übersteuerten Jahr, die übrigen Jahre folgen');
 const PZT4 = copy(PZT); PZT4.zeilen.find((z) => z.id === 'f3|24/7').fteBrutto[2028] = 6;
 const T10 = UE.uebernimm(T2, PZT4, LG), f10 = T10.projekt.personal.find((f) => f.id === f3b.id);
 ok(!f10.uebersteuert && T10.konflikte.length === 0 && UE.uebersteuerungen(T10.projekt).length === 0, 'PZT: Werkzeug liefert den übersteuerten Wert: Übersteuerung erledigt');

@@ -61,3 +61,21 @@ Ohne Befund:
    `RS.lauf`) würde Faktor 3–5 bringen und auch Kipppunkte und Tornado beschleunigen. Aufwand mittel.
 4. **Kernmodule:** drei ungenutzte Hilfen (`num`, `sum`, `jahre` in Monte-Carlo/Varianten) und `globalThis` als Rückfall
    im Schema (ES2020, in allen Zielbrowsern vorhanden). Kosmetik.
+
+## Codeanalyse und Volltest der Kette (16.12.2026)
+
+Umfang: Übernahme aus beiden Werkzeugen, Tabellen-Import, Rechenkern; dazu ein Volltest über alle drei Werkzeuge mit einem frei
+erfundenen Projekt (Ersatzteillager, SOP 01.08.2027, EOP 31.07.2030): Preisbausteine und PCF 2.8 im Prozesszeitentool,
+Artikelliste und Nutzungsszenario im Lagerplaner, beide Übergaben in eine neue Kalkulation bis zum Preisblatt.
+
+| Nr. | Schwere | Befund | Wirkung | Behebung |
+|---|---|---|---|---|
+| 12 | hoch | Brutto-FTE aus dem Prozesszeitentool ohne Abwesenheit (Brutto = Netto) | Personalkosten im Volltest rund 17 % zu niedrig, ohne Hinweis | Prüfung R15: Brutto-FTE × produktive Stunden gegen die gelieferten Abdeckungsstunden, gelber Hinweis mit Fehlbetrag; das Prozesszeitentool meldet Brutto = Netto zusätzlich in seiner Übergabe |
+| 13 | hoch | Beschädigte Übergabe (Liste ohne Liste, Eintrag `null`, Text statt Zahl) | Skriptfehler in der Oberfläche, Übernahme brach ab | `bereinige()`: Unlesbares wird übergangen und als „Übergabe teilweise unlesbar“ genannt |
+| 14 | mittel | Rumpfjahre gingen ins Mittel der Kundenarbeitstage ein | 190 statt 251 Arbeitstage im Beispiel | Mittel nur über volle Jahre; SOP und EOP aus der Übergabe |
+| 15 | mittel | Import: gleiche Kennung oder Bezeichnung wurde still zusammengelegt, `__proto__` sperrte das Rechnen | Mengen gingen verloren | Fehlerzeile „doppelt (wie Zeile n)“ bzw. „reserviert“ |
+| 16 | niedrig | Rechenreste der Werkzeuge (1,9999999999999964 statt 2) | Verlauf „2 → 2 ab 2028 → 2 ab 2030“, erneute Übernahme meldete geänderte Brutto-FTE | Übernahme glättet auf 12 gültige Stellen; der Verlauf vergleicht die Anzeige |
+
+Ergebnis des Volltests nach den Korrekturen: Zeitraum, Name und Kunde aus der Übergabe, Kundenarbeitstage 240 (Rumpfjahre 2027
+und 2030 nicht im Mittel), 13 Positionen aus dem Lagerplaner, Mengen über den Import, offene Positionen per Sammelaktion verteilt,
+Preisblatt ohne Sperre. Tests: `test/uebernahme-test.js` (Rechenreste, R15 mit Gegenprobe), `test/lager-test.js`.

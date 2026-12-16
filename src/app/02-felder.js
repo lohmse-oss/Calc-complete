@@ -135,7 +135,8 @@
     var fmt = function (v) { return typ === 'pct' ? pct(v, 1) : zahl(v, (o && o.dez) !== undefined ? o.dez : 2).replace(/,00$/, ''); };
     if (typeof m === 'number') return fmt(m);
     var t = [], letzt;
-    js.forEach(function (j, i) { var v = jwVorjahr(m, j, js, null); if (v === null) return; if (i === 0 || v !== letzt) t.push(i === 0 ? fmt(v) : fmt(v) + ' ab ' + j); letzt = v; });
+    // verglichen wird die Anzeige: Rechenreste wie 1,9999999999999964 gegenüber 2 sind keine Änderung
+    js.forEach(function (j, i) { var v = jwVorjahr(m, j, js, null); if (v === null) return; var f = fmt(v); if (i === 0 || f !== letzt) t.push(i === 0 ? f : f + ' ab ' + j); letzt = f; });
     return t.join(' → ') || '–';
   }
 

@@ -168,6 +168,9 @@
     var U = copy(U0), art = alsArt || erkenne(U), notiz = {}, vor = Array.isArray(U._lesehinweise) ? U._lesehinweise.filter(function (t) { return typeof t === 'string'; }) : [];
     function merke(t) { notiz[t] = (notiz[t] || 0) + 1; }
     function text(v) { return typeof v === 'string' ? v : ok(v) ? String(v) : undefined; }
+    // Rechenreste der Werkzeuge (1,9999999999999964 statt 2) auf 12 gültige Stellen glätten: sonst gelten sie beim
+    // Abgleich als geänderter Wert und erscheinen im Verlauf als Wechsel „2 → 2 ab 2028“
+    function glatt(v) { return +v.toPrecision(12); }
     function kennung(x) { var t = text(x); return t && !/^(__proto__|constructor|prototype)$/.test(t) ? t : undefined; }
     function liste(name, wo) {
       var L = U[name];
@@ -189,6 +192,7 @@
           if (x[f] === undefined) return;
           if (!ok(x[f])) { delete x[f]; merke(name + ': Feld „' + f + '“ ohne Zahl übergangen'); }
           else if (x[f] < 0) { delete x[f]; merke(name + ': Feld „' + f + '“ negativ, übergangen'); }
+          else x[f] = glatt(x[f]);
         });
         aus.push(x);
       });
@@ -199,7 +203,7 @@
       if (m === undefined) return undefined;
       if (!istObj(m)) { merke(wo + ': keine Jahreswerte, übergangen'); return undefined; }
       var o = {}, weg = 0;
-      Object.keys(m).forEach(function (k) { if (JAHR_RE.test(k) && ok(m[k])) o[k] = m[k]; else if (m[k] !== null) weg++; });
+      Object.keys(m).forEach(function (k) { if (JAHR_RE.test(k) && ok(m[k])) o[k] = glatt(m[k]); else if (m[k] !== null) weg++; });
       if (weg) merke(wo + ': Jahreswert ohne Jahr oder Zahl übergangen');
       return o;
     }
@@ -228,7 +232,7 @@
           else Object.keys(z.anteile).forEach(function (y) {
             var a = z.anteile[y];
             if (!JAHR_RE.test(y) || !istObj(a)) { delete z.anteile[y]; merke('zeilen ' + z.id + '.anteile: Jahr ohne Stunden-Anteile übergangen'); return; }
-            Object.keys(a).forEach(function (pb) { if (!ok(a[pb]) || a[pb] < 0) { delete a[pb]; merke('zeilen ' + z.id + '.anteile: Anteil ohne Zahl übergangen'); } });
+            Object.keys(a).forEach(function (pb) { if (!ok(a[pb]) || a[pb] < 0) { delete a[pb]; merke('zeilen ' + z.id + '.anteile: Anteil ohne Zahl übergangen'); } else a[pb] = glatt(a[pb]); });
           });
         }
       });

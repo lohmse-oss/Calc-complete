@@ -2139,6 +2139,22 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       var ueb = pers.filter(function (x) { return x.quelleFte === 'prozesszeitentool' || x.quelleStunden === 'prozesszeitentool'; }).map(function (x) { return x.name; });
       if (ueb.length) hinweise.push('Anlauf wirkt auch auf FTE und Stunden aus der Übergabe: ' + ueb.join(', ') + '. Enthält die Planung im Prozesszeitentool den Anlauf schon, zählt er doppelt');
     }
+    // R15 (Volltest 16.12.2026): Brutto-FTE aus dem Prozesszeitentool gegen seine Abdeckungsstunden. Fehlt dort die Abwesenheit (Brutto = Netto), decken die
+    // bezahlten FTE mit ihren produktiven Stunden die geforderte Besetzung nicht, und die Personalkosten sind zu niedrig.
+    (P.personal || []).forEach(function (f) {
+      var x = f && pers.filter(function (r) { return r.id === f.id && r.quelleFte === 'prozesszeitentool'; })[0];
+      if (!x || f.stunden === undefined || f.stunden === null) return;
+      var schlimm = null;
+      ach.jahre.forEach(function (j) {
+        var z = x.jahre[j], soll = num(jahresWert(f.stunden, j, 0)); if (!z || !(soll > 0)) return;
+        var b0 = z.anlaufFaktor * z.saisonFaktor ? z.fteBrutto / (z.anlaufFaktor * z.saisonFaktor) : z.fteBrutto, ist = b0 * kal[j].prodStunden * ach.monate[j] / 12;
+        if (ist < soll * 0.95 && (!schlimm || ist / soll < schlimm.q)) schlimm = { j: j, soll: soll, ist: ist, b: b0, h: kal[j].prodStunden, q: ist / soll };
+      });
+      var ganz = function (v) { return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+      if (schlimm) hinweise.push((f.name || f.id) + ': Die Brutto-FTE aus dem Prozesszeitentool decken die Abdeckungsstunden nicht (' + schlimm.j + ': ' + ganz(schlimm.soll) + ' h gefordert, ' +
+        schlimm.b.toFixed(2).replace('.', ',') + ' FTE × ' + ganz(schlimm.h) + ' h produktiv' + (ach.monate[schlimm.j] < 12 ? ' × ' + ach.monate[schlimm.j] + '/12 Monate' : '') + ' = ' + ganz(schlimm.ist) + ' h, ' + pct(1 - schlimm.q) + ' zu wenig' +
+        '). Enthält die Planung im Prozesszeitentool die Abwesenheit (Urlaub, Krankheit)? Sonst sind die Personalkosten zu niedrig');
+    });
 
     // Zuschläge je Position und Block (Preisbildung)
     var bloecke = {};
@@ -3331,6 +3347,9 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     var U = copy(U0), art = alsArt || erkenne(U), notiz = {}, vor = Array.isArray(U._lesehinweise) ? U._lesehinweise.filter(function (t) { return typeof t === 'string'; }) : [];
     function merke(t) { notiz[t] = (notiz[t] || 0) + 1; }
     function text(v) { return typeof v === 'string' ? v : ok(v) ? String(v) : undefined; }
+    // Rechenreste der Werkzeuge (1,9999999999999964 statt 2) auf 12 gültige Stellen glätten: sonst gelten sie beim
+    // Abgleich als geänderter Wert und erscheinen im Verlauf als Wechsel „2 → 2 ab 2028“
+    function glatt(v) { return +v.toPrecision(12); }
     function kennung(x) { var t = text(x); return t && !/^(__proto__|constructor|prototype)$/.test(t) ? t : undefined; }
     function liste(name, wo) {
       var L = U[name];
@@ -3352,6 +3371,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
           if (x[f] === undefined) return;
           if (!ok(x[f])) { delete x[f]; merke(name + ': Feld „' + f + '“ ohne Zahl übergangen'); }
           else if (x[f] < 0) { delete x[f]; merke(name + ': Feld „' + f + '“ negativ, übergangen'); }
+          else x[f] = glatt(x[f]);
         });
         aus.push(x);
       });
@@ -3362,7 +3382,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       if (m === undefined) return undefined;
       if (!istObj(m)) { merke(wo + ': keine Jahreswerte, übergangen'); return undefined; }
       var o = {}, weg = 0;
-      Object.keys(m).forEach(function (k) { if (JAHR_RE.test(k) && ok(m[k])) o[k] = m[k]; else if (m[k] !== null) weg++; });
+      Object.keys(m).forEach(function (k) { if (JAHR_RE.test(k) && ok(m[k])) o[k] = glatt(m[k]); else if (m[k] !== null) weg++; });
       if (weg) merke(wo + ': Jahreswert ohne Jahr oder Zahl übergangen');
       return o;
     }
@@ -3391,7 +3411,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
           else Object.keys(z.anteile).forEach(function (y) {
             var a = z.anteile[y];
             if (!JAHR_RE.test(y) || !istObj(a)) { delete z.anteile[y]; merke('zeilen ' + z.id + '.anteile: Jahr ohne Stunden-Anteile übergangen'); return; }
-            Object.keys(a).forEach(function (pb) { if (!ok(a[pb]) || a[pb] < 0) { delete a[pb]; merke('zeilen ' + z.id + '.anteile: Anteil ohne Zahl übergangen'); } });
+            Object.keys(a).forEach(function (pb) { if (!ok(a[pb]) || a[pb] < 0) { delete a[pb]; merke('zeilen ' + z.id + '.anteile: Anteil ohne Zahl übergangen'); } else a[pb] = glatt(a[pb]); });
           });
         }
       });
@@ -5300,7 +5320,8 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     var fmt = function (v) { return typ === 'pct' ? pct(v, 1) : zahl(v, (o && o.dez) !== undefined ? o.dez : 2).replace(/,00$/, ''); };
     if (typeof m === 'number') return fmt(m);
     var t = [], letzt;
-    js.forEach(function (j, i) { var v = jwVorjahr(m, j, js, null); if (v === null) return; if (i === 0 || v !== letzt) t.push(i === 0 ? fmt(v) : fmt(v) + ' ab ' + j); letzt = v; });
+    // verglichen wird die Anzeige: Rechenreste wie 1,9999999999999964 gegenüber 2 sind keine Änderung
+    js.forEach(function (j, i) { var v = jwVorjahr(m, j, js, null); if (v === null) return; var f = fmt(v); if (i === 0 || f !== letzt) t.push(i === 0 ? f : f + ' ab ' + j); letzt = f; });
     return t.join(' → ') || '–';
   }
 

@@ -1405,6 +1405,22 @@
       var ueb = pers.filter(function (x) { return x.quelleFte === 'prozesszeitentool' || x.quelleStunden === 'prozesszeitentool'; }).map(function (x) { return x.name; });
       if (ueb.length) hinweise.push('Anlauf wirkt auch auf FTE und Stunden aus der Übergabe: ' + ueb.join(', ') + '. Enthält die Planung im Prozesszeitentool den Anlauf schon, zählt er doppelt');
     }
+    // R15 (Volltest 16.12.2026): Brutto-FTE aus dem Prozesszeitentool gegen seine Abdeckungsstunden. Fehlt dort die Abwesenheit (Brutto = Netto), decken die
+    // bezahlten FTE mit ihren produktiven Stunden die geforderte Besetzung nicht, und die Personalkosten sind zu niedrig.
+    (P.personal || []).forEach(function (f) {
+      var x = f && pers.filter(function (r) { return r.id === f.id && r.quelleFte === 'prozesszeitentool'; })[0];
+      if (!x || f.stunden === undefined || f.stunden === null) return;
+      var schlimm = null;
+      ach.jahre.forEach(function (j) {
+        var z = x.jahre[j], soll = num(jahresWert(f.stunden, j, 0)); if (!z || !(soll > 0)) return;
+        var b0 = z.anlaufFaktor * z.saisonFaktor ? z.fteBrutto / (z.anlaufFaktor * z.saisonFaktor) : z.fteBrutto, ist = b0 * kal[j].prodStunden * ach.monate[j] / 12;
+        if (ist < soll * 0.95 && (!schlimm || ist / soll < schlimm.q)) schlimm = { j: j, soll: soll, ist: ist, b: b0, h: kal[j].prodStunden, q: ist / soll };
+      });
+      var ganz = function (v) { return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+      if (schlimm) hinweise.push((f.name || f.id) + ': Die Brutto-FTE aus dem Prozesszeitentool decken die Abdeckungsstunden nicht (' + schlimm.j + ': ' + ganz(schlimm.soll) + ' h gefordert, ' +
+        schlimm.b.toFixed(2).replace('.', ',') + ' FTE × ' + ganz(schlimm.h) + ' h produktiv' + (ach.monate[schlimm.j] < 12 ? ' × ' + ach.monate[schlimm.j] + '/12 Monate' : '') + ' = ' + ganz(schlimm.ist) + ' h, ' + pct(1 - schlimm.q) + ' zu wenig' +
+        '). Enthält die Planung im Prozesszeitentool die Abwesenheit (Urlaub, Krankheit)? Sonst sind die Personalkosten zu niedrig');
+    });
 
     // Zuschläge je Position und Block (Preisbildung)
     var bloecke = {};
