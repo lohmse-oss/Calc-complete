@@ -790,6 +790,21 @@ Nr. 34 wartet auf PR #96, Nr. 35 auf den Pilot.
   am selben Begriff stehen untereinander im Tooltip. Ergebnis: 32 statt 83 sichtbare Texte, 762 statt 2.261 px (−66 %).
 - Tests: E2E Abschnitt 25.
 
+### 43 Drei Werkzeuge parallel, Übergaben bleiben stabil (16.12.2026)
+
+- **Entscheidung:** Es entsteht kein vereinheitlichtes Werkzeug. Prozesszeitentool, Lagerplaner und Kalkulationstool werden
+  parallel weiterentwickelt; die Konnektivität zwischen ihnen bleibt in jedem Stand erhalten.
+- **Regeln für die Übergaben:**
+  - Jede Übergabedatei trägt Formatnamen und Version (z. B. `lp-uebergabe` Version 1). Eine inkompatible Änderung erhöht die
+    Version; der Empfänger liest mindestens die Vorgängerversion weiter.
+  - Jedes Repository hält eine Beispieldatei der Gegenseite und einen Vertragstest, der sie einliest. So fällt ein Bruch im
+    eigenen Testlauf auf, nicht erst beim Anwender.
+  - Neue Felder sind optional; der Empfänger ignoriert unbekannte Felder.
+- **Bestehende Übergaben:** Prozesszeitentool → Kalkulation, Lagerplaner → Kalkulation („JSON für die Kalkulation“).
+  **Geplant:** Lagerplaner ↔ Prozesszeitentool (Wegstrecken, FFZ und Lagerplätze aus dem Lagerplaner; Mengen aus dem
+  Prozesszeitentool).
+- **Verworfen:** ein gemeinsames Werkzeug mit einem Rechenkern für alle drei Fragestellungen.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.
