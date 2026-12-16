@@ -155,6 +155,26 @@ ok(UE.uebernimm(projektPzt(), Object.assign(copy(PZT), { formatVersion: 3 }), LG
 ok(UE.leer({ format: 'lp-uebergabe', formatVersion: 1 }) && UE.leer({ format: 'lp-uebergabe', ffz: [{ id: 'x', anzahl: 0 }], flaechen: [{ id: 'h', m2: 0 }] }) && !UE.leer(U0), 'LP: leere Übergabe erkannt');
 ok(UE.leer({ format: 'pzt-uebergabe', jahre: [2027], zeilen: [] }) && !UE.leer(PZT) && UE.leer(null), 'PZT: leere Übergabe erkannt');
 
+// ───── Nutzungsszenario (optional, ENTSCHEIDUNGEN Nr. 44) ─────
+{
+  const o = { zuordnung: { halle: 'mi-halle' }, zeit: '2026-12-16T09:00:00.000Z', datei: 'lager.json' };
+  const ohne = UE.uebernimmLager(projekt(), U0, o).projekt;
+  ok(!('nutzung' in ohne.quellen.lagerplaner), 'Nutzung: ohne Angabe nichts vermerkt (Übergaben ohne Szenario bleiben gültig)');
+  const U1 = copy(U0); U1.projekt.nutzung = { id: 'warehouse', name: 'Warehouse / Distributionslager' };
+  const A1 = UE.uebernimmLager(projekt(), U1, o);
+  ok(JSON.stringify(A1.projekt.quellen.lagerplaner.nutzung) === '{"id":"warehouse","name":"Warehouse / Distributionslager"}', 'Nutzung: Szenario vermerkt');
+  schemaOk(A1.projekt, 'Nutzung vermerkt');
+  ok(!A1.hinweise.some((h) => /Nutzungsszenario/.test(h)), 'Nutzung: ohne Abweichung kein Hinweis');
+  const U2 = copy(U0); U2.projekt.nutzung = { id: 'crossdock', name: 'Cross-Dock / Umschlag', abweichungen: ['Reichweite 9 Tage (Prämisse: höchstens 3 Tage)', 7, ''] };
+  const A2 = UE.uebernimmLager(A1.projekt, U2, o);
+  ok(A2.hinweise.some((h) => h === 'Nutzungsszenario im Lagerplaner geändert: Warehouse / Distributionslager → Cross-Dock / Umschlag'), 'Nutzung: Wechsel des Szenarios gemeldet');
+  ok(A2.hinweise.some((h) => /„Cross-Dock \/ Umschlag“: 1 Eingabe weicht von den Prämissen ab \(Reichweite 9 Tage/.test(h)), 'Nutzung: Abweichung von den Prämissen gemeldet');
+  ok(JSON.stringify(A2.projekt.quellen.lagerplaner.nutzung.abweichungen) === '["Reichweite 9 Tage (Prämisse: höchstens 3 Tage)"]', 'Nutzung: nur Texte übernommen');
+  schemaOk(A2.projekt, 'Nutzung mit Abweichungen');
+  const U3 = copy(U0); U3.projekt.nutzung = { name: 'ohne Kennung' };
+  ok(!('nutzung' in UE.uebernimmLager(projekt(), U3, o).projekt.quellen.lagerplaner), 'Nutzung: ohne Kennung ignoriert');
+}
+
 // ───── Datei erkennen ─────
 ok(UE.erkenne(U0) === 'lagerplaner' && UE.erkenne(Object.assign({ format: 'pzt-uebergabe', formatVersion: 1 }, PZT)) === 'prozesszeitentool' && UE.erkenne(PZT) === 'prozesszeitentool', 'Übergaben erkannt');
 ok(UE.erkenne(SC.datei(projekt())) === null && UE.erkenne(null) === null, 'Projektakte ist keine Übergabe');

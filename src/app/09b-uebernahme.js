@@ -92,6 +92,9 @@
     Object.keys(QUELLEN).forEach(function (q) {
       if (Q[q] && Q[q].uebernommen) add('info', 'Übernahme aus ' + QUELLEN[q].dem + ' vom ' + datumZeit(Q[q].uebernommen) + (Q[q].datei ? ' (' + Q[q].datei + ')' : '') + (Q[q].preisstand ? ', Preisstand ' + Q[q].preisstand : ''), 'uebernahme', 'Abgleich');
     });
+    // Nutzungsszenario des Lagerplaners: Abweichungen von seinen Prämissen sind Annahmen der Lagerplanung, die das Angebot trägt
+    var nu = Q.lagerplaner && Q.lagerplaner.nutzung;
+    if (nu && nu.abweichungen && nu.abweichungen.length) add('info', 'Lagerplanung „' + (nu.name || nu.id) + '“ weicht von den Prämissen des Szenarios ab: ' + nu.abweichungen.join('; '), 'uebernahme', 'Abgleich');
   }
 
   // ───── Ansicht ─────
@@ -104,7 +107,8 @@
       return '<div class="card quelle"><div class="card-kopf"><h3>' + esc(QUELLEN[q].titel) + '</h3><div class="aktionen">' + (st || n ? '<span class="chip ok">übernommen</span>' : '<span class="chip">noch nicht übernommen</span>') + '</div></div>' +
         '<p class="hinweis tt">' + esc(QUELLEN[q].liefert) + '</p><div class="felder eng" style="margin-top:10px">' +
         anzeige('Übernommen', st && st.uebernommen ? esc(datumZeit(st.uebernommen)) : '–') + anzeige('Datei', st && st.datei ? esc(st.datei) : '–') +
-        (q === 'lagerplaner' ? anzeige('Erstellt im Lagerplaner', st && st.erstellt ? esc(datumZeit(st.erstellt)) : '–') + anzeige('Preisstand', st && st.preisstand ? esc(st.preisstand) : '–') : '') +
+        (q === 'lagerplaner' ? anzeige('Erstellt im Lagerplaner', st && st.erstellt ? esc(datumZeit(st.erstellt)) : '–') + anzeige('Preisstand', st && st.preisstand ? esc(st.preisstand) : '–') +
+          anzeige('Nutzungsszenario', st && st.nutzung ? esc(st.nutzung.name || st.nutzung.id) + (st.nutzung.abweichungen ? ' <span class="chip gelb" title="' + esc(st.nutzung.abweichungen.join('; ')) + '">' + anz(st.nutzung.abweichungen.length, 'Abweichung', 'Abweichungen') + '</span>' : '') : '–') : '') +
         anzeige('Verknüpfte Einträge', String(n)) + anzeige('Übersteuert', nu ? '<span class="amber">' + nu + '</span>' : '0') + '</div>' +
         '<p class="hinweis tt">Die Kalkulation pflegt: ' + esc(QUELLEN[q].pflegt) + '.</p></div>';
     }).join('') + '</div>';
@@ -299,6 +303,7 @@
     var U = D.U, kopf = [esc(D.name)];
     if (U.erstellt) kopf.push('erstellt ' + esc(datumZeit(U.erstellt)));
     if (U.preisstand && U.preisstand.datum) kopf.push('Preisstand ' + esc(U.preisstand.datum));
+    if (U.projekt && U.projekt.nutzung && U.projekt.nutzung.id) kopf.push('Szenario ' + esc(U.projekt.nutzung.name || U.projekt.nutzung.id));
     if (U.projekt && U.projekt.name) kopf.push('Projekt ' + esc(U.projekt.name));
     var h = '<form method="dialog" class="ue-dlg"><div class="dlg-k"><h3>Übernahme aus ' + esc(Qt.dem) + '</h3><p class="dim">' + kopf.join(' · ') + '</p>' +
       '<div class="ue-sum"><span class="chip">' + n('neu') + ' neu</span><span class="chip">' + anz(n('wert'), 'Wert', 'Werte') + ' geändert</span><span class="chip">' + n('weg') + ' entfernt</span>' +

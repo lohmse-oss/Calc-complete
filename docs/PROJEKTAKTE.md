@@ -55,6 +55,10 @@ Stand der Übernahmen aus den Planungswerkzeugen.
 | `quellen.lagerplaner.datei` | Text |  |  | Dateiname |
 | `quellen.lagerplaner.erstellt` | Text |  |  | Zeitpunkt, zu dem das Werkzeug die Datei erstellt hat |
 | `quellen.lagerplaner.preisstand` | Text |  |  | Preisstand der Stückliste |
+| `quellen.lagerplaner.nutzung` | Objekt |  |  | Nutzungsszenario der Lagerplanung |
+| `quellen.lagerplaner.nutzung.id` | Text |  |  | Kennung des Szenarios (warehouse, crossdock, production, spares, ecom) |
+| `quellen.lagerplaner.nutzung.name` | Text |  |  | Bezeichnung |
+| `quellen.lagerplaner.nutzung.abweichungen` | Liste |  |  | Eingaben, die von den Prämissen des Szenarios abweichen |
 
 ### `zeitraum`
 

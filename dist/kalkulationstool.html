@@ -656,6 +656,19 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
 #h-titel .tipp.begriff { border-bottom-color: rgba(255,255,255,.45); }
 #h-titel .bgw > .tipp-text { position: fixed; z-index: 60; font-size: 12.5px; font-weight: 400; }
 #h-titel .tipp.begriff:hover, #h-titel .tipp.begriff.offen, #h-titel .tipp.begriff:focus-visible { color: #fff; border-bottom: 1px solid #fff; }
+
+/* Import Preisbausteine (Nr. 44) */
+.imp-quelle textarea { width: 100%; height: 96px; box-sizing: border-box; border: 1px solid #c9cce0; border-radius: 6px; padding: 6px 8px; font: 12.5px/1.4 ui-monospace, Consolas, monospace; resize: vertical; }
+.imp-knoepfe { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.imp-modus { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; font-size: 13px; }
+.imp-modus label { display: flex; gap: 6px; align-items: baseline; }
+.imp-fehler li { color: var(--err); }
+.imp-sp { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.imp-zelle { display: flex; flex-direction: column; gap: 2px; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 12.5px; }
+.imp-zelle.an { border-color: #b9c3ea; background: #f6f8ff; }
+.imp-k { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp-b { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp-zelle select { margin-top: 4px; width: 100%; }
 </style>
 </head>
 <body>
@@ -2395,9 +2408,12 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     });
   };
   var UEBERSTEUERT = function () { return je('Begründung je übersteuertem Feld', { art: 'text', name: 'Feld' }, T('Begründung')); };
-  var QUELLSTAND = function (w) {
-    return objekt('Letzte Übernahme aus dem ' + w, { uebernommen: T('Zeitpunkt der Übernahme'), datei: T('Dateiname'), erstellt: T('Zeitpunkt, zu dem das Werkzeug die Datei erstellt hat'), preisstand: T('Preisstand der Stückliste') });
+  var QUELLSTAND = function (w, extra) {
+    return objekt('Letzte Übernahme aus dem ' + w, mit({ uebernommen: T('Zeitpunkt der Übernahme'), datei: T('Dateiname'), erstellt: T('Zeitpunkt, zu dem das Werkzeug die Datei erstellt hat'), preisstand: T('Preisstand der Stückliste') }, extra || {}));
   };
+  // Nutzungsszenario des Lagerplaners (ENTSCHEIDUNGEN Nr. 44): nur vermerkt und angezeigt, der Kern rechnet nicht damit
+  var NUTZUNG = objekt('Nutzungsszenario der Lagerplanung', { id: T('Kennung des Szenarios (warehouse, crossdock, production, spares, ecom)'), name: T('Bezeichnung'),
+    abweichungen: liste('Eingaben, die von den Prämissen des Szenarios abweichen', T('Abweichung')) });
 
   var SATZBLOCK = mit({}, SATZFELDER); SATZBLOCK.handling = HANDLING; SATZBLOCK.begruendung = T('Begründung der Abweichung vom Standard (Satzmatrix)');
 
@@ -2406,7 +2422,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       name: T('Bezeichnung des Projekts'), kunde: T('Kunde'), standort: T('Standort'), nummer: T('Angebots- oder Projektnummer'),
       bearbeiter: T('Bearbeiter der Kalkulation')
     }),
-    quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { prozesszeitentool: QUELLSTAND('Prozesszeitentool'), lagerplaner: QUELLSTAND('Lagerplaner') }),
+    quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { prozesszeitentool: QUELLSTAND('Prozesszeitentool'), lagerplaner: QUELLSTAND('Lagerplaner', { nutzung: NUTZUNG }) }),
     zeitraum: objekt('Laufzeit des Angebots', {
       sop: feld('datum', 'Start der Produktion (Start of Production)', { pflicht: true }),
       eop: feld('datum', 'Ende der Laufzeit (End of Production)', { pflicht: true }),
@@ -3284,6 +3300,14 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     Object.keys(extra || {}).forEach(function (k) { if (extra[k] !== undefined && extra[k] !== '') v[k] = extra[k]; });
     N.quellen[quelle] = v;
   }
+  function nutzungAus(U) {
+    var n = U && U.projekt && U.projekt.nutzung;
+    if (!n || typeof n !== 'object' || typeof n.id !== 'string' || !n.id) return null;
+    var out = { id: n.id, name: typeof n.name === 'string' && n.name ? n.name : n.id };
+    var ab = Array.isArray(n.abweichungen) ? n.abweichungen.filter(function (t) { return typeof t === 'string' && t; }).slice(0, 20) : [];
+    if (ab.length) out.abweichungen = ab;
+    return out;
+  }
   function erkenne(x) {
     if (!x || typeof x !== 'object') return null;
     if (x.format === 'pzt-uebergabe' || (!x.format && Array.isArray(x.zeilen) && Array.isArray(x.jahre))) return QUELLE;
@@ -3507,7 +3531,11 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       });
     });
     if (neuOhneVt.length) hinweise.push(neuOhneVt.length + ' neue Kostenposition' + (neuOhneVt.length > 1 ? 'en' : '') + ' aus dem Lagerplaner ohne Verteilung: in der Verteilung den Preisbausteinen zuordnen');
-    vermerke(N, LP, o, { erstellt: U.erstellt, preisstand: U.preisstand && U.preisstand.datum });
+    // Nutzungsszenario (optional, ab Lagerplaner mit Szenarien): vermerken; Wechsel und Abweichungen von den Prämissen als Hinweis
+    var nu = nutzungAus(U), vorNu = P.quellen && P.quellen[LP] && P.quellen[LP].nutzung;
+    if (nu && vorNu && vorNu.id && vorNu.id !== nu.id) hinweise.push('Nutzungsszenario im Lagerplaner geändert: ' + (vorNu.name || vorNu.id) + ' → ' + nu.name);
+    if (nu && nu.abweichungen) hinweise.push('Nutzungsszenario „' + nu.name + '“: ' + nu.abweichungen.length + ' Eingabe' + (nu.abweichungen.length > 1 ? 'n weichen' : ' weicht') + ' von den Prämissen ab (' + nu.abweichungen.join('; ') + ')');
+    vermerke(N, LP, o, { erstellt: U.erstellt, preisstand: U.preisstand && U.preisstand.datum, nutzung: nu || undefined });
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: zuordnung, konflikte: konflikte };
   }
 
@@ -4636,6 +4664,195 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
 
   var API = { STAND: STAND, STATUS: STATUS, PCF: PCF, ANNAHMEN: ANNAHMEN, PROZESSE: PROZESSE, WERTE: WERTE, ZONEN_SATZ: ZONEN_SATZ, minuten: minuten, tabelle: tabelle, erzeuge: erzeuge, anteil: anteil };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKGROB = API;
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script>/* Import von Preisbausteinen und Mengen aus Excel oder CSV (Gestaltungsrichtlinie Massenimport, ENTSCHEIDUNGEN Nr. 44).
+ * Muster: Artikellisten-Import des Lagerplaners. Einfügen aus der Zwischenablage oder CSV-Datei; Spalten werden an den Überschriften
+ * erkannt und lassen sich im Dialog zuordnen; die Vorschau nennt jede Fehlerzeile; Ergänzen oder Ersetzen; ein Rückgängig-Schritt.
+ * Reine Funktionen ohne Oberfläche; Browser: window.PZKALKTI, Node: require.
+ *
+ *   leseTabelle(text)               → { zeilen: [[Zelle]], trenner }      Tabulator, Semikolon oder Komma; Anführungszeichen
+ *   FELDER                          Zielfelder [{ id, text, pflicht }] ohne die Mengenspalten
+ *   erkenneSpalten(kopf, jahre)     → { felder: { Feld: Spaltenindex }, jahre: { Spaltenindex: Jahr } }
+ *                                   Jahre: Überschrift mit vierstelliger Jahreszahl (z. B. „2028“, „Menge 2028“) oder „Jahr 1“ … „Jahr n“
+ *                                   (relativ zum Projektbeginn); jahre ist die Jahresliste des Projekts
+ *   leseZahl(t)                     deutsches und englisches Zahlenformat („1.234,5“, „1,234.5“, „1234,5“) → Zahl oder NaN
+ *   erkenneArt(t)                   „Stück“, „Std“, „Monat“, „pauschal“ … → Abrechnungsart des Kerns oder null
+ *   auswerten(T, zuordnung, P)      → { bausteine: [{ zeile, id?, name, art?, einheit?, status?, pcf?, mengen }], fehler: [{ zeile, text }],
+ *                                       hinweise: [Text], jahre: [Jahr] }       T = leseTabelle(…); erste Zeile ist die Überschrift
+ *   anwenden(P, A, modus)           modus 'ergaenzen': gleiche Kennung oder Bezeichnung → Felder und Mengen aktualisieren, sonst anhängen
+ *                                   modus 'ersetzen': die Liste ersetzt alle Preisbausteine; gleichnamige behalten Kennung und übrige Felder
+ *                                   → { neu, aktualisiert, entfernt: [Kennung] }   ändert P; entfernte Bausteine räumt der Aufrufer ab
+ */
+(function (root) {
+  'use strict';
+  var ARTEN = ['stueck', 'stunde', 'monat', 'jahr', 'einmal', 'aufwand'], STATUS = ['plan', 'abruf', 'unverbindlich'];
+  var FELDER = [
+    { id: 'name', text: 'Bezeichnung', pflicht: true },
+    { id: 'id', text: 'Kennung' },
+    { id: 'pcf', text: 'Kennung im PCF-Katalog' },
+    { id: 'art', text: 'Abrechnungsart' },
+    { id: 'einheit', text: 'Einheit' },
+    { id: 'status', text: 'Mengenstatus' }
+  ];
+  // Überschriften je Feld (klein, ohne Satzzeichen); die erste passende Spalte gewinnt
+  var KOPF = {
+    name: /^(bezeichnung|preisbaustein|leistung|position|baustein|name|beschreibung|kostentr(ae|ä)ger)\b/,
+    id: /^(kennung|id|nr|nummer|pos(itions)? ?nr|baustein ?nr|schl(ue|ü)ssel)\b/,
+    pcf: /^(pcf|katalog)/,
+    art: /^(abrechnung(sart)?|art|preisart|abrechnungseinheit)\b/,
+    einheit: /^(einheit|me|mengeneinheit|bezugsgr(oe|ö)(ss|ß)e)\b/,
+    status: /^(status|mengenstatus|verbindlichkeit)\b/
+  };
+  function norm(t) { return String(t == null ? '' : t).trim().toLowerCase().replace(/[._:()\-\/]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+
+  function leseTabelle(text) {
+    text = String(text || '').replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+    var erste = text.split('\n').filter(function (z) { return z.trim(); })[0] || '';
+    var zaehl = function (c) { return erste.split(c).length - 1; };
+    var trenner = zaehl('\t') ? '\t' : zaehl(';') ? ';' : zaehl(',') ? ',' : '\t';
+    var zeilen = [], z = [], f = '', q = false;
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; continue; }
+      if (c === '"' && f === '') q = true;
+      else if (c === trenner) { z.push(f); f = ''; }
+      else if (c === '\n') { z.push(f); zeilen.push(z); z = []; f = ''; }
+      else f += c;
+    }
+    if (f !== '' || z.length) { z.push(f); zeilen.push(z); }
+    zeilen = zeilen.map(function (r) { return r.map(function (x) { return x.trim(); }); }).filter(function (r) { return r.some(function (x) { return x !== ''; }); });
+    return { zeilen: zeilen, trenner: trenner };
+  }
+
+  function jahrDerSpalte(t, jahre) {
+    var m = /(?:^|\D)((?:19|20)\d\d)(?:\D|$)/.exec(t);
+    if (m) return +m[1];
+    m = /^(?:jahr|j|lj|vertragsjahr)\s*(\d{1,2})$/.exec(norm(t));
+    if (m && jahre && jahre.length && +m[1] >= 1) return jahre[0] + (+m[1]) - 1;
+    return null;
+  }
+  function erkenneSpalten(kopf, jahre) {
+    var felder = {}, js = {};
+    (kopf || []).forEach(function (t, i) {
+      var j = jahrDerSpalte(String(t), jahre);
+      if (j !== null && !/mindest/.test(norm(t))) { js[i] = j; return; }
+      var n = norm(t);
+      for (var k = 0; k < FELDER.length; k++) { var id = FELDER[k].id; if (felder[id] === undefined && KOPF[id].test(n)) { felder[id] = i; return; } }
+    });
+    return { felder: felder, jahre: js };
+  }
+
+  function leseZahl(t) {
+    var s = String(t == null ? '' : t).replace(/[\s '€]/g, '');
+    if (s === '' || s === '-' || s === '–') return NaN;
+    var k = s.lastIndexOf(','), p = s.lastIndexOf('.');
+    if (k >= 0 && p >= 0) s = k > p ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+    else if (k >= 0) s = /^-?\d{1,3}(,\d{3})+$/.test(s) && s.split(',').length > 2 ? s.replace(/,/g, '') : s.replace(',', '.');
+    else if (p >= 0 && /^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    return /^-?\d+(\.\d+)?$/.test(s) ? +s : NaN;
+  }
+
+  var ART_WORT = [
+    [/^(je |pro )?(st(ue|ü)ck|stk|st|pal|palette|position|pos|auftrag|vorgang|einheit|le)\b/, 'stueck'],
+    [/^(je |pro )?(stunde|std|h|stunden)\b/, 'stunde'],
+    [/^(je |pro )?(monat|mon|mtl|monatlich|monatspauschale)\b/, 'monat'],
+    [/^(je |pro )?(jahr|jahrespauschale|j(ae|ä)hrlich|p a|pa)\b/, 'jahr'],
+    [/^(einmal|einmalig|pauschal|pauschale|einmalpreis)\b/, 'einmal'],
+    [/^(aufwand|nach aufwand|regie|abruf)\b/, 'aufwand']
+  ];
+  function erkenneArt(t) {
+    var n = norm(t); if (!n) return null;
+    if (ARTEN.indexOf(n) >= 0) return n;
+    for (var i = 0; i < ART_WORT.length; i++) if (ART_WORT[i][0].test(n)) return ART_WORT[i][1];
+    return null;
+  }
+  function erkenneStatus(t) {
+    var n = norm(t); if (!n) return null;
+    if (STATUS.indexOf(n) >= 0) return n;
+    if (/^(plan|planmenge|fest|verbindlich)/.test(n)) return 'plan';
+    if (/^(abruf|bedarf|auf abruf)/.test(n)) return 'abruf';
+    if (/^(unverbindlich|indikativ|option)/.test(n)) return 'unverbindlich';
+    return null;
+  }
+
+  function auswerten(T, zuordnung, P) {
+    var zeilen = (T && T.zeilen) || [], fehler = [], hinweise = [], bausteine = [], z = zuordnung || { felder: {}, jahre: {} };
+    var pjahre = projektJahre(P), jsp = Object.keys(z.jahre || {}).map(Number).sort(function (a, b) { return a - b; });
+    var fremd = {};
+    if (z.felder.name === undefined) { fehler.push({ zeile: 1, text: 'Keine Spalte „Bezeichnung“ zugeordnet' }); return { bausteine: [], fehler: fehler, hinweise: hinweise, jahre: [] }; }
+    if (!jsp.length) hinweise.push('Keine Mengenspalte erkannt: Es werden nur Bezeichnung und Merkmale übernommen.');
+    var gesehen = {};
+    for (var r = 1; r < zeilen.length; r++) {
+      var row = zeilen[r], nr = r + 1, zelle = function (i) { return i === undefined ? '' : (row[i] || '').trim(); };
+      var name = zelle(z.felder.name);
+      if (!name) { if (row.some(function (x) { return x; })) fehler.push({ zeile: nr, text: 'Bezeichnung fehlt' }); continue; }
+      var b = { zeile: nr, name: name, mengen: {} }, falsch = [];
+      var id = zelle(z.felder.id); if (id) b.id = id;
+      var pcf = zelle(z.felder.pcf); if (pcf) b.pcf = pcf;
+      var einheit = zelle(z.felder.einheit); if (einheit) b.einheit = einheit;
+      var at = zelle(z.felder.art);
+      if (at) { var a = erkenneArt(at); if (a) b.art = a; else if (!einheit && z.felder.einheit === undefined) { b.einheit = at; b.art = 'stueck'; } else falsch.push('Abrechnungsart „' + at + '“ unbekannt'); }
+      else if (einheit) { var a2 = erkenneArt(einheit); if (a2 && a2 !== 'stueck') b.art = a2; }
+      var st = zelle(z.felder.status);
+      if (st) { var s = erkenneStatus(st); if (s) b.status = s; else falsch.push('Mengenstatus „' + st + '“ unbekannt'); }
+      jsp.forEach(function (i) {
+        var t = zelle(i), j = z.jahre[i]; if (!t) return;
+        var v = leseZahl(t);
+        if (isNaN(v)) falsch.push('Menge ' + j + ' „' + t + '“ ist keine Zahl');
+        else if (v < 0) falsch.push('Menge ' + j + ' ist negativ');
+        else if (pjahre.length && pjahre.indexOf(j) < 0) fremd[j] = true;
+        else b.mengen[j] = v;
+      });
+      if (falsch.length) { fehler.push({ zeile: nr, text: name + ': ' + falsch.join('; ') }); continue; }
+      var schl = (b.id || '') + '|' + name.toLowerCase();
+      if (gesehen[schl]) { fehler.push({ zeile: nr, text: name + ': doppelt (wie Zeile ' + gesehen[schl] + ')' }); continue; }
+      gesehen[schl] = nr;
+      bausteine.push(b);
+    }
+    var fj = Object.keys(fremd);
+    if (fj.length) hinweise.push('Mengen außerhalb der Laufzeit (' + (pjahre[0] || '') + '–' + (pjahre[pjahre.length - 1] || '') + ') nicht übernommen: ' + fj.join(', ') + '.');
+    return { bausteine: bausteine, fehler: fehler, hinweise: hinweise, jahre: jsp.map(function (i) { return z.jahre[i]; }).filter(function (j, k, a) { return a.indexOf(j) === k; }) };
+  }
+  function projektJahre(P) {
+    var zr = (P && P.zeitraum) || {}, a = parseInt(String(zr.sop || '').slice(0, 4), 10), e = parseInt(String(zr.eop || '').slice(0, 4), 10), out = [];
+    if (a && e && e >= a && e - a < 30) for (var j = a; j <= e; j++) out.push(j);
+    return out;
+  }
+
+  function finde(liste, b) {
+    var i = -1;
+    if (b.id) i = liste.findIndex(function (p) { return p.id === b.id; });
+    if (i < 0) i = liste.findIndex(function (p) { return String(p.name || '').trim().toLowerCase() === b.name.toLowerCase(); });
+    return i;
+  }
+  function neueId(liste) { var ids = liste.map(function (p) { return p.id; }), n = liste.length + 1; while (ids.indexOf('pb' + n) >= 0) n++; return 'pb' + n; }
+  function uebertrage(p, b) {
+    p.name = b.name;
+    ['pcf', 'art', 'einheit', 'status'].forEach(function (f) { if (b[f] !== undefined) p[f] = b[f]; });
+    if (Object.keys(b.mengen).length) { p.mengen = p.mengen || {}; Object.keys(b.mengen).forEach(function (j) { p.mengen[j] = b.mengen[j]; }); }
+  }
+  function anwenden(P, A, modus) {
+    var alt = P.preise || [], neu = 0, akt = 0, ziel = modus === 'ersetzen' ? [] : alt.slice(), benutzt = {};
+    (A.bausteine || []).forEach(function (b) {
+      var i = finde(modus === 'ersetzen' ? alt : ziel, b), p;
+      if (i >= 0) {
+        p = modus === 'ersetzen' ? alt[i] : ziel[i];
+        if (modus === 'ersetzen') { if (benutzt[p.id]) { p = null; } else { benutzt[p.id] = true; if (Object.keys(b.mengen).length) p.mengen = {}; ziel.push(p); } }
+        if (p) { uebertrage(p, b); akt++; return; }
+      }
+      var id = b.id && !ziel.concat(alt).some(function (x) { return x.id === b.id; }) ? b.id : neueId(ziel.concat(alt));
+      p = { id: id, name: b.name }; uebertrage(p, b);
+      if (!Object.keys(p.mengen || {}).length) delete p.mengen;
+      ziel.push(p); neu++;
+    });
+    var entfernt = modus === 'ersetzen' ? alt.filter(function (p) { return ziel.indexOf(p) < 0; }).map(function (p) { return p.id; }) : [];
+    P.preise = ziel;
+    return { neu: neu, aktualisiert: akt, entfernt: entfernt };
+  }
+
+  var API = { FELDER: FELDER, leseTabelle: leseTabelle, erkenneSpalten: erkenneSpalten, leseZahl: leseZahl, erkenneArt: erkenneArt, erkenneStatus: erkenneStatus, auswerten: auswerten, anwenden: anwenden };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKTI = API;
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script>window.KALK_BEISPIEL = {"format":"calc-projekt","formatVersion":1,"werkzeug":"calc-complete","gespeichert":"2026-12-10T08:00:00.000Z","titel":"Referenzfall A","projekt":{"zeitraum":{"sop":"2028-01-01","eop":"2030-06-30"},"kalender":{"feiertage":{"2028":12,"2029":12,"2030":12},"urlaub":30,"freistellung":0,"krankheit":10,"stundenTag":8,"kundenAT":250,"azSchicht":8,"inflation":0.02},"saetze":{"standard":{"gewinn":0.06,"risiko":0.01,"hv":0.05,"bu":0.025,"nl":0.02,"verhandlung":0.04},"opex":{"gewinn":0.04},"capex":{"risiko":0.02}},"lohn":{"tarif":{"6":{"2028":19.3337123535937},"7":{"2028":20.3708613655741}},"steigerungStandard":0.025,"steigerungOverhead":0.025,"praemien":0.027,"svAG":0.2386,"lohnnebengemeinkosten":0.005},"schichtzonen":{"zonen":[["A3","A3","A3","A3","A3","A3","A1","A1","A1","A1","A1","A1","A1","A1","A2","A2","A2","A2","A2","A2","A2","A2","A2","A3"],["A3","A3","A3","A3","A3","A3","A1","A1","A1","A1","A1","A1","A1","A1","A2","A2","A2","A2","A2","A2","A2","A2","A2","A3"],["A3","A3","A3","A3","A3","A3","A1","A1","A1","A1","A1","A1","A1","A1","A2","A2","A2","A2","A2","A2","A2","A2","A2","A3"],["A3","A3","A3","A3","A3","A3","A1","A1","A1","A1","A1","A1","A1","A1","A2","A2","A2","A2","A2","A2","A2","A2","A2","A3"],["A3","A3","A3","A3","A3","A3","A1","A1","A1","A1","A1","A1","A1","A1","A2","A2","A2","A2","A2","A2","A2","A2","A2","A3"],["B3","B3","B3","B3","B3","B3","B1","B1","B1","B1","B1","B1","B1","B1","B2","B2","B2","B2","B2","B2","B2","B2","B2","B3"],["C3","C3","C3","C3","C3","C3","C1","C1","C1","C1","C1","C1","C1","C1","C2","C2","C2","C2","C2","C2","C2","C2","C2","C3"]],"zuschlaege":{"A1":0,"A2":0,"A3":0.3,"B1":0.25,"B2":0.25,"B3":0.3,"C1":0.8,"C2":0.8,"C3":0.8}},"schichtmodelle":[{"id":"sm1","name":"MO-FR 1","belegung":[[0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]],"wochenKorrektur":null},{"id":"sm2","name":"SO-SA 3","belegung":[[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1]],"wochenKorrektur":50}],"personal":[{"id":"p-lager","name":"Lager","lg":6,"zulage":0.5,"schichtmodell":"sm2","fteNetto":{"2028":4}},{"id":"p-stapler","name":"Stapler","lg":7,"zulage":0,"schichtmodell":"sm1","fteNetto":{"2028":2,"2029":3}}],"overhead":[{"id":"oh-tl","name":"Teamleiter","jahresgehalt":55000,"zuschlag":0.05,"fte":1},{"id":"oh-dispo","name":"Disponent","jahresgehalt":48000,"zuschlag":0,"fte":0.5}],"implementierung":{"monate":6,"umlage":"jahr1"},"kapital":{"zins":0.06,"roce":0,"wartung":0.07},"capex":[{"id":"cx-ffz","name":"Schubmaststapler","kategorie":"FFZ & Fahrzeuge","preis":45000,"menge":2,"vonJahr":2028,"bisJahr":2030,"restwert":5000,"zinsen":true},{"id":"cx-it","name":"Scanner","kategorie":"IT","preis":800,"menge":10,"vonJahr":2028,"bisJahr":2029,"zinsen":false}],"positionen":[{"id":"op-leasing","block":"opex","art":"leasing","name":"Leasing Stapler","preisMonat":1200,"menge":3},{"id":"op-strom","block":"opex","art":"verbrauch","name":"Strom","preisMonat":2500,"menge":1,"inflation":true},{"id":"fr-reinigung","block":"fremd","name":"Reinigung","preisMonat":1500,"menge":1,"inflation":true},{"id":"mi-halle","block":"miete","name":"Halle","preisMonat":27500,"menge":1,"inflation":true},{"id":"mi-buero","block":"miete","name":"Büro","preisMonat":2400,"menge":1}],"preise":[{"id":"pb1","name":"Wareneingang Palette","mengen":{"2028":40000,"2029":42000,"2030":21000}},{"id":"pb2","name":"Kommission Position","mengen":{"2028":300000,"2029":310000,"2030":160000}},{"id":"pb3","name":"Fixpauschale Monat","mengen":{"2028":12,"2029":12,"2030":6}}],"verteilung":{"oh-tl":{"fix":1,"anteile":{"pb3":1}},"oh-dispo":{"fix":1,"anteile":{"pb3":1}},"p-lager":{"fix":0.2,"anteile":{"pb1":0.4,"pb2":0.6}},"p-stapler":{"fix":0.5,"anteile":{"pb1":1}},"cx-ffz":{"fix":1,"anteile":{"pb1":0.5,"pb2":0.5}},"cx-it":{"fix":1,"anteile":{"pb3":1}},"op-leasing":{"fix":1,"anteile":{"pb1":1}},"op-strom":{"fix":0,"anteile":{"pb1":0.3,"pb2":0.7}},"fr-reinigung":{"fix":1,"anteile":{"pb3":1}},"mi-halle":{"fix":1,"anteile":{"pb1":0.5,"pb2":0.5}},"mi-buero":{"fix":1,"anteile":{"pb3":1}}},"kopf":{"name":"Referenzfall A","kunde":"Beispielkunde (fiktiv)","standort":"Musterstadt","bearbeiter":"Kalkulation"},"zielmarge":0.08}};</script>
@@ -6456,7 +6673,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   ANSICHTEN.preise = function () {
     var P = S.P, js = jahre(), liste = P.preise || [], sel = S.sel.preise, R = ok() ? S.R : null;
     var h = ansichtKopf(REG_BY.preise, 'Jeder Preisbaustein ist ein Kostenträger mit Mengen je Jahr.',
-      rasterSchalter('preise') + '<button type="button" class="btn" data-act="pb-neu">+ Preisbaustein</button>');
+      rasterSchalter('preise') + '<button type="button" class="btn" data-act="pb-import" title="Preisbausteine und Mengen aus Excel oder CSV">Import …</button><button type="button" class="btn" data-act="pb-neu">+ Preisbaustein</button>');
     if (rasterAn('preise')) return h + rasterKarte('preise');
     var zeigJahre = js.length <= 6;
     h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th>Abrechnung</th><th>Status</th>' +
@@ -6474,7 +6691,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       h += '<tr><td class="name">' + esc(p.name) + '<span class="sub">automatisch aus ' + schritt('impl') + '</span></td><td>einmalig</td><td>Planmenge</td>' + (zeigJahre ? js.map(function (j) { return '<td class="z">' + zahl(p.mengen[j]) + '</td>'; }).join('') : '<td></td>') +
         '<td class="z">' + euroPreis(p.preis, p) + '</td><td class="z">' + euro(p.umsatz) + '</td></tr>';
     });
-    if (!liste.length) h += '<tr><td colspan="' + (5 + (zeigJahre ? js.length : 1)) + '" class="leer-text">Noch kein Preisbaustein. Bausteine kommen aus dem PCF-Katalog bzw. dem Mengengerüst des Kunden.</td></tr>';
+    if (!liste.length) h += '<tr><td colspan="' + (5 + (zeigJahre ? js.length : 1)) + '" class="leer-text">Noch kein Preisbaustein. Bausteine kommen aus dem PCF-Katalog bzw. dem Mengengerüst des Kunden: „Import …“ übernimmt sie mit Mengen aus Excel oder CSV.</td></tr>';
     h += '</tbody>' + (R ? '<tfoot><tr><td colspan="' + (3 + (zeigJahre ? js.length : 1)) + '">Laufzeitumsatz (Preis × Planmenge)</td><td></td><td class="z">' + euro(R.laufzeitumsatz.angebot) + '</td></tr></tfoot>' : '') + '</table></div>' +
       '<p class="hinweis tt">Mengen je Jahr direkt in der Tabelle; leer heißt wie Vorjahr. Ein Bereich aus Excel (Bausteine × Jahre) lässt sich mit Strg+V ab dem ersten Feld einfügen. Zeile wählen für alle Felder des Bausteins. Ohne Merkmal ist der Preis kalkuliert: aus Kosten, Zuschlägen und Verteilung (' + schritt('verteilung') + ').</p></div>';
     var i = liste.findIndex(function (p) { return p.id === sel; });
@@ -6557,6 +6774,120 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   AKTIONEN['band-weg'] = function (t) { var i = +t.getAttribute('data-i'), k = +t.getAttribute('data-k'); aendere(function (P) { P.preise[i].baender.splice(k, 1); if (!P.preise[i].baender.length) delete P.preise[i].baender; }, 'Mengenband gelöscht'); };
   // Bezug abgewählt: den ganzen Bezug entfernen (Anteil und Aufschlag ohne Bezug wären ein Fehler)
   NACH_AENDERUNG.bezug = function (P, p, v) { if (v === undefined) setze(P, pfad(p).slice(0, -1), undefined); };
+
+  // ───── Preisbausteine & Mengen aus Excel oder CSV (Gestaltungsrichtlinie Massenimport, ENTSCHEIDUNGEN Nr. 44) ─────
+  // Einfügen oder CSV-Datei; jede Spalte bekommt ein Ziel (erkannt an der Überschrift, im Dialog änderbar); Vorschau mit benannten
+  // Fehlerzeilen; Ergänzen oder Ersetzen; ein Schritt im Verlauf, Rückgängig mit Strg+Z. Der Kern liegt in src/tabellen-import.js.
+  var TI = window.PZKALKTI, IMP = null, impT = null;
+  AKTIONEN['pb-import'] = function () { oeffneImport(); };
+  function oeffneImport() {
+    IMP = { text: '', T: null, ziel: [], modus: 'ergaenzen', datei: '' };
+    var d = $('#dlg');
+    d.classList.add('breit');
+    d.innerHTML = '<form method="dialog" class="ue-dlg imp-dlg"><div class="dlg-k"><h3>Preisbausteine &amp; Mengen importieren</h3>' +
+      '<p class="dim">Bereich aus Excel einfügen (mit Überschriftenzeile) oder eine CSV-Datei wählen. Erkannt werden Bezeichnung, Kennung, PCF-Kennung, Abrechnungsart, Einheit, Status und Mengenspalten mit Jahreszahl („2028“, „Menge 2028“) oder „Jahr 1“ … „Jahr n“.</p>' +
+      '<div class="imp-quelle"><textarea id="imp-text" rows="4" aria-label="Tabelle aus Excel einfügen" placeholder="Bezeichnung&#9;Abrechnungsart&#9;2028&#9;2029&#10;Wareneingang Palette&#9;je Palette&#9;40000&#9;42000"></textarea>' +
+      '<div class="imp-knoepfe"><button type="button" class="btn klein" id="imp-datei-knopf">CSV-Datei wählen …</button><input type="file" id="imp-datei" accept=".csv,.txt,.tsv,text/csv,text/plain" hidden aria-label="CSV-Datei mit Preisbausteinen wählen"><span class="dim" id="imp-datei-name"></span></div></div>' +
+      '<div id="imp-inhalt"></div></div>' +
+      '<div class="dlg-f"><button class="btn" value="">Abbrechen</button><button class="btn prim" value="ok" id="imp-ok" disabled>Übernehmen</button></div></form>';
+    var ta = $('#imp-text'), fi = $('#imp-datei');
+    ta.addEventListener('input', function () { clearTimeout(impT); impT = setTimeout(function () { impText(ta.value, ''); }, 200); });
+    $('#imp-datei-knopf').addEventListener('click', function () { fi.click(); });
+    fi.addEventListener('change', function () {
+      var f = fi.files && fi.files[0]; if (!f || zuGross(f)) return;
+      // Excel speichert CSV oft in Windows-1252: Ersatzzeichen beim UTF-8-Lesen → neu lesen
+      var r = new FileReader();
+      r.onload = function () {
+        var t = String(r.result);
+        if (t.indexOf('�') >= 0) { var r2 = new FileReader(); r2.onload = function () { impText(String(r2.result), f.name); }; r2.readAsText(f, 'windows-1252'); }
+        else impText(t, f.name);
+      };
+      r.readAsText(f);
+    });
+    d.onchange = impAenderung;
+    d.onclose = function () {
+      clearTimeout(impT); d.classList.remove('breit'); d.onchange = null;
+      var D = IMP; IMP = null;
+      if (d.returnValue === 'ok' && D && D.A && D.A.bausteine.length) wendeImportAn(D);
+    };
+    d.returnValue = ''; d.showModal(); ta.focus();
+  }
+  function impText(text, datei) {
+    IMP.text = text; IMP.datei = datei || '';
+    IMP.T = TI.leseTabelle(text);
+    var kopf = IMP.T.zeilen[0] || [], z = TI.erkenneSpalten(kopf, jahre());
+    IMP.ziel = kopf.map(function (t, i) {
+      var f = Object.keys(z.felder).filter(function (k) { return z.felder[k] === i; })[0];
+      return f ? f : z.jahre[i] !== undefined ? 'j' + z.jahre[i] : '';
+    });
+    if (datei) { $('#imp-datei-name').textContent = datei; $('#imp-text').value = text; }
+    impZeichne();
+  }
+  function impZuordnung() {
+    var z = { felder: {}, jahre: {} };
+    IMP.ziel.forEach(function (w, i) { if (!w) return; if (w[0] === 'j') z.jahre[i] = +w.slice(1); else if (z.felder[w] === undefined) z.felder[w] = i; });
+    return z;
+  }
+  function impAenderung(e) {
+    var el = e.target, k = el.getAttribute('data-imp-sp');
+    if (k !== null) {
+      var w = el.value;
+      // ein Feld (außer Mengen) nur einer Spalte: die bisherige verliert es
+      if (w && w[0] !== 'j') IMP.ziel = IMP.ziel.map(function (x, i) { return x === w && i !== +k ? '' : x; });
+      IMP.ziel[+k] = w;
+    } else if (el.name === 'imp-modus') IMP.modus = el.value;
+    else return;
+    impZeichne();
+    var f = $('#dlg').querySelector(k !== null ? '[data-imp-sp="' + k + '"]' : 'input[name="imp-modus"]:checked'); if (f) f.focus();
+  }
+  function impZeichne() {
+    var T = IMP.T, el = $('#imp-inhalt'), okB = $('#imp-ok');
+    if (!T || T.zeilen.length < 2) { el.innerHTML = T && T.zeilen.length ? '<p class="hinweis">Nur eine Zeile: Die erste Zeile ist die Überschrift, darunter folgen die Bausteine.</p>' : ''; okB.disabled = true; IMP.A = null; return; }
+    var js = jahre(), kopf = T.zeilen[0];
+    var opt = [['', 'nicht übernehmen']].concat(TI.FELDER.map(function (f) { return [f.id, f.text]; })).concat(js.map(function (j) { return ['j' + j, 'Menge ' + j]; }));
+    var h = '<h4>Spalten zuordnen</h4><div class="imp-sp">' +
+      kopf.map(function (t, i) {
+        var bsp = T.zeilen.slice(1, 4).map(function (r) { return r[i] || ''; }).filter(Boolean).join(' · ');
+        var w = IMP.ziel[i] || '', fremd = w && !opt.some(function (o) { return o[0] === w; });
+        return '<label class="imp-zelle' + (w ? ' an' : '') + '"><span class="imp-k">' + esc(t || 'Spalte ' + (i + 1)) + '</span><span class="imp-b" title="' + esc(bsp) + '">' + esc(bsp || '–') + '</span>' +
+          '<select data-imp-sp="' + i + '" aria-label="Ziel der Spalte ' + esc(t || i + 1) + '">' +
+          (fremd ? '<option value="' + esc(w) + '" selected>Menge ' + esc(w.slice(1)) + ' (außerhalb der Laufzeit)</option>' : '') +
+          opt.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === w ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>';
+      }).join('') + '</div>';
+    var A = IMP.A = TI.auswerten(T, impZuordnung(), S.P), alt = S.P.preise || [];
+    // Wirkung je Modus vorab zählen (an einer Kopie)
+    var probe = JSON.parse(JSON.stringify({ preise: alt })), w = TI.anwenden(probe, A, IMP.modus);
+    h += '<h4>Übernahme</h4><div class="imp-modus" role="radiogroup" aria-label="Art der Übernahme">' +
+      '<label><input type="radio" name="imp-modus" value="ergaenzen"' + (IMP.modus === 'ergaenzen' ? ' checked' : '') + '> Ergänzen: gleiche Kennung oder Bezeichnung wird aktualisiert, neue werden angehängt</label>' +
+      '<label><input type="radio" name="imp-modus" value="ersetzen"' + (IMP.modus === 'ersetzen' ? ' checked' : '') + '> Ersetzen: die Liste ersetzt alle Preisbausteine</label></div>' +
+      '<div class="ue-sum"><span class="chip ok">' + w.neu + ' neu</span><span class="chip">' + w.aktualisiert + ' aktualisiert</span>' +
+      (w.entfernt.length ? '<span class="chip gelb">' + w.entfernt.length + ' entfernt</span>' : '') +
+      '<span class="chip ' + (A.fehler.length ? 'gelb' : 'ok') + '">' + anz(A.fehler.length, 'Fehlerzeile', 'Fehlerzeilen') + '</span></div>';
+    if (w.entfernt.length) h += '<p class="hinweis amber">Entfernt werden ' + w.entfernt.map(function (id) { var p = alt.filter(function (x) { return x.id === id; })[0]; return esc(p ? p.name || p.id : id); }).join(', ') + ', mit ihren Anteilen in der Verteilung.</p>';
+    if (A.fehler.length) h += '<h4>Nicht übernommen</h4><ul class="dlg-liste imp-fehler">' + A.fehler.map(function (f) { return '<li>Zeile ' + f.zeile + ': ' + esc(f.text) + '</li>'; }).join('') + '</ul>';
+    A.hinweise.forEach(function (t) { h += '<p class="hinweis">' + esc(t) + '</p>'; });
+    if (A.bausteine.length) {
+      var zj = js.filter(function (j) { return A.jahre.indexOf(j) >= 0; }), max = 8;
+      h += '<h4>Vorschau</h4><div class="tw"><table class="tb imp-vorschau"><thead><tr><th>Preisbaustein</th><th>Abrechnung</th>' + zj.map(function (j) { return '<th class="z">' + j + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        A.bausteine.slice(0, max).map(function (b) {
+          var vorh = alt.some(function (p) { return (b.id && p.id === b.id) || String(p.name || '').trim().toLowerCase() === b.name.toLowerCase(); });
+          return '<tr><td class="name">' + esc(b.name) + (b.id ? '<span class="sub">' + esc(b.id) + '</span>' : '') + (vorh ? ' <span class="chip">vorhanden</span>' : '') + '</td><td>' + esc(TEXTE.art[b.art || 'stueck']) + (b.einheit ? ' · ' + esc(b.einheit) : '') + '</td>' +
+            zj.map(function (j) { return '<td class="z">' + (b.mengen[j] !== undefined ? zahl(b.mengen[j]) : '') + '</td>'; }).join('') + '</tr>';
+        }).join('') + (A.bausteine.length > max ? '<tr><td colspan="' + (2 + zj.length) + '" class="dim">… und ' + (A.bausteine.length - max) + ' weitere</td></tr>' : '') + '</tbody></table></div>';
+    }
+    el.innerHTML = h;
+    okB.disabled = !A.bausteine.length;
+    okB.textContent = A.bausteine.length ? anz(A.bausteine.length, 'Baustein', 'Bausteine') + ' übernehmen' : 'Übernehmen';
+  }
+  function wendeImportAn(D) {
+    var w;
+    aendere(function (P) {
+      w = TI.anwenden(P, D.A, D.modus);
+      w.entfernt.forEach(function (id) { entfernePreisbaustein(P, id); });
+    }, 'Import Preisbausteine' + (D.datei ? ' aus ' + D.datei : ''));
+    if (!w) return;
+    melde('Import: ' + w.neu + ' neu, ' + w.aktualisiert + ' aktualisiert' + (w.entfernt.length ? ', ' + w.entfernt.length + ' entfernt' : '') + (D.A.fehler.length ? ', ' + anz(D.A.fehler.length, 'Fehlerzeile', 'Fehlerzeilen') + ' ausgelassen' : '') + ' · Rückgängig mit Strg+Z');
+  }
 
   /* Kostenpositionen als Liste mit Detailbereich (Personal, Overhead, Investitionen, Monatspositionen, Implementierung). */
   function jahrSicht() { var js = jahre(); return S.jahr === 'lz' ? js[0] : +S.jahr; }
@@ -7637,6 +7968,9 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     Object.keys(QUELLEN).forEach(function (q) {
       if (Q[q] && Q[q].uebernommen) add('info', 'Übernahme aus ' + QUELLEN[q].dem + ' vom ' + datumZeit(Q[q].uebernommen) + (Q[q].datei ? ' (' + Q[q].datei + ')' : '') + (Q[q].preisstand ? ', Preisstand ' + Q[q].preisstand : ''), 'uebernahme', 'Abgleich');
     });
+    // Nutzungsszenario des Lagerplaners: Abweichungen von seinen Prämissen sind Annahmen der Lagerplanung, die das Angebot trägt
+    var nu = Q.lagerplaner && Q.lagerplaner.nutzung;
+    if (nu && nu.abweichungen && nu.abweichungen.length) add('info', 'Lagerplanung „' + (nu.name || nu.id) + '“ weicht von den Prämissen des Szenarios ab: ' + nu.abweichungen.join('; '), 'uebernahme', 'Abgleich');
   }
 
   // ───── Ansicht ─────
@@ -7649,7 +7983,8 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       return '<div class="card quelle"><div class="card-kopf"><h3>' + esc(QUELLEN[q].titel) + '</h3><div class="aktionen">' + (st || n ? '<span class="chip ok">übernommen</span>' : '<span class="chip">noch nicht übernommen</span>') + '</div></div>' +
         '<p class="hinweis tt">' + esc(QUELLEN[q].liefert) + '</p><div class="felder eng" style="margin-top:10px">' +
         anzeige('Übernommen', st && st.uebernommen ? esc(datumZeit(st.uebernommen)) : '–') + anzeige('Datei', st && st.datei ? esc(st.datei) : '–') +
-        (q === 'lagerplaner' ? anzeige('Erstellt im Lagerplaner', st && st.erstellt ? esc(datumZeit(st.erstellt)) : '–') + anzeige('Preisstand', st && st.preisstand ? esc(st.preisstand) : '–') : '') +
+        (q === 'lagerplaner' ? anzeige('Erstellt im Lagerplaner', st && st.erstellt ? esc(datumZeit(st.erstellt)) : '–') + anzeige('Preisstand', st && st.preisstand ? esc(st.preisstand) : '–') +
+          anzeige('Nutzungsszenario', st && st.nutzung ? esc(st.nutzung.name || st.nutzung.id) + (st.nutzung.abweichungen ? ' <span class="chip gelb" title="' + esc(st.nutzung.abweichungen.join('; ')) + '">' + anz(st.nutzung.abweichungen.length, 'Abweichung', 'Abweichungen') + '</span>' : '') : '–') : '') +
         anzeige('Verknüpfte Einträge', String(n)) + anzeige('Übersteuert', nu ? '<span class="amber">' + nu + '</span>' : '0') + '</div>' +
         '<p class="hinweis tt">Die Kalkulation pflegt: ' + esc(QUELLEN[q].pflegt) + '.</p></div>';
     }).join('') + '</div>';
@@ -7844,6 +8179,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     var U = D.U, kopf = [esc(D.name)];
     if (U.erstellt) kopf.push('erstellt ' + esc(datumZeit(U.erstellt)));
     if (U.preisstand && U.preisstand.datum) kopf.push('Preisstand ' + esc(U.preisstand.datum));
+    if (U.projekt && U.projekt.nutzung && U.projekt.nutzung.id) kopf.push('Szenario ' + esc(U.projekt.nutzung.name || U.projekt.nutzung.id));
     if (U.projekt && U.projekt.name) kopf.push('Projekt ' + esc(U.projekt.name));
     var h = '<form method="dialog" class="ue-dlg"><div class="dlg-k"><h3>Übernahme aus ' + esc(Qt.dem) + '</h3><p class="dim">' + kopf.join(' · ') + '</p>' +
       '<div class="ue-sum"><span class="chip">' + n('neu') + ' neu</span><span class="chip">' + anz(n('wert'), 'Wert', 'Werte') + ' geändert</span><span class="chip">' + n('weg') + ' entfernt</span>' +

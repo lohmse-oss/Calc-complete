@@ -529,7 +529,10 @@ Wochen jedes Schichtmodells mit seinen eigenen Betriebstagen. `rechne(P, { excel
   - Hinweise: fehlende Preise, eine kürzere Leasinglaufzeit als das Angebot, eine andere Laufzeit im Lagerplaner, neue Kosten
     ohne Verteilung. Wechselt die Beschaffung (Kauf ↔ Leasing), zieht der Eintrag in die andere Liste.
   - Die Beispielübergabe `test/daten/lp-uebergabe-beispiel.json` erzeugt `tools/lp-uebergabe/erzeuge.js` aus dem mittelgroßen
-    Testprojekt des Lagerplaners; `test/lager-test.js` prüft Übernahme und Abgleich (60 Prüfungen).
+    Testprojekt des Lagerplaners; `test/lager-test.js` prüft Übernahme und Abgleich (69 Prüfungen).
+  - Optional `projekt.nutzung = { id, name, abweichungen }`: das Nutzungsszenario der Lagerplanung (Warehouse, Cross-Dock,
+    Produktionsversorgung, Ersatzteile, E-Commerce) mit den Eingaben, die von seinen Prämissen abweichen. Vermerkt unter
+    `quellen.lagerplaner.nutzung`, angezeigt und gemeldet, nicht gerechnet (ENTSCHEIDUNGEN Nr. 44).
 
   **Abgleich (beide Werkzeuge).** Je übernommenem Eintrag hält `abgleich.werte` fest, was das Werkzeug für seine führenden
   Felder zuletzt geliefert hat (Prozesszeitentool: Brutto- und Netto-FTE, Einsatzstunden, Schichtzuschlag; Lagerplaner: Menge,

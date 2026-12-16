@@ -805,6 +805,34 @@ Nr. 34 wartet auf PR #96, Nr. 35 auf den Pilot.
   Prozesszeitentool).
 - **Verworfen:** ein gemeinsames Werkzeug mit einem Rechenkern für alle drei Fragestellungen.
 
+### 44 Gestaltungsrichtlinie aus dem Lagerplaner gilt auch hier (16.12.2026)
+
+- **Festlegung:** Die Gestaltungsrichtlinie, die im Lagerplaner beim Umbau von Menü, Import und Nutzungsszenarien entstanden ist,
+  gilt für alle drei Werkzeuge. Sie ist eine Richtlinie, kein starres Gesetz: Abweichungen sind erlaubt, wenn sie begründet sind.
+- **Die Richtlinie und der Abgleich mit der Kalkulation:**
+
+  | Regel | Befund in der Kalkulation | Maßnahme |
+  |---|---|---|
+  | Kein Register ohne eigene Entscheidung; Doppelungen zusammenführen | 16 Schritte, keine Doppelung gefunden | keine |
+  | Gruppen folgen dem Arbeitsfluss; keine Gruppe mit nur einem Eintrag | Gruppe „Leistung“ hat nur „Preisbausteine & Mengen“ | Vorschlag offen (unten) |
+  | Konfigurator-Muster: Ergebnis neben der Eingabe, Kennzahlen rechts, Sprung zur Eingabe | Kennzahlenspalte, Wirkung am Feld (Nr. 37), Sprünge aus den Prüfungen | erfüllt |
+  | Vorgaben: Vorschau „aktuell → neu“, Rückgängig, laufende Prüfung als Hinweis mit Sprungziel | Schnellwahl der Zuschläge mit Wirkung, Übernahme-Dialog mit allen Änderungen, Prüfungen mit Ampel | erfüllt |
+  | Massenimport: Einfügen oder CSV, Spaltenerkennung, Zuordnung im Dialog, Vorschau, benannte Fehlerzeilen, Ergänzen oder Ersetzen, ein Rückgängig | Preisbausteine nur einzeln oder per Strg+V in vorhandene Zeilen | **umgesetzt:** „Import …“ in *4 Preisbausteine & Mengen* |
+  | Übergaben: Formatname und Version; neue Felder optional | erfüllt (Nr. 43) | Nutzungsszenario als optionales Feld ergänzt |
+
+- **Import Preisbausteine & Mengen** (`src/tabellen-import.js`, `src/app/06b-import.js`, `test/import-test.js`): Bereich aus
+  Excel einfügen oder CSV-Datei (UTF-8 oder Windows-1252; Tabulator, Semikolon, Komma). Die Spalten werden an der Überschrift
+  erkannt: Bezeichnung, Kennung, PCF-Kennung, Abrechnungsart, Einheit, Status, Mengen mit Jahreszahl („2028“, „Menge 2028“) oder
+  „Jahr 1“ … „Jahr n“ ab Projektbeginn. Zahlen in deutschem und englischem Format. Ergänzen aktualisiert Bausteine gleicher
+  Kennung oder Bezeichnung (übrige Felder und Jahre bleiben) und hängt neue an; Ersetzen nennt vorher die entfallenden Bausteine
+  und nimmt ihre Anteile aus der Verteilung. Zeilen mit Fehlern werden mit Zeilennummer und Grund genannt und ausgelassen.
+- **Nutzungsszenario des Lagerplaners:** `lp-uebergabe` darf `projekt.nutzung = { id, name, abweichungen: [Text] }` tragen
+  (optional, Formatversion bleibt 1). Die Kalkulation vermerkt es unter `quellen.lagerplaner.nutzung`, zeigt es in
+  *2 Übernahme & Abgleich* und meldet einen Wechsel des Szenarios und Abweichungen von seinen Prämissen. Sie rechnet nicht damit:
+  Das Szenario erklärt die Annahmen der Lagerplanung, die das Angebot trägt.
+- **Offen zur Entscheidung:** Gruppe „Leistung“ mit nur einem Eintrag. Vorschlag: „Preisbausteine & Mengen“ in die Gruppe
+  „Rahmen“ als deren letzten Schritt (Projekt → Übernahme → Kalender → Leistung); die Nummern bleiben.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

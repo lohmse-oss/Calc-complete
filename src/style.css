@@ -650,3 +650,16 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
 #h-titel .tipp.begriff { border-bottom-color: rgba(255,255,255,.45); }
 #h-titel .bgw > .tipp-text { position: fixed; z-index: 60; font-size: 12.5px; font-weight: 400; }
 #h-titel .tipp.begriff:hover, #h-titel .tipp.begriff.offen, #h-titel .tipp.begriff:focus-visible { color: #fff; border-bottom: 1px solid #fff; }
+
+/* Import Preisbausteine (Nr. 44) */
+.imp-quelle textarea { width: 100%; height: 96px; box-sizing: border-box; border: 1px solid #c9cce0; border-radius: 6px; padding: 6px 8px; font: 12.5px/1.4 ui-monospace, Consolas, monospace; resize: vertical; }
+.imp-knoepfe { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.imp-modus { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; font-size: 13px; }
+.imp-modus label { display: flex; gap: 6px; align-items: baseline; }
+.imp-fehler li { color: var(--err); }
+.imp-sp { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.imp-zelle { display: flex; flex-direction: column; gap: 2px; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 12.5px; }
+.imp-zelle.an { border-color: #b9c3ea; background: #f6f8ff; }
+.imp-k { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp-b { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp-zelle select { margin-top: 4px; width: 100%; }

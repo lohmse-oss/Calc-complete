@@ -137,6 +137,14 @@
     Object.keys(extra || {}).forEach(function (k) { if (extra[k] !== undefined && extra[k] !== '') v[k] = extra[k]; });
     N.quellen[quelle] = v;
   }
+  function nutzungAus(U) {
+    var n = U && U.projekt && U.projekt.nutzung;
+    if (!n || typeof n !== 'object' || typeof n.id !== 'string' || !n.id) return null;
+    var out = { id: n.id, name: typeof n.name === 'string' && n.name ? n.name : n.id };
+    var ab = Array.isArray(n.abweichungen) ? n.abweichungen.filter(function (t) { return typeof t === 'string' && t; }).slice(0, 20) : [];
+    if (ab.length) out.abweichungen = ab;
+    return out;
+  }
   function erkenne(x) {
     if (!x || typeof x !== 'object') return null;
     if (x.format === 'pzt-uebergabe' || (!x.format && Array.isArray(x.zeilen) && Array.isArray(x.jahre))) return QUELLE;
@@ -360,7 +368,11 @@
       });
     });
     if (neuOhneVt.length) hinweise.push(neuOhneVt.length + ' neue Kostenposition' + (neuOhneVt.length > 1 ? 'en' : '') + ' aus dem Lagerplaner ohne Verteilung: in der Verteilung den Preisbausteinen zuordnen');
-    vermerke(N, LP, o, { erstellt: U.erstellt, preisstand: U.preisstand && U.preisstand.datum });
+    // Nutzungsszenario (optional, ab Lagerplaner mit Szenarien): vermerken; Wechsel und Abweichungen von den Prämissen als Hinweis
+    var nu = nutzungAus(U), vorNu = P.quellen && P.quellen[LP] && P.quellen[LP].nutzung;
+    if (nu && vorNu && vorNu.id && vorNu.id !== nu.id) hinweise.push('Nutzungsszenario im Lagerplaner geändert: ' + (vorNu.name || vorNu.id) + ' → ' + nu.name);
+    if (nu && nu.abweichungen) hinweise.push('Nutzungsszenario „' + nu.name + '“: ' + nu.abweichungen.length + ' Eingabe' + (nu.abweichungen.length > 1 ? 'n weichen' : ' weicht') + ' von den Prämissen ab (' + nu.abweichungen.join('; ') + ')');
+    vermerke(N, LP, o, { erstellt: U.erstellt, preisstand: U.preisstand && U.preisstand.datum, nutzung: nu || undefined });
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: zuordnung, konflikte: konflikte };
   }
 

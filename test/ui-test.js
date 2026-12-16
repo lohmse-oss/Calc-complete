@@ -430,6 +430,47 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
     for (const v of ['zuschlaege', 'risiko', 'varianten', 'staende', 'angebot', 'summary']) { await geh(v); await pg.waitForTimeout(60); const breit = await pg.evaluate(() => document.documentElement.scrollWidth > innerWidth ? [...document.querySelectorAll('#main *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).slice(0, 3).map((e) => e.tagName + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().right)).join(', ') + ' / ' + document.documentElement.scrollWidth : ''); ok(!breit, 'Kein seitliches Scrollen bei ' + w + ' px in ' + v + (breit ? ': ' + breit : '')); }
   }
 
+  // Import Preisbausteine & Mengen (ENTSCHEIDUNGEN Nr. 44): Einfügen, Zuordnung, Fehlerzeilen, Ergänzen, Rückgängig; CSV in Windows-1252
+  {
+    const c3 = await browser.newContext({ viewport: { width: 1440, height: 900 } }), p3 = await c3.newPage();
+    p3.on('pageerror', (e) => fehler.push('Import: ' + e.message));
+    await p3.addInitScript(() => { window.KALK_TEST = {}; localStorage.clear(); localStorage.setItem('kalk-stufe', 'voll'); });
+    await p3.goto(URL);
+    await p3.click('#main [data-act="beispiel"]'); await p3.waitForTimeout(150);
+    await p3.evaluate(() => { location.hash = '#/preise'; window.dispatchEvent(new PopStateEvent('popstate')); }); await p3.waitForTimeout(80);
+    const P0 = await p3.evaluate(() => JSON.stringify(window.KALK_TEST.S.P));
+    await p3.click('#main [data-act="pb-import"]'); await p3.waitForTimeout(80);
+    ok(await p3.evaluate(() => document.activeElement && document.activeElement.id === 'imp-text'), 'Import: Fokus im Einfügefeld');
+    await p3.fill('#imp-text', 'Leistung\tME\tBemerkung\tJahr 1\t2029\nKommission Position\tPos.\tx\t320.000\t\nRetouren\tStück\t\t1.000\t1.100\nKaputt\tStück\t\tviel\t');
+    await p3.waitForTimeout(350);
+    let d = await p3.textContent('#dlg');
+    ok(/1 neu/.test(d) && /1 aktualisiert/.test(d) && /1 Fehlerzeile/.test(d) && /Zeile 4: Kaputt: Menge 2028 „viel“ ist keine Zahl/.test(d), 'Import: Vorschau zählt und nennt die Fehlerzeile');
+    ok(await p3.$eval('#dlg [data-imp-sp="3"]', (e) => e.value) === 'j2028' && await p3.$eval('#dlg [data-imp-sp="2"]', (e) => e.value) === '', 'Import: „Jahr 1“ = 2028, unbekannte Spalte nicht übernommen');
+    await p3.selectOption('#dlg [data-imp-sp="1"]', ''); await p3.waitForTimeout(60);
+    ok(!/Pos\./.test(await p3.textContent('#dlg table.imp-vorschau')), 'Import: Zuordnung im Dialog wirkt auf die Vorschau');
+    await p3.selectOption('#dlg [data-imp-sp="1"]', 'einheit'); await p3.waitForTimeout(60);
+    await p3.click('#dlg #imp-ok'); await p3.waitForTimeout(150);
+    let P = await p3.evaluate(() => window.KALK_TEST.S.P);
+    const kom = P.preise.find((x) => x.name === 'Kommission Position'), ret = P.preise.find((x) => x.name === 'Retouren');
+    ok(kom.id === 'pb2' && kom.mengen[2028] === 320000 && kom.mengen[2029] === 310000 && kom.einheit === 'Pos.', 'Import: gleichnamiger Baustein aktualisiert, übrige Jahre bleiben');
+    ok(ret && ret.mengen[2029] === 1100 && P.preise.length === 4, 'Import: neuer Baustein angehängt');
+    ok(/Import: 1 neu, 1 aktualisiert, 1 Fehlerzeile ausgelassen/.test(await p3.textContent('#toast')), 'Import: Meldung mit Rückgängig-Hinweis');
+    await p3.keyboard.press('Control+z'); await p3.waitForTimeout(100);
+    ok(await p3.evaluate(() => JSON.stringify(window.KALK_TEST.S.P)) === P0, 'Import: ein Rückgängig nimmt den ganzen Import zurück');
+    // CSV aus Excel (Windows-1252, Semikolon), Ersetzen
+    await p3.click('#main [data-act="pb-import"]'); await p3.waitForTimeout(80);
+    await p3.setInputFiles('#imp-datei', { name: 'mengen.csv', mimeType: 'text/csv', buffer: Buffer.from('Bezeichnung;Abrechnung;2028\nWareneingang Palette;Stück;41000\nGebühr;pauschal;1\n', 'latin1') });
+    await p3.waitForTimeout(250);
+    await p3.check('#dlg input[name="imp-modus"][value="ersetzen"]'); await p3.waitForTimeout(60);
+    d = await p3.textContent('#dlg');
+    ok(/mengen\.csv/.test(d) && /2 entfernt/.test(d) && /Kommission Position/.test(d) && /Gebühr/.test(d), 'Import: CSV in Windows-1252, Ersetzen nennt die entfernten Bausteine');
+    await p3.click('#dlg #imp-ok'); await p3.waitForTimeout(150);
+    P = await p3.evaluate(() => window.KALK_TEST.S.P);
+    ok(P.preise.map((x) => x.name).join('|') === 'Wareneingang Palette|Gebühr' && P.preise[1].art === 'einmal', 'Import: Ersetzen übernimmt nur die Liste, Abrechnungsart erkannt');
+    ok(!Object.values(P.verteilung || {}).some((v) => v.anteile && (v.anteile.pb2 !== undefined || v.anteile.pb3 !== undefined)), 'Import: Anteile entfernter Bausteine aus der Verteilung genommen');
+    await c3.close();
+  }
+
   // Stammdaten eingeschaltet (nur im Test): Menü, Dialog, Mietnebenkosten
   const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 860 } }), pg2 = await ctx2.newPage();
   pg2.on('pageerror', (e) => fehler.push('Stammdaten: ' + e.message));
