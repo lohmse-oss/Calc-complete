@@ -1144,6 +1144,58 @@ function seiteHilfen() {
     await tc.close();
   }
 
+  // ── 26 UX-Schnellgewinne (PRUEFUNG-MISTRAL.md): E2 Entwurf verzögert, Z2 Blättern im Detail, X3 Schrittnummer und F8, Y3 geändert ──
+  {
+    const uc = await browser.newContext({ viewport: { width: 1366, height: 800 } });
+    const up = await uc.newPage(), uf = [];
+    up.on('pageerror', (e) => uf.push(e.message)); up.on('console', (m) => { if (m.type() === 'error') uf.push(m.text()); });
+    await up.addInitScript(() => { window.KALK_TEST = {}; });
+    await up.goto(URL); await up.evaluate(() => { localStorage.clear(); localStorage.setItem('kalk-stufe', 'voll'); }); await up.reload(); await up.waitForTimeout(250);
+    await up.evaluate(() => document.querySelector('[data-act="beispiel"]').click()); await up.waitForTimeout(150);
+    if (await up.evaluate(() => document.querySelector('#dlg').open)) { await up.click('#dlg button.prim'); await up.waitForTimeout(150); }
+    const geh = async (v) => { await up.evaluate((v) => { location.hash = '#/' + v; window.dispatchEvent(new PopStateEvent('popstate')); }, v); await up.waitForTimeout(60); };
+    const entwurfZeit = () => up.evaluate(() => JSON.parse(localStorage.getItem('kalk-entwurf')).zeit);
+    // Y3 und E2
+    await geh('personal'); await up.click('#main tr.wahl >> nth=0'); await up.waitForTimeout(80);
+    ok(await up.evaluate(() => !document.querySelector('#main .geaendert')), 'Y3: frisch geöffnet ist kein Feld markiert');
+    const z0 = await entwurfZeit();
+    await up.fill('#main .card.detail input[data-p="personal.0.los"]', 'Halle 2'); await up.keyboard.press('Enter'); await up.waitForTimeout(80);
+    const y3 = await up.evaluate(() => [...document.querySelectorAll('#main .geaendert')].map((e) => [e.getAttribute('data-p'), e.title]));
+    ok(y3.length === 1 && y3[0][0] === 'personal.0.los' && /vorher: leer/.test(y3[0][1]), 'Y3: genau das geänderte Feld markiert, mit altem Wert ' + JSON.stringify(y3));
+    ok(await entwurfZeit() === z0, 'E2: Entwurf nicht je Eingabe gesichert');
+    await up.waitForTimeout(950);
+    ok(await entwurfZeit() !== z0 && await up.evaluate(() => localStorage.getItem('kalk-entwurf').indexOf('Halle 2') >= 0), 'E2: Entwurf nach der Eingabepause gesichert');
+    await up.evaluate(() => window.KALK_TEST.aendere((P) => { P.personal.splice(0, 0, { id: 'p-neu', name: 'Neu' }); }, 'Test: Zeile davor'));
+    await up.evaluate(() => { window.KALK_TEST.S.sel.personal = 'p-lager'; }); await geh('personal'); await geh('personal');
+    ok(await up.evaluate(() => { const e = document.querySelector('#main .card.detail input[data-p="personal.1.los"]'); return !!e && e.classList.contains('geaendert') && document.querySelectorAll('#main .card.detail .geaendert').length === 1; }), 'Y3: Vergleich über die Kennung, nicht über die Zeilennummer');
+    await up.evaluate(() => { document.activeElement.blur(); }); await up.keyboard.press('Control+z'); await up.keyboard.press('Control+z'); await up.waitForTimeout(80);
+    ok(await up.evaluate(() => !document.querySelector('#main .geaendert')), 'Y3: nach Rückgängig zum gespeicherten Stand keine Markierung');
+    // Z2
+    await up.evaluate(() => { window.KALK_TEST.S.sel.personal = 'p-lager'; }); await geh('personal'); await geh('personal');
+    await up.focus('#main .card.detail input[data-p="personal.0.los"]');
+    await up.keyboard.press('Alt+ArrowDown'); await up.waitForTimeout(100);
+    const z2 = await up.evaluate(() => ({ sel: window.KALK_TEST.S.sel.personal, pos: (document.querySelector('.det-pos') || {}).textContent, f: document.activeElement.getAttribute('data-p') }));
+    ok(z2.sel === 'p-stapler' && z2.pos === '2 / 2' && z2.f === 'personal.1.los', 'Z2: Alt+↓ zur nächsten Position, Fokus im selben Feld ' + JSON.stringify(z2));
+    await up.click('.det-nb[data-r="-1"]'); await up.waitForTimeout(100);
+    ok(await up.evaluate(() => window.KALK_TEST.S.sel.personal === 'p-lager' && document.querySelector('.det-nb[data-r="-1"]').disabled && document.activeElement.getAttribute('data-r') === '1'), 'Z2: Knopf ‹ zurück; am Anfang gesperrt, Fokus auf ›');
+    // X3
+    await up.focus('#q'); await up.keyboard.type('9'); await up.waitForTimeout(60); await up.keyboard.press('Enter'); await up.waitForTimeout(100);
+    ok(await up.evaluate(() => window.KALK_TEST.S.view === 'verteilung'), 'X3: „/ 9 Enter“ springt zu Schritt 9');
+    await up.evaluate(() => document.activeElement.blur());
+    const bs = await up.evaluate(() => window.KALK_TEST.S.pruef.filter((c) => c.ampel === 'rot' || c.ampel === 'gelb').length);
+    await up.keyboard.press('F8'); await up.waitForTimeout(120);
+    const x3 = await up.evaluate(() => ({ t: document.querySelector('#toast').textContent, v: window.KALK_TEST.S.view, f: document.activeElement.getAttribute('data-p') }));
+    ok(bs ? /^Befund 1 von \d+/.test(x3.t) && x3.v !== 'verteilung' && !!x3.f : /Keine offenen Befunde/.test(x3.t), 'X3: F8 springt zum ersten Befund und setzt den Fokus ins Feld ' + JSON.stringify(x3));
+    await up.keyboard.press('Shift+F8'); await up.waitForTimeout(120);
+    ok(!bs || /^Befund \d+ von/.test(await up.evaluate(() => document.querySelector('#toast').textContent)), 'X3: Umschalt+F8 zurück');
+    // E2: Neuladen direkt nach einer Änderung verliert nichts (pagehide sichert den geplanten Entwurf)
+    await geh('personal'); await up.fill('#main .card.detail input[data-p="personal.0.los"]', 'Halle 3'); await up.keyboard.press('Enter'); await up.waitForTimeout(30);
+    await up.reload(); await up.waitForTimeout(300);
+    ok(await up.evaluate(() => window.KALK_TEST.S.P.personal[0].los === 'Halle 3'), 'E2: Neuladen sofort nach der Eingabe stellt sie aus dem Entwurf wieder her');
+    ok(!uf.length, 'Schnellgewinne: keine Konsolenfehler ' + uf.slice(0, 2).join(' | '));
+    await uc.close();
+  }
+
   ok(!konsole.length, 'Keine Konsolenfehler: ' + konsole.slice(0, 5).join(' | '));
   await browser.close();
 

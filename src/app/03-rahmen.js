@@ -89,6 +89,7 @@
     }
     if (!fk && fkPos >= 0 && gleich) { var ziel0 = main.querySelectorAll(FOKUSBAR)[fkPos]; if (ziel0) ziel0.focus({ preventScroll: true }); }
     fokusAuftrag(main);
+    schnellNachZeichnen(main);   // Y3 geänderte Felder, Z2 Blättern im Detail (03f-schnell.js)
   }
   // Fokus, den eine Aktion für nach dem Zeichnen bestellt hat: Reiter (Pfeiltasten) oder Feld („Gehe zu“)
   function fokusAuftrag(main) {
@@ -315,6 +316,8 @@
   function suchTreffer(q) {
     q = q.trim().toLowerCase(); if (!q) return [];
     var t = [];
+    // X3: eine Zahl springt zum Schritt dieser Nummer („/ 7 Enter“)
+    if (/^\d{1,2}$/.test(q)) REG.filter(function (r) { return !r.teil && r.n === +q && schrittSichtbar(r.id); }).forEach(function (r) { t.push({ text: r.titel, wo: 'Schritt ' + r.n, view: r.id }); });
     // Reihenfolge (Abnahme Tastatur): Titel beginnt mit der Eingabe, Titel enthält sie, nur die Beschreibung enthält sie; Enter nimmt den ersten
     var rang = function (r) { var ti = r.titel.toLowerCase(); return ti.indexOf(q) === 0 ? 0 : ti.indexOf(q) > 0 ? 1 : 2; };
     REG.concat([REG_BY.start, REG_BY.ueber]).filter(function (r) { return (r.titel + ' ' + (r.kurz || '')).toLowerCase().indexOf(q) >= 0; })

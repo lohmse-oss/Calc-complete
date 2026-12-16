@@ -225,6 +225,13 @@ td .einheit.lang input { padding-right: 40px !important; }
 .verlauf .vj input { height: 30px; padding: 0 8px; border: 1px solid #c9cce0; border-radius: 6px; text-align: right; font-variant-numeric: tabular-nums; width: 100%; }
 .verlauf .vj input::placeholder { color: #8f94ad; }
 .verlauf .vj.abw input { background: var(--abw-bg); border-color: var(--abw-line); }
+/* Y3: seit dem Speichern geänderte Eingabe (Balken links; Vorjahresabweichung und Prüfampel bleiben daneben sichtbar) */
+input.geaendert, select.geaendert, textarea.geaendert { box-shadow: inset 3px 0 0 var(--c-info); }
+input[type=checkbox].geaendert { box-shadow: none; outline: 2px solid var(--c-info); outline-offset: 1px; }
+/* Z2: Blättern im Detail */
+.det-pos { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; margin-right: 2px; }
+.ib.det-nb:disabled { opacity: .35; cursor: default; }
+@media print { input.geaendert, select.geaendert, textarea.geaendert { box-shadow: none; } .det-pos, .det-nb { display: none; } }
 .verlauf .vj .vd { color: var(--abw-ink); font-weight: 700; margin-left: 2px; cursor: help; }
 
 /* Tabellen */
@@ -4753,7 +4760,9 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     nachAenderung();
     return true;
   }
-  function nachAenderung() { rechnen(); entwurfSichern(); zeichne(); }
+  // E2: Der Entwurf wird nach einer Änderung verzögert gesichert (eine Serialisierung je Eingabepause statt je Tastendruck);
+  // Seitenwechsel, Schließen und Ausblenden sichern sofort (entwurfJetzt in 10-datei.js)
+  function nachAenderung() { rechnen(); entwurfPlanen(); zeichne(); }
   function ort() { return { view: S.view, sel: S.sel[S.view] }; }
   function springe(o) {
     if (!o || !REG_BY[o.view]) return;
@@ -4792,8 +4801,11 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   // ───── Entwurf im Browser (überlebt das Neuladen; die Datei bleibt das Original) ─────
   // Der Entwurf schützt vor verlorener Arbeit beim Neuladen. Scheitert das Sichern (Speicher voll, privater Modus), einmal sagen,
   // dass nur die Datei den Stand hält, statt still Sicherheit vorzutäuschen.
-  var entwurfGewarnt = false;
+  var entwurfGewarnt = false, entwurfT = null, ENTWURF_PAUSE = 800;
+  function entwurfPlanen() { clearTimeout(entwurfT); entwurfT = setTimeout(entwurfSichern, ENTWURF_PAUSE); }
+  function entwurfJetzt() { if (entwurfT) entwurfSichern(); }
   function entwurfSichern() {
+    clearTimeout(entwurfT); entwurfT = null;
     try { localStorage.setItem(ENTWURF_KEY, JSON.stringify({ datei: SC.datei(S.P, { titel: titel() }), meta: S.meta, dirty: S.dirty, zeit: new Date().toISOString() })); entwurfGewarnt = false; }
     catch (e) { if (!entwurfGewarnt && S.P) { entwurfGewarnt = true; setTimeout(function () { melde('Entwurf konnte nicht im Browser gesichert werden (Speicher voll oder gesperrt): bitte als Datei speichern'); }, 0); } }
   }
@@ -5119,6 +5131,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     }
     if (!fk && fkPos >= 0 && gleich) { var ziel0 = main.querySelectorAll(FOKUSBAR)[fkPos]; if (ziel0) ziel0.focus({ preventScroll: true }); }
     fokusAuftrag(main);
+    schnellNachZeichnen(main);   // Y3 geänderte Felder, Z2 Blättern im Detail (03f-schnell.js)
   }
   // Fokus, den eine Aktion für nach dem Zeichnen bestellt hat: Reiter (Pfeiltasten) oder Feld („Gehe zu“)
   function fokusAuftrag(main) {
@@ -5345,6 +5358,8 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   function suchTreffer(q) {
     q = q.trim().toLowerCase(); if (!q) return [];
     var t = [];
+    // X3: eine Zahl springt zum Schritt dieser Nummer („/ 7 Enter“)
+    if (/^\d{1,2}$/.test(q)) REG.filter(function (r) { return !r.teil && r.n === +q && schrittSichtbar(r.id); }).forEach(function (r) { t.push({ text: r.titel, wo: 'Schritt ' + r.n, view: r.id }); });
     // Reihenfolge (Abnahme Tastatur): Titel beginnt mit der Eingabe, Titel enthält sie, nur die Beschreibung enthält sie; Enter nimmt den ersten
     var rang = function (r) { var ti = r.titel.toLowerCase(); return ti.indexOf(q) === 0 ? 0 : ti.indexOf(q) > 0 ? 1 : 2; };
     REG.concat([REG_BY.start, REG_BY.ueber]).filter(function (r) { return (r.titel + ' ' + (r.kurz || '')).toLowerCase().indexOf(q) >= 0; })
@@ -5918,6 +5933,121 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     if (ziel) { ziel.focus(); ziel.select(); }
   });
 
+  /* UX-Schnellgewinne aus der Prüfung der Mistral-Vorschläge (docs/PRUEFUNG-MISTRAL.md):
+   * Z2 vorige/nächste Position im Detail, X3 Sprung per Schrittnummer und zum nächsten Befund, Y3 geänderte Eingaben gegen den
+   * gespeicherten Stand markieren. E2 (Entwurf verzögert sichern) steht in 01-grundlagen.js. */
+
+  // ───── Nach jedem Zeichnen ─────
+  function schnellNachZeichnen(main) {
+    if (!S.P) return;
+    geaendertMarkieren(main);
+    detailBlaettern(main);
+  }
+
+  // ───── Y3: geänderte Eingaben seit dem Speichern ─────
+  // Vergleich mit dem Stand der zuletzt geöffneten oder gespeicherten Datei. Listeneinträge mit Kennung werden über die Kennung
+  // verglichen, nicht über die Stelle: Nach dem Löschen einer Zeile gelten die folgenden nicht als geändert.
+  var gespCache = { s: null, p: null };
+  function gespeichertAkte() {
+    if (!S.gespeichertP) return null;
+    if (gespCache.s !== S.gespeichertP) { try { gespCache = { s: S.gespeichertP, p: JSON.parse(S.gespeichertP) }; } catch (e) { gespCache = { s: S.gespeichertP, p: null }; } }
+    return gespCache.p;
+  }
+  // { wert } im gespeicherten Stand; neu: der Listeneintrag fehlte dort
+  function vorherAn(p) {
+    var t = pfad(p), a = S.P, b = gespeichertAkte();
+    for (var i = 0; i < t.length; i++) {
+      var k = t[i];
+      if (b === null || b === undefined) return { wert: undefined };
+      if (Array.isArray(a) && Array.isArray(b) && /^\d+$/.test(k) && a[+k] && typeof a[+k] === 'object' && a[+k].id !== undefined) {
+        var id = a[+k].id; a = a[+k]; b = b.filter(function (x) { return x && x.id === id; })[0];
+        if (!b) return { wert: undefined, neu: true };
+        continue;
+      }
+      a = a === null || a === undefined ? undefined : a[k]; b = b[k];
+    }
+    return { wert: b };
+  }
+  function gleichWert(x, y) { return JSON.stringify(x === null ? undefined : x) === JSON.stringify(y === null ? undefined : y); }
+  function vorherText(el, v) {
+    if (v === undefined || v === null || v === '') return 'leer';
+    var t = el.getAttribute('data-t');
+    if (t === 'bool') return v ? 'ja' : 'nein';
+    if (el.tagName === 'SELECT') { var o = [].slice.call(el.options).filter(function (x) { return x.value === String(v); })[0]; if (o) return o.textContent; }
+    var d = el.getAttribute('data-dez');
+    return zeigWert(v, t, d !== null ? { dez: +d } : {}) + (t === 'pct' ? ' %' : t === 'euro' ? ' €' : '');
+  }
+  function geaendertMarkieren(main) {
+    if (!gespeichertAkte()) return;
+    $$('[data-p]', main).forEach(function (el) {
+      if (!/INPUT|SELECT|TEXTAREA/.test(el.tagName)) return;
+      var p = el.getAttribute('data-p'), jetzt = hole(S.P, p), v = vorherAn(p);
+      if (gleichWert(jetzt, v.wert)) return;
+      el.classList.add('geaendert');
+      var txt = v.neu ? 'Neu seit dem Speichern' : 'Seit dem Speichern geändert, vorher: ' + vorherText(el, v.wert);
+      el.title = el.title ? el.title + '\n' + txt : txt;
+    });
+  }
+
+  // ───── Z2: vorige/nächste Position im Detail ─────
+  // Gilt für jede Ansicht mit wählbaren Zeilen (tr.wahl) und Detailkarte. Alt+↑/Alt+↓ oder die Knöpfe ‹ › im Kopf der Karte.
+  // Steht der Fokus in einem Feld des Details, steht er danach im selben Feld der nächsten Position.
+  function detailZeilen() {
+    return $$('#main tr.wahl[data-act="sel"][data-id]').filter(function (tr) { return (tr.getAttribute('data-view') || S.view) === S.view; });
+  }
+  function detailBlaettern(main) {
+    var karte = main.querySelector('.card.detail'), akt = karte && karte.querySelector('.card-kopf .aktionen');
+    if (!akt || akt.querySelector('.det-nb')) return;
+    var zs = detailZeilen(), ids = zs.map(function (z) { return z.getAttribute('data-id'); }), i = ids.indexOf(String(S.sel[S.view]));
+    if (i < 0 || zs.length < 2) return;
+    var knopf = function (r, z, txt) { return '<button type="button" class="ib det-nb" data-act="det-nb" data-r="' + r + '"' + (z ? '' : ' disabled') + ' aria-label="' + txt + '" title="' + txt + '">' + (r < 0 ? '‹' : '›') + '</button>'; };
+    akt.insertAdjacentHTML('afterbegin', '<span class="det-pos" aria-hidden="true">' + (i + 1) + ' / ' + zs.length + '</span>' +
+      knopf(-1, i > 0, 'Vorige Position (Alt+↑)') + knopf(1, i < zs.length - 1, 'Nächste Position (Alt+↓)'));
+    if (S.detailFokus !== undefined && S.detailFokus !== null) {
+      var k = S.detailFokus; S.detailFokus = null;
+      var ziel = k === 'knopf' ? null : detailFelder(karte)[k];
+      if (!ziel) ziel = akt.querySelector('.det-nb[data-r="' + (S.detailRichtung || 1) + '"]:not([disabled])') || akt.querySelector('.det-nb:not([disabled])');
+      if (ziel) { ziel.focus({ preventScroll: true }); if (ziel.select && ziel.type === 'text') ziel.select(); }
+    }
+  }
+  function detailFelder(karte) { return $$('input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled])', karte); }
+  function detailSchritt(r) {
+    var zs = detailZeilen(), ids = zs.map(function (z) { return z.getAttribute('data-id'); }), i = ids.indexOf(String(S.sel[S.view]));
+    if (i < 0 || !ids[i + r]) return false;
+    var ae = document.activeElement, karte = $('#main .card.detail'), k = 'knopf';
+    if (ae && karte && karte.contains(ae) && !ae.classList.contains('det-nb')) { var fi = detailFelder(karte).indexOf(ae); if (fi >= 0) k = fi; }
+    if (ae && ae.blur && ae !== document.body) ae.blur();   // eine getippte Eingabe zuerst übernehmen (change)
+    S.sel[S.view] = ids[i + r]; S.detailFokus = k; S.detailRichtung = r;
+    zeichne();
+    return true;
+  }
+  AKTIONEN['det-nb'] = function (t) { detailSchritt(+t.getAttribute('data-r')); };
+
+  // ───── X3: nächster Befund ─────
+  // F8 springt zum nächsten roten oder gelben Prüfpunkt (rot zuerst, dann in der Reihenfolge der Schritte), Umschalt+F8 zurück.
+  function befunde() {
+    var rang = function (c) { var i = REG.indexOf(REG_BY[c.reg]); return (c.ampel === 'rot' ? 0 : 1) * 1000 + (i < 0 ? 999 : i); };
+    return (S.pruef || []).filter(function (c) { return (c.ampel === 'rot' || c.ampel === 'gelb') && REG_BY[c.reg] && REG_BY[c.reg].n && c.reg !== 'pruefung'; })
+      .map(function (c, i) { return { c: c, k: rang(c) * 1000 + i }; }).sort(function (x, y) { return x.k - y.k; }).map(function (o) { return o.c; });
+  }
+  function naechsterBefund(r) {
+    var bs = befunde();
+    if (!bs.length) { melde('Keine offenen Befunde: alle Prüfungen grün'); return; }
+    var i = typeof S.befundI === 'number' ? S.befundI + r : (r > 0 ? 0 : bs.length - 1);
+    i = (i % bs.length + bs.length) % bs.length; S.befundI = i;
+    var c = bs[i];
+    S.fokusNach = c.feld || null;
+    geheZu(c.reg, c.sel);
+    melde('Befund ' + (i + 1) + ' von ' + bs.length + (c.ampel === 'rot' ? ' (Fehler)' : ' (zu prüfen)') + ': ' + kuerze(c.text, 110));
+  }
+  document.addEventListener('keydown', function (e) {
+    if (!S.P || $('#dlg').open) return;
+    if (e.key === 'F8' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); naechsterBefund(e.shiftKey ? -1 : 1); return; }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.target.tagName !== 'SELECT' && $('#main .card.detail')) {
+      if (detailSchritt(e.key === 'ArrowUp' ? -1 : 1)) e.preventDefault();
+    }
+  });
+
   /* Startseite (Hero, Arbeitsablauf, Rechenschema, Verfahrensanweisung), Seite „Über“ und Hilfe. */
   // U18: Reiter eines gebündelten Schritts (Kalender, Lohn & Schicht; Personal & Overhead; Sachkosten & Investitionen)
   function reiter(r) {
@@ -6088,7 +6218,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       '<li><b>Werte je Jahr</b> (Verlaufszeile): Ein leeres Feld gilt wie das Vorjahr, der grau vorgeschlagene Wert ist der geltende. Abweichungen sind orange.</li>' +
       '<li><b>Zahlen</b> im deutschen Format eingeben, z. B. <code>1.234,5</code>; Prozentfelder in Prozent (<code>6</code> = 6 %).</li>' +
       '<li><b>Kennzahlen</b> rechts rechnen bei jeder Eingabe neu; ein Klick springt in den zuständigen Schritt.</li>' +
-      '<li><b>Tasten</b>: <code>/</code> Suche · <code>Strg+Z</code> Rückgängig · <code>Strg+Umschalt+Z</code> Wiederholen · <code>Strg+S</code> Speichern · <code>Alt+N</code> neuer Eintrag in der Ansicht · <code>Strg+R</code> nach rechts ausfüllen · <code>Strg+D</code> von oben übernehmen · <code>Strg+V</code> Bereich aus Excel einfügen · Enter übernimmt eine Eingabe und geht zum nächsten Feld · im Jahresraster Pfeiltasten zwischen Zellen.</li>' +
+      '<li><b>Tasten</b>: <code>/</code> Suche (eine Zahl springt zum Schritt) · <code>F8</code> nächster Befund (<code>Umschalt+F8</code> voriger) · <code>Alt+↑</code>/<code>Alt+↓</code> vorige/nächste Position im Detail · <code>Strg+Z</code> Rückgängig · <code>Strg+Umschalt+Z</code> Wiederholen · <code>Strg+S</code> Speichern · <code>Alt+N</code> neuer Eintrag in der Ansicht · <code>Strg+R</code> nach rechts ausfüllen · <code>Strg+D</code> von oben übernehmen · <code>Strg+V</code> Bereich aus Excel einfügen · Enter übernimmt eine Eingabe und geht zum nächsten Feld · im Jahresraster Pfeiltasten zwischen Zellen.</li>' +
       '<li><b>Speichern</b> lädt die Kalkulation als Datei herunter. Bis dahin hält der Browser einen Entwurf.</li></ul>');
   };
 
@@ -8683,7 +8813,10 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     if (!f) return;
     e.preventDefault(); oeffneDatei(f);
   });
-  window.addEventListener('beforeunload', function (e) { if (S.P && S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', function (e) { entwurfJetzt(); if (S.P && S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+  // E2: ein geplanter Entwurf wird gesichert, bevor die Seite verschwindet (Neuladen, Schließen, anderer Reiter, Gerät schläft)
+  window.addEventListener('pagehide', entwurfJetzt);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') entwurfJetzt(); });
 
   // ───── Start ─────
   (function start() {
@@ -8700,7 +8833,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       melde('Entwurf aus dem Browser wiederhergestellt' + (S.dirty ? ' (nicht als Datei gespeichert)' : ''));
     } else zeichne();
     stammMenue();
-    if (window.KALK_TEST) { window.KALK_TEST.S = S; window.KALK_TEST.aendere = aendere; window.KALK_TEST.FUNKTIONEN = FUNKTIONEN; window.KALK_TEST.stammLaden = stammLaden; window.KALK_TEST.liesZahl = liesZahl; }
+    if (window.KALK_TEST) { window.KALK_TEST.S = S; window.KALK_TEST.aendere = aendere; window.KALK_TEST.FUNKTIONEN = FUNKTIONEN; window.KALK_TEST.stammLaden = stammLaden; window.KALK_TEST.liesZahl = liesZahl; window.KALK_TEST.entwurfJetzt = entwurfJetzt; }
   })();
 })();
 </script>

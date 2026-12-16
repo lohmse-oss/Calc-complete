@@ -219,6 +219,13 @@ td .einheit.lang input { padding-right: 40px !important; }
 .verlauf .vj input { height: 30px; padding: 0 8px; border: 1px solid #c9cce0; border-radius: 6px; text-align: right; font-variant-numeric: tabular-nums; width: 100%; }
 .verlauf .vj input::placeholder { color: #8f94ad; }
 .verlauf .vj.abw input { background: var(--abw-bg); border-color: var(--abw-line); }
+/* Y3: seit dem Speichern geänderte Eingabe (Balken links; Vorjahresabweichung und Prüfampel bleiben daneben sichtbar) */
+input.geaendert, select.geaendert, textarea.geaendert { box-shadow: inset 3px 0 0 var(--c-info); }
+input[type=checkbox].geaendert { box-shadow: none; outline: 2px solid var(--c-info); outline-offset: 1px; }
+/* Z2: Blättern im Detail */
+.det-pos { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; margin-right: 2px; }
+.ib.det-nb:disabled { opacity: .35; cursor: default; }
+@media print { input.geaendert, select.geaendert, textarea.geaendert { box-shadow: none; } .det-pos, .det-nb { display: none; } }
 .verlauf .vj .vd { color: var(--abw-ink); font-weight: 700; margin-left: 2px; cursor: help; }
 
 /* Tabellen */

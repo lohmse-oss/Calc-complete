@@ -117,7 +117,9 @@
     nachAenderung();
     return true;
   }
-  function nachAenderung() { rechnen(); entwurfSichern(); zeichne(); }
+  // E2: Der Entwurf wird nach einer Änderung verzögert gesichert (eine Serialisierung je Eingabepause statt je Tastendruck);
+  // Seitenwechsel, Schließen und Ausblenden sichern sofort (entwurfJetzt in 10-datei.js)
+  function nachAenderung() { rechnen(); entwurfPlanen(); zeichne(); }
   function ort() { return { view: S.view, sel: S.sel[S.view] }; }
   function springe(o) {
     if (!o || !REG_BY[o.view]) return;
@@ -156,8 +158,11 @@
   // ───── Entwurf im Browser (überlebt das Neuladen; die Datei bleibt das Original) ─────
   // Der Entwurf schützt vor verlorener Arbeit beim Neuladen. Scheitert das Sichern (Speicher voll, privater Modus), einmal sagen,
   // dass nur die Datei den Stand hält, statt still Sicherheit vorzutäuschen.
-  var entwurfGewarnt = false;
+  var entwurfGewarnt = false, entwurfT = null, ENTWURF_PAUSE = 800;
+  function entwurfPlanen() { clearTimeout(entwurfT); entwurfT = setTimeout(entwurfSichern, ENTWURF_PAUSE); }
+  function entwurfJetzt() { if (entwurfT) entwurfSichern(); }
   function entwurfSichern() {
+    clearTimeout(entwurfT); entwurfT = null;
     try { localStorage.setItem(ENTWURF_KEY, JSON.stringify({ datei: SC.datei(S.P, { titel: titel() }), meta: S.meta, dirty: S.dirty, zeit: new Date().toISOString() })); entwurfGewarnt = false; }
     catch (e) { if (!entwurfGewarnt && S.P) { entwurfGewarnt = true; setTimeout(function () { melde('Entwurf konnte nicht im Browser gesichert werden (Speicher voll oder gesperrt): bitte als Datei speichern'); }, 0); } }
   }

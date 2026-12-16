@@ -179,7 +179,10 @@
     if (!f) return;
     e.preventDefault(); oeffneDatei(f);
   });
-  window.addEventListener('beforeunload', function (e) { if (S.P && S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', function (e) { entwurfJetzt(); if (S.P && S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+  // E2: ein geplanter Entwurf wird gesichert, bevor die Seite verschwindet (Neuladen, Schließen, anderer Reiter, Gerät schläft)
+  window.addEventListener('pagehide', entwurfJetzt);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') entwurfJetzt(); });
 
   // ───── Start ─────
   (function start() {
@@ -196,6 +199,6 @@
       melde('Entwurf aus dem Browser wiederhergestellt' + (S.dirty ? ' (nicht als Datei gespeichert)' : ''));
     } else zeichne();
     stammMenue();
-    if (window.KALK_TEST) { window.KALK_TEST.S = S; window.KALK_TEST.aendere = aendere; window.KALK_TEST.FUNKTIONEN = FUNKTIONEN; window.KALK_TEST.stammLaden = stammLaden; window.KALK_TEST.liesZahl = liesZahl; }
+    if (window.KALK_TEST) { window.KALK_TEST.S = S; window.KALK_TEST.aendere = aendere; window.KALK_TEST.FUNKTIONEN = FUNKTIONEN; window.KALK_TEST.stammLaden = stammLaden; window.KALK_TEST.liesZahl = liesZahl; window.KALK_TEST.entwurfJetzt = entwurfJetzt; }
   })();
 })();
