@@ -883,6 +883,20 @@ Messung vorher/nachher; Regel gemeinsam mit dem Prozesszeitentool in dessen `doc
   nicht: dort kostet das Öffnen einen Klick mehr (im Prozesszeitentool 1 → 2 Klicks für den Leistungsfaktor eines Jahres,
   dafür 212 px weniger seitliches Scrollen).
 
+## M. Bündige Eingabefelder (16.12.2026)
+
+Anlass: Im Formular *Kapital* stand das Feld „Wartung vom Anschaffungswert je Jahr“ 17 px tiefer als seine Nachbarn, weil die
+Beschriftung umbrach. Messung über alle Ansichten bei 1.366, 1.440 und 1.920 px: 11 Stellen mit 17–18 px Versatz (Kalender,
+Preisbausteine, Kapital, Projekt, Varianten, Stände). Prozesszeitentool und Lagerplaner: je 1–4 Stellen mit 2 px (Auswahl neben
+Eingabefeld), sichtbar unauffällig.
+
+- **Regel:** Die Felder einer Zeile teilen sich drei Spuren (CSS-Subgrid): Beschriftung, Eingabe, Hinweis. Bricht eine
+  Beschriftung um, stehen die übrigen Beschriftungen unten in ihrer Spur, direkt über ihrem Feld; alle Eingaben beginnen auf einer
+  Höhe, Prüfhinweise darunter ebenfalls. Keine Kürzung der Beschriftungen, keine reservierte Leerzeile.
+- **Wirkung:** 11 → 0 Stellen mit Versatz; die Karten werden in Summe 15 px höher (25 Karten). Browser ohne Subgrid zeigen den
+  bisherigen Stand.
+- **Absicherung:** Der E2E-Test prüft bei 1.366 und 1.440 px in allen Ansichten, dass die Eingaben jeder Rasterzeile bündig sind.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

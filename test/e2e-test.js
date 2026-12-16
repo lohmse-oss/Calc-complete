@@ -951,6 +951,13 @@ function seiteHilfen() {
       await pg.setViewportSize({ width: w, height: 800 });
       const quer = await pg.evaluate(async (views) => { const r = []; for (const v of views) { await E2E.geh(v); const m = document.querySelector('#main'); if (m.scrollWidth > m.clientWidth + 1 || [...m.querySelectorAll('.tw')].some((t) => t.scrollWidth > t.clientWidth + 1)) r.push(v); } return r; }, VIEWS);
       ok(!quer.length, 'Block 6: bei ' + w + ' px kein seitliches Scrollen (' + quer.join(', ') + ')');
+      // Bündige Eingabefelder: in jeder Zeile eines Formularrasters beginnen die Eingaben auf gleicher Höhe, auch wenn eine Beschriftung umbricht
+      const schief = await pg.evaluate(async (views) => { const r = []; for (const v of views) { await E2E.geh(v);
+        document.querySelectorAll('#main .felder').forEach((g) => { const zeilen = {};
+          [...g.children].forEach((f) => { const e = f.children[1]; if (!e || !f.offsetParent) return; const t = Math.round(f.getBoundingClientRect().top), k = Object.keys(zeilen).find((y) => Math.abs(y - t) <= 2) || t;
+            (zeilen[k] = zeilen[k] || []).push(Math.round(e.getBoundingClientRect().top)); });
+          Object.values(zeilen).forEach((z) => { if (Math.max(...z) - Math.min(...z) > 1) r.push(v); }); }); } return [...new Set(r)]; }, VIEWS);
+      ok(!schief.length, 'Bündig: bei ' + w + ' px alle Eingabefelder einer Zeile auf gleicher Höhe (' + schief.join(', ') + ')');
     }
     await pg.setViewportSize(vp); await pg.evaluate(() => document.querySelector('#st-tg').click());
   }
