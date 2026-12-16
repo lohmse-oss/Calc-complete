@@ -830,6 +830,9 @@ Nr. 34 wartet auf PR #96, Nr. 35 auf den Pilot.
   (optional, Formatversion bleibt 1). Die Kalkulation vermerkt es unter `quellen.lagerplaner.nutzung`, zeigt es in
   *2 Übernahme & Abgleich* und meldet einen Wechsel des Szenarios und Abweichungen von seinen Prämissen. Sie rechnet nicht damit:
   Das Szenario erklärt die Annahmen der Lagerplanung, die das Angebot trägt.
+- **Prozesszeitentool angeglichen** (Zweig `claude/design-angleichung`): Import „Preisbausteine & Mengengerüst“ im Cockpit nach
+  demselben Muster (Preisbaustein, BME, Zuschlag, Jahresmengen); die Gruppe „Prüfung“ mit nur einem Eintrag entfällt, *14 Prüfung*
+  steht am Ende der Analyse. Die Richtlinie steht dort in `docs/OBERFLAECHE.md`.
 - **Offen zur Entscheidung:** Gruppe „Leistung“ mit nur einem Eintrag. Vorschlag: „Preisbausteine & Mengen“ in die Gruppe
   „Rahmen“ als deren letzten Schritt (Projekt → Übernahme → Kalender → Leistung); die Nummern bleiben.
 
