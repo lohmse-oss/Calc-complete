@@ -137,9 +137,11 @@
         else b.mengen[j] = v;
       });
       if (falsch.length) { fehler.push({ zeile: nr, text: name + ': ' + falsch.join('; ') }); continue; }
-      var schl = (b.id || '') + '|' + name.toLowerCase();
-      if (gesehen[schl]) { fehler.push({ zeile: nr, text: name + ': doppelt (wie Zeile ' + gesehen[schl] + ')' }); continue; }
-      gesehen[schl] = nr;
+      // Kennung und Bezeichnung je einmal: sonst legt Ergänzen zwei Zeilen still zu einem Baustein zusammen
+      if (b.id && /^(__proto__|constructor|prototype)$/.test(b.id)) { fehler.push({ zeile: nr, text: name + ': Kennung „' + b.id + '“ ist reserviert' }); continue; }
+      var sn = 'n|' + name.toLowerCase(), si = b.id ? 'i|' + b.id : null;
+      if (gesehen[sn] || (si && gesehen[si])) { fehler.push({ zeile: nr, text: name + ': ' + (gesehen[sn] ? 'Bezeichnung' : 'Kennung ' + b.id) + ' doppelt (wie Zeile ' + (gesehen[sn] || gesehen[si]) + ')' }); continue; }
+      gesehen[sn] = nr; if (si) gesehen[si] = nr;
       bausteine.push(b);
     }
     var fj = Object.keys(fremd);

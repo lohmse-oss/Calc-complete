@@ -3172,12 +3172,14 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
  * ändert. o.uebersteuerung = 'uebernehmen' nimmt alle Werte des Werkzeugs,
  * o.uebernehmen = ['Kennung.Feld', …] einzelne. uebersteuerungen(P) listet alle übersteuerten Werte.
  *   erkenne(x) → 'prozesszeitentool' | 'lagerplaner' | null    (Datei an Format bzw. Aufbau erkennen)
+ *   bereinige(U, art?) → Kopie mit lesbarem Aufbau; Unlesbares ist übergangen und in _lesehinweise benannt (uebernimm* übernimmt sie als Hinweis)
  *   leer(U)    → true, wenn die Übergabe nichts Übernehmbares enthält (keine Funktion; keine Fläche, Investition, Fahrzeuganzahl)
  *   Beide Übergaben tragen formatVersion; eine höhere als FORMAT_VERSION wird gelesen, soweit bekannt, und als Hinweis gemeldet.
  *
  * Eingabe ist das Ergebnis von PZUEB.uebergabe(M, R) im Prozessplaner (src/uebergabe.js), als JSON:
  *   { jahre, pbs: [{ id, name }], zeilen: [{ id, funktionId, funktion, kalkulation, schichtmodell, land, bereiche,
- *     koepfe, stunden, abdeckungsStunden, fteNetto, fteBrutto, zuschlagAnteil, anteile }], schichtmodelle, hinweise }
+ *     koepfe, stunden, abdeckungsStunden, fteNetto, fteBrutto, zuschlagAnteil, anteile }], schichtmodelle, arbeitstage, hinweise,
+ *     projekt?: { name, kunde, sop, eop } }   projekt optional: mit SOP/EOP gehen Rumpfjahre nicht ins Mittel der Arbeitstage
  *
  *   uebernimm(P, U, o) → { projekt, aenderungen, hinweise, zuordnung, konflikte }    P bleibt unverändert
  *     o.lohngruppen = { Funktions-Id oder Name in der Kalkulation: Lohngruppe }   für neue Funktionen
@@ -3315,6 +3317,95 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     return null;
   }
 
+  // Beschädigte oder von Hand bearbeitete Übergabe: Aufbau prüfen, Unlesbares übergehen und benennen (_lesehinweise).
+  // Listen ohne Liste, Einträge ohne Kennung oder doppelt, Texte ohne Text, Zahlen ohne Zahl, Jahre ohne Jahr.
+  // Gibt eine Kopie zurück; ein zweiter Aufruf ändert nichts mehr (idempotent).
+  var JAHR_RE = /^\d{4}$/, DATUM_RE = /^\d{4}-\d{2}-\d{2}$/;
+  var PZT_TEXT = ['funktionId', 'funktion', 'kalkulation', 'schichtmodell', 'land'];
+  var PZT_REIHEN = ['koepfe', 'stunden', 'abdeckungsStunden', 'fteNetto', 'fteBrutto', 'zuschlagAnteil', 'zuschlagSteuerfreiAnteil'];
+  var LP_LISTEN = { flaechen: { text: ['name'], zahl: ['m2', 'mieteM2Monat'] }, investitionen: { text: ['name', 'einheit', 'kategorie'], zahl: ['menge', 'preis'] },
+    ffz: { text: ['name', 'typ', 'beschaffung'], zahl: ['anzahl', 'laufzeitMonate'] } };
+  function istObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+  function bereinige(U0, alsArt) {
+    if (!istObj(U0)) return U0;
+    var U = copy(U0), art = alsArt || erkenne(U), notiz = {}, vor = Array.isArray(U._lesehinweise) ? U._lesehinweise.filter(function (t) { return typeof t === 'string'; }) : [];
+    function merke(t) { notiz[t] = (notiz[t] || 0) + 1; }
+    function text(v) { return typeof v === 'string' ? v : ok(v) ? String(v) : undefined; }
+    function kennung(x) { var t = text(x); return t && !/^(__proto__|constructor|prototype)$/.test(t) ? t : undefined; }
+    function liste(name, wo) {
+      var L = U[name];
+      if (L === undefined || L === null) { delete U[name]; return []; }
+      if (!Array.isArray(L)) { merke('„' + name + '“ ist keine Liste' + (wo ? ' (' + wo + ')' : '') + ' und wurde übergangen'); delete U[name]; return []; }
+      return L;
+    }
+    function eintraege(name, felder) {
+      var gesehen = {}, aus = [];
+      liste(name).forEach(function (x) {
+        if (!istObj(x)) { merke(name + ': Eintrag ohne Aufbau übergangen'); return; }
+        var id = kennung(x.id); if (id === undefined) { merke(name + ': Eintrag ohne Kennung übergangen'); return; }
+        if (gesehen[id]) { merke(name + ': Kennung ' + id + ' doppelt, der zweite Eintrag wurde übergangen'); return; }
+        gesehen[id] = 1; x.id = id;
+        // null = keine Angabe (wie fehlend); negative Mengen, Flächen, Preise und Laufzeiten gibt es nicht
+        (felder.text || []).forEach(function (f) { if (x[f] === null) delete x[f]; if (x[f] === undefined) return; var t = text(x[f]); if (t === undefined) { delete x[f]; merke(name + ': Feld „' + f + '“ ohne Text übergangen'); } else x[f] = t; });
+        (felder.zahl || []).forEach(function (f) {
+          if (x[f] === null) delete x[f];
+          if (x[f] === undefined) return;
+          if (!ok(x[f])) { delete x[f]; merke(name + ': Feld „' + f + '“ ohne Zahl übergangen'); }
+          else if (x[f] < 0) { delete x[f]; merke(name + ': Feld „' + f + '“ negativ, übergangen'); }
+        });
+        aus.push(x);
+      });
+      if (U[name]) U[name] = aus;
+      return aus;
+    }
+    function reihe(m, wo) {
+      if (m === undefined) return undefined;
+      if (!istObj(m)) { merke(wo + ': keine Jahreswerte, übergangen'); return undefined; }
+      var o = {}, weg = 0;
+      Object.keys(m).forEach(function (k) { if (JAHR_RE.test(k) && ok(m[k])) o[k] = m[k]; else if (m[k] !== null) weg++; });
+      if (weg) merke(wo + ': Jahreswert ohne Jahr oder Zahl übergangen');
+      return o;
+    }
+    if (U.hinweise !== undefined) U.hinweise = liste('hinweise').filter(function (h) { return typeof h === 'string'; });
+    if (U.projekt !== undefined && (art === QUELLE || art === LP)) {
+      if (!istObj(U.projekt)) { merke('„projekt“ ohne Aufbau übergangen'); delete U.projekt; }
+      else {
+        ['sop', 'eop'].forEach(function (f) { var v = U.projekt[f]; if (v !== undefined && !(typeof v === 'string' && DATUM_RE.test(v) && !isNaN(Date.parse(v)))) { delete U.projekt[f]; merke('projekt.' + f + ': kein Datum (JJJJ-MM-TT), übergangen'); } });
+        if (U.projekt.sop && U.projekt.eop && U.projekt.sop > U.projekt.eop) { delete U.projekt.sop; delete U.projekt.eop; merke('projekt: SOP nach EOP, Zeitraum übergangen'); }
+        ['name', 'kunde'].forEach(function (f) { if (U.projekt[f] === null) delete U.projekt[f]; if (U.projekt[f] !== undefined) { var t = text(U.projekt[f]); if (t === undefined) { delete U.projekt[f]; merke('projekt.' + f + ' ohne Text übergangen'); } else U.projekt[f] = t; } });
+      }
+    }
+    if (art === QUELLE) {
+      if (U.jahre !== undefined) {
+        var J = liste('jahre'), J2 = J.map(Number).filter(function (y) { return Math.floor(y) === y && y >= 1900 && y <= 2200; });
+        if (J2.length < J.length) merke('jahre: Eintrag ohne Jahreszahl übergangen');
+        if (U.jahre) U.jahre = J2;
+      }
+      if (U.arbeitstage !== undefined) { var at = reihe(U.arbeitstage, 'arbeitstage'); if (at) U.arbeitstage = at; else delete U.arbeitstage; }
+      eintraege('pbs', { text: ['name'] });
+      eintraege('zeilen', { text: PZT_TEXT }).forEach(function (z) {
+        PZT_REIHEN.forEach(function (f) { var r = reihe(z[f], 'zeilen ' + z.id + '.' + f); if (r) z[f] = r; else delete z[f]; });
+        if (z.bereiche !== undefined) { var b = Array.isArray(z.bereiche) ? z.bereiche.map(text).filter(function (t) { return t !== undefined; }) : []; if (!Array.isArray(z.bereiche) || b.length < z.bereiche.length) merke('zeilen ' + z.id + '.bereiche: Eintrag ohne Text übergangen'); z.bereiche = b; }
+        if (z.anteile !== undefined) {
+          if (!istObj(z.anteile)) { merke('zeilen ' + z.id + '.anteile: keine Stunden-Anteile, übergangen'); delete z.anteile; }
+          else Object.keys(z.anteile).forEach(function (y) {
+            var a = z.anteile[y];
+            if (!JAHR_RE.test(y) || !istObj(a)) { delete z.anteile[y]; merke('zeilen ' + z.id + '.anteile: Jahr ohne Stunden-Anteile übergangen'); return; }
+            Object.keys(a).forEach(function (pb) { if (!ok(a[pb]) || a[pb] < 0) { delete a[pb]; merke('zeilen ' + z.id + '.anteile: Anteil ohne Zahl übergangen'); } });
+          });
+        }
+      });
+    } else if (art === LP) {
+      Object.keys(LP_LISTEN).forEach(function (l) { eintraege(l, LP_LISTEN[l]); });
+      if (U.preisstand !== undefined && !(istObj(U.preisstand) && (U.preisstand.datum === undefined || typeof U.preisstand.datum === 'string'))) { delete U.preisstand; merke('„preisstand“ ohne Aufbau übergangen'); }
+      if (U.erstellt !== undefined && typeof U.erstellt !== 'string') { delete U.erstellt; merke('„erstellt“ ohne Text übergangen'); }
+    }
+    var neu = Object.keys(notiz).map(function (t) { return 'Übergabe teilweise unlesbar: ' + t + (notiz[t] > 1 ? ' (' + notiz[t] + '×)' : ''); });
+    var alle = vor.concat(neu.filter(function (t) { return vor.indexOf(t) < 0; }));
+    if (alle.length) U._lesehinweise = alle; else delete U._lesehinweise;
+    return U;
+  }
+
   // Neuere Formatversion: lesen, was bekannt ist, und darauf hinweisen
   function version(U, wer, hinweise) {
     var v = Number(U.formatVersion);
@@ -3322,6 +3413,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   }
   // Übergabe ohne übernehmbaren Inhalt (keine Funktion bzw. keine Fläche, Investition oder Fahrzeuganzahl)
   function leer(U) {
+    U = bereinige(U);
     var art = erkenne(U);
     if (art === QUELLE) return !(U.zeilen || []).length;
     if (art === LP) return !(U.flaechen || []).some(function (f) { return ok(f.m2) && f.m2 > 0; }) && !(U.investitionen || []).some(function (x) { return ok(x.menge) && x.menge > 0; }) && !(U.ffz || []).some(function (f) { return ok(f.anzahl) && f.anzahl > 0; });
@@ -3330,7 +3422,9 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   function uebernimm(P, U, o) {
     o = o || {};
     var N = copy(P), hinweise = [], zuordnung = [], konflikte = [], q = { konflikte: konflikte, hinweise: hinweise }, vtModus = o.verteilung || 'vorschlag';
+    U = bereinige(U, QUELLE);
     if (!U || !Array.isArray(U.zeilen)) return { projekt: N, aenderungen: [], hinweise: ['Keine Übergabe des Prozesszeitentools (zeilen fehlen)'], zuordnung: [], konflikte: [], preisbausteine: [] };
+    (U._lesehinweise || []).forEach(function (t) { hinweise.push(t); });
     var jahreU = (U.jahre || []).map(Number);
     N.personal = N.personal || []; N.verteilung = N.verteilung || {};
     version(U, 'des Prozesszeitentools', hinweise);
@@ -3342,15 +3436,30 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     if (fehlen.length) hinweise.push('Prozesszeitentool liefert keine Werte für ' + fehlen.join(', ') + ': es gilt der Wert des Vorjahres');
 
     // Arbeitstage des Kunden (Kalender der Planung): Mittel über die Jahre der Kalkulation, im Abgleich wie die führenden Felder
+    // Rumpfjahre (Projekt beginnt oder endet im Jahr) haben nur anteilige Arbeitstage: Sie gehen nicht ins Mittel, solange es volle
+    // Jahre gibt; sonst werden sie auf ein volles Jahr hochgerechnet. Erkannt an SOP/EOP der Übergabe (projekt), ohne diese an einem
+    // ersten oder letzten Jahr mit weniger als 90 % der meisten Arbeitstage.
     var AT = U.arbeitstage || {}, atJ = jahreP.filter(function (y) { return ok(AT[y]) && AT[y] > 0; });
     if (!atJ.length) atJ = Object.keys(AT).map(Number).filter(function (y) { return ok(AT[y]) && AT[y] > 0; });
+    var pzAchse = U.projekt && U.projekt.sop && U.projekt.eop ? K.zeitachse(U.projekt.sop, U.projekt.eop) : null;
+    if (pzAchse && Z.sop && Z.eop && (U.projekt.sop !== Z.sop || U.projekt.eop !== Z.eop))
+      hinweise.push('Prozesszeitentool plant mit ' + U.projekt.sop + ' bis ' + U.projekt.eop + ', die Kalkulation mit ' + Z.sop + ' bis ' + Z.eop);
+    var atMax = atJ.length ? Math.max.apply(null, atJ.map(function (y) { return AT[y]; })) : 0;
+    var atRumpf = atJ.filter(function (y) {
+      if (pzAchse) return pzAchse.monate[y] !== undefined && pzAchse.monate[y] < 11.5;
+      return atJ.length > 1 && (y === jahreU[0] || y === jahreU[jahreU.length - 1]) && AT[y] < 0.9 * atMax;
+    });
+    var atVoll = atJ.filter(function (y) { return atRumpf.indexOf(y) < 0; });
+    var atWert = function (y) { return atVoll.length || !pzAchse ? AT[y] : AT[y] * 12 / pzAchse.monate[y]; };
+    if (atRumpf.length) hinweise.push('Arbeitstage des Kunden: Rumpfjahr ' + atRumpf.map(function (y) { return y + ' (' + AT[y] + ' Tage)'; }).join(', ') + (atVoll.length ? ' geht nicht ins Mittel ein' : ' auf ein volles Jahr hochgerechnet'));
+    if (atVoll.length) atJ = atVoll;
     if (atJ.length) {
-      var atM = Math.round(atJ.reduce(function (a, y) { return a + AT[y]; }, 0) / atJ.length * 100) / 100, kal = N.kalender = N.kalender || {};
+      var atM = Math.round(atJ.reduce(function (a, y) { return a + atWert(y); }, 0) / atJ.length * 100) / 100, kal = N.kalender = N.kalender || {};
       var e = { id: 'kalender', name: 'Kalender', kundenAT: kal.kundenAT, abgleich: kal.abgleich, uebersteuert: kal.uebersteuert };
       abgleichen(e, { kundenAT: atM }, o, q);
       ['kundenAT', 'abgleich', 'uebersteuert'].forEach(function (f) { if (e[f] === undefined) delete kal[f]; else kal[f] = e[f]; });
-      var spanne = atJ.map(function (y) { return AT[y]; });
-      if (Math.max.apply(null, spanne) - Math.min.apply(null, spanne) > 0.5) hinweise.push('Arbeitstage des Kunden schwanken je Jahr (' + atJ.map(function (y) { return y + ': ' + AT[y]; }).join(', ') + '); die Kalkulation rechnet mit dem Mittel ' + atM);
+      var spanne = atJ.map(atWert);
+      if (Math.max.apply(null, spanne) - Math.min.apply(null, spanne) > 0.5) hinweise.push('Arbeitstage des Kunden schwanken je Jahr (' + atJ.map(function (y) { return y + ': ' + Math.round(atWert(y) * 10) / 10; }).join(', ') + '); die Kalkulation rechnet mit dem Mittel ' + atM);
     }
 
     // Preisbausteine des Prozesszeitentools den Preisbausteinen der Kalkulation zuordnen (Kennung, sonst Name)
@@ -3459,8 +3568,10 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   function uebernimmLager(P, U, o) {
     o = o || {};
     var N = copy(P), hinweise = [], zuordnung = [], konflikte = [], q = { konflikte: konflikte, hinweise: hinweise };
+    U = bereinige(U, LP);
     if (!U || !(Array.isArray(U.flaechen) || Array.isArray(U.investitionen) || Array.isArray(U.ffz)))
       return { projekt: N, aenderungen: [], hinweise: ['Keine Übergabe des Lagerplaners (flaechen, investitionen, ffz fehlen)'], zuordnung: [], konflikte: [] };
+    (U._lesehinweise || []).forEach(function (t) { hinweise.push(t); });
     N.capex = N.capex || []; N.positionen = N.positionen || [];
     version(U, 'des Lagerplaners', hinweise);
     (U.hinweise || []).forEach(function (h) { hinweise.push('Lagerplaner: ' + h); });
@@ -3539,7 +3650,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: zuordnung, konflikte: konflikte };
   }
 
-  var API = { uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, FORMAT_VERSION: FORMAT_VERSION };
+  var API = { bereinige: bereinige, uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, FORMAT_VERSION: FORMAT_VERSION };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKUE = API;
 })(typeof window !== 'undefined' ? window : this);
 </script>
@@ -4805,9 +4916,11 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
         else b.mengen[j] = v;
       });
       if (falsch.length) { fehler.push({ zeile: nr, text: name + ': ' + falsch.join('; ') }); continue; }
-      var schl = (b.id || '') + '|' + name.toLowerCase();
-      if (gesehen[schl]) { fehler.push({ zeile: nr, text: name + ': doppelt (wie Zeile ' + gesehen[schl] + ')' }); continue; }
-      gesehen[schl] = nr;
+      // Kennung und Bezeichnung je einmal: sonst legt Ergänzen zwei Zeilen still zu einem Baustein zusammen
+      if (b.id && /^(__proto__|constructor|prototype)$/.test(b.id)) { fehler.push({ zeile: nr, text: name + ': Kennung „' + b.id + '“ ist reserviert' }); continue; }
+      var sn = 'n|' + name.toLowerCase(), si = b.id ? 'i|' + b.id : null;
+      if (gesehen[sn] || (si && gesehen[si])) { fehler.push({ zeile: nr, text: name + ': ' + (gesehen[sn] ? 'Bezeichnung' : 'Kennung ' + b.id) + ' doppelt (wie Zeile ' + (gesehen[sn] || gesehen[si]) + ')' }); continue; }
+      gesehen[sn] = nr; if (si) gesehen[si] = nr;
       bausteine.push(b);
     }
     var fj = Object.keys(fremd);
@@ -8031,16 +8144,19 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     fr.readAsText(file);
   }
   function uebergabe(U, name) {
+    U = UE.bereinige(U);   // beschädigte Datei: Unlesbares übergehen, im Dialog als Hinweis nennen
     // Leere Übergabe: Sie würde verknüpfte Einträge entfernen und nichts liefern
     if (UE.leer(U)) { S.neuAusUebergabe = false; frage('Übergabe ist leer', '<p>' + esc(name) + ' enthält ' + (UE.erkenne(U) === UE.QUELLE ? 'keine Funktionen' : 'keine Fläche, keine Investition und keine Fahrzeuganzahl') + '. Im Planungswerkzeug die Planung rechnen lassen und die Übergabe neu erzeugen.</p>'); return; }
     if (!S.P || S.neuAusUebergabe) {
       S.neuAusUebergabe = false;
       var P = leereAkte(), art = UE.erkenne(U);
-      if (art === 'lagerplaner' && U.projekt) {
-        if (U.projekt.sop && U.projekt.eop) P.zeitraum = { sop: U.projekt.sop, eop: U.projekt.eop };
-        if (U.projekt.name) P.kopf.name = U.projekt.name;
-        if (U.projekt.kunde) P.kopf.kunde = U.projekt.kunde;
-      } else if (art === 'prozesszeitentool' && (U.jahre || []).length) P.zeitraum = { sop: U.jahre[0] + '-01-01', eop: U.jahre[U.jahre.length - 1] + '-12-31' };
+      // Zeitraum, Name und Kunde aus dem Projekt der Übergabe (beide Werkzeuge); ältere Übergaben des Prozesszeitentools ohne
+      // Projekt: ganze Jahre der Planung
+      var pj = U.projekt || {};
+      if (pj.sop && pj.eop) P.zeitraum = { sop: pj.sop, eop: pj.eop };
+      else if (art === 'prozesszeitentool' && (U.jahre || []).length) P.zeitraum = { sop: U.jahre[0] + '-01-01', eop: U.jahre[U.jahre.length - 1] + '-12-31' };
+      if (pj.name) P.kopf.name = pj.name;
+      if (pj.kunde) P.kopf.kunde = pj.kunde;
       lade(P, { titel: '' }, 'neu');
       melde('Neue Kalkulation für die Übergabe angelegt');
     }

@@ -308,6 +308,13 @@
   "2028": 11,
   "2029": 11
  },
+ "arbeitstage": {},
  "hinweise": [],
- "mitPb": true
+ "mitPb": true,
+ "projekt": {
+  "name": "Beispiel Distributionslager",
+  "kunde": "Musterkunde GmbH",
+  "sop": "2027-01-01",
+  "eop": "2029-12-31"
+ }
 }

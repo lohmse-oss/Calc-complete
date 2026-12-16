@@ -155,16 +155,19 @@
     fr.readAsText(file);
   }
   function uebergabe(U, name) {
+    U = UE.bereinige(U);   // beschädigte Datei: Unlesbares übergehen, im Dialog als Hinweis nennen
     // Leere Übergabe: Sie würde verknüpfte Einträge entfernen und nichts liefern
     if (UE.leer(U)) { S.neuAusUebergabe = false; frage('Übergabe ist leer', '<p>' + esc(name) + ' enthält ' + (UE.erkenne(U) === UE.QUELLE ? 'keine Funktionen' : 'keine Fläche, keine Investition und keine Fahrzeuganzahl') + '. Im Planungswerkzeug die Planung rechnen lassen und die Übergabe neu erzeugen.</p>'); return; }
     if (!S.P || S.neuAusUebergabe) {
       S.neuAusUebergabe = false;
       var P = leereAkte(), art = UE.erkenne(U);
-      if (art === 'lagerplaner' && U.projekt) {
-        if (U.projekt.sop && U.projekt.eop) P.zeitraum = { sop: U.projekt.sop, eop: U.projekt.eop };
-        if (U.projekt.name) P.kopf.name = U.projekt.name;
-        if (U.projekt.kunde) P.kopf.kunde = U.projekt.kunde;
-      } else if (art === 'prozesszeitentool' && (U.jahre || []).length) P.zeitraum = { sop: U.jahre[0] + '-01-01', eop: U.jahre[U.jahre.length - 1] + '-12-31' };
+      // Zeitraum, Name und Kunde aus dem Projekt der Übergabe (beide Werkzeuge); ältere Übergaben des Prozesszeitentools ohne
+      // Projekt: ganze Jahre der Planung
+      var pj = U.projekt || {};
+      if (pj.sop && pj.eop) P.zeitraum = { sop: pj.sop, eop: pj.eop };
+      else if (art === 'prozesszeitentool' && (U.jahre || []).length) P.zeitraum = { sop: U.jahre[0] + '-01-01', eop: U.jahre[U.jahre.length - 1] + '-12-31' };
+      if (pj.name) P.kopf.name = pj.name;
+      if (pj.kunde) P.kopf.kunde = pj.kunde;
       lade(P, { titel: '' }, 'neu');
       melde('Neue Kalkulation für die Übergabe angelegt');
     }

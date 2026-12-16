@@ -155,6 +155,50 @@ ok(At2.projekt.kalender.kundenAT === 245 && At2.konflikte.some((k) => k.feld ===
 const At3 = UE.uebernimm(Nh, Uat2, Object.assign({ uebersteuerung: 'uebernehmen' }, LG));
 ok(At3.projekt.kalender.kundenAT === 251 && !At3.projekt.kalender.uebersteuert, 'Arbeitstage: Übernehmen ersetzt die Übersteuerung');
 ok(UE.uebernimm(projektPzt(), U0, LG).projekt.kalender.kundenAT === projektPzt().kalender.kundenAT, 'Arbeitstage: ohne Lieferung bleibt der Kalender');
+// Rumpfjahre: Projekt 01.08.2027–31.07.2030, Arbeitstage 110 / 250 / 252 / 146 (Beispielprojekt des Prozesszeitentools)
+{
+  const Ur = copy(Uat); delete Ur.projekt; Ur.jahre = [2027, 2028, 2029, 2030]; Ur.arbeitstage = { 2027: 110, 2028: 250, 2029: 252, 2030: 146 };
+  Ur.zeilen.forEach((z) => ['fteBrutto', 'fteNetto', 'abdeckungsStunden', 'stunden'].forEach((f) => { if (z[f]) z[f][2030] = z[f][2029]; }));
+  const Pr = projektPzt(); Pr.zeitraum = { sop: '2027-08-01', eop: '2030-07-31' };
+  const mit = UE.uebernimm(Pr, Object.assign(copy(Ur), { projekt: { sop: '2027-08-01', eop: '2030-07-31' } }), LG);
+  ok(mit.projekt.kalender.kundenAT === 251 && mit.hinweise.some((h) => /Rumpfjahr 2027 \(110 Tage\), 2030 \(146 Tage\) geht nicht ins Mittel/.test(h)), 'Rumpfjahre mit SOP/EOP: Mittel nur der vollen Jahre (251 statt 190)');
+  const ohne = UE.uebernimm(Pr, Ur, LG);
+  ok(ohne.projekt.kalender.kundenAT === 251, 'Rumpfjahre ohne SOP/EOP: erstes und letztes Jahr unter 90 % gehen nicht ins Mittel (ist ' + ohne.projekt.kalender.kundenAT + ', ' + ohne.hinweise.filter((h) => /Arbeitstage/.test(h)).join(' | ') + ')');
+  const kurz = UE.uebernimm(Object.assign(projektPzt(), { zeitraum: { sop: '2027-08-01', eop: '2028-03-31' } }), Object.assign(copy(Ur), { jahre: [2027, 2028], arbeitstage: { 2027: 105, 2028: 62 }, projekt: { sop: '2027-08-01', eop: '2028-03-31' } }), LG);
+  ok(Math.abs(kurz.projekt.kalender.kundenAT - 249.4) < 1.5 && kurz.hinweise.some((h) => /hochgerechnet/.test(h)), 'nur Rumpfjahre: auf ein volles Jahr hochgerechnet (ist ' + kurz.projekt.kalender.kundenAT + ')');
+  const anders = UE.uebernimm(projektPzt(), Object.assign(copy(Ur), { projekt: { sop: '2027-08-01', eop: '2030-07-31' } }), LG);
+  ok(anders.hinweise.some((h) => /Prozesszeitentool plant mit 2027-08-01 bis 2030-07-31, die Kalkulation mit/.test(h)), 'abweichender Zeitraum: Hinweis wie beim Lagerplaner');
+  const voll = UE.uebernimm(projektPzt(), Object.assign(copy(Uat), { projekt: { sop: '2027-01-01', eop: '2029-12-31' } }), LG);
+  ok(!voll.hinweise.some((h) => /Rumpfjahr/.test(h)), 'volle Jahre: kein Hinweis auf Rumpfjahre');
+}
+
+
+// Beschädigte Übergabe (von Hand bearbeitet, abgeschnitten): nie werfen, Unlesbares übergehen und als Hinweis nennen
+const ULP = require('./daten/lp-uebergabe-beispiel.json');
+const kaputtPzt = copy(U0); kaputtPzt.pbs = 'x'; kaputtPzt.hinweise = { a: 1 }; kaputtPzt.jahre.push('neunzehn');
+kaputtPzt.zeilen.push(null, { funktion: 'ohne Kennung' }, copy(kaputtPzt.zeilen[0]));
+kaputtPzt.zeilen[0].fteBrutto = { 2027: 'viel', 2028: kaputtPzt.zeilen[0].fteBrutto[2028] }; kaputtPzt.zeilen[1].bereiche = 'Halle'; kaputtPzt.zeilen[1].kalkulation = { x: 1 };
+let Rk = null; try { Rk = UE.uebernimm(projektPzt(), kaputtPzt, LG); } catch (e) { ok(false, 'Beschädigt PZT: wirft ' + e.message); }
+ok(Rk && Rk.hinweise.some((h) => /unlesbar: „pbs“ ist keine Liste/.test(h)), 'Beschädigt PZT: Liste ohne Liste wird genannt');
+ok(Rk && Rk.hinweise.some((h) => /zeilen: Eintrag ohne Aufbau/.test(h)) && Rk.hinweise.some((h) => /zeilen: Eintrag ohne Kennung/.test(h)), 'Beschädigt PZT: Eintrag ohne Aufbau bzw. Kennung wird genannt');
+ok(Rk && Rk.hinweise.some((h) => /Kennung .* doppelt/.test(h)), 'Beschädigt PZT: doppelte Kennung wird genannt, nicht still zusammengelegt');
+ok(Rk && Rk.hinweise.some((h) => /fteBrutto: Jahreswert ohne Jahr oder Zahl/.test(h)), 'Beschädigt PZT: Jahreswert ohne Zahl wird genannt');
+ok(Rk && Rk.zuordnung.length === U0.zeilen.length, 'Beschädigt PZT: alle lesbaren Zeilen werden übernommen');
+ok(Rk && !K.rechne(Rk.projekt).gesperrt, 'Beschädigt PZT: das Ergebnis rechnet');
+const B1 = UE.bereinige(kaputtPzt), B2 = UE.bereinige(B1);
+ok(JSON.stringify(B1) === JSON.stringify(B2), 'Bereinigen ist idempotent (zweiter Aufruf ändert nichts)');
+ok(JSON.stringify(UE.bereinige(U0)) === JSON.stringify(U0), 'Bereinigen lässt eine heile Übergabe unverändert');
+ok(UE.leer({ format: 'lp-uebergabe', flaechen: [null], investitionen: 'x', ffz: [{ anzahl: 2 }] }) === true, 'Beschädigt LP: leer() wirft nicht, Einträge ohne Kennung zählen nicht');
+const kaputtLp = copy(ULP); kaputtLp.ffz = 7; kaputtLp.investitionen.push(null, copy(kaputtLp.investitionen[0])); kaputtLp.investitionen[1].menge = '12';
+kaputtLp.projekt = Object.assign({}, kaputtLp.projekt, { sop: '1.1.2027', name: 42 });
+let Rl = null; try { Rl = UE.uebernimmLager(projekt(), kaputtLp, {}); } catch (e) { ok(false, 'Beschädigt LP: wirft ' + e.message); }
+ok(Rl && Rl.hinweise.some((h) => /„ffz“ ist keine Liste/.test(h)) && Rl.hinweise.some((h) => /investitionen: Feld „menge“ ohne Zahl/.test(h)) && Rl.hinweise.some((h) => /projekt\.sop: kein Datum/.test(h)), 'Beschädigt LP: Liste, Zahl und Datum werden genannt');
+ok(Rl && UE.bereinige(kaputtLp).projekt.name === '42', 'Beschädigt LP: Zahl als Name wird Text');
+ok(Rl && !K.rechne(Rl.projekt).gesperrt, 'Beschädigt LP: das Ergebnis rechnet');
+const lpNull = copy(ULP); lpNull.ffz.forEach((f) => { f.laufzeitMonate = null; }); lpNull.investitionen[0].preis = -48;
+const Bn = UE.bereinige(lpNull);
+ok(!(Bn._lesehinweise || []).some((h) => /laufzeitMonate/.test(h)) && !('laufzeitMonate' in Bn.ffz[0]), 'null = keine Angabe: still übergangen, kein Lesehinweis');
+ok((Bn._lesehinweise || []).some((h) => /„preis“ negativ/.test(h)) && Bn.investitionen[0].preis === undefined, 'negativer Preis: übergangen und benannt (statt „Restwert größer als Anschaffungswert“)');
 
 console.log(fails ? fails + ' von ' + n + ' Prüfungen fehlgeschlagen' : 'Übernahme aus dem Prozesszeitentool: alle ' + n + ' Prüfungen bestanden');
 process.exit(fails ? 1 : 0);

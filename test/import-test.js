@@ -74,5 +74,31 @@ const projekt = () => JSON.parse(JSON.stringify(require('./fall-a.js').projekt()
   ok(D.preise.find((p) => p.id === 'pb1').name === 'Doppelte Kennung', 'gleiche Kennung aktualisiert den Baustein statt eine doppelte Kennung anzulegen');
 }
 
+{ // Doppelte Zeilen und reservierte Kennungen: Fehlerzeile statt stillem Zusammenlegen
+  const lies = (t) => { const T = TI.leseTabelle(t); return TI.auswerten(T, TI.erkenneSpalten(T.zeilen[0], [2028]), projekt()); };
+  let A = lies('Kennung;Bezeichnung;2028\nX1;Alpha;10\nX1;Beta;20');
+  ok(A.bausteine.length === 1 && /Kennung X1 doppelt \(wie Zeile 2\)/.test(A.fehler[0].text), 'gleiche Kennung in zwei Zeilen: Fehlerzeile');
+  A = lies('Kennung;Bezeichnung;2028\nY1;Gamma;10\nY2;gamma;20');
+  ok(A.bausteine.length === 1 && /Bezeichnung doppelt/.test(A.fehler[0].text), 'gleiche Bezeichnung mit anderer Kennung: Fehlerzeile');
+  A = lies('Kennung;Bezeichnung;2028\n__proto__;Delta;10\nconstructor;Eps;5');
+  ok(!A.bausteine.length && A.fehler.length === 2 && /reserviert/.test(A.fehler[0].text), 'reservierte Kennung: Fehlerzeile');
+}
+
+{ // Fuzz: zufällige Tabellen ergeben nach dem Anwenden keinen neuen Schemafehler bei den Preisbausteinen
+  let seed = 20261216; const z = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }, w = (L) => L[Math.floor(z() * L.length)];
+  const KOPF = ['Kennung', 'Bezeichnung', 'Abrechnungsart', 'Einheit', 'Mengenstatus', 'PCF', '2028', 'Menge 2029', 'Jahr 1', '2031', 'x'];
+  const ZELLE = ['', 'pb1', 'pb2', 'X', 'x', '__proto__', 'Alpha', 'alpha', ' Beta ', '<b>', '=SUMME(A1)', 'Stück', 'Std', 'Monat', 'pauschal', 'abruf', 'plan', '1.234,5', '-3', '0', '1e9', 'abc', '12', '"a;b"'];
+  const SC = require('../src/schema.js'); let schlecht = 0, beispiel = '';
+  for (let i = 0; i < 400; i++) {
+    const kopf = KOPF.filter(() => z() < 0.6); if (!kopf.includes('Bezeichnung')) kopf.splice(Math.floor(z() * (kopf.length + 1)), 0, 'Bezeichnung');
+    const zeilen = [kopf.join(';')]; for (let r = 0, m = 1 + Math.floor(z() * 8); r < m; r++) zeilen.push(kopf.map(() => w(ZELLE)).join(';'));
+    const P = projekt(), T = TI.leseTabelle(zeilen.join('\n')), A = TI.auswerten(T, TI.erkenneSpalten(T.zeilen[0], [2028, 2029, 2030, 2031]), P);
+    const vor = SC.pruefe(P).fehler.length; TI.anwenden(P, A, z() < 0.5 ? 'ergaenzen' : 'ersetzen');
+    const F = SC.pruefe(P).fehler.filter((f) => /preise/.test(JSON.stringify(f)));
+    if (F.length > vor) { schlecht++; if (!beispiel) beispiel = zeilen.join(' / ') + ' → ' + JSON.stringify(F[0]); }
+  }
+  ok(!schlecht, 'Fuzz 400 Tabellen: kein Schemafehler nach dem Import' + (schlecht ? ' (' + schlecht + '×, z. B. ' + beispiel + ')' : ''));
+}
+
 console.log((fails ? 'FEHLER: ' + fails + ' von ' : 'OK: ') + n + ' Prüfungen (Import Preisbausteine)');
 process.exit(fails ? 1 : 0);

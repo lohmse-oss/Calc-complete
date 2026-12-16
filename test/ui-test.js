@@ -356,6 +356,7 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   await fc.setFiles(json('pzt-neu.json', PZTU)); await pg.waitForTimeout(150);
   dlg = await pg.textContent('#dlg');
   ok(dlg.includes('noch kein Tarif') && /Im Tarif ist noch keine Lohngruppe angelegt: nach der Übernahme unter Schritt 3 Kalender/.test(dlg), 'Ohne Tarif: Hinweis auf Kalender & Lohn statt leerer Auswahl');
+  ok(await pg.evaluate((pj) => { const P = window.KALK_TEST.S.P; return P.zeitraum.sop === pj.sop && P.zeitraum.eop === pj.eop && P.kopf.name === pj.name && P.kopf.kunde === pj.kunde; }, PZTU.projekt), 'Neue Kalkulation aus dem Prozesszeitentool: Zeitraum, Name und Kunde aus dem Projekt der Übergabe');
   ok((await pg.$$eval('#dlg [data-ue-pb]', (a) => a.map((e) => e.value))).join() === 'neu,neu,neu', 'Ohne eigene Preisbausteine: Vorschlag, alle anzulegen');
   await pg.click('#dlg button[value="ok"]'); await pg.waitForTimeout(150);
   const Pn = await pg.evaluate(() => window.KALK_TEST.S.P);
@@ -366,6 +367,13 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   await pg.keyboard.press('Escape'); await pg.waitForTimeout(80);
   await pg.setInputFiles('#file-ue', json('pzt-leer.json', Object.assign({}, PZTU, { zeilen: [] }))); await pg.waitForTimeout(150);
   ok((await pg.textContent('#dlg')).includes('Übergabe ist leer') && (await pg.evaluate(() => window.KALK_TEST.S.P.personal.length)) === Pn.personal.length, 'Leere Übergabe: Meldung, verknüpfte Funktionen bleiben');
+  await pg.keyboard.press('Escape'); await pg.waitForTimeout(80);
+  // Beschädigte Übergabe (Liste ohne Liste, Eintrag null): Dialog öffnet, Unlesbares steht als Hinweis
+  const PZK = JSON.parse(JSON.stringify(PZTU)); PZK.pbs = 'x'; PZK.zeilen.push(null);
+  const perr = []; pg.on('pageerror', (e) => perr.push(e.message));
+  await pg.setInputFiles('#file-ue', json('pzt-kaputt.json', PZK)); await pg.waitForTimeout(150);
+  dlg = await pg.textContent('#dlg');
+  ok(!perr.length && dlg.includes('Übergabe teilweise unlesbar') && dlg.includes('„pbs“ ist keine Liste'), 'Beschädigte Übergabe: kein Skriptfehler, Hinweis im Dialog' + (perr.length ? ' (' + perr[0] + ')' : ''));
   await pg.keyboard.press('Escape'); await pg.waitForTimeout(80);
 
   // Bewerten und Abgeben (Beispiel neu laden)
