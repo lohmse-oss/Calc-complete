@@ -756,6 +756,9 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
 
   var BLOECKE = ['personal', 'fremdpersonal', 'capex', 'opex', 'fremd', 'miete', 'sopro', 'implementierung'];
   var SATZ_FELDER = ['gewinn', 'risiko', 'hv', 'bu', 'nl', 'verhandlung'];
+  // Bezahlte Krankheitstage je Mitarbeiter und Jahr, wenn das Projekt keine angibt: Krankenstand 2025 rund 5 % (TK 18,5, DAK 5,4 %),
+  // im Lager höher; bis 16.12.2026 waren es 10 Tage. Je Land prüfen (europaweite Kalkulation)
+  var KRANK_VORGABE = 15;
   var ARTEN = ['stueck', 'stunde', 'monat', 'jahr', 'einmal', 'aufwand'];
   var STATUS = ['plan', 'abruf', 'unverbindlich'];
   var REGELN = ['festpreis', 'jahr', 'gleitklausel', 'kunde'];
@@ -857,7 +860,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     var k = P.kalender || {}, out = {};
     jahre.forEach(function (j) {
       var tage = tageImJahr(j), we = wochenendtage(j), ft = num(wertJahr(ctx, k.feiertage, j, 0, 'Feiertage'));
-      var u = num(k.urlaub, 30), f = num(k.freistellung, 0), kr = num(k.krankheit, 10), hTag = num(k.stundenTag, 8);
+      var u = num(k.urlaub, 30), f = num(k.freistellung, 0), kr = num(k.krankheit, KRANK_VORGABE), hTag = num(k.stundenTag, 8);
       var anw = tage - we - ft - u - f - kr;
       out[j] = { tage: tage, wochenende: we, feiertage: ft, anwesenheit: anw, prodStunden: anw * hTag, quoteBezahlteAbwesenheit: (ft + u + f + kr) / anw };
     });
@@ -1207,7 +1210,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     if (o && kal[j0]) {
       // Kalender des Overheads (FTE_OH Zeilen 8–16): eigene Abwesenheiten, ohne Angabe wie beim direkten Personal
       var L = P.lohn || {}, k = P.kalender || {}, ko = k.overhead || {}, c = kal[j0];
-      var anw = c.tage - c.wochenende - c.feiertage - num(ko.urlaub, num(k.urlaub, 30)) - num(ko.freistellung, num(k.freistellung, 0)) - num(ko.krankheit, num(k.krankheit, 10));
+      var anw = c.tage - c.wochenende - c.feiertage - num(ko.urlaub, num(k.urlaub, 30)) - num(ko.freistellung, num(k.freistellung, 0)) - num(ko.krankheit, num(k.krankheit, KRANK_VORGABE));
       var std = anw * num(ko.stundenTag, num(k.stundenTag, 8));
       if (std > 0) return { satz: num(o.jahresgehalt) * (1 + num(o.zuschlag)) * (1 + num(L.svAG)) / std, wochenstunden: wsOh };
     }
@@ -2362,7 +2365,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
 
   var API = { ANLAUF_VORGABE: ANLAUF_VORGABE, SPITZE_ARTEN: SPITZE_ARTEN, SPITZE_VORGABE: SPITZE_VORGABE, monatsGewichte: monatsGewichte, rechne: rechne, pruefe: pruefe, saetze: saetze, satzArt: satzArt, wirkungSaetze: wirkungSaetze, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
     STELLEN_GRENZE: STELLEN_GRENZE, SV_GRENZE_STUNDE: SV_GRENZE_STUNDE, hoechstsatz3b: hoechstsatz3b, BLOECKE: BLOECKE, ARTEN: ARTEN, STATUS: STATUS, REGELN: REGELN, HERKUNFT: HERKUNFT, AUSWEIS: AUSWEIS, KOSTENARTEN: KOSTENARTEN,
-    VERRECHNUNG: VERRECHNUNG, POS_BLOECKE: POS_BLOECKE, OPEX_ARTEN: OPEX_ARTEN, SATZ_FELDER: SATZ_FELDER, MARGEN: MARGEN };
+    VERRECHNUNG: VERRECHNUNG, POS_BLOECKE: POS_BLOECKE, OPEX_ARTEN: OPEX_ARTEN, SATZ_FELDER: SATZ_FELDER, MARGEN: MARGEN, KRANK_VORGABE: KRANK_VORGABE };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALK = API;
 })(typeof window !== 'undefined' ? window : this);
 </script>
@@ -2431,6 +2434,8 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   var NUTZUNG = objekt('Nutzungsszenario der Lagerplanung', { id: T('Kennung des Szenarios (warehouse, crossdock, production, spares, ecom)'), name: T('Bezeichnung'),
     abweichungen: liste('Eingaben, die von den Prämissen des Szenarios abweichen', T('Abweichung')) });
 
+  // Palettenplätze und mittlerer Bestand des Lagerplaners: Basis des Preisbausteins Lagerung (Palettenplatz × Monat)
+  var LAGERBASIS = objekt('Lagerbasis der Lagerplanung', { stellplaetze: feld('zahl', 'Palettenplätze (Kapazität)', { min: 0 }), bestand: feld('zahl', 'Mittlerer Bestand in Paletten', { min: 0 }) });
   var SATZBLOCK = mit({}, SATZFELDER); SATZBLOCK.handling = HANDLING; SATZBLOCK.begruendung = T('Begründung der Abweichung vom Standard (Satzmatrix)');
 
   var SCHEMA = objekt('Projektakte der Kalkulation', {
@@ -2438,7 +2443,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       name: T('Bezeichnung des Projekts'), kunde: T('Kunde'), standort: T('Standort'), nummer: T('Angebots- oder Projektnummer'),
       bearbeiter: T('Bearbeiter der Kalkulation')
     }),
-    quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { prozesszeitentool: QUELLSTAND('Prozesszeitentool'), lagerplaner: QUELLSTAND('Lagerplaner', { nutzung: NUTZUNG }) }),
+    quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { prozesszeitentool: QUELLSTAND('Prozesszeitentool'), lagerplaner: QUELLSTAND('Lagerplaner', { nutzung: NUTZUNG, lager: LAGERBASIS }) }),
     zeitraum: objekt('Laufzeit des Angebots', {
       sop: feld('datum', 'Start der Produktion (Start of Production)', { pflicht: true }),
       eop: feld('datum', 'Ende der Laufzeit (End of Production)', { pflicht: true }),
@@ -2504,12 +2509,12 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       los: LOS(), bereiche: liste('Bereiche aus dem Prozesszeitentool', T('Bereich')),
       pzt: T('Zeilen-Kennung im Prozesszeitentool (Übernahme)'), quelleFte: T('Herkunft der FTE (Übernahme)'),
       funktionPzt: T('Bezeichnung im Prozesszeitentool'), schichtmodellName: T('Schichtmodell im Prozesszeitentool'), land: T('Land der Zeile im Prozesszeitentool'),
-      saetze: SATZ_POSITION(), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(), richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40); entfällt, wenn der Wert bestätigt ist')
+      saetze: SATZ_POSITION(), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(), richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40), oder lagerplaner (Richtwert für Kaufpreis bzw. Leasingrate aus dem Lagerplaner); entfällt, wenn der Wert bestätigt ist')
     }), { raum: 'kostenposition' }),
     overhead: liste('Overhead (indirektes Personal, Standortteam)', objekt('Funktion', {
       id: T('Kennung (Namensraum der Kostenpositionen)', { pflicht: true }), name: T('Bezeichnung'),
       jahresgehalt: SATZ('Jahresgehalt'), zuschlag: SATZ('Zuschlag auf das Gehalt'), fte: JW('FTE, ein Wert oder je Jahr', { min: 0 }), los: LOS(), saetze: SATZ_POSITION(),
-      richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40); entfällt, wenn der Wert bestätigt ist')
+      richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40), oder lagerplaner (Richtwert für Kaufpreis bzw. Leasingrate aus dem Lagerplaner); entfällt, wenn der Wert bestätigt ist')
     }), { raum: 'kostenposition' }),
     kapital: objekt('Kapitalkosten', {
       zins: SATZ('kalkulatorischer Zins'), wartung: SATZ('Wartung vom Anschaffungswert je Jahr'),
@@ -2520,7 +2525,8 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       preis: SATZ('Stückpreis'), menge: SATZ('Menge'), vonJahr: feld('ganz', 'erstes Jahr der Abschreibung', { pflicht: true }), bisJahr: feld('ganz', 'letztes Jahr der Abschreibung', { pflicht: true }),
       einsatzBisJahr: feld('ganz', 'Einsatz bis zu diesem Jahr; ohne Angabe bis zum Ende des Projekts, auch über die Abschreibung hinaus (Nr. 17)'), restwert: SATZ('Restwert am Ende'),
       zinsen: feld('bool', 'kalkulatorische Zinsen rechnen'), los: LOS(), saetze: SATZ_POSITION(),
-      lp: T('Kennung im Lagerplaner (Übernahme)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT()
+      lp: T('Kennung im Lagerplaner (Übernahme)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(),
+      richtwert: T('lagerplaner: Kaufpreis ist ein Richtwert des Lagerplaners je Fahrzeugtyp; entfällt, wenn der Wert bestätigt ist')
     }), { raum: 'kostenposition' }),
     positionen: liste('Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse', objekt('Position', {
       id: T('Kennung (Namensraum der Kostenpositionen)', { pflicht: true }), name: T('Bezeichnung'),
@@ -2528,7 +2534,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       art: feld('wahl', 'Art bei OPEX (Leasing zählt in den OtO-Wert „Leasing p. a.“)', { werte: K.OPEX_ARTEN, nur: { feld: 'block', werte: ['opex'], stufe: 'fehler' } }),
       preisMonat: SATZ('Preis je Monat'), menge: JW('Menge, ein Wert oder je Jahr', { min: 0 }), inflation: feld('bool', 'Preis steigt mit der Inflation'),
       vorlaufMonate: SATZ('Monate vor SOP in der Projektierungsphase (höchstens die Monate des Blocks)'), los: LOS(), saetze: SATZ_POSITION(),
-      lp: T('Kennung im Lagerplaner (Übernahme)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(), richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40); entfällt, wenn der Wert bestätigt ist')
+      lp: T('Kennung im Lagerplaner (Übernahme)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(), richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40), oder lagerplaner (Richtwert für Kaufpreis bzw. Leasingrate aus dem Lagerplaner); entfällt, wenn der Wert bestätigt ist')
     }), { raum: 'kostenposition' }),
     grob: objekt('Grobkalkulation aus Richtwerten (U7 b, Nr. 40): Eingaben und Stand der Richtwerttabelle', {
       stand: T('Stand der Richtwerttabelle'), flaeche: SATZ('Fläche in m²'), miete: SATZ('Miete in € je m² und Monat'),
@@ -3193,7 +3199,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
  *   Beide Übergaben tragen formatVersion; eine höhere als FORMAT_VERSION wird gelesen, soweit bekannt, und als Hinweis gemeldet.
  *
  * Eingabe ist das Ergebnis von PZUEB.uebergabe(M, R) im Prozessplaner (src/uebergabe.js), als JSON:
- *   { jahre, pbs: [{ id, name }], zeilen: [{ id, funktionId, funktion, kalkulation, schichtmodell, land, bereiche,
+ *   { jahre, pbs: [{ id, name, einheit?, mengen?: { Jahr: Menge } }], zeilen: [{ id, funktionId, funktion, kalkulation, lohngruppe?, schichtmodell, land, bereiche,
  *     koepfe, stunden, abdeckungsStunden, fteNetto, fteBrutto, zuschlagAnteil, anteile }], schichtmodelle, arbeitstage, hinweise,
  *     projekt?: { name, kunde, sop, eop } }   projekt optional: mit SOP/EOP gehen Rumpfjahre nicht ins Mittel der Arbeitstage
  *
@@ -3218,7 +3224,8 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
  *
  * Lagerplaner: Eingabe ist die Datei „JSON für die Kalkulation“ (src/js/10b-kalk-uebergabe.js im Lagerplaner, Format lp-uebergabe):
  *   { flaechen: [{ id, name, m2, mieteM2Monat }], investitionen: [{ id, name, menge, einheit, preis, kategorie }],
- *     ffz: [{ id, typ, name, anzahl, beschaffung: 'kauf' | 'miete' | 'leasing', laufzeitMonate }], summeInvestition, hinweise }
+ *     ffz: [{ id, typ, name, anzahl, beschaffung: 'kauf' | 'miete' | 'leasing', laufzeitMonate, preis? (Kauf), preisMonat? (Miete/Leasing) }],
+ *     lager?: { stellplaetze, bestand }, summeInvestition, hinweise }   preis/preisMonat sind Richtwerte, nur ohne eigenen Preis eingesetzt
  *   uebernimmLager(P, U, o) → { projekt, aenderungen, hinweise, zuordnung, konflikte }    P bleibt unverändert
  *     o.zuordnung = { Kennung im Lagerplaner: Kennung in der Kalkulation }   bestehende Einträge verknüpfen
  *   Fläche → Monatsposition Miete: Menge = m², Preis je Monat = Miete je m² (führend nur, wenn der Lagerplaner eine Miete nennt).
@@ -3337,10 +3344,10 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   // Listen ohne Liste, Einträge ohne Kennung oder doppelt, Texte ohne Text, Zahlen ohne Zahl, Jahre ohne Jahr.
   // Gibt eine Kopie zurück; ein zweiter Aufruf ändert nichts mehr (idempotent).
   var JAHR_RE = /^\d{4}$/, DATUM_RE = /^\d{4}-\d{2}-\d{2}$/;
-  var PZT_TEXT = ['funktionId', 'funktion', 'kalkulation', 'schichtmodell', 'land'];
+  var PZT_TEXT = ['funktionId', 'funktion', 'kalkulation', 'schichtmodell', 'land', 'lohngruppe'];
   var PZT_REIHEN = ['koepfe', 'stunden', 'abdeckungsStunden', 'fteNetto', 'fteBrutto', 'zuschlagAnteil', 'zuschlagSteuerfreiAnteil'];
-  var LP_LISTEN = { flaechen: { text: ['name'], zahl: ['m2', 'mieteM2Monat'] }, investitionen: { text: ['name', 'einheit', 'kategorie'], zahl: ['menge', 'preis'] },
-    ffz: { text: ['name', 'typ', 'beschaffung'], zahl: ['anzahl', 'laufzeitMonate'] } };
+  var LP_LISTEN = { flaechen: { text: ['name'], zahl: ['m2', 'mieteM2Monat', 'nebenkostenM2Monat'] }, investitionen: { text: ['name', 'einheit', 'kategorie'], zahl: ['menge', 'preis'] },
+    ffz: { text: ['name', 'typ', 'beschaffung'], zahl: ['anzahl', 'laufzeitMonate', 'preisMonat', 'preis'] } };
   function istObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
   function bereinige(U0, alsArt) {
     if (!istObj(U0)) return U0;
@@ -3402,7 +3409,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
         if (U.jahre) U.jahre = J2;
       }
       if (U.arbeitstage !== undefined) { var at = reihe(U.arbeitstage, 'arbeitstage'); if (at) U.arbeitstage = at; else delete U.arbeitstage; }
-      eintraege('pbs', { text: ['name'] });
+      eintraege('pbs', { text: ['name', 'einheit'] }).forEach(function (p) { if (p.mengen !== undefined) { var m = reihe(p.mengen, 'pbs ' + p.id + '.mengen'); if (m && Object.keys(m).length) p.mengen = m; else delete p.mengen; } });
       eintraege('zeilen', { text: PZT_TEXT }).forEach(function (z) {
         PZT_REIHEN.forEach(function (f) { var r = reihe(z[f], 'zeilen ' + z.id + '.' + f); if (r) z[f] = r; else delete z[f]; });
         if (z.bereiche !== undefined) { var b = Array.isArray(z.bereiche) ? z.bereiche.map(text).filter(function (t) { return t !== undefined; }) : []; if (!Array.isArray(z.bereiche) || b.length < z.bereiche.length) merke('zeilen ' + z.id + '.bereiche: Eintrag ohne Text übergangen'); z.bereiche = b; }
@@ -3419,6 +3426,10 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       Object.keys(LP_LISTEN).forEach(function (l) { eintraege(l, LP_LISTEN[l]); });
       if (U.preisstand !== undefined && !(istObj(U.preisstand) && (U.preisstand.datum === undefined || typeof U.preisstand.datum === 'string'))) { delete U.preisstand; merke('„preisstand“ ohne Aufbau übergangen'); }
       if (U.erstellt !== undefined && typeof U.erstellt !== 'string') { delete U.erstellt; merke('„erstellt“ ohne Text übergangen'); }
+      if (U.lager !== undefined) {   // optional: Palettenplätze und mittlerer Bestand (Basis für einen Preisbaustein Lagerung)
+        if (!istObj(U.lager)) { delete U.lager; merke('„lager“ ohne Aufbau übergangen'); }
+        else ['stellplaetze', 'bestand'].forEach(function (f) { var v = U.lager[f]; if (v === undefined) return; if (!ok(v) || v < 0) { delete U.lager[f]; merke('lager.' + f + ' ohne Zahl übergangen'); } else U.lager[f] = glatt(v); });
+      }
     }
     var neu = Object.keys(notiz).map(function (t) { return 'Übergabe teilweise unlesbar: ' + t + (notiz[t] > 1 ? ' (' + notiz[t] + '×)' : ''); });
     var alle = vor.concat(neu.filter(function (t) { return vor.indexOf(t) < 0; }));
@@ -3493,7 +3504,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
           var vergeben = {}, id = p.id, k = 2;
           L.concat(N.personal || [], N.capex || [], N.positionen || [], N.overhead || []).forEach(function (x) { vergeben[x.id] = 1; });
           while (vergeben[id]) { id = 'pzt-' + slug(p.id) + (k > 2 ? '-' + k : ''); k++; }
-          q = { id: id, name: p.name || p.id };
+          q = { id: id, name: p.name || p.id }; if (p.einheit) q.einheit = p.einheit;   // Abrechnungseinheit (BME) aus dem Prozesszeitentool
           (N.preise = N.preise || []).push(q); pbNeu.push(q.name);
         }
         wie = 'neu';
@@ -3504,13 +3515,17 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
         if (q) wie = 'kennung';
         else { q = L.filter(function (x) { return x.name && p.name && x.name.trim().toLowerCase() === p.name.trim().toLowerCase(); })[0]; if (q) wie = 'name'; }
       }
-      if (q) pbMap[p.id] = q.id;
+      if (q) {
+        pbMap[p.id] = q.id;
+        // Mengen je Jahr aus dem Prozesszeitentool (optional): führend wie die FTE, Übersteuerung bleibt erhalten
+        if (p.mengen) abgleichen(q, { mengen: jahresreihe(p.mengen, jahreU) || undefined }, o, { konflikte: konflikte, hinweise: hinweise });
+      }
       pbListe.push({ pzt: p.id, name: pbNamen[p.id], preis: q ? q.id : null, wie: wie });
     });
     if (pbNeu.length) hinweise.push((pbNeu.length === 1 ? 'Preisbaustein ' + pbNeu[0] : pbNeu.length + ' Preisbausteine') + ' aus dem Prozesszeitentool angelegt' + (pbNeu.length > 1 ? ' (' + pbNeu.join(', ') + ')' : '') + ': Mengen je Jahr und Abrechnungsart fehlen noch');
     var ohnePb = {};   // Preisbaustein des Prozesszeitentools ohne Gegenstück → Funktionen, deren Stunden unverteilt bleiben
 
-    var genutzt = {};
+    var genutzt = {}, lgNeu = [];
     U.zeilen.forEach(function (z) {
       if (!(z.fteBrutto && Object.keys(z.fteBrutto).some(function (y) { return ok(z.fteBrutto[y]) && z.fteBrutto[y] > 0; })) &&
           !(z.abdeckungsStunden && Object.keys(z.abdeckungsStunden).some(function (y) { return z.abdeckungsStunden[y] > 0; }))) return;
@@ -3526,7 +3541,13 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
           if (satz !== undefined) f.stundensatz = satz; else hinweise.push(f.name + ': Stundensatz des Dienstleisters fehlt');
         } else {
           var lg = wahl(o.lohngruppen, z);
-          if (lg !== undefined) f.lg = lg; else hinweise.push(f.name + ': Lohngruppe fehlt (neu aus dem Prozesszeitentool)');
+          if (lg === undefined && z.lohngruppe) lg = /^\d+$/.test(z.lohngruppe) ? +z.lohngruppe : z.lohngruppe;   // Vorschlag aus der Qualifikation im Prozesszeitentool
+          if (lg !== undefined) {
+            f.lg = lg;
+            // Lohngruppe ohne Tarif: anlegen (0 €/h), damit sie unter Kalender & Lohn nur noch den Stundenlohn braucht
+            N.lohn = N.lohn || {}; N.lohn.tarif = N.lohn.tarif || {};
+            if (N.lohn.tarif[lg] === undefined) { N.lohn.tarif[lg] = 0; if (lgNeu.indexOf(String(lg)) < 0) lgNeu.push(String(lg)); }
+          } else hinweise.push(f.name + ': Lohngruppe fehlt (neu aus dem Prozesszeitentool)');
         }
         N.personal.push(f);
       }
@@ -3568,6 +3589,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       N.verteilung[f.id] = v;
     });
 
+    if (lgNeu.length) hinweise.push((lgNeu.length === 1 ? 'Lohngruppe ' + lgNeu[0] : 'Lohngruppen ' + lgNeu.join(', ')) + ' im Tarif angelegt: Stundenlohn unter Kalender & Lohn eintragen');
     Object.keys(ohnePb).forEach(function (p) {
       hinweise.push('Preisbaustein ' + pbNamen[p] + ' aus dem Prozesszeitentool fehlt in der Kalkulation; die Stunden von ' + ohnePb[p].join(', ') + ' bleiben dafür unverteilt');
     });
@@ -3627,13 +3649,18 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       if (wechsel[e.lp] !== undefined) hinweise[wechsel[e.lp]] = (e.name || e.id) + ': Beschaffung geändert, als ' + (N.capex.indexOf(e) >= 0 ? 'Investition' : 'Leasingposition') + ' neu angelegt; ' + text;
       else hinweise.push((e.name || e.id) + ': ' + text);
     }
+    var nkFehlt = [];
     (U.flaechen || []).forEach(function (fl) {
       if (!zahlOk(fl.m2)) return;
       var f = { menge: fl.m2 };
       if (zahlOk(fl.mieteM2Monat)) f.preisMonat = fl.mieteM2Monat;
       var e = eintrag(fl.id, 'positionen', { name: fl.name || fl.id, block: 'miete' }, f);
       if (!zahlOk(e.preisMonat)) hinweise.push((e.name || e.id) + ': Miete je m² und Monat fehlt (im Lagerplaner oder hier pflegen)');
+      // Nebenkosten der Fläche (optional) als eigene Position: Betriebskosten, Grundsteuer, Versicherung
+      if (zahlOk(fl.nebenkostenM2Monat)) eintrag(fl.id + '-nk', 'positionen', { name: (fl.name || fl.id) + ' Nebenkosten', block: 'miete' }, { menge: fl.m2, preisMonat: fl.nebenkostenM2Monat });
+      else if (zahlOk(e.preisMonat)) nkFehlt.push(e.name || e.id);
     });
+    if (nkFehlt.length) hinweise.push(nkFehlt.join(', ') + ': ohne Nebenkosten (Betriebskosten, Grundsteuer, Versicherung); im Lagerplaner unter Kosten angeben oder hier als Position anlegen');
     var j0 = jahre[0], j1 = jahre[jahre.length - 1];
     (U.investitionen || []).forEach(function (x) {
       if (!zahlOk(x.menge)) return;
@@ -3645,9 +3672,18 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       var kauf = (f.beschaffung || 'kauf') === 'kauf', e;
       if (kauf) {
         e = eintrag(f.id, 'capex', { name: f.name || f.id, kategorie: 'FFZ & Fahrzeuge', vonJahr: j0, bisJahr: j1, zinsen: true }, { menge: f.anzahl });
+        if (!zahlOk(e.preis) && zahlOk(f.preis)) {
+          e.preis = f.preis; e.richtwert = 'lagerplaner';
+          hinweise.push((e.name || e.id) + ': Kaufpreis ' + f.preis + ' € je Fahrzeug als Richtwert des Lagerplaners eingesetzt; Angebot einholen');
+        }
         if (!zahlOk(e.preis)) fehlt(e, 'Kaufpreis je Fahrzeug fehlt (den Preis pflegt die Kalkulation)');
       } else {
         e = eintrag(f.id, 'positionen', { name: f.name || f.id, block: 'opex', art: 'leasing' }, { menge: f.anzahl });
+        // Richtwert des Lagerplaners nur als Vorschlag, solange die Kalkulation keinen Preis hat (den Preis pflegt die Kalkulation)
+        if (!zahlOk(e.preisMonat) && zahlOk(f.preisMonat)) {
+          e.preisMonat = f.preisMonat; e.richtwert = 'lagerplaner';
+          hinweise.push((e.name || e.id) + ': ' + (f.beschaffung === 'miete' ? 'Miete' : 'Leasingrate') + ' ' + f.preisMonat + ' € je Fahrzeug und Monat als Richtwert des Lagerplaners eingesetzt; Angebot einholen');
+        }
         if (!zahlOk(e.preisMonat)) fehlt(e, (f.beschaffung === 'miete' ? 'Miete' : 'Leasingrate') + ' je Fahrzeug und Monat fehlt (den Preis pflegt die Kalkulation)');
         if (zahlOk(f.laufzeitMonate) && laufzeit && f.laufzeitMonate < laufzeit - 0.5) hinweise.push((e.name || e.id) + ': Vertragslaufzeit ' + f.laufzeitMonate + ' Monate ist kürzer als die Laufzeit des Angebots (' + Math.round(laufzeit) + ' Monate)');
       }
@@ -3666,7 +3702,8 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     var nu = nutzungAus(U), vorNu = P.quellen && P.quellen[LP] && P.quellen[LP].nutzung;
     if (nu && vorNu && vorNu.id && vorNu.id !== nu.id) hinweise.push('Nutzungsszenario im Lagerplaner geändert: ' + (vorNu.name || vorNu.id) + ' → ' + nu.name);
     if (nu && nu.abweichungen) hinweise.push('Nutzungsszenario „' + nu.name + '“: ' + nu.abweichungen.length + ' Eingabe' + (nu.abweichungen.length > 1 ? 'n weichen' : ' weicht') + ' von den Prämissen ab (' + nu.abweichungen.join('; ') + ')');
-    vermerke(N, LP, o, { erstellt: U.erstellt, preisstand: U.preisstand && U.preisstand.datum, nutzung: nu || undefined });
+    var lager = U.lager && (zahlOk(U.lager.stellplaetze) || zahlOk(U.lager.bestand)) ? { stellplaetze: U.lager.stellplaetze, bestand: U.lager.bestand } : undefined;
+    vermerke(N, LP, o, { erstellt: U.erstellt, preisstand: U.preisstand && U.preisstand.datum, nutzung: nu || undefined, lager: lager });
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: zuordnung, konflikte: konflikte };
   }
 
@@ -3729,7 +3766,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   function mengenBausteine(P) {
     return (P.preise || []).filter(function (p) { return MENGEN_ARTEN.indexOf(p.art || 'stueck') >= 0 && (p.status || 'plan') === 'plan' && !p.option; });
   }
-  function krankheitPlan(P) { return ok((P.kalender || {}).krankheit) ? P.kalender.krankheit : 10; }
+  function krankheitPlan(P) { return ok((P.kalender || {}).krankheit) ? P.kalender.krankheit : 15; }
   // Beschreibung eines Parameters nach seiner Kennung, null wenn unbekannt
   function definition(id, P) {
     var d = KATALOG[id], t = String(id).split('.');
@@ -4707,7 +4744,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     var P = {
       kopf: { name: e.name || 'Grobkalkulation', kunde: e.kunde || undefined },
       zeitraum: { sop: sop, eop: eop },
-      kalender: { feiertage: WERTE.feiertage.wert, urlaub: 30, krankheit: 10, freistellung: 0, stundenTag: 8, azSchicht: 8, kundenAT: 250, inflation: 0.02 },
+      kalender: { feiertage: WERTE.feiertage.wert, urlaub: 30, krankheit: 15, freistellung: 0, stundenTag: 8, azSchicht: 8, kundenAT: 250, inflation: 0.02 },
       saetze: { standard: {} },
       anlauf: { leistungsgrad: K.ANLAUF_VORGABE.leistungsgrad, monate: K.ANLAUF_VORGABE.monate },
       lohn: { tarif: { 4: {}, 6: {} }, steigerungStandard: W('steigerung'), steigerungOverhead: W('steigerung'), praemien: W('praemien'), svAG: W('svAG'), lohnnebengemeinkosten: W('lohnnebengemeinkosten') },
@@ -6634,7 +6671,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     var h = ansichtKopf(REG_BY.kalender, 'Abwesenheiten bestimmen die produktiven Stunden und die Soziallöhne.');
     h += '<div class="cards w430"><div class="card"><h3>Kalender</h3><div class="felder eng">' +
       feld('kalender.urlaub', 'Urlaub', 'zahl', { einheit: 'Tage', platzhalter: '30' }) + feld('kalender.freistellung', 'Freistellung', 'zahl', { einheit: 'Tage', platzhalter: '0' }) +
-      feld('kalender.krankheit', 'Krankheit', 'zahl', { einheit: 'Tage', platzhalter: '10' }) + feld('kalender.stundenTag', 'Stunden je Tag', 'zahl', { einheit: 'h', platzhalter: '8' }) +
+      feld('kalender.krankheit', 'Krankheit', 'zahl', { einheit: 'Tage', platzhalter: '15', erkl: 'bezahlte Krankheitstage je Mitarbeiter und Jahr. Vorgabe 15 nach deutschen Krankenkassenberichten 2025 (Krankenstand rund 5 %, im Lager höher); je Land prüfen' }) + feld('kalender.stundenTag', 'Stunden je Tag', 'zahl', { einheit: 'h', platzhalter: '8' }) +
       feld('kalender.kundenAT', 'Arbeitstage Kunde', 'zahl', { einheit: 'Tage', platzhalter: '250' }) + feld('kalender.azSchicht', 'Arbeitszeit je Schicht', 'zahl', { einheit: 'h', platzhalter: '8' }) +
       verlauf('kalender.feiertage', 'Feiertage auf Werktagen', 'zahl', { einheit: 'Tage', erkl: 'aus Land und Bundesland; fehlen sie, ist die Anwesenheit zu hoch' }) +
       verlauf('kalender.inflation', 'Inflation', 'pct', { erkl: 'Monatspositionen mit „Inflation“ steigen ab dem zweiten Jahr' }) + '</div></div>';
@@ -7047,11 +7084,12 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       rasterSchalter('personal') + '<button type="button" class="btn" data-act="pers-neu" data-h="fremd">+ Fremdpersonal</button><button type="button" class="btn" data-act="pers-neu">+ Funktion</button>');
     if (rasterAn('personal')) return h + rasterKarte('personal');
     h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Funktion</th><th>LG / Dienstleister</th><th>Schicht</th><th class="z">FTE netto ' + (jv || '') + '</th><th class="z">Brutto ' + (jv || '') + '</th><th class="z">€/h ' + (jv || '') + '</th><th class="z">' + kostenKopf() + '</th><th class="hk">Herkunft</th></tr></thead><tbody>';
-    liste.forEach(function (f) {
+    var lgWerte = Object.keys((P.lohn || {}).tarif || {}).map(function (lg) { return [lg, 'LG ' + lg]; });
+    liste.forEach(function (f, i) {
       var r = rVon('personal', f.id), z = r && r.jahre[jv], fremd = f.herkunft === 'fremd';
       var nettoWechsel = f.fteNetto && typeof f.fteNetto === 'object' && Object.keys(f.fteNetto).length > 1;
       h += wahlZeile('personal', f.id, sel, '<td class="name">' + esc(f.name || f.id) + satzChip(f) + hkEng(f) + '<span class="sub">' + (fremd ? 'Fremdpersonal' : 'Eigenpersonal') + '</span></td>' +
-        '<td>' + (fremd ? esc(f.dienstleister || '–') : 'LG ' + esc(f.lg === undefined ? '–' : f.lg)) + '</td><td>' + esc(sm[f.schichtmodell] || '–') + '</td>' +
+        '<td>' + (fremd ? esc(f.dienstleister || '–') : lgWerte.length ? eingabe(['personal', i, 'lg'], 'wahl', { werte: lgWerte, leer: 'wählen', nach: 'lgZahl', klasse: 'zelle', label: 'Lohngruppe ' + (f.name || f.id) }) : 'LG ' + esc(f.lg === undefined ? '–' : f.lg)) + '</td><td>' + esc(sm[f.schichtmodell] || '–') + '</td>' +
         '<td class="z">' + (z ? (fremd ? zahl(z.stunden, 0) + ' h' : zahl(z.fteNetto, 2)) : '–') + (nettoWechsel ? '<span class="sub">' + esc(verlaufKurz(f.fteNetto, 'zahl')) + '</span>' : '') + '</td>' +
         '<td class="z">' + (z && !fremd ? zahl(z.fteBrutto, 2) : '–') + '</td><td class="z">' + (r ? euro(r.stundensatz[jv], 2) : '–') + '</td><td class="z">' + kostenText(r) + '</td><td class="hk">' + herkunftChip(f) + '</td>');
     });
@@ -7527,7 +7565,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
         '<label class="filter"><input type="checkbox" data-act="vt-filter"' + (nurOffen ? ' checked' : '') + '> nur offene</label></div>';
     }
     if (!pbs.length) return h + '<div class="card"><p class="leer-text">Zuerst Preisbausteine anlegen (' + schritt('preise') + ').</p></div>';
-    h += '<div class="card">' + vtSammelLeiste(kp) + '<div class="tw"><table class="tb vt"><thead><tr><th>Kostenposition</th><th class="z">Kosten Laufzeit</th><th class="z" title="Fixanteil der Kosten: bleibt bei anderer Menge">Fix</th>' +
+    h += vtLagerLeiste() + '<div class="card">' + vtSammelLeiste(kp) + '<div class="tw"><table class="tb vt"><thead><tr><th>Kostenposition</th><th class="z">Kosten Laufzeit</th><th class="z" title="Fixanteil der Kosten: bleibt bei anderer Menge">Fix</th>' +
       pbs.map(function (p) { return '<th class="z pb" title="' + esc(p.name || p.id) + '">' + esc(kuerze(p.name || p.id, 40)) + '</th>'; }).join('') + '<th class="z">Summe</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>';
     var zeilen = 0;
     VT_GRUPPEN.forEach(function (g) {
@@ -7614,6 +7652,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       '<option value="schluessel:personal"' + (hatPersonal ? ' selected' : '') + '>nach Personalkosten (Schlüssel)</option>' +
       '<option value="schluessel:kosten"' + (hatPersonal ? '' : ' selected') + '>nach Einzelkosten (Schlüssel)</option>' +
       '<option value="gleich">gleichmäßig auf die Plan-Preisbausteine</option>' +
+      '<optgroup label="ganz auf einen Preisbaustein">' + (S.P.preise || []).map(function (p) { return '<option value="pb:' + esc(p.id) + '">ganz auf ' + esc(kuerze(p.name || p.id, 50)) + '</option>'; }).join('') + '</optgroup>' +
       (vorbilder.length ? '<optgroup label="wie Kostenposition">' + vorbilder.map(function (x) { return '<option value="wie:' + esc(x.id) + '">wie ' + esc(x.name) + '</option>'; }).join('') + '</optgroup>' : '') + '</select>' +
       '<button type="button" class="btn prim klein" data-act="vt-sammel">Verteilen</button>' +
       '<span class="dim">Schlüssel rechnen je Jahr aus der übrigen Verteilung und folgen ihr; die Kosten wandern bei anderen Mengen nicht mit.</span></div>';
@@ -7624,17 +7663,46 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     if (!ids.length) { melde('Keine offene Kostenposition'); return; }
     var ziele = art === 'gleich' ? vtGleichZiele() : null;
     if (ziele && !ziele.length) { melde('Kein Preisbaustein mit Planmenge'); return; }
-    var text = art === 'gleich' ? 'gleichmäßig' : art.indexOf('wie:') === 0 ? 'wie ' + ((kostenpositionen().filter(function (x) { return x.id === art.slice(4); })[0] || {}).name || art.slice(4)) : VT_SCHLUESSEL[art.slice(11)][0];
+    var text = art === 'gleich' ? 'gleichmäßig' : art.indexOf('pb:') === 0 ? 'ganz auf ' + ((S.P.preise || []).filter(function (p) { return p.id === art.slice(3); })[0] || {}).name : art.indexOf('wie:') === 0 ? 'wie ' + ((kostenpositionen().filter(function (x) { return x.id === art.slice(4); })[0] || {}).name || art.slice(4)) : VT_SCHLUESSEL[art.slice(11)][0];
     aendere(function (P) {
       P.verteilung = P.verteilung || {};
       ids.forEach(function (id) {
         var v = P.verteilung[id] = P.verteilung[id] || {};
         ['anteile', 'treiber', 'korrektur', 'schluessel', 'wie', 'quelle'].forEach(function (f) { delete v[f]; });
         if (ziele) v.anteile = vtGleichAnteile(ziele);
+        else if (art.indexOf('pb:') === 0) { v.anteile = {}; v.anteile[art.slice(3)] = 1; }
         else if (art.indexOf('wie:') === 0) v.wie = art.slice(4);
         else v.schluessel = art.slice(11);
       });
     }, ids.length + (ids.length === 1 ? ' Kostenposition' : ' Kostenpositionen') + ' verteilt: ' + text);
+  };
+  // Lagerkosten verursachungsgerecht: Fläche, Regal und Lagertechnik hängen an den Palettenplätzen, nicht an den Personalkosten.
+  // Mit der Lagerbasis des Lagerplaners lässt sich ein Preisbaustein Lagerung (Palettenplatz × Monat) anlegen.
+  var LAGER_PB = 'lp-lagerung';
+  function vtLagerBasis() { var q = ((S.P.quellen || {}).lagerplaner || {}).lager; return q && (q.stellplaetze > 0 || q.bestand > 0) ? q : null; }
+  function vtLagerLeiste() {
+    var q = vtLagerBasis(), lpPos = (S.P.capex || []).concat(S.P.positionen || []).filter(function (x) { return x.lp; });
+    if (!q || !lpPos.length || (S.P.preise || []).some(function (p) { return p.id === LAGER_PB; })) return '';
+    return '<div class="card vt-lager"><b>Lagerkosten aus dem Lagerplaner</b> <span class="dim">Nach Personalkosten verteilt, landen Miete, Regale und Stapler auch in Kommissionierung und Versand. ' +
+      'Verursachungsgerecht ist ein eigener Preisbaustein je Palettenplatz und Monat (' + zahl(q.stellplaetze || q.bestand, 0) + (q.stellplaetze ? ' Palettenplätze' : ' Paletten mittlerer Bestand') + ').</span> ' +
+      '<button type="button" class="btn klein" data-act="vt-lager-pb">Preisbaustein Lagerung anlegen und Lagerkosten zuordnen</button></div>';
+  }
+  AKTIONEN['vt-lager-pb'] = function () {
+    var q = vtLagerBasis(), Z = S.P.zeitraum || {};
+    if (!q || !Z.sop || !Z.eop) { melde('Lagerbasis oder Zeitraum fehlt'); return; }
+    var ach = K.zeitachse(Z.sop, Z.eop), basis = q.stellplaetze || q.bestand, n = 0;
+    aendere(function (P) {
+      var m = {}; ach.jahre.forEach(function (j) { m[j] = Math.round(basis * ach.monate[j]); });
+      (P.preise = P.preise || []).push({ id: LAGER_PB, name: 'Lagerung je Palettenplatz und Monat', einheit: 'Palettenplatz × Monat', mengen: m });
+      // Fläche (Miete, Nebenkosten), Regal und Stapler für die Lagerung aus dem Lagerplaner ganz auf die Lagerung; Mitgänger-FFZ (WE/WA) bleiben offen
+      P.verteilung = P.verteilung || {};
+      (P.capex || []).concat(P.positionen || []).forEach(function (x) {
+        if (!x.lp || /ameise|mitgaenger/i.test(x.lp)) return;
+        if (x.block && ['miete', 'opex'].indexOf(x.block) < 0) return;
+        P.verteilung[x.id] = { anteile: {} }; P.verteilung[x.id].anteile[LAGER_PB] = 1; n++;
+      });
+    }, 'Preisbaustein Lagerung angelegt');
+    melde('Preisbaustein Lagerung angelegt (' + basis + (q.stellplaetze ? ' Palettenplätze' : ' Paletten') + ' × Monate); ' + n + ' Lagerkosten zugeordnet');
   };
   AKTIONEN['vt-loesen'] = function (t) {
     var id = t.getAttribute('data-id'), r = ok() && S.R.verteilungSchluessel && S.R.verteilungSchluessel[id];
@@ -7876,12 +7944,17 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     if (typeof P.zielmarge !== 'number') add('gelb', 'Zielmarge der Gesellschaft fehlt: Die Freigabe kann Preise unter der Kalkulation nicht einstufen', 'projekt', 'Regel', { feld: 'zielmarge' });
     var st = (P.saetze || {}).standard || {};
     if (!K.SATZ_FELDER.some(function (f) { return st[f]; })) add('gelb', 'Standardsätze der Gesellschaft fehlen: Gewinn, Risiko und Umlagen sind 0', 'zuschlaege', 'Regel', { feld: 'saetze.standard.gewinn' });
+    // Sozialversicherung des Arbeitgebers: ohne Satz rechnet der Kern mit 0 %. Bewusst keine Vorbelegung, weil die Sätze je Land
+    // verschieden sind (europaweite Kalkulation); der deutsche Richtwert steht nur als Orientierung im Text
+    var eigen = (P.personal || []).some(function (f) { return f.herkunft !== 'fremd'; }) || (P.overhead || []).length > 0;
+    if (eigen && typeof (P.lohn || {}).svAG !== 'number') add('gelb', 'Sozialversicherung des Arbeitgebers fehlt: Die Lohnkosten enthalten keinen Arbeitgeberanteil. Satz des Landes eintragen ' +
+      '(Orientierung Deutschland 2026: rund 21 % aus Renten-, Kranken-, Pflege- und Arbeitslosenversicherung mit Insolvenzgeldumlage, zuzüglich Berufsgenossenschaft und Umlagen U1/U2)', 'kalender', 'Regel', { feld: 'lohn.svAG' });
     // Anlauf (Nr. 33): ältere Kalkulationen ohne P.anlauf rechnen mit voller Leistung ab Start
     if (!P.anlauf && (P.personal || []).length) add('info', 'Kein Anlauf angesetzt: volle Leistung ab Start. Vorgabe für neue Kalkulationen ' + pct(K.ANLAUF_VORGABE.leistungsgrad, 0) + ' → 100 % in ' + K.ANLAUF_VORGABE.monate + ' Monaten', 'projekt', 'Regel',
       { fix: { text: 'Vorgabe ansetzen', tu: function (Q) { Q.anlauf = { leistungsgrad: K.ANLAUF_VORGABE.leistungsgrad, monate: K.ANLAUF_VORGABE.monate }; } } });
     // Grobkalkulation (Nr. 40): Einträge aus Richtwerten zur Kenntnis, bis sie bestätigt sind
     var rwz = rwEintraege(P);
-    if (rwz.length) add('info', 'Grobkalkulation: ' + rwz.length + ' Eintr' + (rwz.length === 1 ? 'ag' : 'äge') + ' aus Richtwerten (' + rwz.map(function (o) { return o.x.name || o.x.id; }).join(', ') + '), vom Fachbereich zu bestätigen', 'projekt', 'Regel');
+    if (rwz.length) add('info', (P.grob ? 'Grobkalkulation: ' : 'Richtwerte: ') + rwz.length + ' Eintr' + (rwz.length === 1 ? 'ag' : 'äge') + ' aus Richtwerten (' + rwz.map(function (o) { return o.x.name || o.x.id; }).join(', ') + '), vom Fachbereich zu bestätigen', 'projekt', 'Regel');
     if (P.grob && typeof P.grob.feiertage === 'number' && (P.kalender || {}).feiertage === P.grob.feiertage) add('info', 'Grobkalkulation: ' + zahl(P.grob.feiertage, 0) + ' Feiertage je Jahr als Richtwert; je Bundesland und Jahr prüfen', 'kalender', 'Regel',
       { feld: 'kalender.feiertage', fix: { text: 'Bestätigen', tu: function (Q) { delete Q.grob.feiertage; } } });
     // Risikosatz und Vorschlag der Simulation (Nr. 31): Abweichung nur mit Begründung
@@ -8015,7 +8088,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     prozesszeitentool: { titel: 'Prozesszeitentool', dem: 'dem Prozesszeitentool', liefert: 'Funktionen mit Brutto- und Netto-FTE, Abdeckungsstunden und Schichtzuschlag je Jahr, dazu ein Vorschlag für die Verteilung auf die Preisbausteine.', pflegt: 'Lohngruppe, Zulage, Herkunft, Stundensatz des Dienstleisters, Name' },
     lagerplaner: { titel: 'Lagerplaner', dem: 'dem Lagerplaner', liefert: 'Halle mit Fläche und Miete je m², Stückliste mit Menge und Stückpreis (mit Montage, Rückbau und Zuschlägen), Flurförderzeuge mit Anzahl und Beschaffung.', pflegt: 'Name, Kategorie, Abschreibung, Restwert, Zinsen, Inflation, Vorlauf, Leasingrate und Kaufpreis der Flurförderzeuge' }
   };
-  var FELD_TEXT = { kundenAT: 'Arbeitstage Kunde', fteBrutto: 'Brutto-FTE', fteNetto: 'FTE netto', stunden: 'Einsatzstunden', schichtzuschlag: 'Schichtzuschlag', menge: 'Menge', preis: 'Stückpreis', preisMonat: 'Preis je Monat',
+  var FELD_TEXT = { mengen: 'Mengen je Jahr', kundenAT: 'Arbeitstage Kunde', fteBrutto: 'Brutto-FTE', fteNetto: 'FTE netto', stunden: 'Einsatzstunden', schichtzuschlag: 'Schichtzuschlag', menge: 'Menge', preis: 'Stückpreis', preisMonat: 'Preis je Monat',
     name: 'Bezeichnung', block: 'Kostenblock', art: 'Art', kategorie: 'Kategorie', vonJahr: 'Abschreibung ab', bisJahr: 'Abschreibung bis', zinsen: 'Zinsen', bereiche: 'Bereiche', lg: 'Lohngruppe', land: 'Land' };
   var LISTE_TEXT = { personal: 'Personal', capex: 'Investition', positionen: 'Position', preise: 'Preisbaustein', overhead: 'Overhead' };
 
@@ -8331,7 +8404,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       var lgs = Object.keys((S.P.lohn || {}).tarif || {}), zeilen = {};
       (U.zeilen || []).forEach(function (z) { zeilen[z.id] = z; });
       h += '<h4>Neue Einträge zuordnen</h4><p class="hinweis" style="margin-top:0">Ohne Zuordnung legt die Übernahme einen neuen Eintrag an. Ein bestehender Eintrag ohne Verknüpfung kann die Werte stattdessen bekommen; ' +
-        'seine führenden Felder werden dann überschrieben.' + (pzt ? (lgs.length ? ' Neue Funktionen brauchen eine Lohngruppe.' : ' <b>Im Tarif ist noch keine Lohngruppe angelegt:</b> nach der Übernahme unter ' + esc(schritt('kalender')) + ' Kalender & Lohn anlegen und unter ' + esc(schritt('personal')) + ' Personal je Funktion wählen; bis dahin ist die Rechnung gesperrt.') : '') +
+        'seine führenden Felder werden dann überschrieben.' + (pzt ? (lgs.length ? ' Neue Funktionen brauchen eine Lohngruppe; eine neue wird im Tarif angelegt.' : ' Neue Funktionen brauchen eine Lohngruppe; die Übernahme legt sie im Tarif an, den Stundenlohn danach unter ' + esc(schritt('kalender')) + ' Kalender & Lohn eintragen.') : '') +
         (zRest ? ' ' + zRest + ' weitere neue Einträge haben keinen passenden bestehenden Eintrag und werden neu angelegt.' : '') +
         '</p><div class="tw"><table class="tb"><thead><tr><th>Aus ' + esc(Qt.dem) + '</th><th>In der Kalkulation</th>' + (pzt ? '<th>Lohngruppe</th>' : '') + '</tr></thead><tbody>' +
         zs.map(function (z) {
@@ -8341,13 +8414,14 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
             (D.vorschlag[k] ? ' <span class="chip pzt" title="gleicher oder ähnlicher Name">Vorschlag</span>' : '');
           var zz = zeilen[k], lg = '';
           if (pzt) {
-            var fid = zz ? zz.funktionId : k, gw = D.o.lohngruppen[fid];
-            lg = '<td>' + (wahl ? '<span class="dim">aus der Kalkulation</span>' : !lgs.length ? '<span class="amber">noch kein Tarif</span>' : '<select data-ue-lg="' + esc(fid) + '" aria-label="Lohngruppe ' + esc(z.name) + '"><option value="">wählen</option>' +
-              lgs.map(function (g) { return '<option value="' + esc(g) + '"' + (String(gw) === g ? ' selected' : '') + '>LG ' + esc(g) + '</option>'; }).join('') + '</select>') + '</td>';
+            var fid = zz ? zz.funktionId : k, gw = D.o.lohngruppen[fid] !== undefined ? D.o.lohngruppen[fid] : zz && zz.lohngruppe;
+            // Eingabe mit Vorschlagsliste: eine neue Lohngruppe legt die Übernahme im Tarif an (Stundenlohn danach unter Kalender & Lohn)
+            lg = '<td>' + (wahl ? '<span class="dim">aus der Kalkulation</span>' : '<input type="text" class="kurz" list="ue-lg-liste" data-ue-lg="' + esc(fid) + '" value="' + esc(gw === undefined || gw === null ? '' : gw) + '" placeholder="z. B. 5" aria-label="Lohngruppe ' + esc(z.name) + '"' +
+              (zz && zz.lohngruppe && D.o.lohngruppen[fid] === undefined ? ' title="Vorschlag aus der Qualifikation im Prozesszeitentool"' : '') + '>') + '</td>';
           }
           var was = pzt ? (zz ? zz.kalkulation + (zz.schichtmodell ? ' (' + zz.schichtmodell + ')' : '') : k) : ueLpName(k);
           return '<tr><td class="name">' + esc(was) + '<span class="sub">' + esc(pzt ? ueKurz('personal', x) : ueKurz(z.liste, x)).replace(/^: /, '') + '</span></td><td>' + sel + '</td>' + lg + '</tr>';
-        }).join('') + '</tbody></table></div>';
+        }).join('') + '</tbody></table></div>' + (pzt ? '<datalist id="ue-lg-liste">' + lgs.map(function (g) { return '<option value="' + esc(g) + '">'; }).join('') + '</datalist>' : '');
     } else if (zRest) h += '<p class="hinweis">' + zRest + ' neue Einträge; in der Kalkulation gibt es keinen passenden bestehenden Eintrag zum Verknüpfen, sie werden neu angelegt.</p>';
 
     // Preisbausteine des Prozesszeitentools: Ziel der Stunden für den Vorschlag der Verteilung
@@ -9008,7 +9082,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
    * Richtwerten in Projekt, Summary und Angebotsunterlage. Die Freigabestufe ändert sich dadurch nicht. */
   var RW_LISTEN = ['personal', 'overhead', 'positionen', 'capex'];
   function rwAnsicht(liste, x) { return liste === 'positionen' ? x.block : liste; }
-  function rwChip(x) { return x && x.richtwert ? ' <span class="chip rw" title="aus der Richtwerttabelle der Grobkalkulation; vorläufig, vom Fachbereich zu bestätigen">Richtwert</span>' : ''; }
+  function rwChip(x) { return x && x.richtwert ? ' <span class="chip rw" title="' + (x.richtwert === 'lagerplaner' ? 'Richtwert des Lagerplaners' : 'aus der Richtwerttabelle der Grobkalkulation') + '; vorläufig, vom Fachbereich zu bestätigen">Richtwert</span>' : ''; }
   function rwKnopf(liste, i) {
     var x = S.P[liste][i];
     return x && x.richtwert ? '<button type="button" class="btn klein" data-act="rw-ok" data-l="' + liste + '" data-i="' + i + '" title="Wert geprüft: Kennzeichen „Richtwert“ entfernen">Richtwert bestätigen</button>' : '';
@@ -9025,7 +9099,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   }
   function rwVermerk(P, R) {
     var a = rwAnteil(P, R);
-    return a ? 'Grobkalkulation: ' + pct(a.anteil, 0) + ' der Kosten aus Richtwerten (vorläufig, Stand ' + GR.STAND + ')' : '';
+    return a ? (P.grob ? 'Grobkalkulation: ' : 'Richtwerte: ') + pct(a.anteil, 0) + ' der Kosten aus Richtwerten (vorläufig' + (P.grob ? ', Stand ' + GR.STAND : '') + ')' : '';
   }
   AKTIONEN['rw-ok'] = function (t) {
     var l = t.getAttribute('data-l'), i = +t.getAttribute('data-i'), x = S.P[l] && S.P[l][i];
@@ -9057,6 +9131,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     return h + rwTabelle() + '</div>';
   }
   function rwName(k) {
+    if (k === 'lagerplaner') return 'Lagerplaner: Kaufpreis bzw. Leasingrate je Fahrzeugtyp (Richtwert)';
     if (k === 'funktion.lager') return 'Leistungswerte Lager, Tarif Lohngruppe 4';
     if (k === 'funktion.stapler') return 'Leistungswerte Stapler, Tarif Lohngruppe 6';
     return GR && GR.WERTE[k] ? GR.WERTE[k].name : k;
@@ -9173,7 +9248,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     return {
       kopf: {},
       zeitraum: { sop: j + '-01-01', eop: (j + 2) + '-12-31' },
-      kalender: { urlaub: 30, krankheit: 10, freistellung: 0, stundenTag: 8, azSchicht: 8, kundenAT: 250, inflation: 0.02 },
+      kalender: { urlaub: 30, krankheit: 15, freistellung: 0, stundenTag: 8, azSchicht: 8, kundenAT: 250, inflation: 0.02 },
       saetze: { standard: {} },
       anlauf: { leistungsgrad: K.ANLAUF_VORGABE.leistungsgrad, monate: K.ANLAUF_VORGABE.monate },
       preise: [], personal: [], overhead: [], capex: [], positionen: []

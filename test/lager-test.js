@@ -181,5 +181,36 @@ ok(UE.erkenne(U0) === 'lagerplaner' && UE.erkenne(Object.assign({ format: 'pzt-u
 ok(UE.erkenne(SC.datei(projekt())) === null && UE.erkenne(null) === null, 'Projektakte ist keine Übergabe');
 ok(UE.uebernimmLager(projekt(), {}).hinweise[0] === 'Keine Übergabe des Lagerplaners (flaechen, investitionen, ffz fehlen)', 'leere Übergabe');
 
+// Nebenkosten, Leasing-Richtwert und Lagerbasis (Klickmessung 16.12.2026)
+{
+  const U = JSON.parse(JSON.stringify(U0));
+  U.flaechen[0].nebenkostenM2Monat = 1.2;
+  U.ffz.forEach((f) => { f.beschaffung = 'leasing'; f.preisMonat = 777; });
+  U.lager = { stellplaetze: 1518, bestand: 814 };
+  const Pz = projekt(); const R = UE.uebernimmLager(Pz, U, {});
+  const nk = R.projekt.positionen.find((x) => x.lp === U.flaechen[0].id + '-nk');
+  ok(nk && nk.block === 'miete' && nk.preisMonat === 1.2 && nk.menge === U.flaechen[0].m2, 'Nebenkosten: eigene Position je Fläche');
+  const fz = R.projekt.positionen.filter((x) => x.art === 'leasing' && x.lp);
+  ok(fz.length > 0 && fz.every((x) => x.preisMonat === 777 && x.richtwert === 'lagerplaner'), 'Leasing: Richtwert des Lagerplaners eingesetzt und gekennzeichnet');
+  ok(R.hinweise.some((h) => /als Richtwert des Lagerplaners eingesetzt/.test(h)), 'Leasing: Hinweis auf den Richtwert');
+  const P2 = JSON.parse(JSON.stringify(R.projekt)); P2.positionen.filter((x) => x.art === 'leasing' && x.lp).forEach((x) => { x.preisMonat = 1000; delete x.richtwert; });
+  const U2 = JSON.parse(JSON.stringify(U)); U2.ffz.forEach((f) => { f.preisMonat = 500; });
+  ok(UE.uebernimmLager(P2, U2, {}).projekt.positionen.filter((x) => x.art === 'leasing' && x.lp).every((x) => x.preisMonat === 1000 && !x.richtwert), 'Leasing: Preis der Kalkulation bleibt, Richtwert nur ohne Preis');
+  ok(R.projekt.quellen.lagerplaner.lager.stellplaetze === 1518 && R.projekt.quellen.lagerplaner.lager.bestand === 814, 'Lagerbasis: vermerkt');
+  schemaOk(R.projekt, 'Lagerbasis, Nebenkosten, Richtwert: Projektakte nach Schema gültig');
+  const U3 = JSON.parse(JSON.stringify(U0)); delete U3.flaechen[0].nebenkostenM2Monat; U3.flaechen[0].mieteM2Monat = 5.5;
+  ok(UE.uebernimmLager(projekt(), U3, {}).hinweise.some((h) => /ohne Nebenkosten/.test(h)), 'Nebenkosten: Hinweis, wenn sie fehlen');
+  const kaputt = JSON.parse(JSON.stringify(U)); kaputt.lager = { stellplaetze: 'viele', bestand: -3 }; kaputt.ffz[0].preisMonat = 'teuer';
+  const Rk = UE.uebernimmLager(projekt(), kaputt, {});
+  ok(!(Rk.projekt.quellen.lagerplaner.lager) && Rk.hinweise.some((h) => /lager\.stellplaetze ohne Zahl/.test(h)), 'Lagerbasis: unlesbare Werte übergangen und benannt');
+  // Kauf: Kaufpreis-Richtwert des Lagerplaners nur ohne eigenen Preis
+  const Uk = JSON.parse(JSON.stringify(U0)); Uk.ffz.forEach((f) => { f.beschaffung = 'kauf'; f.preis = 48000; delete f.preisMonat; });
+  const Rkf = UE.uebernimmLager(projekt(), Uk, {}), cx = Rkf.projekt.capex.filter((x) => x.lp && Uk.ffz.some((f) => f.id === x.lp));
+  ok(cx.length > 0 && cx.every((x) => x.preis === 48000 && x.richtwert === 'lagerplaner') && Rkf.hinweise.some((h) => /Kaufpreis 48000 € je Fahrzeug als Richtwert/.test(h)), 'Kauf: Kaufpreis-Richtwert eingesetzt und gekennzeichnet');
+  schemaOk(Rkf.projekt, 'Kauf mit Richtwert: Projektakte nach Schema gültig');
+  const Pk = JSON.parse(JSON.stringify(Rkf.projekt)); Pk.capex.filter((x) => x.richtwert).forEach((x) => { x.preis = 40000; delete x.richtwert; });
+  ok(UE.uebernimmLager(Pk, Uk, {}).projekt.capex.filter((x) => x.lp && Uk.ffz.some((f) => f.id === x.lp)).every((x) => x.preis === 40000 && !x.richtwert), 'Kauf: Preis der Kalkulation bleibt');
+}
+
 console.log(fails ? fails + ' von ' + n + ' Prüfungen fehlgeschlagen' : 'Übernahme aus dem Lagerplaner und Abgleich: alle ' + n + ' Prüfungen bestanden');
 process.exit(fails ? 1 : 0);

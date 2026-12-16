@@ -59,6 +59,9 @@ Stand der Übernahmen aus den Planungswerkzeugen.
 | `quellen.lagerplaner.nutzung.id` | Text |  |  | Kennung des Szenarios (warehouse, crossdock, production, spares, ecom) |
 | `quellen.lagerplaner.nutzung.name` | Text |  |  | Bezeichnung |
 | `quellen.lagerplaner.nutzung.abweichungen` | Liste |  |  | Eingaben, die von den Prämissen des Szenarios abweichen |
+| `quellen.lagerplaner.lager` | Objekt |  |  | Lagerbasis der Lagerplanung |
+| `quellen.lagerplaner.lager.stellplaetze` | Zahl ≥ 0 |  |  | Palettenplätze (Kapazität) |
+| `quellen.lagerplaner.lager.bestand` | Zahl ≥ 0 |  |  | Mittlerer Bestand in Paletten |
 
 ### `zeitraum`
 
@@ -230,7 +233,7 @@ Direktes Personal: Eigenpersonal mit Lohnkette oder Fremdpersonal mit Stundensat
 | `personal[].abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
 | `personal[].abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |
 | `personal[].uebersteuert` | je Feld |  |  | Begründung je übersteuertem Feld |
-| `personal[].richtwert` | Text |  |  | Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40); entfällt, wenn der Wert bestätigt ist |
+| `personal[].richtwert` | Text |  |  | Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40), oder lagerplaner (Richtwert für Kaufpreis bzw. Leasingrate aus dem Lagerplaner); entfällt, wenn der Wert bestätigt ist |
 
 ### `overhead`
 
@@ -254,7 +257,7 @@ Overhead (indirektes Personal, Standortteam).
 | `overhead[].saetze.verhandlung` | Zahl ≥ 0 oder je Jahr |  |  | Verhandlungsaufschlag, Anteil im Hundert, eine Zahl oder je Jahr |
 | `overhead[].saetze.handling` | Zahl ≥ 0 oder je Jahr |  |  | Handling: Aufschlag auf die Kosten (Preis = Kosten × (1 + Satz)); Umlagen bleiben, Risiko und Verhandlung 0, Gewinn ist der Rest |
 | `overhead[].saetze.begruendung` | Text |  |  | Begründung der Abweichung vom Kostenblock |
-| `overhead[].richtwert` | Text |  |  | Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40); entfällt, wenn der Wert bestätigt ist |
+| `overhead[].richtwert` | Text |  |  | Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40), oder lagerplaner (Richtwert für Kaufpreis bzw. Leasingrate aus dem Lagerplaner); entfällt, wenn der Wert bestätigt ist |
 
 ### `kapital`
 
@@ -299,6 +302,7 @@ Investitionen.
 | `capex[].abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
 | `capex[].abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |
 | `capex[].uebersteuert` | je Feld |  |  | Begründung je übersteuertem Feld |
+| `capex[].richtwert` | Text |  |  | lagerplaner: Kaufpreis ist ein Richtwert des Lagerplaners je Fahrzeugtyp; entfällt, wenn der Wert bestätigt ist |
 
 ### `positionen`
 
@@ -329,7 +333,7 @@ Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse.
 | `positionen[].abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
 | `positionen[].abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |
 | `positionen[].uebersteuert` | je Feld |  |  | Begründung je übersteuertem Feld |
-| `positionen[].richtwert` | Text |  |  | Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40); entfällt, wenn der Wert bestätigt ist |
+| `positionen[].richtwert` | Text |  |  | Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40), oder lagerplaner (Richtwert für Kaufpreis bzw. Leasingrate aus dem Lagerplaner); entfällt, wenn der Wert bestätigt ist |
 
 ### `grob`
 

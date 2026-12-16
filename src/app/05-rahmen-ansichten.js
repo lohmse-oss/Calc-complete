@@ -59,7 +59,7 @@
     var h = ansichtKopf(REG_BY.kalender, 'Abwesenheiten bestimmen die produktiven Stunden und die Soziallöhne.');
     h += '<div class="cards w430"><div class="card"><h3>Kalender</h3><div class="felder eng">' +
       feld('kalender.urlaub', 'Urlaub', 'zahl', { einheit: 'Tage', platzhalter: '30' }) + feld('kalender.freistellung', 'Freistellung', 'zahl', { einheit: 'Tage', platzhalter: '0' }) +
-      feld('kalender.krankheit', 'Krankheit', 'zahl', { einheit: 'Tage', platzhalter: '10' }) + feld('kalender.stundenTag', 'Stunden je Tag', 'zahl', { einheit: 'h', platzhalter: '8' }) +
+      feld('kalender.krankheit', 'Krankheit', 'zahl', { einheit: 'Tage', platzhalter: '15', erkl: 'bezahlte Krankheitstage je Mitarbeiter und Jahr. Vorgabe 15 nach deutschen Krankenkassenberichten 2025 (Krankenstand rund 5 %, im Lager höher); je Land prüfen' }) + feld('kalender.stundenTag', 'Stunden je Tag', 'zahl', { einheit: 'h', platzhalter: '8' }) +
       feld('kalender.kundenAT', 'Arbeitstage Kunde', 'zahl', { einheit: 'Tage', platzhalter: '250' }) + feld('kalender.azSchicht', 'Arbeitszeit je Schicht', 'zahl', { einheit: 'h', platzhalter: '8' }) +
       verlauf('kalender.feiertage', 'Feiertage auf Werktagen', 'zahl', { einheit: 'Tage', erkl: 'aus Land und Bundesland; fehlen sie, ist die Anwesenheit zu hoch' }) +
       verlauf('kalender.inflation', 'Inflation', 'pct', { erkl: 'Monatspositionen mit „Inflation“ steigen ab dem zweiten Jahr' }) + '</div></div>';

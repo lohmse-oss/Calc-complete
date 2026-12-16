@@ -53,7 +53,7 @@
   function mengenBausteine(P) {
     return (P.preise || []).filter(function (p) { return MENGEN_ARTEN.indexOf(p.art || 'stueck') >= 0 && (p.status || 'plan') === 'plan' && !p.option; });
   }
-  function krankheitPlan(P) { return ok((P.kalender || {}).krankheit) ? P.kalender.krankheit : 10; }
+  function krankheitPlan(P) { return ok((P.kalender || {}).krankheit) ? P.kalender.krankheit : 15; }
   // Beschreibung eines Parameters nach seiner Kennung, null wenn unbekannt
   function definition(id, P) {
     var d = KATALOG[id], t = String(id).split('.');

@@ -22,6 +22,9 @@
 
   var BLOECKE = ['personal', 'fremdpersonal', 'capex', 'opex', 'fremd', 'miete', 'sopro', 'implementierung'];
   var SATZ_FELDER = ['gewinn', 'risiko', 'hv', 'bu', 'nl', 'verhandlung'];
+  // Bezahlte Krankheitstage je Mitarbeiter und Jahr, wenn das Projekt keine angibt: Krankenstand 2025 rund 5 % (TK 18,5, DAK 5,4 %),
+  // im Lager höher; bis 16.12.2026 waren es 10 Tage. Je Land prüfen (europaweite Kalkulation)
+  var KRANK_VORGABE = 15;
   var ARTEN = ['stueck', 'stunde', 'monat', 'jahr', 'einmal', 'aufwand'];
   var STATUS = ['plan', 'abruf', 'unverbindlich'];
   var REGELN = ['festpreis', 'jahr', 'gleitklausel', 'kunde'];
@@ -123,7 +126,7 @@
     var k = P.kalender || {}, out = {};
     jahre.forEach(function (j) {
       var tage = tageImJahr(j), we = wochenendtage(j), ft = num(wertJahr(ctx, k.feiertage, j, 0, 'Feiertage'));
-      var u = num(k.urlaub, 30), f = num(k.freistellung, 0), kr = num(k.krankheit, 10), hTag = num(k.stundenTag, 8);
+      var u = num(k.urlaub, 30), f = num(k.freistellung, 0), kr = num(k.krankheit, KRANK_VORGABE), hTag = num(k.stundenTag, 8);
       var anw = tage - we - ft - u - f - kr;
       out[j] = { tage: tage, wochenende: we, feiertage: ft, anwesenheit: anw, prodStunden: anw * hTag, quoteBezahlteAbwesenheit: (ft + u + f + kr) / anw };
     });
@@ -473,7 +476,7 @@
     if (o && kal[j0]) {
       // Kalender des Overheads (FTE_OH Zeilen 8–16): eigene Abwesenheiten, ohne Angabe wie beim direkten Personal
       var L = P.lohn || {}, k = P.kalender || {}, ko = k.overhead || {}, c = kal[j0];
-      var anw = c.tage - c.wochenende - c.feiertage - num(ko.urlaub, num(k.urlaub, 30)) - num(ko.freistellung, num(k.freistellung, 0)) - num(ko.krankheit, num(k.krankheit, 10));
+      var anw = c.tage - c.wochenende - c.feiertage - num(ko.urlaub, num(k.urlaub, 30)) - num(ko.freistellung, num(k.freistellung, 0)) - num(ko.krankheit, num(k.krankheit, KRANK_VORGABE));
       var std = anw * num(ko.stundenTag, num(k.stundenTag, 8));
       if (std > 0) return { satz: num(o.jahresgehalt) * (1 + num(o.zuschlag)) * (1 + num(L.svAG)) / std, wochenstunden: wsOh };
     }
@@ -1628,6 +1631,6 @@
 
   var API = { ANLAUF_VORGABE: ANLAUF_VORGABE, SPITZE_ARTEN: SPITZE_ARTEN, SPITZE_VORGABE: SPITZE_VORGABE, monatsGewichte: monatsGewichte, rechne: rechne, pruefe: pruefe, saetze: saetze, satzArt: satzArt, wirkungSaetze: wirkungSaetze, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
     STELLEN_GRENZE: STELLEN_GRENZE, SV_GRENZE_STUNDE: SV_GRENZE_STUNDE, hoechstsatz3b: hoechstsatz3b, BLOECKE: BLOECKE, ARTEN: ARTEN, STATUS: STATUS, REGELN: REGELN, HERKUNFT: HERKUNFT, AUSWEIS: AUSWEIS, KOSTENARTEN: KOSTENARTEN,
-    VERRECHNUNG: VERRECHNUNG, POS_BLOECKE: POS_BLOECKE, OPEX_ARTEN: OPEX_ARTEN, SATZ_FELDER: SATZ_FELDER, MARGEN: MARGEN };
+    VERRECHNUNG: VERRECHNUNG, POS_BLOECKE: POS_BLOECKE, OPEX_ARTEN: OPEX_ARTEN, SATZ_FELDER: SATZ_FELDER, MARGEN: MARGEN, KRANK_VORGABE: KRANK_VORGABE };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALK = API;
 })(typeof window !== 'undefined' ? window : this);

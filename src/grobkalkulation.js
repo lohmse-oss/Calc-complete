@@ -162,7 +162,7 @@
     var P = {
       kopf: { name: e.name || 'Grobkalkulation', kunde: e.kunde || undefined },
       zeitraum: { sop: sop, eop: eop },
-      kalender: { feiertage: WERTE.feiertage.wert, urlaub: 30, krankheit: 10, freistellung: 0, stundenTag: 8, azSchicht: 8, kundenAT: 250, inflation: 0.02 },
+      kalender: { feiertage: WERTE.feiertage.wert, urlaub: 30, krankheit: 15, freistellung: 0, stundenTag: 8, azSchicht: 8, kundenAT: 250, inflation: 0.02 },
       saetze: { standard: {} },
       anlauf: { leistungsgrad: K.ANLAUF_VORGABE.leistungsgrad, monate: K.ANLAUF_VORGABE.monate },
       lohn: { tarif: { 4: {}, 6: {} }, steigerungStandard: W('steigerung'), steigerungOverhead: W('steigerung'), praemien: W('praemien'), svAG: W('svAG'), lohnnebengemeinkosten: W('lohnnebengemeinkosten') },

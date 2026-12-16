@@ -3,7 +3,7 @@
    * Richtwerten in Projekt, Summary und Angebotsunterlage. Die Freigabestufe ändert sich dadurch nicht. */
   var RW_LISTEN = ['personal', 'overhead', 'positionen', 'capex'];
   function rwAnsicht(liste, x) { return liste === 'positionen' ? x.block : liste; }
-  function rwChip(x) { return x && x.richtwert ? ' <span class="chip rw" title="aus der Richtwerttabelle der Grobkalkulation; vorläufig, vom Fachbereich zu bestätigen">Richtwert</span>' : ''; }
+  function rwChip(x) { return x && x.richtwert ? ' <span class="chip rw" title="' + (x.richtwert === 'lagerplaner' ? 'Richtwert des Lagerplaners' : 'aus der Richtwerttabelle der Grobkalkulation') + '; vorläufig, vom Fachbereich zu bestätigen">Richtwert</span>' : ''; }
   function rwKnopf(liste, i) {
     var x = S.P[liste][i];
     return x && x.richtwert ? '<button type="button" class="btn klein" data-act="rw-ok" data-l="' + liste + '" data-i="' + i + '" title="Wert geprüft: Kennzeichen „Richtwert“ entfernen">Richtwert bestätigen</button>' : '';
@@ -20,7 +20,7 @@
   }
   function rwVermerk(P, R) {
     var a = rwAnteil(P, R);
-    return a ? 'Grobkalkulation: ' + pct(a.anteil, 0) + ' der Kosten aus Richtwerten (vorläufig, Stand ' + GR.STAND + ')' : '';
+    return a ? (P.grob ? 'Grobkalkulation: ' : 'Richtwerte: ') + pct(a.anteil, 0) + ' der Kosten aus Richtwerten (vorläufig' + (P.grob ? ', Stand ' + GR.STAND : '') + ')' : '';
   }
   AKTIONEN['rw-ok'] = function (t) {
     var l = t.getAttribute('data-l'), i = +t.getAttribute('data-i'), x = S.P[l] && S.P[l][i];
@@ -52,6 +52,7 @@
     return h + rwTabelle() + '</div>';
   }
   function rwName(k) {
+    if (k === 'lagerplaner') return 'Lagerplaner: Kaufpreis bzw. Leasingrate je Fahrzeugtyp (Richtwert)';
     if (k === 'funktion.lager') return 'Leistungswerte Lager, Tarif Lohngruppe 4';
     if (k === 'funktion.stapler') return 'Leistungswerte Stapler, Tarif Lohngruppe 6';
     return GR && GR.WERTE[k] ? GR.WERTE[k].name : k;

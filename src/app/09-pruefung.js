@@ -102,12 +102,17 @@
     if (typeof P.zielmarge !== 'number') add('gelb', 'Zielmarge der Gesellschaft fehlt: Die Freigabe kann Preise unter der Kalkulation nicht einstufen', 'projekt', 'Regel', { feld: 'zielmarge' });
     var st = (P.saetze || {}).standard || {};
     if (!K.SATZ_FELDER.some(function (f) { return st[f]; })) add('gelb', 'Standardsätze der Gesellschaft fehlen: Gewinn, Risiko und Umlagen sind 0', 'zuschlaege', 'Regel', { feld: 'saetze.standard.gewinn' });
+    // Sozialversicherung des Arbeitgebers: ohne Satz rechnet der Kern mit 0 %. Bewusst keine Vorbelegung, weil die Sätze je Land
+    // verschieden sind (europaweite Kalkulation); der deutsche Richtwert steht nur als Orientierung im Text
+    var eigen = (P.personal || []).some(function (f) { return f.herkunft !== 'fremd'; }) || (P.overhead || []).length > 0;
+    if (eigen && typeof (P.lohn || {}).svAG !== 'number') add('gelb', 'Sozialversicherung des Arbeitgebers fehlt: Die Lohnkosten enthalten keinen Arbeitgeberanteil. Satz des Landes eintragen ' +
+      '(Orientierung Deutschland 2026: rund 21 % aus Renten-, Kranken-, Pflege- und Arbeitslosenversicherung mit Insolvenzgeldumlage, zuzüglich Berufsgenossenschaft und Umlagen U1/U2)', 'kalender', 'Regel', { feld: 'lohn.svAG' });
     // Anlauf (Nr. 33): ältere Kalkulationen ohne P.anlauf rechnen mit voller Leistung ab Start
     if (!P.anlauf && (P.personal || []).length) add('info', 'Kein Anlauf angesetzt: volle Leistung ab Start. Vorgabe für neue Kalkulationen ' + pct(K.ANLAUF_VORGABE.leistungsgrad, 0) + ' → 100 % in ' + K.ANLAUF_VORGABE.monate + ' Monaten', 'projekt', 'Regel',
       { fix: { text: 'Vorgabe ansetzen', tu: function (Q) { Q.anlauf = { leistungsgrad: K.ANLAUF_VORGABE.leistungsgrad, monate: K.ANLAUF_VORGABE.monate }; } } });
     // Grobkalkulation (Nr. 40): Einträge aus Richtwerten zur Kenntnis, bis sie bestätigt sind
     var rwz = rwEintraege(P);
-    if (rwz.length) add('info', 'Grobkalkulation: ' + rwz.length + ' Eintr' + (rwz.length === 1 ? 'ag' : 'äge') + ' aus Richtwerten (' + rwz.map(function (o) { return o.x.name || o.x.id; }).join(', ') + '), vom Fachbereich zu bestätigen', 'projekt', 'Regel');
+    if (rwz.length) add('info', (P.grob ? 'Grobkalkulation: ' : 'Richtwerte: ') + rwz.length + ' Eintr' + (rwz.length === 1 ? 'ag' : 'äge') + ' aus Richtwerten (' + rwz.map(function (o) { return o.x.name || o.x.id; }).join(', ') + '), vom Fachbereich zu bestätigen', 'projekt', 'Regel');
     if (P.grob && typeof P.grob.feiertage === 'number' && (P.kalender || {}).feiertage === P.grob.feiertage) add('info', 'Grobkalkulation: ' + zahl(P.grob.feiertage, 0) + ' Feiertage je Jahr als Richtwert; je Bundesland und Jahr prüfen', 'kalender', 'Regel',
       { feld: 'kalender.feiertage', fix: { text: 'Bestätigen', tu: function (Q) { delete Q.grob.feiertage; } } });
     // Risikosatz und Vorschlag der Simulation (Nr. 31): Abweichung nur mit Begründung

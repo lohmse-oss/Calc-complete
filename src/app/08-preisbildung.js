@@ -212,7 +212,7 @@
         '<label class="filter"><input type="checkbox" data-act="vt-filter"' + (nurOffen ? ' checked' : '') + '> nur offene</label></div>';
     }
     if (!pbs.length) return h + '<div class="card"><p class="leer-text">Zuerst Preisbausteine anlegen (' + schritt('preise') + ').</p></div>';
-    h += '<div class="card">' + vtSammelLeiste(kp) + '<div class="tw"><table class="tb vt"><thead><tr><th>Kostenposition</th><th class="z">Kosten Laufzeit</th><th class="z" title="Fixanteil der Kosten: bleibt bei anderer Menge">Fix</th>' +
+    h += vtLagerLeiste() + '<div class="card">' + vtSammelLeiste(kp) + '<div class="tw"><table class="tb vt"><thead><tr><th>Kostenposition</th><th class="z">Kosten Laufzeit</th><th class="z" title="Fixanteil der Kosten: bleibt bei anderer Menge">Fix</th>' +
       pbs.map(function (p) { return '<th class="z pb" title="' + esc(p.name || p.id) + '">' + esc(kuerze(p.name || p.id, 40)) + '</th>'; }).join('') + '<th class="z">Summe</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>';
     var zeilen = 0;
     VT_GRUPPEN.forEach(function (g) {
@@ -299,6 +299,7 @@
       '<option value="schluessel:personal"' + (hatPersonal ? ' selected' : '') + '>nach Personalkosten (Schlüssel)</option>' +
       '<option value="schluessel:kosten"' + (hatPersonal ? '' : ' selected') + '>nach Einzelkosten (Schlüssel)</option>' +
       '<option value="gleich">gleichmäßig auf die Plan-Preisbausteine</option>' +
+      '<optgroup label="ganz auf einen Preisbaustein">' + (S.P.preise || []).map(function (p) { return '<option value="pb:' + esc(p.id) + '">ganz auf ' + esc(kuerze(p.name || p.id, 50)) + '</option>'; }).join('') + '</optgroup>' +
       (vorbilder.length ? '<optgroup label="wie Kostenposition">' + vorbilder.map(function (x) { return '<option value="wie:' + esc(x.id) + '">wie ' + esc(x.name) + '</option>'; }).join('') + '</optgroup>' : '') + '</select>' +
       '<button type="button" class="btn prim klein" data-act="vt-sammel">Verteilen</button>' +
       '<span class="dim">Schlüssel rechnen je Jahr aus der übrigen Verteilung und folgen ihr; die Kosten wandern bei anderen Mengen nicht mit.</span></div>';
@@ -309,17 +310,46 @@
     if (!ids.length) { melde('Keine offene Kostenposition'); return; }
     var ziele = art === 'gleich' ? vtGleichZiele() : null;
     if (ziele && !ziele.length) { melde('Kein Preisbaustein mit Planmenge'); return; }
-    var text = art === 'gleich' ? 'gleichmäßig' : art.indexOf('wie:') === 0 ? 'wie ' + ((kostenpositionen().filter(function (x) { return x.id === art.slice(4); })[0] || {}).name || art.slice(4)) : VT_SCHLUESSEL[art.slice(11)][0];
+    var text = art === 'gleich' ? 'gleichmäßig' : art.indexOf('pb:') === 0 ? 'ganz auf ' + ((S.P.preise || []).filter(function (p) { return p.id === art.slice(3); })[0] || {}).name : art.indexOf('wie:') === 0 ? 'wie ' + ((kostenpositionen().filter(function (x) { return x.id === art.slice(4); })[0] || {}).name || art.slice(4)) : VT_SCHLUESSEL[art.slice(11)][0];
     aendere(function (P) {
       P.verteilung = P.verteilung || {};
       ids.forEach(function (id) {
         var v = P.verteilung[id] = P.verteilung[id] || {};
         ['anteile', 'treiber', 'korrektur', 'schluessel', 'wie', 'quelle'].forEach(function (f) { delete v[f]; });
         if (ziele) v.anteile = vtGleichAnteile(ziele);
+        else if (art.indexOf('pb:') === 0) { v.anteile = {}; v.anteile[art.slice(3)] = 1; }
         else if (art.indexOf('wie:') === 0) v.wie = art.slice(4);
         else v.schluessel = art.slice(11);
       });
     }, ids.length + (ids.length === 1 ? ' Kostenposition' : ' Kostenpositionen') + ' verteilt: ' + text);
+  };
+  // Lagerkosten verursachungsgerecht: Fläche, Regal und Lagertechnik hängen an den Palettenplätzen, nicht an den Personalkosten.
+  // Mit der Lagerbasis des Lagerplaners lässt sich ein Preisbaustein Lagerung (Palettenplatz × Monat) anlegen.
+  var LAGER_PB = 'lp-lagerung';
+  function vtLagerBasis() { var q = ((S.P.quellen || {}).lagerplaner || {}).lager; return q && (q.stellplaetze > 0 || q.bestand > 0) ? q : null; }
+  function vtLagerLeiste() {
+    var q = vtLagerBasis(), lpPos = (S.P.capex || []).concat(S.P.positionen || []).filter(function (x) { return x.lp; });
+    if (!q || !lpPos.length || (S.P.preise || []).some(function (p) { return p.id === LAGER_PB; })) return '';
+    return '<div class="card vt-lager"><b>Lagerkosten aus dem Lagerplaner</b> <span class="dim">Nach Personalkosten verteilt, landen Miete, Regale und Stapler auch in Kommissionierung und Versand. ' +
+      'Verursachungsgerecht ist ein eigener Preisbaustein je Palettenplatz und Monat (' + zahl(q.stellplaetze || q.bestand, 0) + (q.stellplaetze ? ' Palettenplätze' : ' Paletten mittlerer Bestand') + ').</span> ' +
+      '<button type="button" class="btn klein" data-act="vt-lager-pb">Preisbaustein Lagerung anlegen und Lagerkosten zuordnen</button></div>';
+  }
+  AKTIONEN['vt-lager-pb'] = function () {
+    var q = vtLagerBasis(), Z = S.P.zeitraum || {};
+    if (!q || !Z.sop || !Z.eop) { melde('Lagerbasis oder Zeitraum fehlt'); return; }
+    var ach = K.zeitachse(Z.sop, Z.eop), basis = q.stellplaetze || q.bestand, n = 0;
+    aendere(function (P) {
+      var m = {}; ach.jahre.forEach(function (j) { m[j] = Math.round(basis * ach.monate[j]); });
+      (P.preise = P.preise || []).push({ id: LAGER_PB, name: 'Lagerung je Palettenplatz und Monat', einheit: 'Palettenplatz × Monat', mengen: m });
+      // Fläche (Miete, Nebenkosten), Regal und Stapler für die Lagerung aus dem Lagerplaner ganz auf die Lagerung; Mitgänger-FFZ (WE/WA) bleiben offen
+      P.verteilung = P.verteilung || {};
+      (P.capex || []).concat(P.positionen || []).forEach(function (x) {
+        if (!x.lp || /ameise|mitgaenger/i.test(x.lp)) return;
+        if (x.block && ['miete', 'opex'].indexOf(x.block) < 0) return;
+        P.verteilung[x.id] = { anteile: {} }; P.verteilung[x.id].anteile[LAGER_PB] = 1; n++;
+      });
+    }, 'Preisbaustein Lagerung angelegt');
+    melde('Preisbaustein Lagerung angelegt (' + basis + (q.stellplaetze ? ' Palettenplätze' : ' Paletten') + ' × Monate); ' + n + ' Lagerkosten zugeordnet');
   };
   AKTIONEN['vt-loesen'] = function (t) {
     var id = t.getAttribute('data-id'), r = ok() && S.R.verteilungSchluessel && S.R.verteilungSchluessel[id];

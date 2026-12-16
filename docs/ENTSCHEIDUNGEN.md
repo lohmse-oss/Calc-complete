@@ -836,6 +836,34 @@ Nr. 34 wartet auf PR #96, Nr. 35 auf den Pilot.
 - **Gruppe „Leistung“ aufgelöst** (Freigabe 16.12.2026): *4 Preisbausteine & Mengen* steht als letzter Schritt in „Rahmen“
   (Projekt → Übernahme → Kalender → Leistung); die Nummern bleiben. Damit fünf Gruppen statt sechs.
 
+## K. Europaweit kalkulieren, Klickwege verkürzen (16.12.2026)
+
+Anlass: Messung der Klicks bis zum Ergebnis (Kalkulation 41, Prozesszeitentool 52, Lagerplaner 28) und Prüfung der
+Referenzkosten. Festlegung des Auftraggebers: Kalkuliert wird europaweit. Deutsche Richtwerte dienen zur Orientierung, werden
+aber nicht vorbelegt.
+
+- **Sozialversicherung des Arbeitgebers ohne Vorbelegung:** Fehlt der SV-Satz bei einer Lohngruppe mit Stunden, meldet
+  *15 Prüfung* gelb. Der Hinweis nennt Deutschland 2026 mit rund 21 % zuzüglich Berufsgenossenschaft und Umlagen U1/U2 als
+  Orientierung. Die Kalkulation setzt keinen Wert ein, weil die Sätze je Land stark abweichen.
+- **Krankheitstage: Vorgabe 15 statt 10** (`KRANK_VORGABE` im Kern). Die Vorgabe greift nur, wenn das Feld leer ist. Sie
+  liegt unter den Fehltagen der Kassen (18,5 bis 23,3 Kalendertage), weil diese Kalendertage zählen und ab der 7. Woche die Kasse
+  zahlt. Referenzfälle mit eigenem Wert sind unverändert.
+- **Nebenkosten der Halle:** Liefert der Lagerplaner `nebenkostenM2Monat`, legt die Übernahme je Fläche eine eigene Position
+  `<Fläche>-nk` an. Fehlen sie, gibt es einen Hinweis.
+- **Lagerung als eigener Preisbaustein:** Die Verteilung bietet „Lagerplatz/Lagergeld als eigener Preisbaustein“ an
+  (Baustein `lp-lagerung`). Dafür liefert der Lagerplaner `lager { stellplaetze, bestand }`. Außerdem lässt sich eine Position
+  über die Optionsgruppe „ganz auf einen Preisbaustein“ vollständig einem Baustein zuweisen.
+- **Lohngruppe aus der Übergabe:** Das Prozesszeitentool liefert je Qualifikation `lohngruppe`. Die Übernahme ordnet die
+  Lohngruppe zu und legt einen fehlenden Tarifeintrag ohne Stundensatz an (Hinweis „Stundensatz fehlt“). Die Lohngruppe lässt sich
+  im Dialog (Texteingabe mit Vorschlagsliste) und in der Personaltabelle direkt in der Zeile wählen.
+- **Einheit und Mengen der Preisbausteine aus dem Prozesszeitentool:** `pbs[].einheit` (aus der BME) und `pbs[].mengen`
+  (je Jahr) werden übernommen. Selbst eingetragene Mengen bleiben wie bei allen übersteuerten Werten; der Abgleich meldet Konflikte.
+- **Richtwerte für Flurförderzeuge:** Der Lagerplaner liefert je Fahrzeugtyp einen Kaufpreis (`preis`) oder eine Monatsrate
+  (`preisMonat`). Die Kalkulation setzt den Wert nur ein, wenn sie selbst keinen hat. Er ist als Richtwert markiert
+  (`richtwert: 'lagerplaner'`) und erzeugt den Hinweis „Angebot einholen“.
+
+Prozesszeitentool und Lagerplaner: siehe dort `README.md` bzw. `docs/REFERENZEN.md` (Zweig `claude/unified-costing-pricing-tool-iic5yg`).
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.
@@ -843,8 +871,8 @@ Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.
 - Zielmarge (Mindest-EBITA, vor kalkulatorischen Zinsen) und Risikosatz je Gesellschaft: Stammdaten von Controlling.
 - Anteil der Unfallversicherung am SV-Satz (`lohn.uvAG`, Nr. 23) je Gesellschaft: Lohnbuchhaltung. Ohne Angabe gilt 0; dann
   rechnet der Kern auch die Unfallversicherung auf den steuerfreien Teil als beitragsfrei (Kosten um wenige Cent je Stunde zu niedrig).
-- Krankheitstage und Sozialversicherung des Overheads je Gesellschaft (Prüfung vom 10.12.2026): Der Standard von 10 Krankheitstagen
-  ist knapp; die Kassen melden für 2025 je Beschäftigten 18,5 (TK) bis 23,3 (AOK) Fehltage (Kalendertage, ab der 7. Woche zahlt die
+- Krankheitstage und Sozialversicherung des Overheads je Gesellschaft (Prüfung vom 10.12.2026): Der Standard ist seit 16.12.2026 15 Krankheitstage
+  (vorher 10); die Kassen melden für 2025 je Beschäftigten 18,5 (TK) bis 23,3 (AOK) Fehltage (Kalendertage, ab der 7. Woche zahlt die
   Kasse), Lager deutlich darüber. Der SV-Satz gilt pauschal ohne Beitragsbemessungsgrenze (Kranken- und Pflegeversicherung 2027:
   76.500 € im Jahr); bei Gehältern darüber sind die Kosten zu hoch. Werte aus der Lohnbuchhaltung.
 - Ab welcher Wahrscheinlichkeit, die Zielmarge zu verfehlen, der Risikosatz angepasst werden muss (Nr. 6), und mit welcher

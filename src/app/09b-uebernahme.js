@@ -5,7 +5,7 @@
     prozesszeitentool: { titel: 'Prozesszeitentool', dem: 'dem Prozesszeitentool', liefert: 'Funktionen mit Brutto- und Netto-FTE, Abdeckungsstunden und Schichtzuschlag je Jahr, dazu ein Vorschlag für die Verteilung auf die Preisbausteine.', pflegt: 'Lohngruppe, Zulage, Herkunft, Stundensatz des Dienstleisters, Name' },
     lagerplaner: { titel: 'Lagerplaner', dem: 'dem Lagerplaner', liefert: 'Halle mit Fläche und Miete je m², Stückliste mit Menge und Stückpreis (mit Montage, Rückbau und Zuschlägen), Flurförderzeuge mit Anzahl und Beschaffung.', pflegt: 'Name, Kategorie, Abschreibung, Restwert, Zinsen, Inflation, Vorlauf, Leasingrate und Kaufpreis der Flurförderzeuge' }
   };
-  var FELD_TEXT = { kundenAT: 'Arbeitstage Kunde', fteBrutto: 'Brutto-FTE', fteNetto: 'FTE netto', stunden: 'Einsatzstunden', schichtzuschlag: 'Schichtzuschlag', menge: 'Menge', preis: 'Stückpreis', preisMonat: 'Preis je Monat',
+  var FELD_TEXT = { mengen: 'Mengen je Jahr', kundenAT: 'Arbeitstage Kunde', fteBrutto: 'Brutto-FTE', fteNetto: 'FTE netto', stunden: 'Einsatzstunden', schichtzuschlag: 'Schichtzuschlag', menge: 'Menge', preis: 'Stückpreis', preisMonat: 'Preis je Monat',
     name: 'Bezeichnung', block: 'Kostenblock', art: 'Art', kategorie: 'Kategorie', vonJahr: 'Abschreibung ab', bisJahr: 'Abschreibung bis', zinsen: 'Zinsen', bereiche: 'Bereiche', lg: 'Lohngruppe', land: 'Land' };
   var LISTE_TEXT = { personal: 'Personal', capex: 'Investition', positionen: 'Position', preise: 'Preisbaustein', overhead: 'Overhead' };
 
@@ -321,7 +321,7 @@
       var lgs = Object.keys((S.P.lohn || {}).tarif || {}), zeilen = {};
       (U.zeilen || []).forEach(function (z) { zeilen[z.id] = z; });
       h += '<h4>Neue Einträge zuordnen</h4><p class="hinweis" style="margin-top:0">Ohne Zuordnung legt die Übernahme einen neuen Eintrag an. Ein bestehender Eintrag ohne Verknüpfung kann die Werte stattdessen bekommen; ' +
-        'seine führenden Felder werden dann überschrieben.' + (pzt ? (lgs.length ? ' Neue Funktionen brauchen eine Lohngruppe.' : ' <b>Im Tarif ist noch keine Lohngruppe angelegt:</b> nach der Übernahme unter ' + esc(schritt('kalender')) + ' Kalender & Lohn anlegen und unter ' + esc(schritt('personal')) + ' Personal je Funktion wählen; bis dahin ist die Rechnung gesperrt.') : '') +
+        'seine führenden Felder werden dann überschrieben.' + (pzt ? (lgs.length ? ' Neue Funktionen brauchen eine Lohngruppe; eine neue wird im Tarif angelegt.' : ' Neue Funktionen brauchen eine Lohngruppe; die Übernahme legt sie im Tarif an, den Stundenlohn danach unter ' + esc(schritt('kalender')) + ' Kalender & Lohn eintragen.') : '') +
         (zRest ? ' ' + zRest + ' weitere neue Einträge haben keinen passenden bestehenden Eintrag und werden neu angelegt.' : '') +
         '</p><div class="tw"><table class="tb"><thead><tr><th>Aus ' + esc(Qt.dem) + '</th><th>In der Kalkulation</th>' + (pzt ? '<th>Lohngruppe</th>' : '') + '</tr></thead><tbody>' +
         zs.map(function (z) {
@@ -331,13 +331,14 @@
             (D.vorschlag[k] ? ' <span class="chip pzt" title="gleicher oder ähnlicher Name">Vorschlag</span>' : '');
           var zz = zeilen[k], lg = '';
           if (pzt) {
-            var fid = zz ? zz.funktionId : k, gw = D.o.lohngruppen[fid];
-            lg = '<td>' + (wahl ? '<span class="dim">aus der Kalkulation</span>' : !lgs.length ? '<span class="amber">noch kein Tarif</span>' : '<select data-ue-lg="' + esc(fid) + '" aria-label="Lohngruppe ' + esc(z.name) + '"><option value="">wählen</option>' +
-              lgs.map(function (g) { return '<option value="' + esc(g) + '"' + (String(gw) === g ? ' selected' : '') + '>LG ' + esc(g) + '</option>'; }).join('') + '</select>') + '</td>';
+            var fid = zz ? zz.funktionId : k, gw = D.o.lohngruppen[fid] !== undefined ? D.o.lohngruppen[fid] : zz && zz.lohngruppe;
+            // Eingabe mit Vorschlagsliste: eine neue Lohngruppe legt die Übernahme im Tarif an (Stundenlohn danach unter Kalender & Lohn)
+            lg = '<td>' + (wahl ? '<span class="dim">aus der Kalkulation</span>' : '<input type="text" class="kurz" list="ue-lg-liste" data-ue-lg="' + esc(fid) + '" value="' + esc(gw === undefined || gw === null ? '' : gw) + '" placeholder="z. B. 5" aria-label="Lohngruppe ' + esc(z.name) + '"' +
+              (zz && zz.lohngruppe && D.o.lohngruppen[fid] === undefined ? ' title="Vorschlag aus der Qualifikation im Prozesszeitentool"' : '') + '>') + '</td>';
           }
           var was = pzt ? (zz ? zz.kalkulation + (zz.schichtmodell ? ' (' + zz.schichtmodell + ')' : '') : k) : ueLpName(k);
           return '<tr><td class="name">' + esc(was) + '<span class="sub">' + esc(pzt ? ueKurz('personal', x) : ueKurz(z.liste, x)).replace(/^: /, '') + '</span></td><td>' + sel + '</td>' + lg + '</tr>';
-        }).join('') + '</tbody></table></div>';
+        }).join('') + '</tbody></table></div>' + (pzt ? '<datalist id="ue-lg-liste">' + lgs.map(function (g) { return '<option value="' + esc(g) + '">'; }).join('') + '</datalist>' : '');
     } else if (zRest) h += '<p class="hinweis">' + zRest + ' neue Einträge; in der Kalkulation gibt es keinen passenden bestehenden Eintrag zum Verknüpfen, sie werden neu angelegt.</p>';
 
     // Preisbausteine des Prozesszeitentools: Ziel der Stunden für den Vorschlag der Verteilung

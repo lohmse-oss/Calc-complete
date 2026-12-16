@@ -219,5 +219,24 @@ const ohneAbw = copy(U0); ohneAbw.zeilen.forEach((z) => { z.fteBrutto = copy(z.f
 const h13 = deckt(ohneAbw);
 ok(h13.length > 0 && /h gefordert, .* FTE × .* h produktiv = .* h, .* % zu wenig\)\. Enthält die Planung im Prozesszeitentool die Abwesenheit/.test(h13[0]), 'R15: Brutto = Netto: Hinweis mit gefordert, gedeckt und Fehlbetrag (' + (h13[0] || '').slice(0, 220) + ')');
 
+// Mengen je Preisbaustein aus dem Prozesszeitentool (optional, führend) und Lohngruppe aus der Qualifikation (Klickmessung 16.12.2026)
+const mitMengen = copy(U0); mitMengen.pbs.forEach((p, i) => { p.mengen = { 2027: 1000 * (i + 1), 2028: 2000 * (i + 1), 2029: 3000 * (i + 1) }; });
+const pz0 = projektPzt(); pz0.preise.forEach((q) => { delete q.mengen; });
+const Rm = UE.uebernimm(pz0, mitMengen, Object.assign({ preisbausteine: Object.fromEntries(U0.pbs.map((p) => [p.id, 'neu'])) }, LG));
+const pbNeu = Rm.projekt.preise.filter((q) => U0.pbs.some((p) => p.id === q.id));
+ok(pbNeu.length === U0.pbs.length && pbNeu.every((q, i) => q.mengen && q.mengen[2028] === 2000 * (U0.pbs.findIndex((p) => p.id === q.id) + 1)), 'Mengen: aus dem Prozesszeitentool übernommen (' + JSON.stringify(pbNeu.map((q) => q.mengen)) + ')');
+ok(Rm.aenderungen.some((a) => /^preise\[/.test(a.pfad)), 'Mengen: neue Preisbausteine als Änderung gemeldet');
+const mitMengen2 = copy(mitMengen); mitMengen2.pbs[0].mengen[2028] += 1;
+ok(UE.uebernimm(copy(Rm.projekt), mitMengen2, LG).aenderungen.some((a) => /^preise\[.*\]\.mengen/.test(a.pfad)), 'Mengen: geänderte Menge als Änderung gemeldet');
+const ueb = copy(Rm.projekt); ueb.preise.find((q) => q.id === pbNeu[0].id).mengen[2028] = 9999;
+const Rm2 = UE.uebernimm(ueb, mitMengen, LG);
+ok(Rm2.projekt.preise.find((q) => q.id === pbNeu[0].id).mengen[2028] === 9999 && Rm2.konflikte.length === 0, 'Mengen: Übersteuerung der Kalkulation bleibt bei unveränderter Übergabe');
+const mitLg = copy(U0); mitLg.zeilen.forEach((z) => { z.lohngruppe = '8'; });
+const pzL = projektPzt(), RL = UE.uebernimm(pzL, mitLg, {});
+ok(RL.projekt.personal.length > 0 && RL.projekt.personal.every((f) => f.lg === 8), 'Lohngruppe: aus der Qualifikation des Prozesszeitentools');
+ok(RL.projekt.lohn.tarif[8] === 0 && RL.hinweise.some((h) => /Lohngruppe 8 im Tarif angelegt/.test(h)), 'Lohngruppe: fehlende Lohngruppe im Tarif angelegt, mit Hinweis');
+ok(UE.uebernimm(projektPzt(), mitLg, { lohngruppen: { f1: 6 } }).projekt.personal.filter((f) => f.lg === 6).length > 0, 'Lohngruppe: Wahl im Dialog geht vor dem Vorschlag');
+ok(SC.pruefe(RL.projekt).fehler.length === 0, 'Lohngruppe: Projektakte gültig ' + JSON.stringify(SC.pruefe(RL.projekt).fehler).slice(0, 200));
+
 console.log(fails ? fails + ' von ' + n + ' Prüfungen fehlgeschlagen' : 'Übernahme aus dem Prozesszeitentool: alle ' + n + ' Prüfungen bestanden');
 process.exit(fails ? 1 : 0);

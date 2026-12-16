@@ -196,7 +196,7 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   ok(dlg.includes('Übernahme aus dem Prozesszeitentool') && /Lohngruppe fehlt/.test(dlg), 'Übergabe des Prozesszeitentools über Öffnen erkannt, ersetzt die Kalkulation nicht');
   const lgSel = await pg.$$('#dlg [data-ue-lg]');
   ok(await pg.$eval('#dlg [data-ue-z="f1|MO-FR 2"]', (e) => e.value) === 'p-stapler' && lgSel.length === 2, 'Staplerfahrer zur Funktion Stapler vorgeschlagen; Lohngruppe je neuer Funktion wählbar');
-  for (let k = 0; k < lgSel.length; k++) { await pg.selectOption('#dlg [data-ue-lg] >> nth=' + k, '6'); await pg.waitForTimeout(40); }
+  for (let k = 0; k < lgSel.length; k++) { await pg.fill('#dlg [data-ue-lg] >> nth=' + k, '6'); await pg.press('#dlg [data-ue-lg] >> nth=' + k, 'Tab'); await pg.waitForTimeout(60); }
   ok(!/Lohngruppe fehlt/.test(await pg.textContent('#dlg')), 'Mit Lohngruppen kein Hinweis mehr');
   await pg.click('#dlg button[value="abbrechen"]'); await pg.waitForTimeout(80);
   ok(await pg.evaluate(() => JSON.stringify(window.KALK_TEST.S.P)) === PZ, 'Abbrechen: Kalkulation unverändert');
@@ -355,11 +355,13 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   const [fc] = await Promise.all([pg.waitForEvent('filechooser'), pg.click('#dlg button.prim')]);   // Schnellstart: Übergabe wählen
   await fc.setFiles(json('pzt-neu.json', PZTU)); await pg.waitForTimeout(150);
   dlg = await pg.textContent('#dlg');
-  ok(dlg.includes('noch kein Tarif') && /Im Tarif ist noch keine Lohngruppe angelegt: nach der Übernahme unter Schritt 3 Kalender/.test(dlg), 'Ohne Tarif: Hinweis auf Kalender & Lohn statt leerer Auswahl');
+  ok(/die Übernahme legt sie im Tarif an, den Stundenlohn danach unter Schritt 3 Kalender/.test(dlg) && (await pg.$$('#dlg input[data-ue-lg]')).length > 0, 'Ohne Tarif: Lohngruppe im Dialog eintragbar, Hinweis auf Kalender & Lohn');
+  await pg.fill('#dlg input[data-ue-lg] >> nth=0', '5'); await pg.press('#dlg input[data-ue-lg] >> nth=0', 'Tab'); await pg.waitForTimeout(80);
   ok(await pg.evaluate((pj) => { const P = window.KALK_TEST.S.P; return P.zeitraum.sop === pj.sop && P.zeitraum.eop === pj.eop && P.kopf.name === pj.name && P.kopf.kunde === pj.kunde; }, PZTU.projekt), 'Neue Kalkulation aus dem Prozesszeitentool: Zeitraum, Name und Kunde aus dem Projekt der Übergabe');
   ok((await pg.$$eval('#dlg [data-ue-pb]', (a) => a.map((e) => e.value))).join() === 'neu,neu,neu', 'Ohne eigene Preisbausteine: Vorschlag, alle anzulegen');
   await pg.click('#dlg button[value="ok"]'); await pg.waitForTimeout(150);
   const Pn = await pg.evaluate(() => window.KALK_TEST.S.P);
+  ok(Pn.lohn.tarif[5] === 0 && Pn.personal.some((f) => f.lg === 5), 'Neue Lohngruppe aus dem Dialog im Tarif angelegt und der Funktion zugeordnet');
   ok(Pn.preise.map((x) => x.id).join() === 'pb-we,pb-ko,pb-va' && Pn.personal.every((f) => Pn.verteilung[f.id] && Pn.verteilung[f.id].quelle === 'prozesszeitentool'), 'Preisbausteine angelegt, Verteilung je Funktion vorgeschlagen');
   await pg.setInputFiles('#file-ue', json('pzt-neu.json', PZTU)); await pg.waitForTimeout(150);
   dlg = await pg.textContent('#dlg');
