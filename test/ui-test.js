@@ -575,6 +575,36 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
     await c4.close();
   }
 
+  // Jahreseingabe: Stufe 1 Pfeiltasten in Verlaufszeilen, Stufe 2 ab sechs Jahren nur Startjahr und Änderungen
+  {
+    const c5 = await browser.newContext({ viewport: { width: 1366, height: 900 } }), p5 = await c5.newPage();
+    p5.on('pageerror', (e) => fehler.push('Jahreseingabe: ' + e.message));
+    await p5.addInitScript(() => { window.KALK_TEST = {}; localStorage.clear(); localStorage.setItem('kalk-stufe', 'voll'); });
+    await p5.goto(URL);
+    await p5.click('#main [data-act="beispiel"]'); await p5.waitForTimeout(150);
+    const g5 = async (v) => { await p5.evaluate((v) => { location.hash = '#/' + v; window.dispatchEvent(new PopStateEvent('popstate')); }, v); await p5.waitForTimeout(80); };
+    const fokus = () => p5.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-p'));
+    await g5('kalender');
+    await p5.focus('[data-p="kalender.feiertage.2028"]'); await p5.keyboard.press('End'); await p5.keyboard.press('ArrowRight'); await p5.waitForTimeout(60);
+    ok(await fokus() === 'kalender.feiertage.2029', 'Verlauf: → am Ende der Eingabe springt ins Folgejahr');
+    await p5.keyboard.press('ArrowDown'); await p5.waitForTimeout(60);
+    ok(await fokus() === 'kalender.inflation.2029', 'Verlauf: ↓ springt ins selbe Jahr der Zeile darunter');
+    await p5.keyboard.press('Home'); await p5.keyboard.press('ArrowLeft'); await p5.waitForTimeout(60);
+    ok(await fokus() === 'kalender.inflation.2028', 'Verlauf: ← am Anfang der Eingabe springt ins Vorjahr');
+    await p5.keyboard.type('4'); await p5.keyboard.press('ArrowUp'); await p5.waitForTimeout(150);
+    ok(await fokus() === 'kalender.feiertage.2028' && await p5.evaluate(() => window.KALK_TEST.S.P.kalender.inflation[2028] === 0.04), 'Verlauf: ↑ übernimmt die Eingabe und springt in die Zeile darüber');
+    ok(!(await p5.$('.vl-knopf')), 'drei Jahre: alle Jahre sichtbar, kein Umschalter');
+    await g5('projekt');
+    await p5.fill('[data-p="zeitraum.eop"]', '2037-12-31'); await p5.dispatchEvent('[data-p="zeitraum.eop"]', 'change'); await p5.waitForTimeout(150);
+    await g5('kalender');
+    ok(await p5.locator('input[data-vl="kalender.feiertage"]').count() === 3 && /7 wie Vorjahr/.test(await p5.textContent('.vl-knopf[data-vlp="kalender.feiertage"]')), 'zehn Jahre: nur Startjahr und Änderungen, Rest „wie Vorjahr“');
+    await p5.click('.vl-knopf[data-vlp="kalender.feiertage"]'); await p5.waitForTimeout(150);
+    ok(await p5.locator('input[data-vl="kalender.feiertage"]').count() === 10 && await fokus() === 'kalender.feiertage.2031', '„⋯ alle Jahre“ zeigt alle zehn und setzt den Fokus ins erste leere Jahr');
+    await p5.click('.vl-knopf[data-vlp="kalender.feiertage"]'); await p5.waitForTimeout(150);
+    ok(await p5.locator('input[data-vl="kalender.feiertage"]').count() === 3, '„nur Änderungen“ klappt wieder zu');
+    await c5.close();
+  }
+
   // Stammdaten eingeschaltet (nur im Test): Menü, Dialog, Mietnebenkosten
   const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 860 } }), pg2 = await ctx2.newPage();
   pg2.on('pageerror', (e) => fehler.push('Stammdaten: ' + e.message));

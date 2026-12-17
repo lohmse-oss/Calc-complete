@@ -977,6 +977,16 @@ ließen sich damit nicht sauber abbilden; die Kalkulation war allein nur eingesc
   liefern, ohne dass es auffällt.
 - **Absicherung:** `test/schichthilfe-test.js` (30 Prüfungen), Block „Hilfsrechnung Schichtplan“ in `test/ui-test.js`.
 
+### 49 Jahreseingabe: Pfeiltasten und bei langen Laufzeiten nur Änderungen
+
+- **Anlass:** Jahreswerte (FTE, Mengen, Feiertage, Inflation) stehen nebeneinander; der Wechsel zwischen den Feldern ging nur mit Tab.
+- **Stufe 1:** In Verlaufszeilen wechseln ←/→ am Anfang bzw. Ende der Eingabe das Jahr, ↑/↓ springen ins selbe Jahr der Zeile darüber
+  bzw. darunter, Enter geht zum Folgejahr. Jede Eingabe wird beim Verlassen übernommen (ein Rückgängig-Schritt).
+- **Stufe 2:** Ab sechs Projektjahren zeigt eine Verlaufszeile nur das Startjahr und die Jahre mit eigenem Wert; „⋯ alle Jahre (n wie
+  Vorjahr)“ klappt sie für die Sitzung auf, „nur Änderungen“ wieder zu. Bis fünf Jahre bleiben alle Jahre sichtbar, weil sie in die
+  Breite passen. Für viele Zeilen × Jahre bleibt das Jahresraster je Liste (Nr. 41).
+- **Absicherung:** Block „Jahreseingabe“ in `test/ui-test.js`.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

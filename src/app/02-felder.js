@@ -99,12 +99,18 @@
 
   // Verlaufszeile: ein Feld je Projektjahr. Leer heißt „wie Vorjahr“ (der Platzhalter zeigt den geltenden Wert),
   // ein gesetzter Wert, der vom Vorjahr abweicht, ist markiert. Ein einzelner Wert (Zahl) gilt für alle Jahre.
+  // Stufe 2 der Jahreseingabe: Ab VERLAUF_KURZ_AB Jahren zeigt die Zeile nur das Startjahr und die Jahre mit eigenem Wert (Änderungen);
+  // „⋯ alle Jahre“ klappt sie für diese Sitzung auf, „nur Änderungen“ wieder zu
+  var VERLAUF_KURZ_AB = 6;
+  S.vlOffen = {};
   function verlauf(p, label, typ, o) {
     o = o || {};
     var m = hole(S.P, p), js = jahre(), d = o.standard !== undefined ? o.standard : null, tid = o.erkl ? 'erk-v-' + pAttr(p).replace(/[^a-zA-Z0-9]/g, '-') : '';
     if (!js.length) return anzeige(label, '<span class="dim">Zuerst die Laufzeit festlegen</span>');
+    var vk = pAttr(p), lang = js.length >= VERLAUF_KURZ_AB, kurz = lang && !S.vlOffen[vk], verborgen = 0;
     var zellen = js.map(function (j, i) {
       var gesetzt = m !== null && typeof m === 'object' ? m[j] : (i === 0 ? m : undefined);
+      if (kurz && i > 0 && (gesetzt === undefined || gesetzt === null)) { verborgen++; return ''; }
       var gilt = jwVorjahr(typeof m === 'number' ? (function () { var x = {}; x[js[0]] = m; return x; })() : m, j, js, d);
       var vor = i ? jwVorjahr(typeof m === 'number' ? (function () { var x = {}; x[js[0]] = m; return x; })() : m, js[i - 1], js, d) : null;
       var abw = i > 0 && gesetzt !== undefined && gesetzt !== null && gesetzt !== vor;
@@ -116,8 +122,11 @@
         ' aria-label="' + esc(label + ' ' + j + (abw ? ', geändert gegenüber Vorjahr' : '')) + '" title="' + esc(vm) + '"' + (tid ? ' aria-describedby="' + tid + '"' : '') + ' value="' + esc(gesetzt === undefined || gesetzt === null ? '' : zeigWert(gesetzt, typ, o)) + '" placeholder="' + esc(gilt === null || gilt === undefined ? '' : zeigWert(gilt, typ, o)) + '" autocomplete="off"></div>';
     }).join('');
     var lt = label + (o.einheit ? ' in ' + o.einheit : (typ === 'pct' ? ' in %' : '')), kopf = '<span class="lbl">' + esc(lt) + '</span>';
+    var knopf = !lang ? '' : kurz
+      ? '<button type="button" class="vl-knopf" data-act="vl-alle" data-vlp="' + vk + '" title="Alle ' + js.length + ' Jahre zeigen; leere Jahre gelten wie das Vorjahr" aria-label="' + esc(label) + ': alle ' + js.length + ' Jahre zeigen">⋯ alle Jahre' + (verborgen ? ' <span class="dim">(' + verborgen + ' wie Vorjahr)</span>' : '') + '</button>'
+      : '<button type="button" class="vl-knopf" data-act="vl-kurz" data-vlp="' + vk + '" aria-label="' + esc(label) + ': nur Startjahr und Änderungen zeigen">nur Änderungen</button>';
     return '<div class="feld' + (o.breit !== false ? ' breit' : '') + '">' + (tid ? '<div class="lk">' + kopf + tipp(tid, o.erkl, label) + '</div>' : kopf) +
-      '<div class="verlauf" style="--vj:' + Math.min(js.length, 10) + '">' + zellen + '</div></div>';
+      '<div class="verlauf' + (kurz ? ' kurz' : '') + '" style="--vj:' + Math.min(kurz ? js.length - verborgen : js.length, 10) + '">' + zellen + '</div>' + knopf + '</div>';
   }
   // Ein Jahr einer Verlaufszeile als Tabellenzelle („leer = wie Vorjahr“, Platzhalter zeigt den geltenden Wert); Reihe = Tabellenzeile,
   // damit Strg+R, Fortschreiben und ein Excel-Bereich über Zeilen und Jahre wirken (Abnahme: Mengengerüst aus Excel)
