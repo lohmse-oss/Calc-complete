@@ -107,6 +107,12 @@
     var eigen = (P.personal || []).some(function (f) { return f.herkunft !== 'fremd'; }) || (P.overhead || []).length > 0;
     if (eigen && typeof (P.lohn || {}).svAG !== 'number') add('gelb', 'Sozialversicherung des Arbeitgebers fehlt: Die Lohnkosten enthalten keinen Arbeitgeberanteil. Satz des Landes eintragen ' +
       '(Orientierung Deutschland 2026: rund 21 % aus Renten-, Kranken-, Pflege- und Arbeitslosenversicherung mit Insolvenzgeldumlage, zuzüglich Berufsgenossenschaft und Umlagen U1/U2)', 'kalender', 'Regel', { feld: 'lohn.svAG' });
+    // Hilfsrechnung Schichtplan (07a-schichthilfe.js): übernommenes Ergebnis passt nicht mehr zu den Feldern der Funktion
+    if (SH) (P.personal || []).forEach(function (f, i) {
+      if (f.herkunft === 'fremd' || !f.hilfsrechnung || !f.hilfsrechnung.uebernommen) return;
+      var ab = shAbweichung(P, f, shErgebnis(P, f));
+      if (ab.length) add('gelb', (f.name || f.id) + ': Einsatzstunden bzw. Schichtzuschlag weichen von der übernommenen Hilfsrechnung Schichtplan ab (' + shAbText(ab) + ')', 'personal', 'Regel', { feld: 'personal.' + i + '.stunden', sel: f.id });
+    });
     // Anlauf (Nr. 33): ältere Kalkulationen ohne P.anlauf rechnen mit voller Leistung ab Start
     if (!P.anlauf && (P.personal || []).length) add('info', 'Kein Anlauf angesetzt: volle Leistung ab Start. Vorgabe für neue Kalkulationen ' + pct(K.ANLAUF_VORGABE.leistungsgrad, 0) + ' → 100 % in ' + K.ANLAUF_VORGABE.monate + ' Monaten', 'projekt', 'Regel',
       { fix: { text: 'Vorgabe ansetzen', tu: function (Q) { Q.anlauf = { leistungsgrad: K.ANLAUF_VORGABE.leistungsgrad, monate: K.ANLAUF_VORGABE.monate }; } } });

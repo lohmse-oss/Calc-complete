@@ -90,9 +90,9 @@
       verlauf(b.concat('fteNetto'), 'FTE netto je Tag (Gegenprobe)', 'zahl', { erkl: 'optional: besetzte Plätze je Tag; zeigt den Bruttofaktor' });
     else if (modus === 'stunden') h += verlauf(b.concat('stunden'), 'Einsatzstunden je Jahr', 'zahl', { einheit: 'h', erkl: 'Brutto-FTE = Stunden ÷ produktive Stunden je Kopf' });
     else h += verlauf(b.concat('fteNetto'), 'FTE netto je Tag', 'zahl', { erkl: 'besetzte Plätze je Tag; Brutto mit dem Bruttofaktor aus ' + (f.schichtmodell ? 'Schichtmodell und Kalender' : 'Kunden-Arbeitstagen und Kalender') });
-    if (!fremd) h += verlauf(b.concat('schichtzuschlag'), 'Gewichteter Schichtzuschlag', 'pct', { erkl: 'leer: aus dem Schichtmodell' }) +
+    if (!fremd) h += verlauf(b.concat('schichtzuschlag'), 'Gewichteter Schichtzuschlag', 'pct', { erkl: 'aus der Hilfsrechnung Schichtplan, dem Prozesszeitentool oder von Hand; leer: aus dem Schichtmodell' }) +
       verlauf(b.concat('schichtzuschlagSteuerfrei'), 'davon steuerfrei (§ 3b EStG)', 'pct', { erkl: 'aus dem Prozesszeitentool; leer: aus dem Schichtmodell' });
-    h += '</div>' + (!fremd && modus === 'pzt' ? arbeitszeitBox(f, r, jv) : '') + abgleichBox('personal', i) + zuschlagBox('personal', i);
+    h += '</div>' + (!fremd ? hilfsrechnungBox(i) : '') + (!fremd && modus === 'pzt' ? arbeitszeitBox(f, r, jv) : '') + abgleichBox('personal', i) + zuschlagBox('personal', i);
     if (r) {
       h += '<h3 style="margin-top:14px">Verlauf</h3><div class="kacheln">' + js.map(function (j) {
         var z = r.jahre[j];

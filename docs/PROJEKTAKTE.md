@@ -95,6 +95,8 @@ Kalender und Inflation.
 | Feld | Typ | Pflicht | Verweis | Erklärung |
 |---|---|---|---|---|
 | `kalender` | Objekt |  |  | Kalender und Inflation |
+| `kalender.land` | Text |  |  | Land (Kürzel, z. B. DE, AT, FR) für Feiertage und die Hilfsrechnung Schichtplan |
+| `kalender.region` | Text |  |  | Region bzw. Bundesland (Kürzel, z. B. NW) für die Feiertage |
 | `kalender.feiertage` | Zahl oder Zahl je Jahr |  |  | Feiertage auf Werktagen, ein Wert oder je Jahr (aus Land/Bundesland) |
 | `kalender.urlaub` | Zahl ≥ 0 |  |  | Urlaubstage je Jahr |
 | `kalender.freistellung` | Zahl ≥ 0 |  |  | Freistellungstage je Jahr |
@@ -182,6 +184,30 @@ Lohnkette des direkten Personals.
 | `lohn.uvAG` | Zahl ≥ 0 |  |  | davon Unfallversicherung: zählt auch auf steuerfreie Zuschläge |
 | `lohn.abwesenheitBasis` | Auswahl: voll, grundlohn |  |  | Basis der bezahlten Abwesenheit: ohne Angabe Grundlohn, Schichtzuschlag und Prämien (Lohnausfallprinzip); grundlohn wie V6.1 |
 
+### `zuschlagswerk`
+
+Zuschlagswerk für die Hilfsrechnung Schichtplan (Aufbau wie im Prozesszeitentool); ohne Angabe rechnet die Hilfsrechnung keinen Schichtzuschlag.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `zuschlagswerk` | Objekt |  |  | Zuschlagswerk für die Hilfsrechnung Schichtplan (Aufbau wie im Prozesszeitentool); ohne Angabe rechnet die Hilfsrechnung keinen Schichtzuschlag |
+| `zuschlagswerk.id` | Text |  |  | Kennung |
+| `zuschlagswerk.name` | Text |  |  | Bezeichnung, z. B. Tarifvertrag |
+| `zuschlagswerk.land` | Text |  |  | Land des Tarifwerks (Kürzel); der steuerfreie Teil nach § 3b EStG nur für DE |
+| `zuschlagswerk.nachtVon` | Zahl 0–24 |  |  | Beginn der Nachtzeit in Stunden |
+| `zuschlagswerk.nachtBis` | Zahl 0–24 |  |  | Ende der Nachtzeit in Stunden (über Mitternacht möglich) |
+| `zuschlagswerk.saetze` | Objekt |  |  | Zuschlagssätze vom Grundlohn |
+| `zuschlagswerk.saetze.nacht` | Zahl ≥ 0 |  |  | Nacht |
+| `zuschlagswerk.saetze.samstag` | Zahl ≥ 0 |  |  | Samstag |
+| `zuschlagswerk.saetze.sonntag` | Zahl ≥ 0 |  |  | Sonntag |
+| `zuschlagswerk.saetze.feiertag` | Zahl ≥ 0 |  |  | Feiertag |
+| `zuschlagswerk.sonder` | Liste |  |  | Sondertage mit eigenem Satz (z. B. Weihnachten) |
+| `zuschlagswerk.sonder[].name` | Text |  |  | Bezeichnung |
+| `zuschlagswerk.sonder[].f` | Liste |  |  | Monat und Tag, z. B. [12, 25] |
+| `zuschlagswerk.sonder[].satz` | Zahl ≥ 0 |  |  | Satz |
+| `zuschlagswerk.kumulieren` | Auswahl: hoechster, summe |  |  | Nacht und Tagesart: höchster Satz oder Summe |
+| `zuschlagswerk.quelle` | Text |  |  | Quelle und Stand der Sätze |
+
 ### `schichtzonen`
 
 Zuschlagszonen der Schichtzuschläge.
@@ -235,6 +261,15 @@ Direktes Personal: Eigenpersonal mit Lohnkette oder Fremdpersonal mit Stundensat
 | `personal[].arbeitszeit.*.pauschal` | Zahl ≥ 0 |  |  | pauschale Ausfallquote vom Soll |
 | `personal[].arbeitszeit.*.sollZeitraum` | Zahl ≥ 0 |  |  | Sollstunden je Kopf zwischen SOP und EOP |
 | `personal[].arbeitszeit.*.anwesenheitZeitraum` | Zahl ≥ 0 |  |  | Anwesenheit je Kopf zwischen SOP und EOP |
+| `personal[].hilfsrechnung` | Objekt |  |  | Hilfsrechnung Schichtplan: Schichten mit Köpfen ergeben Einsatzstunden und Schichtzuschlag je Jahr (Land, Feiertage und Zuschlagswerk aus dem Rahmen) (nur bei herkunft eigen) |
+| `personal[].hilfsrechnung.schichten` | Liste |  |  | Schichten |
+| `personal[].hilfsrechnung.schichten[].name` | Text |  |  | Bezeichnung, z. B. Früh |
+| `personal[].hilfsrechnung.schichten[].von` | Text |  |  | Beginn, z. B. 06:00 |
+| `personal[].hilfsrechnung.schichten[].bis` | Text |  |  | Ende, z. B. 15:30; bis vor Beginn heißt über Mitternacht |
+| `personal[].hilfsrechnung.schichten[].tage` | Text |  |  | Wochentage, an denen die Schicht beginnt, z. B. Mo–Fr, So–Do, Mo, Mi, Fr |
+| `personal[].hilfsrechnung.schichten[].koepfe` | Zahl ≥ 0 |  |  | Köpfe je Schicht |
+| `personal[].hilfsrechnung.feiertage` | Auswahl: ruhe, betrieb |  |  | An Feiertagen: ruhe (ohne Angabe) oder betrieb |
+| `personal[].hilfsrechnung.uebernommen` | ja/nein |  |  | Ergebnis in die Funktion übernommen; die Prüfung meldet, wenn Schichtplan und Felder auseinanderlaufen |
 | `personal[].schichtzuschlag` | Zahl oder Zahl je Jahr |  |  | gewichteter Schichtzuschlag je Jahr (sonst aus dem Schichtmodell) |
 | `personal[].schichtzuschlagSteuerfrei` | Zahl oder Zahl je Jahr |  |  | steuerfreier Teil des Schichtzuschlags je Jahr nach § 3b EStG (sonst aus dem Schichtmodell) (nur bei herkunft eigen) |
 | `personal[].stunden` | Zahl ≥ 0 oder je Jahr |  |  | Einsatz- bzw. Abdeckungsstunden je Jahr |

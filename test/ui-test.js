@@ -537,6 +537,44 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
     await c3.close();
   }
 
+  // Hilfsrechnung Schichtplan (ENTSCHEIDUNGEN Abschnitt O): Land, Feiertage, Zuschlagswerk im Rahmen; Schichten je Funktion, Übernahme, Abweichung
+  {
+    const c4 = await browser.newContext({ viewport: { width: 1366, height: 900 } }), p4 = await c4.newPage();
+    p4.on('pageerror', (e) => fehler.push('Schichtplan: ' + e.message));
+    await p4.addInitScript(() => { window.KALK_TEST = {}; localStorage.clear(); localStorage.setItem('kalk-stufe', 'voll'); });
+    await p4.goto(URL);
+    await p4.click('#main [data-act="beispiel"]'); await p4.waitForTimeout(150);
+    const g4 = async (v) => { await p4.evaluate((v) => { location.hash = '#/' + v; window.dispatchEvent(new PopStateEvent('popstate')); }, v); await p4.waitForTimeout(80); };
+    const ein = async (sel, w) => { await p4.fill(sel, w); await p4.press(sel, 'Enter'); await p4.waitForTimeout(100); };
+    await g4('kalender');
+    ok(/Kein Zuschlagswerk gewählt/.test(await p4.textContent('#land-karte')), 'Rahmen: ohne Wahl kein Zuschlagswerk, auch nicht für Deutschland');
+    await ein('[data-p="kalender.land"]', 'DE'); await p4.selectOption('[data-p="kalender.region"]', 'NW'); await p4.waitForTimeout(100);
+    await p4.click('[data-act="kal-feiertage"]'); await p4.waitForTimeout(100);
+    await p4.click('[data-act="zw-vorlage"]'); await p4.waitForTimeout(100);
+    let P4 = await p4.evaluate(() => window.KALK_TEST.S.P);
+    ok(P4.kalender.feiertage[2029] === 11 && P4.zuschlagswerk && P4.zuschlagswerk.saetze.nacht === 0.3, 'Rahmen: Feiertage aus DE-NW, Vorlage IG BAU übernommen');
+    const i4 = P4.personal.findIndex((f) => f.herkunft !== 'fremd'), id4 = P4.personal[i4].id;
+    await p4.evaluate((id) => { window.KALK_TEST.S.sel.personal = id; }, id4); await g4('personal');
+    await p4.click('#sh-box summary'); await p4.click('#sh-box [data-act="sh-vorlage"][data-v="s3"]'); await p4.waitForTimeout(120);
+    ok(await p4.locator('#sh-box [data-p$=".koepfe"]').count() === 3, 'Hilfsrechnung: Vorlage drei Schichten eingesetzt');
+    await ein('#sh-box [data-p$="schichten.0.bis"]', '15:30');
+    await ein('#sh-box [data-p$="schichten.0.koepfe"]', '4');
+    ok(/190,0/.test(await p4.textContent('#sh-box tbody tr:first-child')), 'Hilfsrechnung: 9,5-h-Schicht Mo–Fr mit 4 Köpfen = 190 h je Woche');
+    const erw = await p4.evaluate((i) => { const S = window.KALK_TEST.S, f = S.P.personal[i], k = S.P.kalender; return window.PZKALKSCHICHT.rechne(f.hilfsrechnung, { jahre: Object.keys(S.R.monate).map(Number), land: k.land, region: k.region, zuschlagswerk: S.P.zuschlagswerk, von: S.P.zeitraum.sop, bis: S.P.zeitraum.eop }); }, i4);
+    const u0 = await p4.evaluate(() => window.KALK_TEST.S.undo.length);
+    await p4.click('#sh-box [data-act="sh-uebernehmen"]'); await p4.waitForTimeout(150);
+    const f4 = await p4.evaluate((i) => window.KALK_TEST.S.P.personal[i], i4), j4 = Object.keys(erw.jahre)[0];
+    ok(f4.bedarf === 'stunden' && Math.abs(f4.stunden[j4] - erw.jahre[j4].stunden) < 0.1 && Math.abs(f4.schichtzuschlag[j4] - erw.jahre[j4].zuschlag) < 1e-6 && f4.schichtzuschlagSteuerfrei[j4] > 0 && f4.hilfsrechnung.uebernommen,
+      'Übernahme: Bedarf aus Einsatzstunden, Stunden, Schichtzuschlag und steuerfreier Teil je Jahr');
+    ok(await p4.evaluate(() => window.KALK_TEST.S.undo.length) === u0 + 1, 'Übernahme ist ein Rückgängig-Schritt');
+    ok(!(await p4.$('#sh-abweichung')), 'nach der Übernahme keine Abweichung');
+    await ein('#sh-box [data-p$="schichten.2.koepfe"]', '3');
+    ok(!!(await p4.$('#sh-abweichung')), 'geänderter Schichtplan: Abweichung am Kasten');
+    await g4('pruefung');
+    ok(/weichen von der übernommenen Hilfsrechnung Schichtplan ab/.test(await p4.textContent('#main')), 'geänderter Schichtplan: Hinweis in den Prüfungen');
+    await c4.close();
+  }
+
   // Stammdaten eingeschaltet (nur im Test): Menü, Dialog, Mietnebenkosten
   const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 860 } }), pg2 = await ctx2.newPage();
   pg2.on('pageerror', (e) => fehler.push('Stammdaten: ' + e.message));

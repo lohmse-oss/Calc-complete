@@ -82,6 +82,7 @@
       optionBis: feld('datum', 'Ende des Optionszeitraums über EOP: getrennt bewertet, nicht im Laufzeitumsatz (Nr. 27)')
     }, { pflicht: true }),
     kalender: objekt('Kalender und Inflation', {
+      land: T('Land (Kürzel, z. B. DE, AT, FR) für Feiertage und die Hilfsrechnung Schichtplan'), region: T('Region bzw. Bundesland (Kürzel, z. B. NW) für die Feiertage'),
       feiertage: JW('Feiertage auf Werktagen, ein Wert oder je Jahr (aus Land/Bundesland)'),
       urlaub: SATZ('Urlaubstage je Jahr'), freistellung: SATZ('Freistellungstage je Jahr'), krankheit: SATZ('Krankheitstage je Jahr'),
       stundenTag: SATZ('Arbeitsstunden je Tag', { groesser: 0 }), kundenAT: SATZ('Arbeitstage des Kunden je Jahr: Mittel aus dem Prozesszeitentool, sonst von Hand', { groesser: 0 }),
@@ -112,6 +113,14 @@
       uvAG: SATZ('davon Unfallversicherung: zählt auch auf steuerfreie Zuschläge'),
       abwesenheitBasis: feld('wahl', 'Basis der bezahlten Abwesenheit: ohne Angabe Grundlohn, Schichtzuschlag und Prämien (Lohnausfallprinzip); grundlohn wie V6.1', { werte: ['voll', 'grundlohn'] })
     }),
+    zuschlagswerk: objekt('Zuschlagswerk für die Hilfsrechnung Schichtplan (Aufbau wie im Prozesszeitentool); ohne Angabe rechnet die Hilfsrechnung keinen Schichtzuschlag', {
+      id: T('Kennung'), name: T('Bezeichnung, z. B. Tarifvertrag'), land: T('Land des Tarifwerks (Kürzel); der steuerfreie Teil nach § 3b EStG nur für DE'),
+      nachtVon: Z('Beginn der Nachtzeit in Stunden', { min: 0, max: 24 }), nachtBis: Z('Ende der Nachtzeit in Stunden (über Mitternacht möglich)', { min: 0, max: 24 }),
+      saetze: objekt('Zuschlagssätze vom Grundlohn', { nacht: SATZ('Nacht'), samstag: SATZ('Samstag'), sonntag: SATZ('Sonntag'), feiertag: SATZ('Feiertag') }),
+      sonder: liste('Sondertage mit eigenem Satz (z. B. Weihnachten)', objekt('Sondertag', { name: T('Bezeichnung'), f: liste('Monat und Tag, z. B. [12, 25]', Z('Monat bzw. Tag', { min: 1, max: 31 })), satz: SATZ('Satz') })),
+      kumulieren: feld('wahl', 'Nacht und Tagesart: höchster Satz oder Summe', { werte: ['hoechster', 'summe'] }),
+      quelle: T('Quelle und Stand der Sätze')
+    }),
     schichtzonen: objekt('Zuschlagszonen der Schichtzuschläge', {
       zonen: feld('matrix', 'Zone je Wochentag (Montag bis Sonntag) und Stunde', { zeilen: 7, spalten: 24, wert: 'text' }),
       zuschlaege: je('Zuschlagssatz je Zone', { art: 'text', name: 'Zone' }, SATZ('Zuschlag')),
@@ -138,6 +147,12 @@
         feiertage: Z('Feiertage auf Werktagen', { min: 0 }), pauschal: Z('pauschale Ausfallquote vom Soll', { min: 0 }),
         sollZeitraum: Z('Sollstunden je Kopf zwischen SOP und EOP', { min: 0 }), anwesenheitZeitraum: Z('Anwesenheit je Kopf zwischen SOP und EOP', { min: 0 })
       }), { nur: NUR_EIGEN }),
+      hilfsrechnung: objekt('Hilfsrechnung Schichtplan: Schichten mit Köpfen ergeben Einsatzstunden und Schichtzuschlag je Jahr (Land, Feiertage und Zuschlagswerk aus dem Rahmen)', {
+        schichten: liste('Schichten', objekt('Schicht', { name: T('Bezeichnung, z. B. Früh'), von: T('Beginn, z. B. 06:00'), bis: T('Ende, z. B. 15:30; bis vor Beginn heißt über Mitternacht'),
+          tage: T('Wochentage, an denen die Schicht beginnt, z. B. Mo–Fr, So–Do, Mo, Mi, Fr'), koepfe: SATZ('Köpfe je Schicht') })),
+        feiertage: feld('wahl', 'An Feiertagen: ruhe (ohne Angabe) oder betrieb', { werte: ['ruhe', 'betrieb'] }),
+        uebernommen: feld('bool', 'Ergebnis in die Funktion übernommen; die Prüfung meldet, wenn Schichtplan und Felder auseinanderlaufen')
+      }, { nur: NUR_EIGEN }),
       schichtzuschlag: JW('gewichteter Schichtzuschlag je Jahr (sonst aus dem Schichtmodell)'),
       schichtzuschlagSteuerfrei: JW('steuerfreier Teil des Schichtzuschlags je Jahr nach § 3b EStG (sonst aus dem Schichtmodell)', { nur: NUR_EIGEN }),
       stunden: JW('Einsatz- bzw. Abdeckungsstunden je Jahr', { min: 0 }),
