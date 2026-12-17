@@ -5686,9 +5686,11 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   }
   function rechne(e) {
     e = e || {}; var jahr = +e.jahr;
+    var kontext = {};   // je Zeilen-Id: Regime, Optionen und Zuschlagsregel, damit die Leitung ihren Zuschlag nachrechnen kann
     var zeilen = (e.zeilen || []).map(function (z) {
       var rg = (e.regime || {})[z.regime], tf = (e.tarife || {})[z.tarif]; if (!rg || !tf) return { id: z.id, funktionId: z.funktionId, funktion: z.funktion, bereich: z.bereich, fehler: !rg ? 'Regime „' + z.regime + '“ fehlt' : 'Tarif „' + z.tarif + '“ fehlt' };
-      var zz = zeile(z, rg, tf, jahr, zeilenOptionen(z, e));
+      var oz = zeilenOptionen(z, e), zz = zeile(z, rg, tf, jahr, oz);
+      kontext[z.id] = { rg: rg, o: oz, regel: z.zuschlagRegel };
       zz.spanne = z.spanne; zz.fuehrt = z.fuehrt; zz.spanneSchicht = z.spanneSchicht; zz.gruppe = z.gruppe;   // E4/E11: durchgereicht für Pool-Key und Leitung
       return zz;
     });
@@ -5716,6 +5718,19 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
         z.leitung = lei; z.abdeckung.stunden += extra;
         z.abdeckung.fteNetto = z.brutto.sollProKopf ? z.abdeckung.stunden / z.brutto.sollProKopf : 0;
         z.brutto.fte = z.brutto.anwesenheitProKopf ? z.abdeckung.stunden / z.brutto.anwesenheitProKopf : 0;
+        // Die Leitungspositionen zählen als Köpfe je Block (Übergabe: Köpfe, Blöcke) und tragen den Schichtzuschlag ihres Blocks (bis 2.13 ohne beides, Version 2.14)
+        var gewL = {};
+        z.positionen.bloecke.forEach(function (b) {
+          var p = lei[b.name] || 0;
+          gewL[b.name] = (b.mittel !== undefined ? b.mittel : b.positionen) + p;
+          b.positionen += p; if (b.mittel !== undefined && b.stunden > 0) b.mittel += p;
+        });
+        z.positionen.spitze = z.positionen.bloecke.reduce(function (a, b) { return Math.max(a, b.positionen); }, 0);
+        var kx = kontext[z.id];
+        if (kx && kx.regel && (kx.o.wochen === undefined || kx.o.wochen === null)) {
+          var zuL = zuschlagBerechnen(kategorieStunden(kx.rg, jahr, kx.o, kx.regel), kx.regel, gewL), sfL = zuschlagSteuerfrei(kx.rg, jahr, kx.o, kx.regel, gewL);
+          zuL.steuerfrei = sfL; zuL.steuerfreiAnteil = sfL === null ? null : (zuL.stunden ? sfL / zuL.stunden : 0); z.zuschlag = zuL;
+        }
       }
     });
     // Pool je Funktion: die Köpfe aller Bereiche zusammen, einmal gerundet (Springer decken mehrere Bereiche ab). Liegen Bereiche in verschiedenen Ländern, gibt es je Land einen eigenen Pool.
