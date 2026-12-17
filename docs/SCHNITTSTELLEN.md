@@ -59,6 +59,12 @@ Abdeckungsstunden. Die Kalkulation setzt für solche Funktionen `bedarf = 'pzt'`
 bezahlten Abwesenheit daraus; ohne das Feld (ältere Datei) gilt ihr Kalender mit Hinweis. Ungültige Jahre (Anwesenheit ≤ 0 oder
 größer als Soll) werden verworfen.
 
+**Mehrere Standorte im Lagerplaner** (seit 17.12.2026, Format bleibt v1): Je Standort eine Planungsdatei; der Lagerplaner gibt
+den *Leistungs-Standort* der Anfragedaten als `projekt.standort` = `{ id, name }` mit. Die Kalkulation führt die Kennungen dann je
+Standort (`lp` = `Standort/Kennung`, `lpStandort`), benennt neue Einträge „Standort · Name“ und ersetzt bei einer erneuten Übergabe
+nur die Einträge dieses Standorts. Die Lagerbasis (Stellplätze, Bestand) ist die Summe über die Standorte
+(`quellen.lagerplaner.standorte`). Einträge einer früheren Übergabe ohne Standort gehören zum ersten übergebenen Standort.
+
 Abgleich-Semantik (gilt für beide Übergaben, siehe Header `src/uebernahme.js`): übereinstimmende Werte folgen dem
 Werkzeug, abweichende bleiben übersteuert; Jahreswerte gleichen sich je Jahr ab; Optionen
 `o.uebersteuerung = 'uebernehmen'` bzw. `o.uebernehmen = ['Kennung.Feld', …]`.

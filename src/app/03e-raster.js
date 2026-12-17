@@ -52,6 +52,36 @@
     return h + '<p class="hinweis tt">Leer heißt wie Vorjahr (grau der geltende Wert); hervorgehoben sind Jahre mit neuem Wert. Pfeiltasten wechseln die Zelle, Strg+V fügt einen Bereich aus Excel ein (Einträge × Jahre), Strg+R füllt nach rechts, Strg+D übernimmt den Wert darüber. Der Name öffnet das Detail.</p></div>';
   }
 
+  AKTIONEN['vl-alle'] = function (t) {
+    var k = t.getAttribute('data-vlp'); S.vlOffen[k] = true; zeichne();
+    // Fokus ins erste bisher verborgene Jahr: dort beginnt meist die nächste Änderung
+    requestAnimationFrame(function () { setTimeout(function () { var f = $$('#main input[data-vl="' + k + '"]').filter(function (x) { return !x.value; })[0] || $('#main input[data-vl="' + k + '"]'); if (f) f.focus(); }, 0); });
+  };
+  AKTIONEN['vl-kurz'] = function (t) { delete S.vlOffen[t.getAttribute('data-vlp')]; zeichne(); };
+  // Verlaufszeilen (Jahresfelder außerhalb von Tabellen): ←/→ am Anfang bzw. Ende der Eingabe wechseln das Jahr, ↑/↓ springen ins
+  // selbe Jahr der Verlaufszeile darüber bzw. darunter. Enter geht wie Tab zum nächsten Feld (03-rahmen.js), also zum Folgejahr.
+  function verlaufZiel(el, k) {
+    var vl = el.closest('.verlauf'), fs = felderDer(vl), i = fs.indexOf(el);
+    if (k === 'ArrowLeft' || k === 'ArrowRight') return fs[i + (k === 'ArrowLeft' ? -1 : 1)] || null;
+    var alle = $$('#main .verlauf').filter(function (v) { return v.offsetParent !== null && felderDer(v).length; }), n = alle[alle.indexOf(vl) + (k === 'ArrowUp' ? -1 : 1)];
+    if (!n) return null;
+    var nf = felderDer(n), jahr = el.getAttribute('data-p').split('.').pop();
+    return nf.filter(function (f) { return f.getAttribute('data-p').split('.').pop() === jahr; })[0] || nf[Math.min(i, nf.length - 1)] || null;
+  }
+  document.addEventListener('keydown', function (e) {
+    var el = e.target;
+    if (!istZahlFeld(el) || !el.closest('.verlauf') || el.closest('table') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    var k = e.key; if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].indexOf(k) < 0) return;
+    var v = el.value, a = el.selectionStart, b = el.selectionEnd, alles = a === 0 && b === v.length;
+    if (k === 'ArrowLeft' && !(alles || (a === 0 && b === 0))) return;
+    if (k === 'ArrowRight' && !(alles || (a === v.length && b === v.length))) return;
+    var z = verlaufZiel(el, k); if (!z) return;
+    e.preventDefault();
+    var p = z.getAttribute('data-p');
+    el.blur();
+    var ziel = document.contains(z) ? z : $('#main [data-p="' + p + '"]');
+    if (ziel) { ziel.focus(); ziel.select(); }
+  });
   // Pfeiltasten im Raster: hoch/runter immer, links/rechts am Anfang bzw. Ende der Eingabe
   function rasterZiel(el, k) {
     var td = el.closest('td'), tr = el.closest('tr'), sp = Array.prototype.indexOf.call(tr.children, td);

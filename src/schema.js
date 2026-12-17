@@ -72,7 +72,9 @@
       name: T('Bezeichnung des Projekts'), kunde: T('Kunde'), standort: T('Standort'), nummer: T('Angebots- oder Projektnummer'),
       bearbeiter: T('Bearbeiter der Kalkulation')
     }),
-    quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { prozesszeitentool: QUELLSTAND('Prozesszeitentool'), lagerplaner: QUELLSTAND('Lagerplaner', { nutzung: NUTZUNG, lager: LAGERBASIS }) }),
+    quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { prozesszeitentool: QUELLSTAND('Prozesszeitentool'), lagerplaner: QUELLSTAND('Lagerplaner', { nutzung: NUTZUNG, lager: LAGERBASIS,
+      standorte: je('Übernahmen je Standort (je Standort eine Planungsdatei); lager ist dann die Summe über die Standorte', { art: 'text', name: 'Standort' },
+        QUELLSTAND('Lagerplaner für einen Standort', { name: T('Name des Standorts'), nutzung: NUTZUNG, lager: LAGERBASIS })) }) }),
     zeitraum: objekt('Laufzeit des Angebots', {
       sop: feld('datum', 'Start der Produktion (Start of Production)', { pflicht: true }),
       eop: feld('datum', 'Ende der Laufzeit (End of Production)', { pflicht: true }),
@@ -80,6 +82,7 @@
       optionBis: feld('datum', 'Ende des Optionszeitraums über EOP: getrennt bewertet, nicht im Laufzeitumsatz (Nr. 27)')
     }, { pflicht: true }),
     kalender: objekt('Kalender und Inflation', {
+      land: T('Land (Kürzel, z. B. DE, AT, FR) für Feiertage und die Hilfsrechnung Schichtplan'), region: T('Region bzw. Bundesland (Kürzel, z. B. NW) für die Feiertage'),
       feiertage: JW('Feiertage auf Werktagen, ein Wert oder je Jahr (aus Land/Bundesland)'),
       urlaub: SATZ('Urlaubstage je Jahr'), freistellung: SATZ('Freistellungstage je Jahr'), krankheit: SATZ('Krankheitstage je Jahr'),
       stundenTag: SATZ('Arbeitsstunden je Tag', { groesser: 0 }), kundenAT: SATZ('Arbeitstage des Kunden je Jahr: Mittel aus dem Prozesszeitentool, sonst von Hand', { groesser: 0 }),
@@ -110,6 +113,14 @@
       uvAG: SATZ('davon Unfallversicherung: zählt auch auf steuerfreie Zuschläge'),
       abwesenheitBasis: feld('wahl', 'Basis der bezahlten Abwesenheit: ohne Angabe Grundlohn, Schichtzuschlag und Prämien (Lohnausfallprinzip); grundlohn wie V6.1', { werte: ['voll', 'grundlohn'] })
     }),
+    zuschlagswerk: objekt('Zuschlagswerk für die Hilfsrechnung Schichtplan (Aufbau wie im Prozesszeitentool); ohne Angabe rechnet die Hilfsrechnung keinen Schichtzuschlag', {
+      id: T('Kennung'), name: T('Bezeichnung, z. B. Tarifvertrag'), land: T('Land des Tarifwerks (Kürzel); der steuerfreie Teil nach § 3b EStG nur für DE'),
+      nachtVon: Z('Beginn der Nachtzeit in Stunden', { min: 0, max: 24 }), nachtBis: Z('Ende der Nachtzeit in Stunden (über Mitternacht möglich)', { min: 0, max: 24 }),
+      saetze: objekt('Zuschlagssätze vom Grundlohn', { nacht: SATZ('Nacht'), samstag: SATZ('Samstag'), sonntag: SATZ('Sonntag'), feiertag: SATZ('Feiertag') }),
+      sonder: liste('Sondertage mit eigenem Satz (z. B. Weihnachten)', objekt('Sondertag', { name: T('Bezeichnung'), f: liste('Monat und Tag, z. B. [12, 25]', Z('Monat bzw. Tag', { min: 1, max: 31 })), satz: SATZ('Satz') })),
+      kumulieren: feld('wahl', 'Nacht und Tagesart: höchster Satz oder Summe', { werte: ['hoechster', 'summe'] }),
+      quelle: T('Quelle und Stand der Sätze')
+    }),
     schichtzonen: objekt('Zuschlagszonen der Schichtzuschläge', {
       zonen: feld('matrix', 'Zone je Wochentag (Montag bis Sonntag) und Stunde', { zeilen: 7, spalten: 24, wert: 'text' }),
       zuschlaege: je('Zuschlagssatz je Zone', { art: 'text', name: 'Zone' }, SATZ('Zuschlag')),
@@ -124,7 +135,7 @@
       id: T('Kennung (Namensraum der Kostenpositionen)', { pflicht: true }), name: T('Bezeichnung der Funktion'),
       herkunft: feld('wahl', 'Eigen- oder Fremdpersonal, ohne Angabe eigen', { werte: K.HERKUNFT }),
       lg: feld('textZahl', 'Lohngruppe (Schlüssel in `lohn.tarif`)', { nur: NUR_EIGEN }),
-      zulage: SATZ('Zulage vom Grundlohn', { nur: NUR_EIGEN }),
+      zulage: SATZ('Zulage je Stunde in €/h', { nur: NUR_EIGEN }),
       schichtmodell: T('Schichtmodell (Kennung)', { verweis: 'schichtmodelle' }),
       bedarf: feld('wahl', 'Bedarf (ENTSCHEIDUNGEN Abschnitt N): `pzt` Übernahme aus dem Prozesszeitentool, `brutto` Brutto-FTE von Hand, `netto` FTE netto je Tag mit Bruttofaktor, `stunden` Einsatzstunden je Jahr; ohne Angabe aus den vorhandenen Werten', { werte: K.BEDARF, nur: NUR_EIGEN }),
       fteNetto: JW('FTE netto je Tag (Bedarf netto; bei Brutto-FTE von Hand zur Gegenprobe)', { min: 0 }),
@@ -136,6 +147,12 @@
         feiertage: Z('Feiertage auf Werktagen', { min: 0 }), pauschal: Z('pauschale Ausfallquote vom Soll', { min: 0 }),
         sollZeitraum: Z('Sollstunden je Kopf zwischen SOP und EOP', { min: 0 }), anwesenheitZeitraum: Z('Anwesenheit je Kopf zwischen SOP und EOP', { min: 0 })
       }), { nur: NUR_EIGEN }),
+      hilfsrechnung: objekt('Hilfsrechnung Schichtplan: Schichten mit Köpfen ergeben Einsatzstunden und Schichtzuschlag je Jahr (Land, Feiertage und Zuschlagswerk aus dem Rahmen)', {
+        schichten: liste('Schichten', objekt('Schicht', { name: T('Bezeichnung, z. B. Früh'), von: T('Beginn, z. B. 06:00'), bis: T('Ende, z. B. 15:30; bis vor Beginn heißt über Mitternacht'),
+          tage: T('Wochentage, an denen die Schicht beginnt, z. B. Mo–Fr, So–Do, Mo, Mi, Fr'), koepfe: SATZ('Köpfe je Schicht') })),
+        feiertage: feld('wahl', 'An Feiertagen: ruhe (ohne Angabe) oder betrieb', { werte: ['ruhe', 'betrieb'] }),
+        uebernommen: feld('bool', 'Ergebnis in die Funktion übernommen; die Prüfung meldet, wenn Schichtplan und Felder auseinanderlaufen')
+      }, { nur: NUR_EIGEN }),
       schichtzuschlag: JW('gewichteter Schichtzuschlag je Jahr (sonst aus dem Schichtmodell)'),
       schichtzuschlagSteuerfrei: JW('steuerfreier Teil des Schichtzuschlags je Jahr nach § 3b EStG (sonst aus dem Schichtmodell)', { nur: NUR_EIGEN }),
       stunden: JW('Einsatz- bzw. Abdeckungsstunden je Jahr', { min: 0 }),
@@ -162,7 +179,7 @@
       preis: SATZ('Stückpreis'), menge: SATZ('Menge'), vonJahr: feld('ganz', 'erstes Jahr der Abschreibung', { pflicht: true }), bisJahr: feld('ganz', 'letztes Jahr der Abschreibung', { pflicht: true }),
       einsatzBisJahr: feld('ganz', 'Einsatz bis zu diesem Jahr; ohne Angabe bis zum Ende des Projekts, auch über die Abschreibung hinaus (Nr. 17)'), restwert: SATZ('Restwert am Ende'),
       zinsen: feld('bool', 'kalkulatorische Zinsen rechnen'), los: LOS(), saetze: SATZ_POSITION(),
-      lp: T('Kennung im Lagerplaner (Übernahme)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(),
+      lp: T('Kennung im Lagerplaner (Übernahme), bei Standorten Standort/Kennung'), lpStandort: T('Standort im Lagerplaner (Übernahme mehrerer Standorte)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(),
       richtwert: T('lagerplaner: Kaufpreis ist ein Richtwert des Lagerplaners je Fahrzeugtyp; entfällt, wenn der Wert bestätigt ist')
     }), { raum: 'kostenposition' }),
     positionen: liste('Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse', objekt('Position', {
@@ -171,7 +188,7 @@
       art: feld('wahl', 'Art bei OPEX (Leasing zählt in den OtO-Wert „Leasing p. a.“)', { werte: K.OPEX_ARTEN, nur: { feld: 'block', werte: ['opex'], stufe: 'fehler' } }),
       preisMonat: SATZ('Preis je Monat'), menge: JW('Menge, ein Wert oder je Jahr', { min: 0 }), inflation: feld('bool', 'Preis steigt mit der Inflation'),
       vorlaufMonate: SATZ('Monate vor SOP in der Projektierungsphase (höchstens die Monate des Blocks)'), los: LOS(), saetze: SATZ_POSITION(),
-      lp: T('Kennung im Lagerplaner (Übernahme)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(), richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40), oder lagerplaner (Richtwert für Kaufpreis bzw. Leasingrate aus dem Lagerplaner); entfällt, wenn der Wert bestätigt ist')
+      lp: T('Kennung im Lagerplaner (Übernahme), bei Standorten Standort/Kennung'), lpStandort: T('Standort im Lagerplaner (Übernahme mehrerer Standorte)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(), richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40), oder lagerplaner (Richtwert für Kaufpreis bzw. Leasingrate aus dem Lagerplaner); entfällt, wenn der Wert bestätigt ist')
     }), { raum: 'kostenposition' }),
     grob: objekt('Grobkalkulation aus Richtwerten (U7 b, Nr. 40): Eingaben und Stand der Richtwerttabelle', {
       stand: T('Stand der Richtwerttabelle'), flaeche: SATZ('Fläche in m²'), miete: SATZ('Miete in € je m² und Monat'),

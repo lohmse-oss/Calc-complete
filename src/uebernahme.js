@@ -49,6 +49,10 @@
  *   Flurförderzeuge: Kauf → Investition, Miete und Leasing → Leasingposition (Betrieb); führend ist die Anzahl, den Preis pflegt
  *   die Kalkulation. Was nur die Kalkulation kennt, bleibt: Name, Kategorie, Abschreibung, Restwert, Zinsen, Inflation, Vorlauf.
  *   Einträge, die der Lagerplaner nicht mehr liefert, werden entfernt; Einträge ohne Verknüpfung bleiben unberührt.
+ *   Standorte (projekt.standort = { id, name }, je Standort eine Planungsdatei): Kennungen gelten je Standort (lp = 'id/Kennung',
+ *     lpStandort = id), neue Einträge heißen „Standort · Name“; eine Übergabe ersetzt nur die Einträge ihres Standorts. Die
+ *     Lagerbasis (Stellplätze, Bestand) addiert sich über die Standorte (quellen.lagerplaner.standorte). Einträge einer
+ *     früheren Übergabe ohne Standort gehören zum ersten Standort, der übergeben wird.
  */
 (function (root) {
   'use strict';
@@ -216,6 +220,11 @@
         ['sop', 'eop'].forEach(function (f) { var v = U.projekt[f]; if (v !== undefined && !(typeof v === 'string' && DATUM_RE.test(v) && !isNaN(Date.parse(v)))) { delete U.projekt[f]; merke('projekt.' + f + ': kein Datum (JJJJ-MM-TT), übergangen'); } });
         if (U.projekt.sop && U.projekt.eop && U.projekt.sop > U.projekt.eop) { delete U.projekt.sop; delete U.projekt.eop; merke('projekt: SOP nach EOP, Zeitraum übergangen'); }
         ['name', 'kunde'].forEach(function (f) { if (U.projekt[f] === null) delete U.projekt[f]; if (U.projekt[f] !== undefined) { var t = text(U.projekt[f]); if (t === undefined) { delete U.projekt[f]; merke('projekt.' + f + ' ohne Text übergangen'); } else U.projekt[f] = t; } });
+        if (U.projekt.standort !== undefined) {   // Lagerplaner: Standort { id, name }, Kennung nur Kleinbuchstaben, Ziffern, Bindestrich
+          var so = U.projekt.standort, sid = istObj(so) ? text(so.id) : undefined;
+          if (art !== LP || !sid || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(sid)) { delete U.projekt.standort; merke('projekt.standort ohne gültige Kennung übergangen'); }
+          else U.projekt.standort = { id: sid, name: text(so.name) || sid };
+        }
       }
     }
     if (art === QUELLE) {
@@ -456,8 +465,19 @@
     if (U.projekt && Z.sop && U.projekt.sop && (U.projekt.sop !== Z.sop || U.projekt.eop !== Z.eop))
       hinweise.push('Lagerplaner plant mit ' + U.projekt.sop + ' bis ' + U.projekt.eop + ', die Kalkulation mit ' + Z.sop + ' bis ' + Z.eop);
     var genutzt = {}, neuOhneVt = [], wechsel = {};
+    // Standort: Kennungen je Standort; Einträge einer früheren Übergabe ohne Standort gehören zum ersten übergebenen Standort
+    var st = U.projekt && U.projekt.standort || null, stId = st ? st.id : '';
+    var vorQ = (P.quellen && P.quellen[LP]) || {}, vorSt = istObj(vorQ.standorte) ? vorQ.standorte : {};
+    if (st && !Object.keys(vorSt).length) {
+      var alt = 0;
+      ['capex', 'positionen'].forEach(function (l) { N[l].forEach(function (e) { if (e.lp && !e.lpStandort) { e.lp = st.id + '/' + e.lp; e.lpStandort = st.id; alt++; } }); });
+      if (alt) hinweise.push(alt + ' Einträge einer früheren Übergabe ohne Standort gehören jetzt zum Standort ' + st.name);
+    }
+    function schluessel(id) { return st ? st.id + '/' + id : id; }
     // liste: 'capex' | 'positionen'; vorlage: neuer Eintrag ohne führende Felder; fuehrend: { Feld: Wert }
     function eintrag(lpId, liste, vorlage, fuehrend) {
+      lpId = schluessel(lpId);
+      if (st && vorlage.name) vorlage.name = st.name + ' · ' + vorlage.name;
       var ziel = (o.zuordnung || {})[lpId], e = null, wo = null;
       ['capex', 'positionen'].forEach(function (l) { N[l].forEach(function (x) { if (!e && (x.lp === lpId || (ziel && x.id === ziel))) { e = x; wo = l; } }); });
       if (e && wo !== liste) {   // z. B. Kauf statt Leasing: der Eintrag wechselt die Liste
@@ -473,6 +493,7 @@
         N[liste].push(e); neuOhneVt.push(e);
       }
       e.lp = lpId; genutzt[e.id] = 1;
+      if (st) e.lpStandort = st.id; else delete e.lpStandort;
       abgleichen(e, fuehrend, o, q);
       zuordnung.push({ lp: lpId, liste: liste, id: e.id, name: e.name || e.id, neu: neu });
       return e;
@@ -525,19 +546,31 @@
     // Einträge, die der Lagerplaner nicht mehr liefert
     ['capex', 'positionen'].forEach(function (l) {
       N[l] = N[l].filter(function (e) {
-        if (!e.lp || genutzt[e.id]) return true;
-        hinweise.push((e.name || e.id) + ': kommt nicht mehr aus dem Lagerplaner und wurde entfernt');
+        if (!e.lp || genutzt[e.id] || (e.lpStandort || '') !== stId) return true;   // andere Standorte bleiben
+        hinweise.push((e.name || e.id) + ': kommt nicht mehr aus dem Lagerplaner' + (st ? ' (' + st.name + ')' : '') + ' und wurde entfernt');
         if (N.verteilung && N.verteilung[e.id]) delete N.verteilung[e.id];
         return false;
       });
     });
     if (neuOhneVt.length) hinweise.push(neuOhneVt.length + ' neue Kostenposition' + (neuOhneVt.length > 1 ? 'en' : '') + ' aus dem Lagerplaner ohne Verteilung: in der Verteilung den Preisbausteinen zuordnen');
     // Nutzungsszenario (optional, ab Lagerplaner mit Szenarien): vermerken; Wechsel und Abweichungen von den Prämissen als Hinweis
-    var nu = nutzungAus(U), vorNu = P.quellen && P.quellen[LP] && P.quellen[LP].nutzung;
+    var nu = nutzungAus(U), vorNu = st ? vorSt[st.id] && vorSt[st.id].nutzung : vorQ.nutzung;
     if (nu && vorNu && vorNu.id && vorNu.id !== nu.id) hinweise.push('Nutzungsszenario im Lagerplaner geändert: ' + (vorNu.name || vorNu.id) + ' → ' + nu.name);
     if (nu && nu.abweichungen) hinweise.push('Nutzungsszenario „' + nu.name + '“: ' + nu.abweichungen.length + ' Eingabe' + (nu.abweichungen.length > 1 ? 'n weichen' : ' weicht') + ' von den Prämissen ab (' + nu.abweichungen.join('; ') + ')');
     var lager = U.lager && (zahlOk(U.lager.stellplaetze) || zahlOk(U.lager.bestand)) ? { stellplaetze: U.lager.stellplaetze, bestand: U.lager.bestand } : undefined;
-    vermerke(N, LP, o, { erstellt: U.erstellt, preisstand: U.preisstand && U.preisstand.datum, nutzung: nu || undefined, lager: lager });
+    var stand = { erstellt: U.erstellt, preisstand: U.preisstand && U.preisstand.datum, nutzung: nu || undefined, lager: lager };
+    if (st) {   // je Standort vermerken; die Lagerbasis ist die Summe über alle Standorte
+      var alle = {}; Object.keys(vorSt).forEach(function (k) { alle[k] = copy(vorSt[k]); });
+      var eigen = { name: st.name }; if (o.zeit) eigen.uebernommen = o.zeit; if (o.datei) eigen.datei = o.datei;
+      Object.keys(stand).forEach(function (k) { if (stand[k] !== undefined && stand[k] !== '') eigen[k] = stand[k]; });
+      alle[st.id] = eigen;
+      var summe = { stellplaetze: 0, bestand: 0 };
+      Object.keys(alle).forEach(function (k) { var l = alle[k].lager || {}; summe.stellplaetze += ok(l.stellplaetze) ? l.stellplaetze : 0; summe.bestand += ok(l.bestand) ? l.bestand : 0; });
+      stand.lager = summe.stellplaetze > 0 || summe.bestand > 0 ? summe : undefined;
+      stand.standorte = alle;
+      if (Object.keys(alle).length > 1) hinweise.push('Lagerplaner: ' + Object.keys(alle).length + ' Standorte übernommen (' + Object.keys(alle).map(function (k) { return alle[k].name || k; }).join(', ') + ')');
+    }
+    vermerke(N, LP, o, stand);
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: zuordnung, konflikte: konflikte };
   }
 

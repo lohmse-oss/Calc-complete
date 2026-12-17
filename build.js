@@ -47,6 +47,9 @@ function baue() {
     '/*__STAMMDATEN__*/': safe(rd('src/stammdaten.js')),
     '/*__GROB__*/': safe(rd('src/grobkalkulation.js')),
     '/*__IMPORT__*/': safe(rd('src/tabellen-import.js')),
+    '/*__PZFT__*/': safe(rd('src/pzt/feiertage.js')),
+    '/*__PZABD__*/': safe(rd('src/pzt/abdeckung.js')),
+    '/*__SCHICHTHILFE__*/': safe(rd('src/schichthilfe.js')),
     '/*__BEISPIEL__*/': safe(JSON.stringify(beispiel())),
     '/*__APP__*/': safe(appTeile().map((f) => rd('src/app/' + f)).join('\n'))
   };

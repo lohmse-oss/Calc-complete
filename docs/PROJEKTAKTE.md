@@ -62,6 +62,19 @@ Stand der Übernahmen aus den Planungswerkzeugen.
 | `quellen.lagerplaner.lager` | Objekt |  |  | Lagerbasis der Lagerplanung |
 | `quellen.lagerplaner.lager.stellplaetze` | Zahl ≥ 0 |  |  | Palettenplätze (Kapazität) |
 | `quellen.lagerplaner.lager.bestand` | Zahl ≥ 0 |  |  | Mittlerer Bestand in Paletten |
+| `quellen.lagerplaner.standorte` | je Standort |  |  | Übernahmen je Standort (je Standort eine Planungsdatei); lager ist dann die Summe über die Standorte |
+| `quellen.lagerplaner.standorte.*.uebernommen` | Text |  |  | Zeitpunkt der Übernahme |
+| `quellen.lagerplaner.standorte.*.datei` | Text |  |  | Dateiname |
+| `quellen.lagerplaner.standorte.*.erstellt` | Text |  |  | Zeitpunkt, zu dem das Werkzeug die Datei erstellt hat |
+| `quellen.lagerplaner.standorte.*.preisstand` | Text |  |  | Preisstand der Stückliste |
+| `quellen.lagerplaner.standorte.*.name` | Text |  |  | Name des Standorts |
+| `quellen.lagerplaner.standorte.*.nutzung` | Objekt |  |  | Nutzungsszenario der Lagerplanung |
+| `quellen.lagerplaner.standorte.*.nutzung.id` | Text |  |  | Kennung des Szenarios (warehouse, crossdock, production, spares, ecom) |
+| `quellen.lagerplaner.standorte.*.nutzung.name` | Text |  |  | Bezeichnung |
+| `quellen.lagerplaner.standorte.*.nutzung.abweichungen` | Liste |  |  | Eingaben, die von den Prämissen des Szenarios abweichen |
+| `quellen.lagerplaner.standorte.*.lager` | Objekt |  |  | Lagerbasis der Lagerplanung |
+| `quellen.lagerplaner.standorte.*.lager.stellplaetze` | Zahl ≥ 0 |  |  | Palettenplätze (Kapazität) |
+| `quellen.lagerplaner.standorte.*.lager.bestand` | Zahl ≥ 0 |  |  | Mittlerer Bestand in Paletten |
 
 ### `zeitraum`
 
@@ -82,6 +95,8 @@ Kalender und Inflation.
 | Feld | Typ | Pflicht | Verweis | Erklärung |
 |---|---|---|---|---|
 | `kalender` | Objekt |  |  | Kalender und Inflation |
+| `kalender.land` | Text |  |  | Land (Kürzel, z. B. DE, AT, FR) für Feiertage und die Hilfsrechnung Schichtplan |
+| `kalender.region` | Text |  |  | Region bzw. Bundesland (Kürzel, z. B. NW) für die Feiertage |
 | `kalender.feiertage` | Zahl oder Zahl je Jahr |  |  | Feiertage auf Werktagen, ein Wert oder je Jahr (aus Land/Bundesland) |
 | `kalender.urlaub` | Zahl ≥ 0 |  |  | Urlaubstage je Jahr |
 | `kalender.freistellung` | Zahl ≥ 0 |  |  | Freistellungstage je Jahr |
@@ -169,6 +184,30 @@ Lohnkette des direkten Personals.
 | `lohn.uvAG` | Zahl ≥ 0 |  |  | davon Unfallversicherung: zählt auch auf steuerfreie Zuschläge |
 | `lohn.abwesenheitBasis` | Auswahl: voll, grundlohn |  |  | Basis der bezahlten Abwesenheit: ohne Angabe Grundlohn, Schichtzuschlag und Prämien (Lohnausfallprinzip); grundlohn wie V6.1 |
 
+### `zuschlagswerk`
+
+Zuschlagswerk für die Hilfsrechnung Schichtplan (Aufbau wie im Prozesszeitentool); ohne Angabe rechnet die Hilfsrechnung keinen Schichtzuschlag.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `zuschlagswerk` | Objekt |  |  | Zuschlagswerk für die Hilfsrechnung Schichtplan (Aufbau wie im Prozesszeitentool); ohne Angabe rechnet die Hilfsrechnung keinen Schichtzuschlag |
+| `zuschlagswerk.id` | Text |  |  | Kennung |
+| `zuschlagswerk.name` | Text |  |  | Bezeichnung, z. B. Tarifvertrag |
+| `zuschlagswerk.land` | Text |  |  | Land des Tarifwerks (Kürzel); der steuerfreie Teil nach § 3b EStG nur für DE |
+| `zuschlagswerk.nachtVon` | Zahl 0–24 |  |  | Beginn der Nachtzeit in Stunden |
+| `zuschlagswerk.nachtBis` | Zahl 0–24 |  |  | Ende der Nachtzeit in Stunden (über Mitternacht möglich) |
+| `zuschlagswerk.saetze` | Objekt |  |  | Zuschlagssätze vom Grundlohn |
+| `zuschlagswerk.saetze.nacht` | Zahl ≥ 0 |  |  | Nacht |
+| `zuschlagswerk.saetze.samstag` | Zahl ≥ 0 |  |  | Samstag |
+| `zuschlagswerk.saetze.sonntag` | Zahl ≥ 0 |  |  | Sonntag |
+| `zuschlagswerk.saetze.feiertag` | Zahl ≥ 0 |  |  | Feiertag |
+| `zuschlagswerk.sonder` | Liste |  |  | Sondertage mit eigenem Satz (z. B. Weihnachten) |
+| `zuschlagswerk.sonder[].name` | Text |  |  | Bezeichnung |
+| `zuschlagswerk.sonder[].f` | Liste |  |  | Monat und Tag, z. B. [12, 25] |
+| `zuschlagswerk.sonder[].satz` | Zahl ≥ 0 |  |  | Satz |
+| `zuschlagswerk.kumulieren` | Auswahl: hoechster, summe |  |  | Nacht und Tagesart: höchster Satz oder Summe |
+| `zuschlagswerk.quelle` | Text |  |  | Quelle und Stand der Sätze |
+
 ### `schichtzonen`
 
 Zuschlagszonen der Schichtzuschläge.
@@ -203,7 +242,7 @@ Direktes Personal: Eigenpersonal mit Lohnkette oder Fremdpersonal mit Stundensat
 | `personal[].name` | Text |  |  | Bezeichnung der Funktion |
 | `personal[].herkunft` | Auswahl: eigen, fremd |  |  | Eigen- oder Fremdpersonal, ohne Angabe eigen |
 | `personal[].lg` | Text oder Zahl |  |  | Lohngruppe (Schlüssel in `lohn.tarif`) (nur bei herkunft eigen) |
-| `personal[].zulage` | Zahl ≥ 0 |  |  | Zulage vom Grundlohn (nur bei herkunft eigen) |
+| `personal[].zulage` | Zahl ≥ 0 |  |  | Zulage je Stunde in €/h (nur bei herkunft eigen) |
 | `personal[].schichtmodell` | Text |  | `schichtmodelle` | Schichtmodell (Kennung) |
 | `personal[].bedarf` | Auswahl: pzt, brutto, netto, stunden |  |  | Bedarf (ENTSCHEIDUNGEN Abschnitt N): `pzt` Übernahme aus dem Prozesszeitentool, `brutto` Brutto-FTE von Hand, `netto` FTE netto je Tag mit Bruttofaktor, `stunden` Einsatzstunden je Jahr; ohne Angabe aus den vorhandenen Werten (nur bei herkunft eigen) |
 | `personal[].fteNetto` | Zahl ≥ 0 oder je Jahr |  |  | FTE netto je Tag (Bedarf netto; bei Brutto-FTE von Hand zur Gegenprobe) |
@@ -222,6 +261,15 @@ Direktes Personal: Eigenpersonal mit Lohnkette oder Fremdpersonal mit Stundensat
 | `personal[].arbeitszeit.*.pauschal` | Zahl ≥ 0 |  |  | pauschale Ausfallquote vom Soll |
 | `personal[].arbeitszeit.*.sollZeitraum` | Zahl ≥ 0 |  |  | Sollstunden je Kopf zwischen SOP und EOP |
 | `personal[].arbeitszeit.*.anwesenheitZeitraum` | Zahl ≥ 0 |  |  | Anwesenheit je Kopf zwischen SOP und EOP |
+| `personal[].hilfsrechnung` | Objekt |  |  | Hilfsrechnung Schichtplan: Schichten mit Köpfen ergeben Einsatzstunden und Schichtzuschlag je Jahr (Land, Feiertage und Zuschlagswerk aus dem Rahmen) (nur bei herkunft eigen) |
+| `personal[].hilfsrechnung.schichten` | Liste |  |  | Schichten |
+| `personal[].hilfsrechnung.schichten[].name` | Text |  |  | Bezeichnung, z. B. Früh |
+| `personal[].hilfsrechnung.schichten[].von` | Text |  |  | Beginn, z. B. 06:00 |
+| `personal[].hilfsrechnung.schichten[].bis` | Text |  |  | Ende, z. B. 15:30; bis vor Beginn heißt über Mitternacht |
+| `personal[].hilfsrechnung.schichten[].tage` | Text |  |  | Wochentage, an denen die Schicht beginnt, z. B. Mo–Fr, So–Do, Mo, Mi, Fr |
+| `personal[].hilfsrechnung.schichten[].koepfe` | Zahl ≥ 0 |  |  | Köpfe je Schicht |
+| `personal[].hilfsrechnung.feiertage` | Auswahl: ruhe, betrieb |  |  | An Feiertagen: ruhe (ohne Angabe) oder betrieb |
+| `personal[].hilfsrechnung.uebernommen` | ja/nein |  |  | Ergebnis in die Funktion übernommen; die Prüfung meldet, wenn Schichtplan und Felder auseinanderlaufen |
 | `personal[].schichtzuschlag` | Zahl oder Zahl je Jahr |  |  | gewichteter Schichtzuschlag je Jahr (sonst aus dem Schichtmodell) |
 | `personal[].schichtzuschlagSteuerfrei` | Zahl oder Zahl je Jahr |  |  | steuerfreier Teil des Schichtzuschlags je Jahr nach § 3b EStG (sonst aus dem Schichtmodell) (nur bei herkunft eigen) |
 | `personal[].stunden` | Zahl ≥ 0 oder je Jahr |  |  | Einsatz- bzw. Abdeckungsstunden je Jahr |
@@ -313,7 +361,8 @@ Investitionen.
 | `capex[].saetze.verhandlung` | Zahl ≥ 0 oder je Jahr |  |  | Verhandlungsaufschlag, Anteil im Hundert, eine Zahl oder je Jahr |
 | `capex[].saetze.handling` | Zahl ≥ 0 oder je Jahr |  |  | Handling: Aufschlag auf die Kosten (Preis = Kosten × (1 + Satz)); Umlagen bleiben, Risiko und Verhandlung 0, Gewinn ist der Rest |
 | `capex[].saetze.begruendung` | Text |  |  | Begründung der Abweichung vom Kostenblock |
-| `capex[].lp` | Text |  |  | Kennung im Lagerplaner (Übernahme) |
+| `capex[].lp` | Text |  |  | Kennung im Lagerplaner (Übernahme), bei Standorten Standort/Kennung |
+| `capex[].lpStandort` | Text |  |  | Standort im Lagerplaner (Übernahme mehrerer Standorte) |
 | `capex[].abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
 | `capex[].abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |
 | `capex[].uebersteuert` | je Feld |  |  | Begründung je übersteuertem Feld |
@@ -344,7 +393,8 @@ Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse.
 | `positionen[].saetze.verhandlung` | Zahl ≥ 0 oder je Jahr |  |  | Verhandlungsaufschlag, Anteil im Hundert, eine Zahl oder je Jahr |
 | `positionen[].saetze.handling` | Zahl ≥ 0 oder je Jahr |  |  | Handling: Aufschlag auf die Kosten (Preis = Kosten × (1 + Satz)); Umlagen bleiben, Risiko und Verhandlung 0, Gewinn ist der Rest |
 | `positionen[].saetze.begruendung` | Text |  |  | Begründung der Abweichung vom Kostenblock |
-| `positionen[].lp` | Text |  |  | Kennung im Lagerplaner (Übernahme) |
+| `positionen[].lp` | Text |  |  | Kennung im Lagerplaner (Übernahme), bei Standorten Standort/Kennung |
+| `positionen[].lpStandort` | Text |  |  | Standort im Lagerplaner (Übernahme mehrerer Standorte) |
 | `positionen[].abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
 | `positionen[].abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |
 | `positionen[].uebersteuert` | je Feld |  |  | Begründung je übersteuertem Feld |

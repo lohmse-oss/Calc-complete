@@ -233,6 +233,9 @@ input[type=checkbox].geaendert { box-shadow: none; outline: 2px solid var(--c-in
 .det-pos { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; margin-right: 2px; }
 .ib.det-nb:disabled { opacity: .35; cursor: default; }
 @media print { input.geaendert, select.geaendert, textarea.geaendert { box-shadow: none; } .det-pos, .det-nb { display: none; } }
+.verlauf.kurz { grid-template-columns: repeat(var(--vj, 1), minmax(84px, 120px)); }
+.vl-knopf { margin-top: 4px; background: none; border: 0; padding: 2px 0; color: var(--blue2); font-size: 12px; cursor: pointer; text-align: left; }
+.vl-knopf:hover, .vl-knopf:focus-visible { text-decoration: underline; }
 .verlauf .vj .vd { color: var(--abw-ink); font-weight: 700; margin-left: 2px; cursor: help; }
 
 /* Tabellen */

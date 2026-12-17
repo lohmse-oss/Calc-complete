@@ -944,6 +944,49 @@ Prozesszeitentool ermitteln können.
 - **Absicherung:** `test/bedarf-test.js` (41 Prüfungen), Abschnitt N in `test/uebernahme-test.js`, Block in `test/ui-test.js`;
   im Prozesszeitentool `test/uebergabe-test.js` (Identität Soll − Ausfall = Anwesenheit, Brutto × Anwesenheit = Abdeckung je Jahr).
 
+## O. Schichtzuschlag ohne Prozesszeitentool (17.12.2026)
+
+Anlass: Ohne Prozesszeitentool kam der Schichtzuschlag nur von Hand oder aus dem Schichtmodell (Wochenraster 7 × 24 mit Zonen,
+ganze Stunden, Zuschlag je Zone von Hand). Feiertage, Sonntagsanteil einer Nachtschicht und unterschiedliche Köpfe je Schicht
+ließen sich damit nicht sauber abbilden; die Kalkulation war allein nur eingeschränkt nutzbar.
+
+### 47 Wochenraster gehört ins Prozesszeitentool, die Kalkulation hat eine Hilfsrechnung
+
+- **Entscheidung:** Das Wochenraster mit halben Stunden (z. B. 06:00 bis 15:30) liegt im Prozesszeitentool. Die Kalkulation hat je
+  Funktion eine **Hilfsrechnung Schichtplan**: wenige Schichten mit Beginn, Ende, Wochentagen und Köpfen, dazu Ruhe oder Betrieb an
+  Feiertagen. Ergebnis je Jahr: Einsatzstunden (daraus Brutto-FTE = Stunden ÷ produktive Stunden je Kopf), gewichteter
+  Schichtzuschlag und sein steuerfreier Teil nach § 3b EStG (nur Deutschland).
+- **Eine Rechnung für beide Werkzeuge:** Die Hilfsrechnung rechnet mit dem Rechenbaustein des Prozesszeitentools (`src/pzt/abdeckung.js`,
+  `src/pzt/feiertage.js`, unveränderte Kopien, `node tools/pzt-sync.js`). Gleiche Besetzung ergibt in beiden Werkzeugen denselben
+  Zuschlag; `test/schichthilfe-test.js` prüft die Gleichheit der Kopien, wenn das Prozesszeitentool daneben liegt.
+- **Übernahme:** „In die Funktion übernehmen“ setzt in einem Schritt Bedarf aus Einsatzstunden, die Stunden, den Schichtzuschlag und
+  den steuerfreien Teil je Jahr. Bei Funktionen aus dem Prozesszeitentool gelten die Felder dann als übersteuert (Begründung
+  „Hilfsrechnung Schichtplan“). Laufen Schichtplan und Felder später auseinander, meldet die Prüfung das (gelb).
+- **Rahmen:** Land und Region stehen unter Kalender, Lohn & Schicht; die Feiertage auf Werktagen lassen sich daraus je Jahr übernehmen
+  (hinterlegt für DE, AT, FR; andere Länder von Hand).
+- **Schichtmodell:** Das Wochenraster mit Zonen bleibt für den Excel-Abgleich mit der V6.1 und für bestehende Projekte. Für neue
+  Projekte ist die Hilfsrechnung der vorgesehene Weg.
+
+### 48 Kein Zuschlagswerk gilt von selbst
+
+- **Entscheidung:** Ein Zuschlagswerk (Nachtzeit, Sätze für Nacht, Samstag, Sonntag, Feiertag, Sondertage) wird bewusst gewählt: als
+  Vorlage übernommen (derzeit IG BAU Gebäudereinigung, Sätze vor dem Einsatz prüfen) oder selbst angelegt. Ohne Wahl rechnet die
+  Hilfsrechnung keinen Zuschlag und sagt das. Dasselbe gilt im Prozesszeitentool (2.13): Dort wird ohne gewähltes Zuschlagswerk
+  kein Schichtzuschlag mehr übergeben.
+- **Grund:** Europaweite Kalkulation; ein deutscher Tarif als stille Vorgabe würde in anderen Ländern und Branchen falsche Zuschläge
+  liefern, ohne dass es auffällt.
+- **Absicherung:** `test/schichthilfe-test.js` (30 Prüfungen), Block „Hilfsrechnung Schichtplan“ in `test/ui-test.js`.
+
+### 49 Jahreseingabe: Pfeiltasten und bei langen Laufzeiten nur Änderungen
+
+- **Anlass:** Jahreswerte (FTE, Mengen, Feiertage, Inflation) stehen nebeneinander; der Wechsel zwischen den Feldern ging nur mit Tab.
+- **Stufe 1:** In Verlaufszeilen wechseln ←/→ am Anfang bzw. Ende der Eingabe das Jahr, ↑/↓ springen ins selbe Jahr der Zeile darüber
+  bzw. darunter, Enter geht zum Folgejahr. Jede Eingabe wird beim Verlassen übernommen (ein Rückgängig-Schritt).
+- **Stufe 2:** Ab sechs Projektjahren zeigt eine Verlaufszeile nur das Startjahr und die Jahre mit eigenem Wert; „⋯ alle Jahre (n wie
+  Vorjahr)“ klappt sie für die Sitzung auf, „nur Änderungen“ wieder zu. Bis fünf Jahre bleiben alle Jahre sichtbar, weil sie in die
+  Breite passen. Für viele Zeilen × Jahre bleibt das Jahresraster je Liste (Nr. 41).
+- **Absicherung:** Block „Jahreseingabe“ in `test/ui-test.js`.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.
