@@ -32,7 +32,7 @@ tauschen ausschließlich versionierte JSON-Dateien aus. Begründung:
 ```
 Lagerplaner ── lp-layout (Layout, Fahrwege, Entfernungen) ──▶ Prozessplaner
 Lagerplaner ── lp-uebergabe (Flächen/Miete, Investitionen, FFZ) ──▶ Kalkulation
-Prozessplaner ── pzt-uebergabe (FTE, Abdeckungsstunden, Anteile je Preisbaustein) ──▶ Kalkulation
+Prozessplaner ── pzt-uebergabe (FTE, Abdeckungsstunden, Arbeitszeit je Kopf, Anteile je Preisbaustein) ──▶ Kalkulation
 ```
 
 Die Kalkulation ist der Integrator; sie liest beide Übergaben in *Datei › Übergabe übernehmen …*
@@ -43,13 +43,21 @@ Die Kalkulation ist der Integrator; sie liest beide Übergaben in *Datei › Üb
 | Format | Von → an | Inhalt | Stand |
 |---|---|---|---|
 | `calc-projekt` | Kalkulation (eigenes Speichern) | Projektakte mit Hülle, `formatVersion`, Migration in `SCH.lies()` | umgesetzt, `src/schema.js` |
-| `pzt-uebergabe` v1 | Prozessplaner → Kalkulation | `jahre`, `pbs`, `zeilen` (Funktion, `fteBrutto`, `fteNetto`, Abdeckungsstunden, Schichtzuschlag + steuerfreier Anteil, `anteile` je Preisbaustein), `schichtmodelle`, `hinweise` | umgesetzt (`src/uebernahme.js` `uebernimm`), Export im Prozessplaner PR #96 (noch nicht gemergt) |
+| `pzt-uebergabe` v1 | Prozessplaner → Kalkulation | `jahre`, `pbs`, `zeilen` (Funktion, `fteBrutto`, `fteNetto`, Abdeckungsstunden, Schichtzuschlag + steuerfreier Anteil, `arbeitszeit` je Jahr, `anteile` je Preisbaustein), `schichtmodelle`, `hinweise` | umgesetzt (`src/uebernahme.js` `uebernimm`), Export im Prozessplaner (PR #96, gemergt; `arbeitszeit` seit 17.12.2026) |
 | `lp-uebergabe` v1 | Lagerplaner → Kalkulation | `flaechen`, `investitionen`, `ffz`, `summeInvestition`, `preisstand`, `hinweise` | umgesetzt (`uebernimmLager`) |
 
 Erkennung: `UE.erkenne(datei)` → `'prozesszeitentool' | 'lagerplaner' | null`. Goldene Beispiele:
 `test/daten/pzt-uebergabe-beispiel.json`, `test/daten/lp-uebergabe-beispiel.json` (erzeugt von
 `tools/pzt-uebergabe/erzeuge.js` bzw. `tools/lp-uebergabe/erzeuge.js` aus den Beispielmodellen der Quell-Tools).
 Tests: `test/uebernahme-test.js` (56 Prüfungen), `test/lager-test.js` (60 Prüfungen).
+
+**`arbeitszeit` je Zeile und Jahr** (seit 17.12.2026, Format bleibt v1, ENTSCHEIDUNGEN Nr. 45): `soll`, `anwesenheit`
+(Stunden je Kopf und Jahr, ganzes Jahr), `stundenTag`, `werktage`, `tageWoche`, `urlaub`, `krank`, `schulung`, `freistellung`,
+`feiertage` (Tage), `pauschal` (Quote), `sollZeitraum`, `anwesenheitZeitraum` (Stunden je Kopf im Zeitraum des Jahres, bei
+Teiljahren kleiner). Mehrere Bereiche einer Funktion: gewichtet nach Brutto-FTE. Es gilt Brutto-FTE × `anwesenheitZeitraum` =
+Abdeckungsstunden. Die Kalkulation setzt für solche Funktionen `bedarf = 'pzt'` und rechnet produktive Stunden und Quote der
+bezahlten Abwesenheit daraus; ohne das Feld (ältere Datei) gilt ihr Kalender mit Hinweis. Ungültige Jahre (Anwesenheit ≤ 0 oder
+größer als Soll) werden verworfen.
 
 Abgleich-Semantik (gilt für beide Übergaben, siehe Header `src/uebernahme.js`): übereinstimmende Werte folgen dem
 Werkzeug, abweichende bleiben übersteuert; Jahreswerte gleichen sich je Jahr ab; Optionen
@@ -74,7 +82,7 @@ Fahrzeitanteile in die Prozesszeiten ein; erst das Ergebnis (FTE, Abdeckungsstun
 
 ## 6 Umsetzungs-Schritte
 
-1. **PR #96 im Prozessplaner mergen** (Export `…-uebergabe.json` mit `"format": "pzt-uebergabe"`, `"formatVersion": 1`).
+1. ~~PR #96 im Prozessplaner mergen~~ (erledigt; Export `…-uebergabe.json` mit `"format": "pzt-uebergabe"`, `"formatVersion": 1`).
 2. **`lp-layout` definieren und in beiden Tools umsetzen** (Export im Lagerplaner, Import im Prozessplaner), inkl.
    Golden-Beispiel und Tests.
 3. **PCF-Preisbaustein-Katalog** als Vorlage für Preisbausteine der Kalkulation anbinden

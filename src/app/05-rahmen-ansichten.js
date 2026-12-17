@@ -32,6 +32,14 @@
   };
 
   // Anlaufkurve (ENTSCHEIDUNGEN Nr. 33): Leistungsgrad ab Start, linear auf 100 %; Wirkung als Mehrkosten und FTE im ersten Jahr
+  // Abschnitt N: Für Funktionen mit Arbeitszeit aus dem Prozesszeitentool gilt der Kalender der Kalkulation nicht
+  function kalenderGilt(P, R) {
+    var j0 = R && R.jahre[0], az = R ? (R.personal || []).filter(function (x) { return x.typ === 'personal' && x.jahre[j0] && x.jahre[j0].kalender === 'prozesszeitentool'; }).map(function (x) { return x.name; }) : [];
+    if (!az.length) return '';
+    var alle = (P.personal || []).filter(function (f) { return f.herkunft !== 'fremd'; }).length;
+    return '<p class="hinweis" id="kalender-gilt">' + (az.length === alle ? 'Alle Funktionen des eigenen Personals' : 'Die Funktionen ' + esc(az.join(', '))) +
+      ' rechnen mit Arbeitszeit und Ausfall je Kopf aus dem Prozesszeitentool. Dieser Kalender gilt ' + (az.length === alle ? 'nur noch' : 'für die übrigen Funktionen,') + ' für Overhead und geschätzte Stunden des Fremdpersonals.</p>';
+  }
   function anlaufKarte(P, R) {
     var A = R && R.anlauf, h = '<div class="card" id="anlauf-karte"><h3>Anlauf</h3>';
     if (!P.anlauf) {
@@ -40,7 +48,8 @@
         '<button type="button" class="btn" data-act="anlauf-vorgabe">Anlauf ' + pct(K.ANLAUF_VORGABE.leistungsgrad, 0) + ' → 100 % in ' + K.ANLAUF_VORGABE.monate + ' Monaten ansetzen</button></div>';
     }
     h += '<div class="felder">' + feld('anlauf.leistungsgrad', 'Leistungsgrad zum Start', 'pct', { platzhalter: '100', erkl: 'steigt linear auf 100 %; 100 % heißt kein Anlauf' }) +
-      feld('anlauf.monate', 'Dauer bis 100 %', 'zahl', { einheit: 'Mon.', platzhalter: '0' }) + '</div>';
+      feld('anlauf.monate', 'Dauer bis 100 %', 'zahl', { einheit: 'Mon.', platzhalter: '0' }) +
+      ((P.personal || []).some(function (f) { return f.pzt; }) ? feld('anlauf.auchPzt', 'Übernahme', 'bool', { text: 'auch auf FTE und Stunden aus dem Prozesszeitentool', erkl: 'nur, wenn die Planung dort den Anlauf nicht enthält; sonst zählt er doppelt' }) : '') + '</div>';
     if (A && A.aktiv && R.jahre.length) {
       var j0 = R.jahre[0], f0 = A.faktor[j0] || 1, fte = 0;
       (R.personal || []).forEach(function (p) { var z = p.herkunft === 'fremd' ? null : (p.jahre || {})[j0]; if (z) fte += typeof z.fteBrutto === 'number' ? z.fteBrutto : (z.fteNetto || 0); });
@@ -62,7 +71,7 @@
       feld('kalender.krankheit', 'Krankheit', 'zahl', { einheit: 'Tage', platzhalter: '15', erkl: 'bezahlte Krankheitstage je Mitarbeiter und Jahr. Vorgabe 15 nach deutschen Krankenkassenberichten 2025 (Krankenstand rund 5 %, im Lager höher); je Land prüfen' }) + feld('kalender.stundenTag', 'Stunden je Tag', 'zahl', { einheit: 'h', platzhalter: '8' }) +
       feld('kalender.kundenAT', 'Arbeitstage Kunde', 'zahl', { einheit: 'Tage', platzhalter: '250' }) + feld('kalender.azSchicht', 'Arbeitszeit je Schicht', 'zahl', { einheit: 'h', platzhalter: '8' }) +
       verlauf('kalender.feiertage', 'Feiertage auf Werktagen', 'zahl', { einheit: 'Tage', erkl: 'aus Land und Bundesland; fehlen sie, ist die Anwesenheit zu hoch' }) +
-      verlauf('kalender.inflation', 'Inflation', 'pct', { erkl: 'Monatspositionen mit „Inflation“ steigen ab dem zweiten Jahr' }) + '</div></div>';
+      verlauf('kalender.inflation', 'Inflation', 'pct', { erkl: 'Monatspositionen mit „Inflation“ steigen ab dem zweiten Jahr' }) + '</div>' + kalenderGilt(P, R) + '</div>';
     h += '<div class="card"><h3>Produktive Stunden je Jahr</h3>' + (R ? '<div class="tw"><table class="tb eng"><thead><tr><th>Jahr</th><th class="z">Tage</th><th class="z">Wochen&shy;ende</th><th class="z">Feier&shy;tage</th><th class="z">Anwesen&shy;heit</th><th class="z">Prod. Stun&shy;den</th><th class="z">Bez. Abwe&shy;sen&shy;heit</th></tr></thead><tbody>' +
       js.map(function (j) { var c = R.kalender[j]; return '<tr><td>' + j + '</td><td class="z">' + c.tage + '</td><td class="z">' + c.wochenende + '</td><td class="z">' + zahl(c.feiertage, 1) + '</td><td class="z">' + zahl(c.anwesenheit, 1) + '</td><td class="z">' + zahl(c.prodStunden, 0) + '</td><td class="z">' + pct(c.quoteBezahlteAbwesenheit) + '</td></tr>'; }).join('') +
       '</tbody></table></div><p class="hinweis tt" data-an="Anwesenheit">Anwesenheit = Tage − Wochenende − Feiertage − Urlaub − Freistellung − Krankheit; Quote der bezahlten Abwesenheit = (Feiertage + Urlaub + Freistellung + Krankheit) ÷ Anwesenheit → Soziallöhne.</p>' : '<p class="leer-text">Rechnung gesperrt, siehe Prüfungen.</p>') + '</div></div>';

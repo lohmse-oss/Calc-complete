@@ -205,8 +205,23 @@ Direktes Personal: Eigenpersonal mit Lohnkette oder Fremdpersonal mit Stundensat
 | `personal[].lg` | Text oder Zahl |  |  | Lohngruppe (Schlüssel in `lohn.tarif`) (nur bei herkunft eigen) |
 | `personal[].zulage` | Zahl ≥ 0 |  |  | Zulage vom Grundlohn (nur bei herkunft eigen) |
 | `personal[].schichtmodell` | Text |  | `schichtmodelle` | Schichtmodell (Kennung) |
-| `personal[].fteNetto` | Zahl ≥ 0 oder je Jahr |  |  | FTE netto je Tag (ohne Brutto-FTE: mit Bruttofaktor) |
-| `personal[].fteBrutto` | Zahl ≥ 0 oder je Jahr |  |  | Brutto-FTE je Jahr aus der Abdeckungsrechnung |
+| `personal[].bedarf` | Auswahl: pzt, brutto, netto, stunden |  |  | Bedarf (ENTSCHEIDUNGEN Abschnitt N): `pzt` Übernahme aus dem Prozesszeitentool, `brutto` Brutto-FTE von Hand, `netto` FTE netto je Tag mit Bruttofaktor, `stunden` Einsatzstunden je Jahr; ohne Angabe aus den vorhandenen Werten (nur bei herkunft eigen) |
+| `personal[].fteNetto` | Zahl ≥ 0 oder je Jahr |  |  | FTE netto je Tag (Bedarf netto; bei Brutto-FTE von Hand zur Gegenprobe) |
+| `personal[].fteBrutto` | Zahl ≥ 0 oder je Jahr |  |  | Brutto-FTE je Jahr (Übernahme aus der Abdeckungsrechnung oder von Hand) |
+| `personal[].arbeitszeit` | je Jahr |  |  | Arbeitszeit und Ausfall je Kopf aus dem Prozesszeitentool je Jahr (Übernahme, Abschnitt N): produktive Stunden und bezahlte Abwesenheit der Funktion (nur bei herkunft eigen) |
+| `personal[].arbeitszeit.*.soll` | Zahl ≥ 0 |  |  | Sollstunden je Kopf im ganzen Jahr |
+| `personal[].arbeitszeit.*.anwesenheit` | Zahl ≥ 0 |  |  | Anwesenheit je Kopf im ganzen Jahr (produktive Stunden) |
+| `personal[].arbeitszeit.*.stundenTag` | Zahl ≥ 0 |  |  | Stunden je Arbeitstag |
+| `personal[].arbeitszeit.*.werktage` | Zahl ≥ 0 |  |  | Werktage im Jahr |
+| `personal[].arbeitszeit.*.tageWoche` | Zahl ≥ 0 |  |  | Arbeitstage je Woche |
+| `personal[].arbeitszeit.*.urlaub` | Zahl ≥ 0 |  |  | Urlaubstage |
+| `personal[].arbeitszeit.*.krank` | Zahl ≥ 0 |  |  | Krankheitstage |
+| `personal[].arbeitszeit.*.schulung` | Zahl ≥ 0 |  |  | Schulungstage |
+| `personal[].arbeitszeit.*.freistellung` | Zahl ≥ 0 |  |  | Freistellungstage |
+| `personal[].arbeitszeit.*.feiertage` | Zahl ≥ 0 |  |  | Feiertage auf Werktagen |
+| `personal[].arbeitszeit.*.pauschal` | Zahl ≥ 0 |  |  | pauschale Ausfallquote vom Soll |
+| `personal[].arbeitszeit.*.sollZeitraum` | Zahl ≥ 0 |  |  | Sollstunden je Kopf zwischen SOP und EOP |
+| `personal[].arbeitszeit.*.anwesenheitZeitraum` | Zahl ≥ 0 |  |  | Anwesenheit je Kopf zwischen SOP und EOP |
 | `personal[].schichtzuschlag` | Zahl oder Zahl je Jahr |  |  | gewichteter Schichtzuschlag je Jahr (sonst aus dem Schichtmodell) |
 | `personal[].schichtzuschlagSteuerfrei` | Zahl oder Zahl je Jahr |  |  | steuerfreier Teil des Schichtzuschlags je Jahr nach § 3b EStG (sonst aus dem Schichtmodell) (nur bei herkunft eigen) |
 | `personal[].stunden` | Zahl ≥ 0 oder je Jahr |  |  | Einsatz- bzw. Abdeckungsstunden je Jahr |
@@ -501,6 +516,7 @@ Anlaufkurve des direkten Personals (ENTSCHEIDUNGEN Nr. 33): Leistungsgrad steigt
 | `anlauf` | Objekt |  |  | Anlaufkurve des direkten Personals (ENTSCHEIDUNGEN Nr. 33): Leistungsgrad steigt ab SOP linear auf 100 %; ohne Angabe kein Anlauf, neue Kalkulationen setzen 80 % in 3 Monaten |
 | `anlauf.leistungsgrad` | Zahl 0–1 |  |  | Leistungsgrad zu Beginn, z. B. 0,8 |
 | `anlauf.monate` | Zahl 0–60 |  |  | Monate bis 100 %; 0 = kein Anlauf |
+| `anlauf.auchPzt` | ja/nein |  |  | Anlauf auch auf FTE und Stunden aus dem Prozesszeitentool (Abschnitt N); ohne Angabe nicht, die Abdeckungsplanung gilt dort als vollständig |
 
 ### `risiko`
 

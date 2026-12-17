@@ -151,6 +151,8 @@
     umlage: { jahr1: 'im ersten Jahr', laufzeit: 'anteilig über die Laufzeit' },
     team: { standort: 'Standortteam', anlauf: 'Anlaufteam' },
     herkunft: { eigen: 'Eigenpersonal', fremd: 'Fremdpersonal' },
+    bedarf: { pzt: 'Übernahme aus dem Prozesszeitentool', brutto: 'Brutto-FTE (Köpfe)', netto: 'FTE netto mit Bruttofaktor', stunden: 'Einsatzstunden je Jahr' },
+    bedarfKurz: { pzt: 'aus dem Prozesszeitentool', brutto: 'Brutto-FTE von Hand', netto: 'netto mit Bruttofaktor', stunden: 'aus Einsatzstunden' },
     opexArt: { leasing: 'Leasing', verbrauch: 'Verbrauch' },
     ausweis: { selbstkosten: 'Selbstkosten', kundensaetze: 'mit Sätzen des Kunden' },
     satz: { gewinn: 'Gewinn', risiko: 'Risiko', hv: 'HV', bu: 'BU', nl: 'NL', verhandlung: 'Verhandlung' },

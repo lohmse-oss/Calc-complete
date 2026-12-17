@@ -26,7 +26,7 @@
     liste.forEach(function (f, i) {
       var r = rVon('personal', f.id), z = r && r.jahre[jv], fremd = f.herkunft === 'fremd';
       var nettoWechsel = f.fteNetto && typeof f.fteNetto === 'object' && Object.keys(f.fteNetto).length > 1;
-      h += wahlZeile('personal', f.id, sel, '<td class="name">' + esc(f.name || f.id) + satzChip(f) + hkEng(f) + '<span class="sub">' + (fremd ? 'Fremdpersonal' : 'Eigenpersonal') + '</span></td>' +
+      h += wahlZeile('personal', f.id, sel, '<td class="name">' + esc(f.name || f.id) + satzChip(f) + hkEng(f) + '<span class="sub">' + (fremd ? 'Fremdpersonal' : 'Eigenpersonal · ' + TEXTE.bedarfKurz[r ? r.bedarf : K.bedarfVon(f)]) + '</span></td>' +
         '<td>' + (fremd ? esc(f.dienstleister || '–') : lgWerte.length ? eingabe(['personal', i, 'lg'], 'wahl', { werte: lgWerte, leer: 'wählen', nach: 'lgZahl', klasse: 'zelle', label: 'Lohngruppe ' + (f.name || f.id) }) : 'LG ' + esc(f.lg === undefined ? '–' : f.lg)) + '</td><td>' + esc(sm[f.schichtmodell] || '–') + '</td>' +
         '<td class="z">' + (z ? (fremd ? zahl(z.stunden, 0) + ' h' : zahl(z.fteNetto, 2)) : '–') + (nettoWechsel ? '<span class="sub">' + esc(verlaufKurz(f.fteNetto, 'zahl')) + '</span>' : '') + '</td>' +
         '<td class="z">' + (z && !fremd ? zahl(z.fteBrutto, 2) : '–') + '</td><td class="z">' + (r ? euro(r.stundensatz[jv], 2) : '–') + '</td><td class="z">' + kostenText(r) + '</td><td class="hk">' + herkunftKnopf('personal', f) + '</td>');
@@ -35,7 +35,7 @@
     var R = ok() ? S.R : null;
     h += '</tbody>' + (R && liste.length ? '<tfoot><tr><td colspan="3">Summe</td><td class="z">' + zahl(summe(R.personal.map(function (r) { return r.jahre[jv] && r.jahre[jv].fteNetto; })), 2) + '</td><td class="z">' +
       zahl(summe(R.personal.map(function (r) { return r.jahre[jv] && r.jahre[jv].fteBrutto; })), 2) + '</td><td></td><td class="z">' + euro(summeKosten(R.personal)) + '</td><td></td></tr></tfoot>' : '') + '</table></div>' +
-      '<p class="hinweis tt" data-an="LG / Dienstleister">LG = Lohngruppe. FTE je Jahr; „wie Vorjahr“ ist der Standard. Zeile wählen für Verlauf, Lohnkette und Rechenweg; das Jahr wählt die Kopfzeile.</p></div>';
+      '<p class="hinweis tt" data-an="LG / Dienstleister">LG = Lohngruppe. Der Bedarf je Funktion kommt aus dem Prozesszeitentool, aus Brutto-FTE (Köpfe), aus FTE netto mit Bruttofaktor oder aus Einsatzstunden; „wie Vorjahr“ ist der Standard. Zeile wählen für Bedarf, Lohnkette und Rechenweg; das Jahr wählt die Kopfzeile.</p></div>';
     if (zeige('saison')) h += spitzenKarte(P, R);
     var i = liste.findIndex(function (f) { return f.id === sel; });
     if (i >= 0) h += persDetail(i);
@@ -76,15 +76,23 @@
     var h = '<div class="card detail">' + detailKopf(f.name || f.id, 'personal', 'pers-weg', i, rwKnopf('personal', i) + herkunftChip(f));
     h += '<div class="felder">' + feld(b.concat('name'), 'Funktion', 'text') + feld(b.concat('herkunft'), 'Herkunft', 'wahl', { werte: werteVon(TEXTE.herkunft, K.HERKUNFT), leer: false }) +
       feld(b.concat('schichtmodell'), 'Schichtmodell', 'wahl', { werte: (P.schichtmodelle || []).map(function (m) { return [m.id, m.name || m.id]; }), leer: 'keins' });
-    if (!fremd) h += feld(b.concat('lg'), 'Lohngruppe', 'wahl', { werte: lgs, leer: 'wählen', nach: 'lgZahl' }) + feld(b.concat('zulage'), 'Zulage vom Grundlohn', 'pct');
+    var modus = r && r.bedarf ? r.bedarf : K.bedarfVon(f);
+    if (!fremd) h += feld(b.concat('lg'), 'Lohngruppe', 'wahl', { werte: lgs, leer: 'wählen', nach: 'lgZahl' }) + feld(b.concat('zulage'), 'Zulage vom Grundlohn', 'pct') +
+      feld(b.concat('bedarf'), 'Bedarf aus', 'wahl', { werte: werteVon(TEXTE.bedarf, K.BEDARF.filter(function (k) { return k !== 'pzt' || f.pzt; })), leer: 'aus den Werten (' + TEXTE.bedarfKurz[K.bedarfVon(Object.assign({}, f, { bedarf: undefined }))] + ')',
+        erkl: 'woher die Brutto-FTE kommen; ein Weg je Funktion' });
     else h += feld(b.concat('dienstleister'), 'Dienstleister', 'text') + feld(b.concat('zuschlag'), 'Zuschlag auf den Stundensatz', 'pct', { erkl: 'Steuerung, Overhead des Dienstleisters' });
     h += (zeige('lose') ? feld(b.concat('los'), 'Los oder Bereich', 'text') : '') + '</div><div class="felder" style="margin-top:10px">';
     if (fremd) h += verlauf(b.concat('stundensatz'), 'Stundensatz des Dienstleisters', 'euro', { einheit: '€/h', dez: 2 }) + verlauf(b.concat('steigerung'), 'Steigerung des Stundensatzes', 'pct') +
       verlauf(b.concat('stunden'), 'Einsatzstunden je Jahr', 'zahl', { einheit: 'h', erkl: 'aus der Abdeckungsrechnung; leer: aus FTE geschätzt' });
-    h += verlauf(b.concat('fteNetto'), 'FTE netto je Tag', 'zahl') + verlauf(b.concat('fteBrutto'), 'Brutto-FTE (Abdeckungsrechnung)', 'zahl', { erkl: 'mit Planung aus dem Prozesszeitentool; leer: Bruttofaktor aus dem Schichtmodell (Grobkalkulation)' });
+    if (fremd) h += verlauf(b.concat('fteNetto'), 'FTE netto je Tag', 'zahl') + verlauf(b.concat('fteBrutto'), 'Brutto-FTE', 'zahl', { erkl: 'nur ohne Einsatzstunden: Stunden aus FTE geschätzt' });
+    else if (modus === 'pzt') h += verlauf(b.concat('fteBrutto'), 'Brutto-FTE (Abdeckungsrechnung)', 'zahl', { erkl: 'aus dem Prozesszeitentool' }) + verlauf(b.concat('fteNetto'), 'FTE netto je Tag', 'zahl', { erkl: 'aus dem Prozesszeitentool' });
+    else if (modus === 'brutto') h += verlauf(b.concat('fteBrutto'), 'Brutto-FTE (Köpfe)', 'zahl', { erkl: 'Köpfe auf der Gehaltsliste, inklusive Ersatz für Urlaub und Krankheit' }) +
+      verlauf(b.concat('fteNetto'), 'FTE netto je Tag (Gegenprobe)', 'zahl', { erkl: 'optional: besetzte Plätze je Tag; zeigt den Bruttofaktor' });
+    else if (modus === 'stunden') h += verlauf(b.concat('stunden'), 'Einsatzstunden je Jahr', 'zahl', { einheit: 'h', erkl: 'Brutto-FTE = Stunden ÷ produktive Stunden je Kopf' });
+    else h += verlauf(b.concat('fteNetto'), 'FTE netto je Tag', 'zahl', { erkl: 'besetzte Plätze je Tag; Brutto mit dem Bruttofaktor aus ' + (f.schichtmodell ? 'Schichtmodell und Kalender' : 'Kunden-Arbeitstagen und Kalender') });
     if (!fremd) h += verlauf(b.concat('schichtzuschlag'), 'Gewichteter Schichtzuschlag', 'pct', { erkl: 'leer: aus dem Schichtmodell' }) +
       verlauf(b.concat('schichtzuschlagSteuerfrei'), 'davon steuerfrei (§ 3b EStG)', 'pct', { erkl: 'aus dem Prozesszeitentool; leer: aus dem Schichtmodell' });
-    h += '</div>' + abgleichBox('personal', i) + zuschlagBox('personal', i);
+    h += '</div>' + (!fremd && modus === 'pzt' ? arbeitszeitBox(f, r, jv) : '') + abgleichBox('personal', i) + zuschlagBox('personal', i);
     if (r) {
       h += '<h3 style="margin-top:14px">Verlauf</h3><div class="kacheln">' + js.map(function (j) {
         var z = r.jahre[j];
@@ -96,11 +104,14 @@
           glied('Grundlohn', euro(z.grundlohn, 2)) + glied('Soziallöhne', '+ ' + euro(z.sozialloehne, 2)) + glied('Prämien', '+ ' + euro(z.praemien, 2)) + glied('Schichtzuschlag', '+ ' + euro(z.schichtzuschlag, 2)) +
           glied('Produktivlohn', '= ' + euro(z.produktivlohn, 2), true) + glied('SV-AG und LNGK', '+ ' + euro(z.agLohnStunde - z.produktivlohn + z.svErsparnis, 2)) +
           (z.svErsparnis ? glied('SV-frei (§ 3b)', '− ' + euro(z.svErsparnis, 2)) : '') + glied('AG-Lohn', '= ' + euro(z.agLohnStunde, 2), true) + '</div>';
-        var bf = r.quelleFte === 'prozesszeitentool' ? 'Brutto-FTE aus dem Prozesszeitentool (Abdeckungsrechnung)' : (z.bruttofaktor !== null ? 'Bruttofaktor ' + zahl(z.bruttofaktor, 3) + ' aus dem Schichtmodell (Grobkalkulation): Leistungsstunden ÷ produktive Stunden − 1' : '');
+        var bf = r.bedarf === 'pzt' ? 'Brutto-FTE aus dem Prozesszeitentool (Abdeckungsrechnung)' + (z.kalender === 'prozesszeitentool' ? '; produktive Stunden und bezahlte Abwesenheit je Kopf ebenfalls von dort' : '; produktive Stunden aus dem Kalender der Kalkulation (Übergabe ohne Arbeitszeit)')
+          : r.bedarf === 'brutto' ? 'Brutto-FTE von Hand' + (z.bruttofaktor !== null ? '; Gegenprobe: ' + zahl(z.fteBrutto, 2) + ' ÷ ' + zahl(z.fteNetto, 2) + ' FTE netto − 1 = Bruttofaktor ' + pct(z.bruttofaktor) + (z.bruttofaktorErwartet !== null ? ', aus Schichtmodell und Kalender ' + pct(z.bruttofaktorErwartet) : '') : '')
+          : r.bedarf === 'stunden' ? 'Brutto-FTE aus Einsatzstunden: Stunden ÷ (produktive Stunden × Monate/12)'
+          : z.bruttofaktor !== null ? 'Brutto-FTE = FTE netto × (1 + Bruttofaktor ' + zahl(z.bruttofaktor, 3) + '); Bruttofaktor = Leistungsstunden je Platz ' + (f.schichtmodell ? 'aus dem Schichtmodell' : '(Kunden-Arbeitstage × Stunden je Tag)') + ' ÷ produktive Stunden − 1' : '';
         h += '<details class="rw" open><summary>Rechenweg ' + jv + '</summary><div class="rechenweg">' +
-          ((S.P.lohn || {}).abwesenheitBasis === 'grundlohn' ? 'Soziallöhne = Grundlohn' : 'Soziallöhne = (Grundlohn + Schichtzuschlag + Prämien)') + ' × Quote bezahlte Abwesenheit ' + pct(kal.quoteBezahlteAbwesenheit) + '<br>' +
+          ((S.P.lohn || {}).abwesenheitBasis === 'grundlohn' ? 'Soziallöhne = Grundlohn' : 'Soziallöhne = (Grundlohn + Schichtzuschlag + Prämien)') + ' × Quote bezahlte Abwesenheit ' + pct(z.quoteAbwesenheit) + '<br>' +
           (z.svErsparnis ? 'Keine Sozialversicherung auf den steuerfreien Zuschlag: ' + pct(z.steuerfrei, 2) + ' × ' + (z.grundlohn > K.SV_GRENZE_STUNDE ? 'Grenze ' + euro(K.SV_GRENZE_STUNDE, 2) : 'Grundlohn ' + euro(z.grundlohn, 2)) + ' = <code>' + euro(z.svFrei, 2) + '/h</code> beitragsfrei, spart <code>' + euro(z.svErsparnis, 2) + '/h</code> (SV-Satz ohne Unfallversicherung)<br>' : '') +
-          'Kosten ' + jv + ' = AG-Lohn <code>' + euro(z.agLohnStunde, 2) + '/h</code> × produktive Stunden <code>' + zahl(kal.prodStunden, 0) + ' h</code> × Brutto-FTE <code>' + zahl(z.fteBrutto, 2) + '</code> × <code>' + zahl(S.R.monate[jv], 1) + '/12</code> Monate = <b>' + euro(z.kosten) + '</b><br>' +
+          'Kosten ' + jv + ' = AG-Lohn <code>' + euro(z.agLohnStunde, 2) + '/h</code> × produktive Stunden <code>' + zahl(z.prodStunden, 0) + ' h</code> × Brutto-FTE <code>' + zahl(z.fteBrutto, 2) + '</code> × <code>' + zahl(S.R.monate[jv], 1) + '/12</code> Monate = <b>' + euro(z.kosten) + '</b><br>' +
           esc(bf) + (z.spitze && z.spitze.kosten ? '<br>Spitze ' + jv + ': <code>' + zahl(z.spitze.fteMonate, 2) + '</code> FTE-Monate über der Besetzung (stärkster Monat +' + pct(z.spitze.quote, 1) + ') = <code>' + zahl(z.spitze.stunden, 0) + ' h</code>, ' +
             esc(TEXTE.spitze[(S.R.spitze.je.filter(function (e) { return e.id === f.id; })[0] || {}).art] || '') + ' = <b>' + euro(z.spitze.kosten) + '</b> (in den Kosten enthalten)' : '') + '</div></details>';
       } else if (fremd && z) {
@@ -110,6 +121,17 @@
     }
     return h + '</div>';
   }
+  // Arbeitszeit und Ausfall je Kopf aus dem Prozesszeitentool (Abschnitt N): fest übernommen, nur lesbar
+  function arbeitszeitBox(f, r, jv) {
+    var a = f.arbeitszeit && f.arbeitszeit[jv], z = r && r.jahre[jv];
+    if (!a) return '<div class="abgleich hinweis-box" id="az-box"><b>Arbeitszeit je Kopf</b><p class="hinweis">Die Übergabe enthält keine Arbeitszeit (ältere Datei). Produktive Stunden und bezahlte Abwesenheit kommen aus dem Kalender der Kalkulation; die Übergabe im Prozesszeitentool neu speichern und laden.</p></div>';
+    var t = [['Urlaub', a.urlaub], ['Krankheit', a.krank], ['Schulung', a.schulung], ['Freistellung', a.freistellung], ['Feiertage', a.feiertage]].filter(function (x) { return x[1] > 0; }).map(function (x) { return x[0] + ' ' + zahl(x[1], 1); }).join(' · ');
+    return '<div class="abgleich" id="az-box"><b>Arbeitszeit je Kopf ' + jv + ' · aus dem Prozesszeitentool</b><div class="felder eng">' +
+      anzeige('Sollstunden', zahl(a.soll, 0) + ' h', { erkl: zahl(a.stundenTag, 2) + ' h je Tag, ' + zahl(a.tageWoche, 0) + ' Tage je Woche' }) +
+      anzeige('Ausfall', (t || 'keine Tage') + (a.pauschal > 0 ? ' · pauschal ' + pct(a.pauschal) : ''), { erkl: 'Tage je Kopf und Jahr' }) +
+      anzeige('Produktive Stunden', zahl(a.anwesenheit, 0) + ' h', { erkl: z ? 'bezahlte Abwesenheit ' + pct(z.quoteAbwesenheit) : '' }) + '</div>' +
+      '<p class="hinweis">Fest übernommen: Der Kalender der Kalkulation gilt für diese Funktion nicht. Ändern im Prozesszeitentool (Tarif der Abdeckung oder Stammdaten › Ausfall).</p></div>';
+  }
   function glied(l, v, sum) { return '<div class="gl' + (sum ? ' sum' : '') + '"><div class="kl">' + esc(l) + '</div><div class="kv">' + v + '</div></div>'; }
   // Lohngruppen sind im Tarif Texte; die Funktion speichert sie als Zahl, wenn sie wie eine aussehen (wie die Übernahme)
   NACH_AENDERUNG.lgZahl = function (P, p, v) { if (typeof v === 'string' && /^\d+$/.test(v)) setze(P, p, +v); };
@@ -117,7 +139,7 @@
     var fremd = t.getAttribute('data-h') === 'fremd', id = neueId(fremd ? 'fp' : 'p');
     aendere(function (P) {
       var lg = Object.keys((P.lohn || {}).tarif || {})[0], sm = (P.schichtmodelle || [])[0];
-      var f = fremd ? { id: id, name: 'Fremdpersonal (neu)', herkunft: 'fremd', stundensatz: 30, fteNetto: 1 } : { id: id, name: 'Neue Funktion', fteNetto: 1 };
+      var f = fremd ? { id: id, name: 'Fremdpersonal (neu)', herkunft: 'fremd', stundensatz: 30, fteNetto: 1 } : { id: id, name: 'Neue Funktion', bedarf: 'brutto', fteBrutto: 1 };
       if (!fremd && lg !== undefined) f.lg = /^\d+$/.test(lg) ? +lg : lg;
       if (sm) f.schichtmodell = sm.id;
       (P.personal = P.personal || []).push(f);

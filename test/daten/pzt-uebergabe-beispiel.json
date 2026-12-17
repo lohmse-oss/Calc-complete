@@ -96,6 +96,53 @@
      "pb-ko": 0.8,
      "pb-we": 0.2
     }
+   },
+   "arbeitszeit": {
+    "2027": {
+     "soll": 2088,
+     "anwesenheit": 1648.16,
+     "stundenTag": 8,
+     "werktage": 261,
+     "tageWoche": 5,
+     "urlaub": 0,
+     "krank": 0,
+     "schulung": 0,
+     "freistellung": 0,
+     "feiertage": 8,
+     "pauschal": 0.18,
+     "sollZeitraum": 2088,
+     "anwesenheitZeitraum": 1648.16
+    },
+    "2028": {
+     "soll": 2080,
+     "anwesenheit": 1609.6,
+     "stundenTag": 8,
+     "werktage": 260,
+     "tageWoche": 5,
+     "urlaub": 0,
+     "krank": 0,
+     "schulung": 0,
+     "freistellung": 0,
+     "feiertage": 12,
+     "pauschal": 0.18,
+     "sollZeitraum": 2080,
+     "anwesenheitZeitraum": 1609.6
+    },
+    "2029": {
+     "soll": 2088,
+     "anwesenheit": 1616.16,
+     "stundenTag": 8,
+     "werktage": 261,
+     "tageWoche": 5,
+     "urlaub": 0,
+     "krank": 0,
+     "schulung": 0,
+     "freistellung": 0,
+     "feiertage": 12,
+     "pauschal": 0.18,
+     "sollZeitraum": 2088,
+     "anwesenheitZeitraum": 1616.16
+    }
    }
   },
   {
@@ -172,6 +219,53 @@
     },
     "2029": {
      "pb-we": 1
+    }
+   },
+   "arbeitszeit": {
+    "2027": {
+     "soll": 2088,
+     "anwesenheit": 1648.16,
+     "stundenTag": 8,
+     "werktage": 261,
+     "tageWoche": 5,
+     "urlaub": 0,
+     "krank": 0,
+     "schulung": 0,
+     "freistellung": 0,
+     "feiertage": 8,
+     "pauschal": 0.18,
+     "sollZeitraum": 2088,
+     "anwesenheitZeitraum": 1648.16
+    },
+    "2028": {
+     "soll": 2080,
+     "anwesenheit": 1609.6,
+     "stundenTag": 8,
+     "werktage": 260,
+     "tageWoche": 5,
+     "urlaub": 0,
+     "krank": 0,
+     "schulung": 0,
+     "freistellung": 0,
+     "feiertage": 12,
+     "pauschal": 0.18,
+     "sollZeitraum": 2080,
+     "anwesenheitZeitraum": 1609.6
+    },
+    "2029": {
+     "soll": 2088,
+     "anwesenheit": 1616.16,
+     "stundenTag": 8,
+     "werktage": 261,
+     "tageWoche": 5,
+     "urlaub": 0,
+     "krank": 0,
+     "schulung": 0,
+     "freistellung": 0,
+     "feiertage": 12,
+     "pauschal": 0.18,
+     "sollZeitraum": 2088,
+     "anwesenheitZeitraum": 1616.16
     }
    }
   },
@@ -251,6 +345,53 @@
     },
     "2029": {
      "pb-va": 1
+    }
+   },
+   "arbeitszeit": {
+    "2027": {
+     "soll": 2088,
+     "anwesenheit": 1648.16,
+     "stundenTag": 8,
+     "werktage": 261,
+     "tageWoche": 5,
+     "urlaub": 0,
+     "krank": 0,
+     "schulung": 0,
+     "freistellung": 0,
+     "feiertage": 8,
+     "pauschal": 0.18,
+     "sollZeitraum": 2088,
+     "anwesenheitZeitraum": 1648.16
+    },
+    "2028": {
+     "soll": 2080,
+     "anwesenheit": 1609.6,
+     "stundenTag": 8,
+     "werktage": 260,
+     "tageWoche": 5,
+     "urlaub": 0,
+     "krank": 0,
+     "schulung": 0,
+     "freistellung": 0,
+     "feiertage": 12,
+     "pauschal": 0.18,
+     "sollZeitraum": 2080,
+     "anwesenheitZeitraum": 1609.6
+    },
+    "2029": {
+     "soll": 2088,
+     "anwesenheit": 1616.16,
+     "stundenTag": 8,
+     "werktage": 261,
+     "tageWoche": 5,
+     "urlaub": 0,
+     "krank": 0,
+     "schulung": 0,
+     "freistellung": 0,
+     "feiertage": 12,
+     "pauschal": 0.18,
+     "sollZeitraum": 2088,
+     "anwesenheitZeitraum": 1616.16
     }
    }
   }

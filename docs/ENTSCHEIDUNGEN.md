@@ -256,6 +256,11 @@ Fall A ist der Referenzfall aus der V6.1, gegen den der Kern geprüft ist (`test
   - Der Kern rechnet daraus nur noch die Kosten je Kopf (Lohnkette, E5).
   - Die eigene Rechnung bleibt nur im Excel-Modus für die Abnahme und als Rückfall für eine Grobkalkulation ohne Planung, dort
     gegen die Stunden des jeweiligen Jahres.
+- **Nachtrag (17.12.2026, Abschnitt N):** Die Trennung ist geschärft. Das Prozesszeitentool bestimmt, *wie viele* Köpfe und
+  Stunden ein Projekt braucht, einschließlich Arbeitszeit und Ausfall je Kopf. Die Kalkulation bestimmt, *was* ein Kopf und eine
+  Stunde kosten. Funktionen aus der Übergabe rechnen deshalb mit Arbeitszeit und Ausfall je Kopf aus dem Prozesszeitentool, nicht
+  mit dem Kalender der Kalkulation. Ohne Prozesszeitentool rechnet die Kalkulation vollwertig mit eigenem Bedarf je Funktion;
+  der Begriff „Grobkalkulation“ für diesen Weg entfällt.
 
 ### 17 Wartung von Investitionen
 
@@ -897,6 +902,48 @@ Eingabefeld), sichtbar unauffällig.
   bisherigen Stand.
 - **Absicherung:** Der E2E-Test prüft bei 1.366 und 1.440 px in allen Ansichten, dass die Eingaben jeder Rasterzeile bündig sind.
 
+## N. Bedarf je Funktion und Arbeitszeit aus dem Prozesszeitentool (17.12.2026)
+
+Anlass: Prozesszeitentool und Kalkulation rechneten beide eine Bruttoplanung, mit getrennten Annahmen zu Urlaub, Krankheit und
+Arbeitstagen. Die Kalkulation bewertete die Brutto-FTE aus der Übergabe mit ihrem eigenen Kalender; wich der vom Tarif im
+Prozesszeitentool ab, passten Köpfe und Stunden nicht zusammen. Zugleich muss die Kalkulation Personalkosten auch ohne
+Prozesszeitentool ermitteln können.
+
+### 45 Arbeitszeit und Ausfall je Kopf kommen mit der Übergabe
+
+- **Entscheidung:** Das Prozesszeitentool gibt je Funktion und Jahr die Arbeitszeit je Kopf mit (`arbeitszeit`: Soll- und
+  Anwesenheitsstunden, Stunden je Tag, Werktage, Urlaub, Krankheit, Schulung, Freistellung, Feiertage, Ausfallpauschale, dazu Soll
+  und Anwesenheit im Zeitraum des Jahres bei Teiljahren). Die Kalkulation rechnet Funktionen aus der Übergabe damit: produktive
+  Stunden = Anwesenheit, Quote bezahlter Abwesenheit = (Soll − Anwesenheit) ÷ Anwesenheit. Die Werte sind fest und nur lesbar,
+  mit Herkunft „aus dem Prozesszeitentool“; geändert wird im Prozesszeitentool.
+- **Folge:**
+  - Der Kalender der Kalkulation gilt nur noch für Overhead, Excel-Modus und Funktionen ohne Übergabe; die Ansicht *Kalender*
+    sagt das, sobald alle Funktionen aus dem Prozesszeitentool kommen.
+  - Die Prüfung R15 (Abdeckungsstunden gegen Brutto-FTE × Anwesenheit) ist exakt (Toleranz 0,5 %), auch im Teiljahr.
+  - Anlauf und Saison der Kalkulation wirken auf Funktionen aus der Übergabe nur, wenn unter *Anlauf* „auch auf FTE und Stunden
+    aus dem Prozesszeitentool“ eingeschaltet ist; sonst stehen sie schon in den Mengen des Prozesszeitentools.
+  - Das Format bleibt `pzt-uebergabe` v1 (Feld ergänzt). Ältere Dateien ohne `arbeitszeit` rechnen weiter mit dem Kalender der
+    Kalkulation; ein Hinweis nennt die betroffenen Funktionen.
+- **Wirkung auf die Kosten:** Die Kosten je Kopf hängen fast nur an den bezahlten Stunden (Soll), kaum an den Ausfalltagen
+  (5 Urlaubstage weniger: unter 0,5 %). Die Abweichung zeigte sich vor allem in der Zahl der Köpfe je Stunde.
+- **Verworfen:** Krankheit und Urlaub in der Kalkulation übersteuerbar (zwei Wahrheiten für dieselbe Zahl); eigener Bruttofaktor
+  der Kalkulation auf die Übergabe.
+
+### 46 Bedarf je Funktion: vier Wege, keine Mischung in einer Funktion
+
+- **Entscheidung:** Jede Funktion des eigenen Personals hat ein Feld „Bedarf aus“:
+  - `pzt` – Übernahme aus dem Prozesszeitentool (nur für Funktionen aus der Übergabe),
+  - `brutto` – Brutto-FTE (Köpfe) von Hand, Standard für neue Funktionen,
+  - `netto` – FTE netto je Tag mit Bruttofaktor aus Schichtmodell und Kalender (wie V6.1),
+  - `stunden` – Einsatzstunden je Jahr; Köpfe = Stunden ÷ produktive Stunden je Kopf.
+  Ohne Angabe gilt der Weg, den die Werte zeigen. Projekte dürfen Wege mischen, eine Funktion nicht.
+- **Gegenprobe:** Bei `brutto` und `pzt` mit FTE netto zeigt die Kalkulation den Bruttofaktor, der sich aus Köpfen und Plätzen
+  ergibt, gegen den aus Schichtmodell und Kalender. Weicht er um mehr als 10 Prozentpunkte ab, erscheint ein Hinweis (kein Fehler).
+- **Folge:** Der Hinweis „Grobkalkulation“ entfällt; der Kalender bleibt vollwertiger Teil der Kalkulation für alle Wege ohne
+  Übergabe.
+- **Absicherung:** `test/bedarf-test.js` (41 Prüfungen), Abschnitt N in `test/uebernahme-test.js`, Block in `test/ui-test.js`;
+  im Prozesszeitentool `test/uebergabe-test.js` (Identität Soll − Ausfall = Anwesenheit, Brutto × Anwesenheit = Abdeckung je Jahr).
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.
@@ -911,6 +958,8 @@ Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.
 - Ab welcher Wahrscheinlichkeit, die Zielmarge zu verfehlen, der Risikosatz angepasst werden muss (Nr. 6), und mit welcher
   Sicherheit die Preisuntergrenze gilt (Vorschlag im Kern: 90 %).
 - Regel für den Kostenausweis im Kundenformat: Controlling und Recht (Nr. 10).
+- Toleranz der Gegenprobe beim Bedarf (Nr. 46): Vorschlag 10 Prozentpunkte Abstand zwischen Bruttofaktor aus Köpfen und aus
+  Schichtmodell und Kalender (`GEGENPROBE_TOLERANZ` im Kern): Kalkulation.
 - Spannen der Risikoparameter aus der Nachkalkulation laufender Projekte (Plan gegen Ist) je Gesellschaft: Controlling. Bis dahin
   schlägt der Kern symmetrische Spannen vor, und die Simulation gibt kein Urteil (KONZEPT-RECHENKERN.md, Abschnitt 8). Ebenso die
   Korrelation von Tarif und Inflation (Vorschlag 0,5).
