@@ -62,6 +62,19 @@ Stand der Übernahmen aus den Planungswerkzeugen.
 | `quellen.lagerplaner.lager` | Objekt |  |  | Lagerbasis der Lagerplanung |
 | `quellen.lagerplaner.lager.stellplaetze` | Zahl ≥ 0 |  |  | Palettenplätze (Kapazität) |
 | `quellen.lagerplaner.lager.bestand` | Zahl ≥ 0 |  |  | Mittlerer Bestand in Paletten |
+| `quellen.lagerplaner.standorte` | je Standort |  |  | Übernahmen je Standort (je Standort eine Planungsdatei); lager ist dann die Summe über die Standorte |
+| `quellen.lagerplaner.standorte.*.uebernommen` | Text |  |  | Zeitpunkt der Übernahme |
+| `quellen.lagerplaner.standorte.*.datei` | Text |  |  | Dateiname |
+| `quellen.lagerplaner.standorte.*.erstellt` | Text |  |  | Zeitpunkt, zu dem das Werkzeug die Datei erstellt hat |
+| `quellen.lagerplaner.standorte.*.preisstand` | Text |  |  | Preisstand der Stückliste |
+| `quellen.lagerplaner.standorte.*.name` | Text |  |  | Name des Standorts |
+| `quellen.lagerplaner.standorte.*.nutzung` | Objekt |  |  | Nutzungsszenario der Lagerplanung |
+| `quellen.lagerplaner.standorte.*.nutzung.id` | Text |  |  | Kennung des Szenarios (warehouse, crossdock, production, spares, ecom) |
+| `quellen.lagerplaner.standorte.*.nutzung.name` | Text |  |  | Bezeichnung |
+| `quellen.lagerplaner.standorte.*.nutzung.abweichungen` | Liste |  |  | Eingaben, die von den Prämissen des Szenarios abweichen |
+| `quellen.lagerplaner.standorte.*.lager` | Objekt |  |  | Lagerbasis der Lagerplanung |
+| `quellen.lagerplaner.standorte.*.lager.stellplaetze` | Zahl ≥ 0 |  |  | Palettenplätze (Kapazität) |
+| `quellen.lagerplaner.standorte.*.lager.bestand` | Zahl ≥ 0 |  |  | Mittlerer Bestand in Paletten |
 
 ### `zeitraum`
 
@@ -313,7 +326,8 @@ Investitionen.
 | `capex[].saetze.verhandlung` | Zahl ≥ 0 oder je Jahr |  |  | Verhandlungsaufschlag, Anteil im Hundert, eine Zahl oder je Jahr |
 | `capex[].saetze.handling` | Zahl ≥ 0 oder je Jahr |  |  | Handling: Aufschlag auf die Kosten (Preis = Kosten × (1 + Satz)); Umlagen bleiben, Risiko und Verhandlung 0, Gewinn ist der Rest |
 | `capex[].saetze.begruendung` | Text |  |  | Begründung der Abweichung vom Kostenblock |
-| `capex[].lp` | Text |  |  | Kennung im Lagerplaner (Übernahme) |
+| `capex[].lp` | Text |  |  | Kennung im Lagerplaner (Übernahme), bei Standorten Standort/Kennung |
+| `capex[].lpStandort` | Text |  |  | Standort im Lagerplaner (Übernahme mehrerer Standorte) |
 | `capex[].abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
 | `capex[].abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |
 | `capex[].uebersteuert` | je Feld |  |  | Begründung je übersteuertem Feld |
@@ -344,7 +358,8 @@ Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse.
 | `positionen[].saetze.verhandlung` | Zahl ≥ 0 oder je Jahr |  |  | Verhandlungsaufschlag, Anteil im Hundert, eine Zahl oder je Jahr |
 | `positionen[].saetze.handling` | Zahl ≥ 0 oder je Jahr |  |  | Handling: Aufschlag auf die Kosten (Preis = Kosten × (1 + Satz)); Umlagen bleiben, Risiko und Verhandlung 0, Gewinn ist der Rest |
 | `positionen[].saetze.begruendung` | Text |  |  | Begründung der Abweichung vom Kostenblock |
-| `positionen[].lp` | Text |  |  | Kennung im Lagerplaner (Übernahme) |
+| `positionen[].lp` | Text |  |  | Kennung im Lagerplaner (Übernahme), bei Standorten Standort/Kennung |
+| `positionen[].lpStandort` | Text |  |  | Standort im Lagerplaner (Übernahme mehrerer Standorte) |
 | `positionen[].abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
 | `positionen[].abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |
 | `positionen[].uebersteuert` | je Feld |  |  | Begründung je übersteuertem Feld |

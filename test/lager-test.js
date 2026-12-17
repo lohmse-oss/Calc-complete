@@ -212,5 +212,44 @@ ok(UE.uebernimmLager(projekt(), {}).hinweise[0] === 'Keine Übergabe des Lagerpl
   ok(UE.uebernimmLager(Pk, Uk, {}).projekt.capex.filter((x) => x.lp && Uk.ffz.some((f) => f.id === x.lp)).every((x) => x.preis === 40000 && !x.richtwert), 'Kauf: Preis der Kalkulation bleibt');
 }
 
+// ───── Mehrere Standorte: je Standort eine Planungsdatei, die Übergaben addieren sich ─────
+{
+  const mit = (id, name, f) => { const U = copy(U0); U.projekt = Object.assign({}, U.projekt, { standort: { id, name } }); if (f) f(U); return U; };
+  const UA = mit('standort-a', 'Standort A', (U) => { U.lager = { stellplaetze: 1200, bestand: 800 }; }), UB = mit('standort-b', 'Standort B', (U) => { U.flaechen[0].m2 = 2000; U.lager = { stellplaetze: 500, bestand: 300 }; });
+  const RA = UE.uebernimmLager(projekt(), UA, { zeit: '2026-12-17T10:00:00.000Z', datei: 'a.json' });
+  const RB = UE.uebernimmLager(RA.projekt, UB, { zeit: '2026-12-17T10:05:00.000Z', datei: 'b.json' });
+  const NB = RB.projekt, lpA = (P) => P.capex.concat(P.positionen).filter((e) => e.lpStandort === 'standort-a'), lpB = (P) => P.capex.concat(P.positionen).filter((e) => e.lpStandort === 'standort-b');
+  schemaOk(NB, 'Zwei Standorte');
+  ok(lpA(NB).length === lpA(RA.projekt).length && lpA(NB).length > 0 && lpB(NB).length === lpA(NB).length, 'Zwei Standorte: B kommt hinzu, A bleibt vollständig');
+  const hA = NB.positionen.find((e) => e.lp === 'standort-a/halle'), hB = NB.positionen.find((e) => e.lp === 'standort-b/halle');
+  ok(hA && hB && hA.id !== hB.id && hA.menge === 4320 && hB.menge === 2000, 'Zwei Standorte: je eine Halle mit ihrer Fläche');
+  ok(hA.name === 'Standort A · Halle' && hB.name === 'Standort B · Halle', 'Zwei Standorte: Name mit Standort');
+  near(NB.capex.filter((c) => c.lp).reduce((s, c) => s + c.preis * c.menge, 0), 2 * U0.summeInvestition, 'Zwei Standorte: Investitionen addieren sich', 0.1);
+  const q = NB.quellen.lagerplaner;
+  ok(q.standorte['standort-a'].datei === 'a.json' && q.standorte['standort-b'].datei === 'b.json' && q.standorte['standort-b'].name === 'Standort B', 'Zwei Standorte: Stand je Standort vermerkt');
+  ok(q.lager.stellplaetze === 1700 && q.lager.bestand === 1100, 'Zwei Standorte: Lagerbasis = Summe der Standorte');
+  ok(RB.hinweise.some((h) => /2 Standorte übernommen \(Standort A, Standort B\)/.test(h)), 'Zwei Standorte: Hinweis nennt beide');
+  // Erneute Übergabe von A ohne eine Investition: nur A verliert sie, B bleibt
+  const weg = U0.investitionen[0].id;
+  const RA2 = UE.uebernimmLager(NB, mit('standort-a', 'Standort A', (U) => { U.investitionen = U.investitionen.filter((x) => x.id !== weg); }), {});
+  const N2 = RA2.projekt;
+  ok(!N2.capex.some((e) => e.lp === 'standort-a/' + weg) && N2.capex.some((e) => e.lp === 'standort-b/' + weg), 'Erneute Übergabe: entfernt nur beim eigenen Standort');
+  ok(RA2.hinweise.some((h) => /kommt nicht mehr aus dem Lagerplaner \(Standort A\)/.test(h)) && !RA2.hinweise.some((h) => /Standort B · .*entfernt/.test(h)), 'Erneute Übergabe: Hinweis nennt den Standort');
+  ok(lpB(N2).length === lpB(NB).length, 'Erneute Übergabe: Standort B unverändert');
+  // Eigene Werte der Kalkulation bleiben je Standort erhalten
+  const P3 = copy(N2); P3.positionen.find((e) => e.lp === 'standort-b/halle').inflation = false;
+  ok(UE.uebernimmLager(P3, UA, {}).projekt.positionen.find((e) => e.lp === 'standort-b/halle').inflation === false, 'Übergabe von A lässt Werte von B unberührt');
+  // Frühere Übergabe ohne Standort: Einträge gehören zum ersten Standort, nichts wird doppelt angelegt
+  const alt = UE.uebernimmLager(projekt(), U0, {}).projekt, nAlt = alt.capex.concat(alt.positionen).filter((e) => e.lp).length;
+  const RU = UE.uebernimmLager(alt, UA, {}), NU = RU.projekt;
+  ok(NU.capex.concat(NU.positionen).filter((e) => e.lp).length === nAlt && lpA(NU).length === nAlt, 'Ohne Standort → mit Standort: Einträge übernommen, nicht doppelt');
+  ok(RU.hinweise.some((h) => /Einträge einer früheren Übergabe ohne Standort gehören jetzt zum Standort Standort A/.test(h)), 'Ohne Standort → mit Standort: Hinweis');
+  ok(!RU.hinweise.some((h) => /entfernt/.test(h)), 'Ohne Standort → mit Standort: nichts entfernt');
+  // Ungültige Kennung: Standort übergangen und benannt, Übergabe wie ohne Standort
+  const RX = UE.uebernimmLager(projekt(), mit('Standort A!', 'X'), {});
+  ok(RX.hinweise.some((h) => /projekt\.standort ohne gültige Kennung/.test(h)) && RX.projekt.positionen.some((e) => e.lp === 'halle' && !e.lpStandort), 'Ungültige Standort-Kennung übergangen');
+  schemaOk(N2, 'Zwei Standorte nach erneuter Übergabe');
+}
+
 console.log(fails ? fails + ' von ' + n + ' Prüfungen fehlgeschlagen' : 'Übernahme aus dem Lagerplaner und Abgleich: alle ' + n + ' Prüfungen bestanden');
 process.exit(fails ? 1 : 0);
