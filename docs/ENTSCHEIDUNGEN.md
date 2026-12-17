@@ -987,6 +987,45 @@ ließen sich damit nicht sauber abbilden; die Kalkulation war allein nur eingesc
   Breite passen. Für viele Zeilen × Jahre bleibt das Jahresraster je Liste (Nr. 41).
 - **Absicherung:** Block „Jahreseingabe“ in `test/ui-test.js`.
 
+## P. Übergabe ohne Tarif: Brutto-FTE und Schichtzuschlag entstehen in der Kalkulation (17.12.2026)
+
+Anlass: Das Prozesszeitentool bekommt eine neue Oberfläche (Prozesszeitentool 3). Festlegung dafür: Das Prozesszeitentool führt
+keine Tarif- und Geldwerte mehr, also weder Urlaub, Krankheit und Feiertage je Kopf noch ein Zuschlagswerk. Der Bedarf einer
+Kalkulation kommt außerdem nicht immer aus dem Prozesszeitentool (Bestandsaufträge, andere Quellen); die Bruttorechnung soll
+deshalb an einer Stelle liegen, die für alle Quellen gilt.
+
+### 50 `pzt-uebergabe` Formatversion 2: Personenstunden und Zeitstruktur statt Brutto-FTE
+
+- **Entscheidung:** Neben der Formatversion 1 (Nr. 45, bisheriges Prozesszeitentool) liest die Kalkulation die Formatversion 2
+  „ohne Tarif“. Sie enthält je Funktion und Schichtmodell Köpfe je Schichtblock, Prozessstunden, Personenstunden
+  (`abdeckungsStunden` = Köpfe × Betriebsstunden ihrer Schicht), Netto-FTE, Stunden-Anteile je Preisbaustein und die
+  Zeitstruktur (`zeilen[].einsatz`, `betrieb`). Sie enthält keine Brutto-FTE, keine Arbeitszeit je Kopf und keinen
+  Schichtzuschlag.
+- **Brutto-FTE:** Funktionen aus einer solchen Übergabe bekommen den Bedarf `stunden` (Nr. 46): Brutto-FTE = Personenstunden ÷
+  produktive Stunden je Kopf nach dem Kalender der Kalkulation. Das gilt für jedes Schichtmodell, weil die Personenstunden die
+  Besetzung über alle Betriebsstunden schon enthalten; ein Bruttofaktor je Schichtmodell ist dafür nicht nötig. Die Netto-FTE
+  des Prozesszeitentools bleiben als Auskunft; Brutto ÷ Netto − 1 zeigt den Aufschlag.
+- **Schichtzuschlag:** Die Kalkulation rechnet ihn aus der Zeitstruktur mit ihrem Zuschlagswerk (Rahmen), mit demselben
+  Rechenbaustein wie das Prozesszeitentool (`src/pzt/abdeckung.js`, `zuschlagAusEinsatz`). Ohne Zuschlagswerk gibt es keinen
+  Zuschlag (Nr. 48); ein Hinweis nennt die Funktionen mit Stunden in Nacht, am Wochenende oder an Feiertagen. Nach der Wahl eines
+  Zuschlagswerks die Übergabe erneut einlesen.
+- **Verhältnis zu Nr. 45:** Dort wurde ein eigener Bruttofaktor der Kalkulation auf die Übergabe verworfen, weil dann zwei
+  Ausfallrechnungen nebeneinander standen. In der Formatversion 2 gibt es wieder nur eine: die der Kalkulation. Nr. 45 gilt
+  unverändert für Dateien der Formatversion 1.
+- **Folge:**
+  - Anlauf und Saison wirken auf Funktionen der Formatversion 2 wie auf die der Formatversion 1 (nur mit „auch auf FTE und
+    Stunden aus dem Prozesszeitentool“).
+  - Wechselt ein Projekt von Formatversion 1 auf 2, bleiben die Funktionen verknüpft; der Bedarf wechselt von `pzt` auf
+    `stunden` und wird gemeldet. Übersteuerte Werte bleiben wie bisher.
+  - Die Köpfe der Formatversion 2 enthalten die Leitung (Führungsspanne); in Formatversion 1 fehlten sie in den Köpfen und in
+    der Gewichtung des Zuschlags.
+- **Offen:** Im Prozesszeitentool rechnen Prozessstunden und Abdeckung noch mit zwei Kalendern (Arbeitstage des Kunden und
+  Betriebstage des Schichtmodells). Der Weg `netto` mit Kunden-Arbeitstagen ergibt deshalb weniger Brutto-FTE als der Weg
+  `stunden` (im Beispiel etwa 4 %). Führend ist `stunden`; das Prozesszeitentool 3 führt die Kalender zusammen.
+- **Absicherung:** `test/uebernahme-ohne-tarif-test.js` (72 Prüfungen, mit Gegenprobe gegen die Hilfsrechnung Schichtplan),
+  `test/uebergabe-fuzz-test.js` (jede zweite Übergabe des Prozesszeitentools in Formatversion 2); im Prozesszeitentool
+  `test/uebergabe-ohne-tarif-test.js`.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

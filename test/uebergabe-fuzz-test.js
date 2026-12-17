@@ -9,6 +9,8 @@ const N = +process.argv[2] || 1000; let seed = +process.argv[3] || 4711;
 const z = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
 const wahl = (L) => L[Math.floor(z() * L.length)], kopie = (x) => JSON.parse(JSON.stringify(x));
 const PZT = require(R + 'test/daten/pzt-uebergabe-beispiel.json'), LP = require(R + 'test/daten/lp-uebergabe-beispiel.json');
+// Übergabe ohne Tarif (Formatversion 2): jede zweite Übergabe des Prozesszeitentools, mit Zuschlagswerk, damit die Zeitstruktur gerechnet wird
+const PZT2 = require(R + 'test/daten/pzt-uebergabe-beispiel-v2.json'), WERK = require(R + 'src/pzt/abdeckung.js').ZUSCHLAGSWERKE['DE-IGBAU'];
 const BASIS = [require(R + 'test/fall-a.js').projekt(), require(R + 'test/daten/fall-c-projekt.json')];
 function knoten(o, p, aus) { aus.push({ p, v: o }); if (o && typeof o === 'object') Object.keys(o).forEach((k) => knoten(o[k], p.concat(k), aus)); return aus; }
 function setze(o, p, v) { if (!p.length) return v; let x = o; for (let i = 0; i < p.length - 1; i++) x = x[p[i]]; if (v === '__weg') { Array.isArray(x) ? x.splice(p[p.length - 1], 1) : delete x[p[p.length - 1]]; } else x[p[p.length - 1]] = v; return o; }
@@ -17,7 +19,7 @@ function mutiere(U) { const n = 1 + Math.floor(z() * 5), was = []; for (let i = 
 function nanSuche(o, p, aus) { if (typeof o === 'number' && !isFinite(o)) aus.push(p); else if (o && typeof o === 'object') for (const k of Object.keys(o)) { if (aus.length > 3) break; nanSuche(o[k], p + '.' + k, aus); } return aus; }
 const fehler = {}; let st = { laeufe: 0, gerechnet: 0, gesperrt: 0 };
 for (let i = 0; i < N; i++) {
-  const lp = z() < 0.5, basis = wahl(BASIS); const { U, was } = mutiere(kopie(lp ? LP : PZT));
+  const lp = z() < 0.5, v2 = !lp && i % 2 === 1, basis = v2 ? Object.assign(kopie(wahl(BASIS)), { zuschlagswerk: kopie(WERK) }) : wahl(BASIS); const { U, was } = mutiere(kopie(lp ? LP : v2 ? PZT2 : PZT));
   st.laeufe++;
   let r;
   try { r = lp ? UE.uebernimmLager(kopie(basis), U, {}) : UE.uebernimm(kopie(basis), U, { lohngruppen: new Proxy({}, { get: (t, k) => (typeof k === 'string' ? +Object.keys(basis.lohn.tarif)[0] : undefined) }) }); }

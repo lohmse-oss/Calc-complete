@@ -33,6 +33,7 @@ tauschen ausschließlich versionierte JSON-Dateien aus. Begründung:
 Lagerplaner ── lp-layout (Layout, Fahrwege, Entfernungen) ──▶ Prozessplaner
 Lagerplaner ── lp-uebergabe (Flächen/Miete, Investitionen, FFZ) ──▶ Kalkulation
 Prozessplaner ── pzt-uebergabe (FTE, Abdeckungsstunden, Arbeitszeit je Kopf, Anteile je Preisbaustein) ──▶ Kalkulation
+Prozesszeitentool 3 ── pzt-uebergabe v2 (Köpfe, Personenstunden, Netto-FTE, Zeitstruktur, Anteile je Preisbaustein; ohne Tarif) ──▶ Kalkulation
 ```
 
 Die Kalkulation ist der Integrator; sie liest beide Übergaben in *Datei › Übergabe übernehmen …*
@@ -44,12 +45,22 @@ Die Kalkulation ist der Integrator; sie liest beide Übergaben in *Datei › Üb
 |---|---|---|---|
 | `calc-projekt` | Kalkulation (eigenes Speichern) | Projektakte mit Hülle, `formatVersion`, Migration in `SCH.lies()` | umgesetzt, `src/schema.js` |
 | `pzt-uebergabe` v1 | Prozessplaner → Kalkulation | `jahre`, `pbs`, `zeilen` (Funktion, `fteBrutto`, `fteNetto`, Abdeckungsstunden, Schichtzuschlag + steuerfreier Anteil, `arbeitszeit` je Jahr, `anteile` je Preisbaustein), `schichtmodelle`, `hinweise` | umgesetzt (`src/uebernahme.js` `uebernimm`), Export im Prozessplaner (PR #96, gemergt; `arbeitszeit` seit 17.12.2026) |
+| `pzt-uebergabe` v2 (ohne Tarif) | Prozesszeitentool 3 → Kalkulation | wie v1, aber ohne `fteBrutto`, `arbeitszeit` und Schichtzuschlag; dafür `zeilen[].einsatz` (Personenstunden je Betriebszeiten-Modell und Schichtblock), `zeilen[].stundenJeNettoFte`, `betrieb` (Betriebszeiten-Modelle, Land, Region, SOP, EOP), `schichtmodelle[].betriebstageJahr` | umgesetzt (`uebernimm`, ENTSCHEIDUNGEN Nr. 50), Export im Prozesszeitentool 3 (*Prüfen › Übergabe an die Kalkulation*) |
 | `lp-uebergabe` v1 | Lagerplaner → Kalkulation | `flaechen`, `investitionen`, `ffz`, `summeInvestition`, `preisstand`, `hinweise` | umgesetzt (`uebernimmLager`) |
 
 Erkennung: `UE.erkenne(datei)` → `'prozesszeitentool' | 'lagerplaner' | null`. Goldene Beispiele:
 `test/daten/pzt-uebergabe-beispiel.json`, `test/daten/lp-uebergabe-beispiel.json` (erzeugt von
 `tools/pzt-uebergabe/erzeuge.js` bzw. `tools/lp-uebergabe/erzeuge.js` aus den Beispielmodellen der Quell-Tools).
 Tests: `test/uebernahme-test.js` (56 Prüfungen), `test/lager-test.js` (60 Prüfungen).
+Formatversion 2: `test/daten/pzt-uebergabe-beispiel-v2.json` (dasselbe Beispielmodell, erzeugt vom selben Werkzeug),
+`test/uebernahme-ohne-tarif-test.js` (72 Prüfungen).
+
+**Formatversion 2 „ohne Tarif“** (seit 17.12.2026, ENTSCHEIDUNGEN Nr. 50): Das Prozesszeitentool liefert Mengen an Zeit, keine
+Tarifwerte. Die Kalkulation setzt für solche Funktionen `bedarf = 'stunden'` und rechnet Brutto-FTE = `abdeckungsStunden` ÷
+produktive Stunden je Kopf ihres Kalenders. Den Schichtzuschlag rechnet sie aus `einsatz` und `betrieb.regime` mit ihrem
+Zuschlagswerk (`ABD.zuschlagAusEinsatz` im gemeinsamen Rechenbaustein `src/pzt/abdeckung.js`); ohne Zuschlagswerk bleibt er leer.
+`einsatz` je Jahr: Liste aus `{ regime, land, region, bloecke: { Schichtblock: Personenstunden } }`; die Summe ist
+`abdeckungsStunden`. Formatversion 1 bleibt lesbar und unverändert; eine Datei ohne `fteBrutto` gilt als Formatversion 2.
 
 **`arbeitszeit` je Zeile und Jahr** (seit 17.12.2026, Format bleibt v1, ENTSCHEIDUNGEN Nr. 45): `soll`, `anwesenheit`
 (Stunden je Kopf und Jahr, ganzes Jahr), `stundenTag`, `werktage`, `tageWoche`, `urlaub`, `krank`, `schulung`, `freistellung`,

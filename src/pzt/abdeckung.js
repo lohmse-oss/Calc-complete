@@ -197,6 +197,25 @@
     }
     return aeq;
   }
+  // Schichtzuschlag aus Personenstunden je Schichtblock (Übergabe ohne Tarif, pzt-uebergabe Formatversion 2). Die Kalkulation rechnet damit
+  // den Zuschlag mit ihrem Zuschlagswerk, das Prozesszeitentool liefert nur die Zeitstruktur.
+  //   einsatz = [{ regime, land, region, bloecke: { Schichtblock: Personenstunden im Jahr } }]
+  //   betrieb = { regime: { Id: Betriebszeiten-Modell }, sop, eop ('JJJJ-MM-TT', Rumpfjahre), land, region (Rückfall für einsatz ohne Land) }
+  //   regel   = Zuschlagswerk. Gewicht je Block = Personenstunden ÷ Betriebsstunden des Blocks (= Köpfe im Block).
+  // → { anteil, steuerfreiAnteil (null: kein deutsches Zuschlagswerk), stunden, aequivalent } oder null (ohne Zuschlagswerk, ohne Stunden)
+  function zuschlagAusEinsatz(einsatz, betrieb, jahr, regel) {
+    if (!regel || !betrieb || !betrieb.regime) return null;
+    var sop = betrieb.sop ? String(betrieb.sop).slice(0, 10) : null, eop = betrieb.eop ? String(betrieb.eop).slice(0, 10) : null, aeq = 0, hz = 0, sf = 0, sfOk = true;
+    (einsatz || []).forEach(function (e) {
+      var rg = betrieb.regime[e.regime]; if (!rg || !e.bloecke) return;
+      var o = { land: e.land || betrieb.land || undefined, region: e.land ? (e.region || undefined) : (betrieb.region || undefined), von: sop && +sop.slice(0, 4) === +jahr ? sop : null, bis: eop && +eop.slice(0, 4) === +jahr ? eop : null };
+      var kat = kategorieStunden(rg, +jahr, o, regel), gew = {};
+      Object.keys(kat).forEach(function (b) { var bh = Object.keys(kat[b]).reduce(function (a, k) { return a + kat[b][k]; }, 0), ph = num(e.bloecke[b]) || 0; gew[b] = bh > 0 && ph > 0 ? ph / bh : 0; });
+      var z = zuschlagBerechnen(kat, regel, gew); aeq += z.aequivalent; hz += z.stunden;
+      var s = zuschlagSteuerfrei(rg, +jahr, o, regel, gew); if (s === null) sfOk = false; else sf += s;
+    });
+    return hz > 0 ? { anteil: aeq / hz, steuerfreiAnteil: sfOk ? sf / hz : null, stunden: hz, aequivalent: aeq } : null;
+  }
   // Zuschlagsanteil eines Regimes bei einer Position je Block (Vorschau je Regime)
   function zuschlagRegime(regime, jahr, o, regel) { return zuschlagBerechnen(kategorieStunden(regime, jahr, o, regel), regel); }
 
@@ -589,6 +608,6 @@
     return out;
   }
 
-  var api = { zeitText: zeitText, profilBedarf: profilBedarf, profilJahr: profilJahr, profilSummen: profilSummen, profilRaster: profilRaster, betrieb: betrieb, anwesenheit: anwesenheit, rechne: rechne, vorlage: vorlage, pruefe: pruefe, vorlagenRegime: vorlagenRegime, isoWoche: isoWoche, kwImJahr: kwImJahr, tagInfo: tagInfo, zeit: zeit, regelwoche: regelwoche, feiertageVorhanden: function (land) { return !!land && FT.landKey(land) !== null; }, zuschlagsregelFuer: zuschlagsregelFuer, zuschlagRegime: zuschlagRegime, kategorieStunden: kategorieStunden, zuschlagBerechnen: zuschlagBerechnen, zuschlagSteuerfrei: zuschlagSteuerfrei, hoechstsatz3b: hoechstsatz3b, satzFuer: satzFuer, ZUSCHLAGSWERKE: ZUSCHLAGSWERKE, rasterAusRegime: rasterAusRegime, regimeAusRaster: regimeAusRaster, tagesJahrMatrix: tagesJahrMatrix, gewichtsMatrix: gewichtsMatrix, istGleichverteilung: istGleichverteilung, deckungWoche: deckungWoche, kwJahr: kwJahr, TAGNAMEN: TAGNAMEN };
+  var api = { zeitText: zeitText, profilBedarf: profilBedarf, profilJahr: profilJahr, profilSummen: profilSummen, profilRaster: profilRaster, betrieb: betrieb, anwesenheit: anwesenheit, rechne: rechne, vorlage: vorlage, pruefe: pruefe, vorlagenRegime: vorlagenRegime, isoWoche: isoWoche, kwImJahr: kwImJahr, tagInfo: tagInfo, zeit: zeit, regelwoche: regelwoche, feiertageVorhanden: function (land) { return !!land && FT.landKey(land) !== null; }, zuschlagsregelFuer: zuschlagsregelFuer, zuschlagRegime: zuschlagRegime, kategorieStunden: kategorieStunden, zuschlagBerechnen: zuschlagBerechnen, zuschlagSteuerfrei: zuschlagSteuerfrei, zuschlagAusEinsatz: zuschlagAusEinsatz, hoechstsatz3b: hoechstsatz3b, satzFuer: satzFuer, ZUSCHLAGSWERKE: ZUSCHLAGSWERKE, rasterAusRegime: rasterAusRegime, regimeAusRaster: regimeAusRaster, tagesJahrMatrix: tagesJahrMatrix, gewichtsMatrix: gewichtsMatrix, istGleichverteilung: istGleichverteilung, deckungWoche: deckungWoche, kwJahr: kwJahr, TAGNAMEN: TAGNAMEN };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PZABD = api;
 })(typeof window !== 'undefined' ? window : this);

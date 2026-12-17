@@ -12,6 +12,10 @@
  *   bereinige(U, art?) → Kopie mit lesbarem Aufbau; Unlesbares ist übergangen und in _lesehinweise benannt (uebernimm* übernimmt sie als Hinweis)
  *   leer(U)    → true, wenn die Übergabe nichts Übernehmbares enthält (keine Funktion; keine Fläche, Investition, Fahrzeuganzahl)
  *   Beide Übergaben tragen formatVersion; eine höhere als FORMAT_VERSION wird gelesen, soweit bekannt, und als Hinweis gemeldet.
+ *   Prozesszeitentool: Formatversion 1 (mit Brutto-FTE, Arbeitszeit je Kopf und Schichtzuschlag) und 2 (ohne Tarif, ENTSCHEIDUNGEN Nr. 50):
+ *   zeilen ohne fteBrutto bekommen bedarf = 'stunden' (Brutto-FTE = abdeckungsStunden ÷ produktive Stunden je Kopf der Kalkulation); der
+ *   Schichtzuschlag entsteht aus zeilen[].einsatz = { Jahr: [{ regime, land, region, bloecke: { Schichtblock: Personenstunden } }] } und
+ *   betrieb = { land, region, sop, eop, regime: { Id: Betriebszeiten-Modell } } mit dem Zuschlagswerk der Kalkulation (P.zuschlagswerk).
  *
  * Eingabe ist das Ergebnis von PZUEB.uebergabe(M, R) im Prozessplaner (src/uebergabe.js), als JSON:
  *   { jahre, pbs: [{ id, name, einheit?, mengen?: { Jahr: Menge } }], zeilen: [{ id, funktionId, funktion, kalkulation, lohngruppe?, schichtmodell, land, bereiche,
@@ -58,7 +62,12 @@
   'use strict';
   var K = root.PZKALK || (typeof require !== 'undefined' ? require('./kalk-kern.js') : null);
   var V = root.PZKALKV || (typeof require !== 'undefined' ? require('./varianten.js') : null);
-  var QUELLE = 'prozesszeitentool', LP = 'lagerplaner', FORMAT_VERSION = 1;
+  // Prozesszeitentool: Formatversion 1 (mit Brutto-FTE, Arbeitszeit je Kopf, Schichtzuschlag) und 2 (ohne Tarif: Personenstunden und
+  // Zeitstruktur, Brutto-FTE und Schichtzuschlag rechnet die Kalkulation; ENTSCHEIDUNGEN Abschnitt P). Lagerplaner: Formatversion 1.
+  var QUELLE = 'prozesszeitentool', LP = 'lagerplaner', FORMAT_VERSION = 1, PZT_VERSION = 2;
+  function abd() { return root.PZABD || (typeof require !== 'undefined' ? require('./pzt/abdeckung.js') : null); }
+  // Probe: Gibt es in der Zeitstruktur überhaupt Stunden in Nacht, am Wochenende oder an Feiertagen?
+  var PROBE = { name: 'Probe', nachtVon: 22, nachtBis: 6, kumulieren: 'hoechster', saetze: { nacht: 1, samstag: 1, sonntag: 1, feiertag: 1 } };
 
   function ok(v) { return typeof v === 'number' && isFinite(v); }
   function copy(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
@@ -252,6 +261,24 @@
             if (!Object.keys(z.arbeitszeit).length) delete z.arbeitszeit;
           }
         }
+        // Zeitstruktur (Formatversion 2): je Jahr eine Liste { regime, land, region, bloecke: { Schichtblock: Personenstunden } }
+        if (z.einsatz !== undefined) {
+          if (!istObj(z.einsatz)) { merke('zeilen ' + z.id + '.einsatz: keine Jahreswerte, übergangen'); delete z.einsatz; }
+          else {
+            Object.keys(z.einsatz).forEach(function (y) {
+              var L = z.einsatz[y], aus = [];
+              if (!JAHR_RE.test(y) || !Array.isArray(L)) { delete z.einsatz[y]; merke('zeilen ' + z.id + '.einsatz: Jahr ohne Liste übergangen'); return; }
+              L.forEach(function (e) {
+                var rg = istObj(e) ? kennung(e.regime) : undefined, b = {};
+                if (rg === undefined || !istObj(e.bloecke)) { merke('zeilen ' + z.id + '.einsatz: Eintrag ohne Betriebszeiten-Modell oder Schichtblöcke übergangen'); return; }
+                Object.keys(e.bloecke).forEach(function (k) { if (ok(e.bloecke[k]) && e.bloecke[k] > 0 && kennung(k) !== undefined) b[k] = glatt(e.bloecke[k]); });
+                if (Object.keys(b).length) aus.push({ regime: rg, land: text(e.land) || '', region: text(e.region) || '', bloecke: b });
+              });
+              if (aus.length) z.einsatz[y] = aus; else delete z.einsatz[y];
+            });
+            if (!Object.keys(z.einsatz).length) delete z.einsatz;
+          }
+        }
         if (z.anteile !== undefined) {
           if (!istObj(z.anteile)) { merke('zeilen ' + z.id + '.anteile: keine Stunden-Anteile, übergangen'); delete z.anteile; }
           else Object.keys(z.anteile).forEach(function (y) {
@@ -261,6 +288,16 @@
           });
         }
       });
+      // Betrieb (Formatversion 2): Betriebszeiten-Modelle wie im Prozesszeitentool, Land und Region der Feiertage, SOP und EOP
+      if (U.betrieb !== undefined) {
+        if (!istObj(U.betrieb) || !istObj(U.betrieb.regime)) { merke('„betrieb“ ohne Betriebszeiten-Modelle übergangen'); delete U.betrieb; }
+        else {
+          var B = { land: text(U.betrieb.land) || '', region: text(U.betrieb.region) || '', sop: null, eop: null, regime: {} };
+          ['sop', 'eop'].forEach(function (f) { var v = U.betrieb[f]; if (typeof v === 'string' && DATUM_RE.test(v) && !isNaN(Date.parse(v))) B[f] = v; });
+          Object.keys(U.betrieb.regime).forEach(function (k) { var r = U.betrieb.regime[k]; if (kennung(k) !== undefined && istObj(r) && istObj(r.tage)) B.regime[k] = r; else merke('betrieb: Betriebszeiten-Modell ohne Aufbau übergangen'); });
+          U.betrieb = B;
+        }
+      }
     } else if (art === LP) {
       Object.keys(LP_LISTEN).forEach(function (l) { eintraege(l, LP_LISTEN[l]); });
       if (U.preisstand !== undefined && !(istObj(U.preisstand) && (U.preisstand.datum === undefined || typeof U.preisstand.datum === 'string'))) { delete U.preisstand; merke('„preisstand“ ohne Aufbau übergangen'); }
@@ -277,9 +314,9 @@
   }
 
   // Neuere Formatversion: lesen, was bekannt ist, und darauf hinweisen
-  function version(U, wer, hinweise) {
-    var v = Number(U.formatVersion);
-    if (v > FORMAT_VERSION) hinweise.push('Die Übergabe ' + wer + ' hat die Formatversion ' + v + ', dieses Kalkulationstool liest Version ' + FORMAT_VERSION + ': Neue Angaben werden nicht übernommen. Werte prüfen oder das Kalkulationstool aktualisieren.');
+  function version(U, wer, hinweise, bis) {
+    var v = Number(U.formatVersion); bis = bis || FORMAT_VERSION;
+    if (v > bis) hinweise.push('Die Übergabe ' + wer + ' hat die Formatversion ' + v + ', dieses Kalkulationstool liest Version ' + bis + ': Neue Angaben werden nicht übernommen. Werte prüfen oder das Kalkulationstool aktualisieren.');
   }
   // Übergabe ohne übernehmbaren Inhalt (keine Funktion bzw. keine Fläche, Investition oder Fahrzeuganzahl)
   function leer(U) {
@@ -297,7 +334,7 @@
     (U._lesehinweise || []).forEach(function (t) { hinweise.push(t); });
     var jahreU = (U.jahre || []).map(Number);
     N.personal = N.personal || []; N.verteilung = N.verteilung || {};
-    version(U, 'des Prozesszeitentools', hinweise);
+    version(U, 'des Prozesszeitentools', hinweise, PZT_VERSION);
     (U.hinweise || []).forEach(function (h) { hinweise.push('Prozesszeitentool: ' + h); });
 
     // Jahre der Kalkulation ohne Werte aus dem Prozesszeitentool
@@ -364,6 +401,18 @@
     if (pbNeu.length) hinweise.push((pbNeu.length === 1 ? 'Preisbaustein ' + pbNeu[0] : pbNeu.length + ' Preisbausteine') + ' aus dem Prozesszeitentool angelegt' + (pbNeu.length > 1 ? ' (' + pbNeu.join(', ') + ')' : '') + ': Mengen je Jahr und Abrechnungsart fehlen noch');
     var ohnePb = {};   // Preisbaustein des Prozesszeitentools ohne Gegenstück → Funktionen, deren Stunden unverteilt bleiben
 
+    // Übergabe ohne Tarif (Formatversion 2): keine Brutto-FTE, keine Arbeitszeit je Kopf, kein Schichtzuschlag. Der Bedarf rechnet aus den
+    // Personenstunden mit dem Kalender der Kalkulation, der Schichtzuschlag aus der Zeitstruktur mit dem Zuschlagswerk der Kalkulation.
+    var ABD = abd(), werk = N.zuschlagswerk && typeof N.zuschlagswerk === 'object' ? N.zuschlagswerk : null, ohneBruttoNamen = [], umgestellt = [], ohneWerk = [], zsFehler = [];
+    function zuschlagAus(z, regel) {
+      var sz = {}, sf = {}, sfAlle = true;
+      jahreU.forEach(function (y) {
+        var r = null; try { r = ABD.zuschlagAusEinsatz((z.einsatz || {})[y], U.betrieb, y, regel); } catch (e) { r = null; if (zsFehler.indexOf(z.id) < 0) zsFehler.push(z.id); }
+        if (!r || !ok(r.anteil)) return;
+        sz[y] = Math.round(r.anteil * 1e6) / 1e6; if (ok(r.steuerfreiAnteil)) sf[y] = Math.round(Math.min(r.steuerfreiAnteil, r.anteil) * 1e6) / 1e6; else sfAlle = false;
+      });
+      return Object.keys(sz).length ? { anteil: sz, steuerfrei: sfAlle && Object.keys(sf).length ? sf : null } : null;
+    }
     var genutzt = {}, lgNeu = [];
     U.zeilen.forEach(function (z) {
       if (!(z.fteBrutto && Object.keys(z.fteBrutto).some(function (y) { return ok(z.fteBrutto[y]) && z.fteBrutto[y] > 0; })) &&
@@ -392,16 +441,26 @@
       }
       genutzt[f.id] = 1;
       f.pzt = z.id; f.quelleFte = QUELLE;
-      // Bedarf aus der Übernahme, solange nicht von Hand ein anderer Weg gewählt ist; Arbeitszeit und Ausfall je Kopf fest aus der Übergabe
-      if (neu || !f.bedarf) f.bedarf = 'pzt';
+      // Bedarf aus der Übernahme, solange nicht von Hand ein anderer Weg gewählt ist; Arbeitszeit und Ausfall je Kopf fest aus der Übergabe.
+      // Ohne Brutto-FTE (Formatversion 2) rechnet der Bedarf aus den Personenstunden: Brutto = Stunden ÷ produktive Stunden je Kopf der Kalkulation.
+      var ohneBrutto = !(z.fteBrutto && Object.keys(z.fteBrutto).some(function (y) { return ok(z.fteBrutto[y]) && z.fteBrutto[y] > 0; }));
+      if (ohneBrutto) {
+        ohneBruttoNamen.push(f.name);
+        if (neu || !f.bedarf || f.bedarf === 'pzt') { if (!neu && f.bedarf === 'pzt') umgestellt.push(f.name); f.bedarf = 'stunden'; }
+      } else if (neu || !f.bedarf) f.bedarf = 'pzt';
       var azU = {}; if (z.arbeitszeit) jahreU.forEach(function (y) { if (z.arbeitszeit[y]) azU[y] = copy(z.arbeitszeit[y]); });
       if (Object.keys(azU).length) f.arbeitszeit = azU; else delete f.arbeitszeit;
       f.funktionPzt = z.funktion; f.schichtmodellName = z.schichtmodell || ''; f.bereiche = (z.bereiche || []).slice();
       if (z.land) f.land = z.land;
+      var szU = jahresreihe(z.zuschlagAnteil, jahreU) || undefined, sfU = jahresreihe(z.zuschlagSteuerfreiAnteil, jahreU) || undefined, ausStruktur = false;
+      if (!szU && ohneBrutto && z.einsatz && U.betrieb && ABD && ABD.zuschlagAusEinsatz) {
+        var zw = werk ? zuschlagAus(z, werk) : null;
+        if (zw) { szU = zw.anteil; sfU = zw.steuerfrei || undefined; ausStruktur = true; }
+        else if (!werk) { var pr = zuschlagAus(z, PROBE); if (pr && Object.keys(pr.anteil).some(function (y) { return pr.anteil[y] > 0; })) ohneWerk.push(f.name); }
+      }
       abgleichen(f, { fteBrutto: jahresreihe(z.fteBrutto, jahreU) || undefined, fteNetto: jahresreihe(z.fteNetto, jahreU) || undefined,
-        stunden: jahresreihe(z.abdeckungsStunden, jahreU) || undefined, schichtzuschlag: jahresreihe(z.zuschlagAnteil, jahreU) || undefined,
-        schichtzuschlagSteuerfrei: jahresreihe(z.zuschlagSteuerfreiAnteil, jahreU) || undefined }, o, q);
-      if (f.schichtzuschlag && f.schichtmodell) hinweise.push(f.name + ': Schichtzuschlag kommt aus dem Prozesszeitentool, das Schichtmodell der Kalkulation gilt nur noch im Excel-Modus');
+        stunden: jahresreihe(z.abdeckungsStunden, jahreU) || undefined, schichtzuschlag: szU, schichtzuschlagSteuerfrei: sfU }, o, q);
+      if (f.schichtzuschlag && f.schichtmodell) hinweise.push(f.name + ': Schichtzuschlag kommt ' + (ausStruktur ? 'aus der Zeitstruktur des Prozesszeitentools mit dem Zuschlagswerk der Kalkulation' : 'aus dem Prozesszeitentool') + ', das Schichtmodell der Kalkulation gilt nur noch im Excel-Modus');
       zuordnung.push({ zeile: z.id, personal: f.id, name: f.name, neu: neu });
 
       // Vorschlag für die Verteilung aus den Stunden je Preisbaustein
@@ -432,6 +491,14 @@
       N.verteilung[f.id] = v;
     });
 
+    if (ohneBruttoNamen.length) {
+      hinweise.push('Übergabe ohne Tarif: ' + (ohneBruttoNamen.length === 1 ? ohneBruttoNamen[0] + ' rechnet' : ohneBruttoNamen.length + ' Funktionen rechnen') + ' den Bedarf aus den Personenstunden des Prozesszeitentools; Brutto-FTE = Stunden ÷ produktive Stunden je Kopf nach dem Kalender der Kalkulation (Urlaub, Krankheit, Feiertage unter Kalender, Lohn & Schicht)');
+      if (umgestellt.length) hinweise.push('Bedarf von „Übernahme“ auf „Einsatzstunden“ umgestellt, weil die Übergabe keine Brutto-FTE mehr liefert: ' + umgestellt.join(', '));
+      if (ohneWerk.length) hinweise.push('Kein Zuschlagswerk gewählt: Für ' + ohneWerk.join(', ') + ' liegen Stunden in Nacht, am Wochenende oder an Feiertagen vor, der Schichtzuschlag wird aber nicht berechnet. Zuschlagswerk wählen (Kalender, Lohn & Schicht) und die Übergabe erneut einlesen');
+      if (zsFehler.length) hinweise.push('Zeitstruktur der Übergabe nicht lesbar für ' + zsFehler.length + ' Zeilen: Schichtzuschlag dort nicht berechnet');
+      var kl = String((N.kalender || {}).land || '').toUpperCase(), bl = String((U.betrieb || {}).land || '').toUpperCase(), kr = String((N.kalender || {}).region || ''), br = String((U.betrieb || {}).region || '');
+      if (bl && kl && (bl !== kl || (br && kr && br !== kr))) hinweise.push('Feiertage: Das Prozesszeitentool plant mit ' + bl + (br ? '/' + br : '') + ', die Kalkulation mit ' + kl + (kr ? '/' + kr : '') + '. Die Personenstunden folgen dem Prozesszeitentool, die produktiven Stunden je Kopf der Kalkulation');
+    }
     if (lgNeu.length) hinweise.push((lgNeu.length === 1 ? 'Lohngruppe ' + lgNeu[0] : 'Lohngruppen ' + lgNeu.join(', ')) + ' im Tarif angelegt: Stundenlohn unter Kalender & Lohn eintragen');
     Object.keys(ohnePb).forEach(function (p) {
       hinweise.push('Preisbaustein ' + pbNamen[p] + ' aus dem Prozesszeitentool fehlt in der Kalkulation; die Stunden von ' + ohnePb[p].join(', ') + ' bleiben dafür unverteilt');
@@ -574,6 +641,6 @@
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: zuordnung, konflikte: konflikte };
   }
 
-  var API = { bereinige: bereinige, uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, FORMAT_VERSION: FORMAT_VERSION };
+  var API = { bereinige: bereinige, uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, PZT_VERSION: PZT_VERSION, FORMAT_VERSION: FORMAT_VERSION };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKUE = API;
 })(typeof window !== 'undefined' ? window : this);

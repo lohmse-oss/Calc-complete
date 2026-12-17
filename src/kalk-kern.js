@@ -216,8 +216,11 @@
   // Anlauf auf Werte aus dem Prozesszeitentool nur auf ausdrücklichen Wunsch (P.anlauf.auchPzt): die Abdeckungsplanung gilt als vollständig
   function ohneAnlaufPzt(P, f, modus, ctx) {
     if (ctx.excel || (P.anlauf && P.anlauf.auchPzt === true)) return false;
-    return f.herkunft === 'fremd' ? !!f.pzt && hatWert(f.stunden) : modus === 'pzt';
+    return f.herkunft === 'fremd' ? !!f.pzt && hatWert(f.stunden) : modus === 'pzt' || (modus === 'stunden' && stundenAusPzt(f));
   }
+  // Übergabe ohne Tarif (pzt-uebergabe Formatversion 2, Abschnitt P): Das Prozesszeitentool liefert Personenstunden und Netto-FTE, aber keine
+  // Brutto-FTE. Die Funktion rechnet über Einsatzstunden mit dem Kalender der Kalkulation; die Abdeckungsplanung gilt wie bei „pzt“ als vollständig.
+  function stundenAusPzt(f) { return !!f.pzt && f.quelleFte === 'prozesszeitentool' && hatWert(f.stunden) && !hatWert(f.fteBrutto); }
 
   // Direktes Personal (FTE_PROD): Stundenlohnkette und Jahreskosten je Funktion.
   // Die Brutto-FTE kommen je Funktion aus dem gewählten Bedarf (BEDARF): Übernahme aus der Abdeckungsrechnung des Prozesszeitentools
@@ -274,6 +277,8 @@
         } else if (modus === 'stunden') {
           var hEin = num(wertJahr(ctx, f.stunden, j, 0, f.name + ' Einsatzstunden')), nenner = K.prodStunden * ach.monate[j] / 12;
           brutto = nenner > 0 ? hEin / nenner : 0;
+          // Netto-FTE des Prozesszeitentools als Auskunft: Brutto ÷ Netto − 1 ist der Aufschlag, den der Kalender der Kalkulation ergibt
+          if (!ctx.excel && stundenAusPzt(f) && hatWert(f.fteNetto)) { netto = num(wertJahr(ctx, f.fteNetto, j, 0)); bf = netto ? brutto / netto - 1 : null; }
         } else {
           bf = bfErw !== null ? bfErw : 0;
           netto = ctx.excel ? num(jahresWert(f.fteNetto, j, i ? zeilen[ach.jahre[i - 1]].fteNetto : 0)) : num(wertJahr(ctx, f.fteNetto, j, 0, f.name + ' FTE'));
@@ -1465,7 +1470,7 @@
     // R10: Anlauf auf FTE oder Stunden aus der Übergabe; enthält die Planung im Prozesszeitentool den Anlauf schon, zählt er doppelt
     // Abschnitt N: ohne P.anlauf.auchPzt wirkt der Anlauf nicht auf Werte aus dem Prozesszeitentool
     if (ctx.anlauf && ctx.anlauf.aktiv) {
-      var ueb = pers.filter(function (x) { return x.bedarf === 'pzt' || (x.typ === 'fremdpersonal' && x.quelleStunden === 'prozesszeitentool' && (P.personal || []).some(function (f) { return f.id === x.id && f.pzt; })); });
+      var ueb = pers.filter(function (x) { return x.bedarf === 'pzt' || (x.bedarf === 'stunden' && (P.personal || []).some(function (f) { return f.id === x.id && stundenAusPzt(f); })) || (x.typ === 'fremdpersonal' && x.quelleStunden === 'prozesszeitentool' && (P.personal || []).some(function (f) { return f.id === x.id && f.pzt; })); });
       var ohne = ueb.filter(function (x) { return x.ohneAnlauf; }).map(function (x) { return x.name; }), mit = ueb.filter(function (x) { return !x.ohneAnlauf; }).map(function (x) { return x.name; });
       if (mit.length) hinweise.push('Anlauf wirkt auch auf FTE und Stunden aus der Übergabe: ' + mit.join(', ') + '. Enthält die Planung im Prozesszeitentool den Anlauf schon, zählt er doppelt');
       if (ohne.length) hinweise.push('Anlauf wirkt nicht auf Funktionen aus dem Prozesszeitentool: ' + ohne.join(', ') + '. Die Abdeckungsplanung gilt dort als vollständig; einschalten unter Anlauf („auch auf die Übernahme“)');

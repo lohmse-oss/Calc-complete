@@ -7,7 +7,8 @@ Die Dateien in diesem Ordner sind **unveränderte Kopien** aus `Prozessplaner/sr
 | `abdeckung.js` | Betriebszeiten je Tag und Woche, Schichtzuschläge nach Zuschlagswerk, steuerfreier Teil nach § 3b EStG |
 | `feiertage.js` | Feiertage nach Land und Region (derzeit Deutschland, Österreich, Frankreich) |
 
-Die Hilfsrechnung Schichtplan der Kalkulation (`src/schichthilfe.js`) rechnet damit. Dieselbe Besetzung ergibt so in der
+Die Hilfsrechnung Schichtplan der Kalkulation (`src/schichthilfe.js`) rechnet damit. Die Übernahme der Übergabe ohne Tarif
+(`src/uebernahme.js`, Formatversion 2) rechnet damit den Schichtzuschlag aus der Zeitstruktur (`zuschlagAusEinsatz`). Dieselbe Besetzung ergibt so in der
 Kalkulation denselben Zuschlag wie im Prozesszeitentool.
 
 - Nicht hier ändern, sondern im Prozesszeitentool. Danach `node tools/pzt-sync.js` ausführen.
