@@ -126,7 +126,7 @@
       id: T('Kennung (Namensraum der Kostenpositionen)', { pflicht: true }), name: T('Bezeichnung der Funktion'),
       herkunft: feld('wahl', 'Eigen- oder Fremdpersonal, ohne Angabe eigen', { werte: K.HERKUNFT }),
       lg: feld('textZahl', 'Lohngruppe (Schlüssel in `lohn.tarif`)', { nur: NUR_EIGEN }),
-      zulage: SATZ('Zulage vom Grundlohn', { nur: NUR_EIGEN }),
+      zulage: SATZ('Zulage je Stunde in €/h', { nur: NUR_EIGEN }),
       schichtmodell: T('Schichtmodell (Kennung)', { verweis: 'schichtmodelle' }),
       bedarf: feld('wahl', 'Bedarf (ENTSCHEIDUNGEN Abschnitt N): `pzt` Übernahme aus dem Prozesszeitentool, `brutto` Brutto-FTE von Hand, `netto` FTE netto je Tag mit Bruttofaktor, `stunden` Einsatzstunden je Jahr; ohne Angabe aus den vorhandenen Werten', { werte: K.BEDARF, nur: NUR_EIGEN }),
       fteNetto: JW('FTE netto je Tag (Bedarf netto; bei Brutto-FTE von Hand zur Gegenprobe)', { min: 0 }),

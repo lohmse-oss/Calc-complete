@@ -40,7 +40,7 @@
       var pfad = t.slice(0, i).replace(/ \([^)]*\)/g, '');
       if (/^[a-z][A-Za-z0-9_]*(\[\d+\]|\.[A-Za-z0-9_-]+)*$/.test(pfad)) {
         var feld = pfad.replace(/\[(\d+)\]/g, '.$1'), seg = feld.split('.'), x = Array.isArray(P[seg[0]]) && /^\d+$/.test(seg[1] || '') ? P[seg[0]][+seg[1]] : null;
-        // lesbar statt Pfad: „Lager · Zulage vom Grundlohn: -1 liegt unter 0“
+        // lesbar statt Pfad: „Lager · Zulage je Stunde in €/h: -1 liegt unter 0“
         var d = SC.feldAn(feld), name = x ? String(x.name || x.id || '') : '', lbl = d && d.text ? String(d.text).split(/ \(|, /)[0] : '';
         return { feld: feld, sel: x && x.id !== undefined ? x.id : undefined, anzeige: lbl ? (name && seg.length > 2 ? name + ' · ' : '') + lbl + t.slice(i) : undefined };
       }

@@ -216,7 +216,7 @@ Direktes Personal: Eigenpersonal mit Lohnkette oder Fremdpersonal mit Stundensat
 | `personal[].name` | Text |  |  | Bezeichnung der Funktion |
 | `personal[].herkunft` | Auswahl: eigen, fremd |  |  | Eigen- oder Fremdpersonal, ohne Angabe eigen |
 | `personal[].lg` | Text oder Zahl |  |  | Lohngruppe (Schlüssel in `lohn.tarif`) (nur bei herkunft eigen) |
-| `personal[].zulage` | Zahl ≥ 0 |  |  | Zulage vom Grundlohn (nur bei herkunft eigen) |
+| `personal[].zulage` | Zahl ≥ 0 |  |  | Zulage je Stunde in €/h (nur bei herkunft eigen) |
 | `personal[].schichtmodell` | Text |  | `schichtmodelle` | Schichtmodell (Kennung) |
 | `personal[].bedarf` | Auswahl: pzt, brutto, netto, stunden |  |  | Bedarf (ENTSCHEIDUNGEN Abschnitt N): `pzt` Übernahme aus dem Prozesszeitentool, `brutto` Brutto-FTE von Hand, `netto` FTE netto je Tag mit Bruttofaktor, `stunden` Einsatzstunden je Jahr; ohne Angabe aus den vorhandenen Werten (nur bei herkunft eigen) |
 | `personal[].fteNetto` | Zahl ≥ 0 oder je Jahr |  |  | FTE netto je Tag (Bedarf netto; bei Brutto-FTE von Hand zur Gegenprobe) |

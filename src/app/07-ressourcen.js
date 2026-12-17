@@ -77,7 +77,7 @@
     h += '<div class="felder">' + feld(b.concat('name'), 'Funktion', 'text') + feld(b.concat('herkunft'), 'Herkunft', 'wahl', { werte: werteVon(TEXTE.herkunft, K.HERKUNFT), leer: false }) +
       feld(b.concat('schichtmodell'), 'Schichtmodell', 'wahl', { werte: (P.schichtmodelle || []).map(function (m) { return [m.id, m.name || m.id]; }), leer: 'keins' });
     var modus = r && r.bedarf ? r.bedarf : K.bedarfVon(f);
-    if (!fremd) h += feld(b.concat('lg'), 'Lohngruppe', 'wahl', { werte: lgs, leer: 'wählen', nach: 'lgZahl' }) + feld(b.concat('zulage'), 'Zulage vom Grundlohn', 'pct') +
+    if (!fremd) h += feld(b.concat('lg'), 'Lohngruppe', 'wahl', { werte: lgs, leer: 'wählen', nach: 'lgZahl' }) + feld(b.concat('zulage'), 'Zulage je Stunde', 'euro', { einheit: '€/h', dez: 2, erkl: 'Betrag auf den Tarif der Lohngruppe; steigt mit der Lohnsteigerung' }) +
       feld(b.concat('bedarf'), 'Bedarf aus', 'wahl', { werte: werteVon(TEXTE.bedarf, K.BEDARF.filter(function (k) { return k !== 'pzt' || f.pzt; })), leer: 'aus den Werten (' + TEXTE.bedarfKurz[K.bedarfVon(Object.assign({}, f, { bedarf: undefined }))] + ')',
         erkl: 'woher die Brutto-FTE kommen; ein Weg je Funktion' });
     else h += feld(b.concat('dienstleister'), 'Dienstleister', 'text') + feld(b.concat('zuschlag'), 'Zuschlag auf den Stundensatz', 'pct', { erkl: 'Steuerung, Overhead des Dienstleisters' });

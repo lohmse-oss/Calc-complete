@@ -607,10 +607,10 @@ function seiteHilfen() {
     const ord = await pg.evaluate(() => [...document.querySelectorAll('#arbeitsliste .pl')[0].querySelectorAll('.pz small')].map((x) => +(/Schritt (\d+)/.exec(x.textContent) || [0, 99])[1]));
     ok(ord.length && ord.every((n, i) => !i || n >= ord[i - 1]), 'U1: Fehler in der Reihenfolge der Arbeitsschritte (' + ord.join(',') + ')');
     ok(await pg.evaluate(() => document.querySelectorAll('#nav .grp-pkt i.rot').length >= 2 && document.querySelectorAll('#nav .grp-pkt i.gelb').length >= 1), 'U1: Punkte je Gruppe in der Navigation');
-    ok(await pg.evaluate(() => /Lager · Zulage vom Grundlohn: -1/.test(document.querySelector('#arbeitsliste').textContent)), 'U4: Schemafehler lesbar statt Pfad');
+    ok(await pg.evaluate(() => /Lager · Zulage je Stunde in €\/h: -1/.test(document.querySelector('#arbeitsliste').textContent)), 'U4: Schemafehler lesbar statt Pfad');
     // Gehe zu: Feld im Detail einer Liste
     await pg.click('#arbeitsliste [data-feld="personal.0.zulage"]'); await pg.evaluate(() => E2E.warte());
-    const z = await pg.evaluate(() => { const a = document.activeElement; const h = a && document.getElementById(a.getAttribute('aria-describedby') || '-'); return { view: window.KALK_TEST.S.view, p: a && a.getAttribute('data-p'), inv: a && a.getAttribute('aria-invalid'), rand: a && a.classList.contains('pf-rot'), hint: h && h.textContent }; });
+    const z = await pg.evaluate(() => { const a = document.activeElement; const h = a && document.getElementById((a.getAttribute('aria-describedby') || '-').split(' ')[0]); return { view: window.KALK_TEST.S.view, p: a && a.getAttribute('data-p'), inv: a && a.getAttribute('aria-invalid'), rand: a && a.classList.contains('pf-rot'), hint: h && h.textContent }; });
     ok(z.view === 'personal' && z.p === 'personal.0.zulage' && z.inv === 'true' && z.rand && /Zulage/.test(z.hint || ''), 'U4: Gehe zu öffnet das Detail, Fokus auf dem Feld, roter Rand und Hinweis (' + JSON.stringify(z) + ')');
     await pg.evaluate(() => E2E.geh('start'));
     await pg.click('#arbeitsliste [data-feld="zielmarge"]'); await pg.evaluate(() => E2E.warte());
