@@ -75,8 +75,9 @@ Richtwerten an; jeder erzeugte Eintrag trägt das Kennzeichen „Richtwert“, b
 ```
 
 Nach der Entscheidung vom 09.12.2026 ([ENTSCHEIDUNGEN.md](ENTSCHEIDUNGEN.md) Nr. 16) kommen die Brutto-FTE aus der Abdeckungsrechnung
-des Prozesszeitentools. Die Ansicht zeigt dann Netto- und Brutto-FTE je Bereich als übernommene Werte; der Bruttofaktor wird nur
-noch bei einer Grobkalkulation ohne Planung gerechnet.
+des Prozesszeitentools. Die Ansicht zeigt dann Netto- und Brutto-FTE je Bereich als übernommene Werte, dazu Arbeitszeit und Ausfall
+je Kopf nur lesbar (Nr. 45). Ohne Übergabe wählt jede Funktion unter „Bedarf aus“ Brutto-FTE, FTE netto mit Bruttofaktor oder
+Einsatzstunden (Nr. 46).
 
 Gleiches Muster für Investitionen (mit Zeitstrahl Anschaffung → Abschreibung → Restwert), Flächen und Betriebskosten.
 Kategorien, GWG-Grenze und Inflation sind Felder der Position, keine Dropdown-Spalten.

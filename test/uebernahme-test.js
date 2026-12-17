@@ -54,7 +54,10 @@ ok(!R.gesperrt && R.personal.every((f) => f.quelleFte === 'prozesszeitentool'), 
 ok(!R.hinweise.some((h) => /Grobkalkulation/.test(h)), 'keine Grobkalkulation');
 const r2 = pers(R, 'pzt-f2-mo-fr-2'), z2 = zeile(U0, 'f2|MO-FR 2');
 near(r2.jahre[2028].fteBrutto, z2.fteBrutto[2028], 'Brutto-FTE wie im Prozesszeitentool');
-near(r2.kosten[2028], r2.jahre[2028].agLohnStunde * R.kalender[2028].prodStunden * z2.fteBrutto[2028], 'Kosten = AG-Lohn × produktive Stunden × Brutto-FTE');
+near(r2.kosten[2028], r2.jahre[2028].agLohnStunde * r2.jahre[2028].prodStunden * z2.fteBrutto[2028], 'Kosten = AG-Lohn × produktive Stunden × Brutto-FTE');
+ok(r2.bedarf === 'pzt' && r2.jahre[2028].kalender === 'prozesszeitentool' && r2.jahre[2028].prodStunden === z2.arbeitszeit[2028].anwesenheit, 'Abschnitt N: produktive Stunden je Kopf aus der Arbeitszeit der Übergabe');
+ok(N.personal.every((f) => f.bedarf === 'pzt' && f.arbeitszeit && J.every((y) => f.arbeitszeit[y] && f.arbeitszeit[y].anwesenheit > 0)), 'Abschnitt N: Bedarf „pzt“ und Arbeitszeit je Jahr übernommen');
+ok(!R.hinweise.some((h) => /decken die Abdeckungsstunden nicht|ohne Arbeitszeit/.test(h)), 'R15 mit der Arbeitszeit der Übergabe: Brutto-FTE decken die Abdeckungsstunden');
 const r3 = pers(R, 'pzt-f3-24-7'), z3 = zeile(U0, 'f3|24/7');
 near(r3.jahre[2028].schichtzuschlag, r3.jahre[2028].grundlohn * z3.zuschlagAnteil[2028], 'Schichtzuschlag je Jahr aus dem Prozesszeitentool');
 ok(z3.zuschlagAnteil[2028] > 0.2 && pers(R, 'pzt-f1-mo-fr-2').jahre[2028].schichtzuschlag === 0, 'Zuschlag nur im 24/7-Betrieb');
@@ -237,6 +240,26 @@ ok(RL.projekt.personal.length > 0 && RL.projekt.personal.every((f) => f.lg === 8
 ok(RL.projekt.lohn.tarif[8] === 0 && RL.hinweise.some((h) => /Lohngruppe 8 im Tarif angelegt/.test(h)), 'Lohngruppe: fehlende Lohngruppe im Tarif angelegt, mit Hinweis');
 ok(UE.uebernimm(projektPzt(), mitLg, { lohngruppen: { f1: 6 } }).projekt.personal.filter((f) => f.lg === 6).length > 0, 'Lohngruppe: Wahl im Dialog geht vor dem Vorschlag');
 ok(SC.pruefe(RL.projekt).fehler.length === 0, 'Lohngruppe: Projektakte gültig ' + JSON.stringify(SC.pruefe(RL.projekt).fehler).slice(0, 200));
+
+// ── Abschnitt N: Arbeitszeit je Kopf, ältere Dateien, eigene Wahl des Bedarfs ──
+{
+  const Ualt = copy(U0); Ualt.zeilen.forEach((z) => { delete z.arbeitszeit; });
+  const Na = UE.uebernimm(projektPzt(), Ualt, LG).projekt, Ra = K.rechne(Na);
+  ok(Na.personal.every((f) => f.bedarf === 'pzt' && !f.arbeitszeit) && Ra.personal.every((x) => x.jahre[2028].kalender === 'kalender'), 'ältere Übergabe ohne Arbeitszeit: Kalender der Kalkulation');
+  ok(Ra.hinweise.some((h) => /Übergabe ohne Arbeitszeit je Kopf \(ältere Datei\)/.test(h)), 'ältere Übergabe: Hinweis, die Übergabe neu zu speichern');
+  // erneute Übernahme mit Arbeitszeit ersetzt den Kalender; eine ältere Datei entfernt veraltete Arbeitszeit wieder
+  const Nn = UE.uebernimm(Na, U0, LG).projekt; ok(Nn.personal.every((f) => f.arbeitszeit), 'erneute Übernahme mit Arbeitszeit');
+  ok(UE.uebernimm(Nn, Ualt, LG).projekt.personal.every((f) => !f.arbeitszeit), 'erneute Übernahme einer älteren Datei: Arbeitszeit entfernt');
+  // von Hand gewählter Bedarf bleibt bei erneuter Übernahme
+  const Nh = copy(Nn); Nh.personal[0].bedarf = 'brutto';
+  const Nh2 = UE.uebernimm(Nh, U0, LG).projekt; ok(Nh2.personal[0].bedarf === 'brutto' && Nh2.personal.slice(1).every((f) => f.bedarf === 'pzt'), 'eigene Wahl des Bedarfs bleibt bei erneuter Übernahme');
+  ok(K.rechne(Nh2).personal[0].jahre[2028].kalender === 'kalender', 'Bedarf „brutto“: Kalender der Kalkulation');
+  // beschädigte Arbeitszeit: Jahr übergangen, Rest bleibt
+  const Ub = copy(U0), zb = Ub.zeilen[0]; zb.arbeitszeit[2027] = 'x'; zb.arbeitszeit[2028].anwesenheit = -5; zb.arbeitszeit[2029].soll = zb.arbeitszeit[2029].anwesenheit - 1; zb.arbeitszeit.abc = {};
+  const Ab = UE.uebernimm(projektPzt(), Ub, LG), fb = Ab.projekt.personal.find((f) => f.pzt === zb.id);
+  ok(!fb.arbeitszeit && Ab.hinweise.some((h) => /arbeitszeit/.test(h)), 'beschädigte Arbeitszeit: Jahre übergangen, mit Hinweis');
+  ok(SC.pruefe(Nn).fehler.length === 0 && !K.rechne(Ab.projekt).gesperrt, 'Projektakte mit Arbeitszeit gültig, beschädigte Übergabe rechnet');
+}
 
 console.log(fails ? fails + ' von ' + n + ' Prüfungen fehlgeschlagen' : 'Übernahme aus dem Prozesszeitentool: alle ' + n + ' Prüfungen bestanden');
 process.exit(fails ? 1 : 0);

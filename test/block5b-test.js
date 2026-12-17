@@ -35,8 +35,14 @@ const R0 = K.rechne(A.projekt()), J = R0.jahre, jEnde = J[J.length - 1];
   const P = A.projekt(); P.anlauf = { leistungsgrad: 0.8, monate: 3 };
   ok(!K.rechne(P).hinweise.some((h) => re.test(h)), 'R10: Anlauf ohne Übergabe ohne Hinweis');
   const f = P.personal.find((x) => x.herkunft !== 'fremd'); f.fteBrutto = 4;
+  ok(!K.rechne(P).hinweise.some((h) => re.test(h)), 'R10: Brutto-FTE von Hand sind keine Übergabe, kein Hinweis');
+  f.pzt = 'z1'; f.quelleFte = 'prozesszeitentool';
+  const R0 = K.rechne(P), x0 = R0.personal.find((x) => x.id === f.id);
+  ok(!R0.hinweise.some((h) => re.test(h)) && R0.hinweise.some((h) => /Anlauf wirkt nicht auf Funktionen aus dem Prozesszeitentool/.test(h) && h.indexOf(f.name) >= 0) &&
+    Object.values(x0.jahre).every((z) => z.anlaufFaktor === 1), 'Abschnitt N: Anlauf wirkt ohne Schalter nicht auf die Übernahme, Hinweis nennt die Funktion');
+  P.anlauf.auchPzt = true;
   const R = K.rechne(P);
-  ok(R.hinweise.some((h) => re.test(h) && h.indexOf(f.name) >= 0), 'R10: Hinweis nennt die Funktion mit Brutto-FTE aus der Übergabe');
+  ok(R.hinweise.some((h) => re.test(h) && h.indexOf(f.name) >= 0) && Object.values(R.personal.find((x) => x.id === f.id).jahre).some((z) => z.anlaufFaktor > 1), 'R10: mit „auch auf die Übernahme“ wirkt der Anlauf, Hinweis auf doppelte Zählung');
   delete P.anlauf;
   ok(!K.rechne(P).hinweise.some((h) => re.test(h)), 'R10: Übergabe ohne Anlauf ohne Hinweis');
 }

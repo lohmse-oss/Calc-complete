@@ -126,8 +126,16 @@
       lg: feld('textZahl', 'Lohngruppe (Schlüssel in `lohn.tarif`)', { nur: NUR_EIGEN }),
       zulage: SATZ('Zulage vom Grundlohn', { nur: NUR_EIGEN }),
       schichtmodell: T('Schichtmodell (Kennung)', { verweis: 'schichtmodelle' }),
-      fteNetto: JW('FTE netto je Tag (ohne Brutto-FTE: mit Bruttofaktor)', { min: 0 }),
-      fteBrutto: JW('Brutto-FTE je Jahr aus der Abdeckungsrechnung', { min: 0 }),
+      bedarf: feld('wahl', 'Bedarf (ENTSCHEIDUNGEN Abschnitt N): `pzt` Übernahme aus dem Prozesszeitentool, `brutto` Brutto-FTE von Hand, `netto` FTE netto je Tag mit Bruttofaktor, `stunden` Einsatzstunden je Jahr; ohne Angabe aus den vorhandenen Werten', { werte: K.BEDARF, nur: NUR_EIGEN }),
+      fteNetto: JW('FTE netto je Tag (Bedarf netto; bei Brutto-FTE von Hand zur Gegenprobe)', { min: 0 }),
+      fteBrutto: JW('Brutto-FTE je Jahr (Übernahme aus der Abdeckungsrechnung oder von Hand)', { min: 0 }),
+      arbeitszeit: je('Arbeitszeit und Ausfall je Kopf aus dem Prozesszeitentool je Jahr (Übernahme, Abschnitt N): produktive Stunden und bezahlte Abwesenheit der Funktion', { art: 'jahr', name: 'Jahr' }, objekt('Arbeitszeit je Kopf', {
+        soll: Z('Sollstunden je Kopf im ganzen Jahr', { min: 0 }), anwesenheit: Z('Anwesenheit je Kopf im ganzen Jahr (produktive Stunden)', { min: 0 }),
+        stundenTag: Z('Stunden je Arbeitstag', { min: 0 }), werktage: Z('Werktage im Jahr', { min: 0 }), tageWoche: Z('Arbeitstage je Woche', { min: 0 }),
+        urlaub: Z('Urlaubstage', { min: 0 }), krank: Z('Krankheitstage', { min: 0 }), schulung: Z('Schulungstage', { min: 0 }), freistellung: Z('Freistellungstage', { min: 0 }),
+        feiertage: Z('Feiertage auf Werktagen', { min: 0 }), pauschal: Z('pauschale Ausfallquote vom Soll', { min: 0 }),
+        sollZeitraum: Z('Sollstunden je Kopf zwischen SOP und EOP', { min: 0 }), anwesenheitZeitraum: Z('Anwesenheit je Kopf zwischen SOP und EOP', { min: 0 })
+      }), { nur: NUR_EIGEN }),
       schichtzuschlag: JW('gewichteter Schichtzuschlag je Jahr (sonst aus dem Schichtmodell)'),
       schichtzuschlagSteuerfrei: JW('steuerfreier Teil des Schichtzuschlags je Jahr nach § 3b EStG (sonst aus dem Schichtmodell)', { nur: NUR_EIGEN }),
       stunden: JW('Einsatz- bzw. Abdeckungsstunden je Jahr', { min: 0 }),
@@ -241,7 +249,8 @@
       })),
     anlauf: objekt('Anlaufkurve des direkten Personals (ENTSCHEIDUNGEN Nr. 33): Leistungsgrad steigt ab SOP linear auf 100 %; ohne Angabe kein Anlauf, neue Kalkulationen setzen 80 % in 3 Monaten', {
       leistungsgrad: ANTEIL('Leistungsgrad zu Beginn, z. B. 0,8', { groesser: 0 }),
-      monate: Z('Monate bis 100 %; 0 = kein Anlauf', { min: 0, max: 60 })
+      monate: Z('Monate bis 100 %; 0 = kein Anlauf', { min: 0, max: 60 }),
+      auchPzt: feld('bool', 'Anlauf auch auf FTE und Stunden aus dem Prozesszeitentool (Abschnitt N); ohne Angabe nicht, die Abdeckungsplanung gilt dort als vollständig')
     }),
     risiko: objekt('Risiko: Spannen, Ereignisse und Korrelationen für Kipppunkte, Tornado und Monte-Carlo (src/risiko.js)', {
       parameter: liste('Spannen, die den Vorschlag ersetzen (gleiche Kennung) oder ergänzen', objekt('Spanne', {

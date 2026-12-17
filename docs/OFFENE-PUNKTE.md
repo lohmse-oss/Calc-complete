@@ -45,6 +45,7 @@ Offen ist außerdem, **wer die Stammdaten pflegt und wie sie verteilt werden** (
 | Sicherheit der Preisuntergrenze (Vorschlag 90 %), Korrelation Tarif–Inflation (Vorschlag 0,5), ab welcher Wahrscheinlichkeit des Verfehlens der Risikosatz steigt (Nr. 6) | Controlling | Vorschläge im Kern |
 | Eigene Abwesenheiten des Overheads (Befund B15: 11 gegen 10 Krankheitstage): gewollt oder Altlast? | Controlling | Kern folgt der V6.1 |
 | Richtwerttabelle der Grobkalkulation (Nr. 40, `src/grobkalkulation.js`): Standardabläufe je Prozessart, Annahmen 10 Positionen je Auftrag und 20 Picks je Nachschub, Stapler-Leasing 1.500 € (Gerät in Fall C nicht benannt), Overhead-Quote und Sachkosten aus nur einem Fall, 10 Feiertage | Fachbereich Logistik / Controlling | vorläufig mit Quelle je Wert; erzeugte Einträge als „Richtwert“ gekennzeichnet, Anteil im Vermerk |
+| Toleranz der Gegenprobe beim Bedarf je Funktion (Nr. 46): ab welchem Abstand zwischen Bruttofaktor aus Köpfen und aus Schichtmodell und Kalender ein Hinweis erscheint | Kalkulation | Vorschlag 10 Prozentpunkte (`GEGENPROBE_TOLERANZ`) |
 | Miete je m² für die Grobkalkulation | Immobilien | keine Quelle (Lagerplaner-Vorgabe 0, Fall C ohne Miete): Eingabe je Angebot |
 
 ## 3 Bekannte Abweichungen zur V6.1
@@ -66,7 +67,8 @@ Offen ist außerdem, **wer die Stammdaten pflegt und wie sie verteilt werden** (
 
 | Punkt | Stand |
 |---|---|
-| Prozessplaner: Übergabe „JSON für die Kalkulation“ (PR #96) | offen, nicht zusammengeführt |
+| Prozessplaner: Übergabe „JSON für die Kalkulation“ (PR #96) | zusammengeführt |
+| Prozessplaner: Arbeitszeit und Ausfall je Kopf in der Übergabe (`arbeitszeit` je Jahr, Nr. 45) | umgesetzt und getestet, noch nicht zusammengeführt |
 | Prozessplaner: Arbeitstage des Kunden in der Übergabe (`arbeitstage` je Jahr, Nr. 30) | umgesetzt und getestet, Teil von PR #96 |
 | Lagerplaner: Übergabe | umgesetzt (Stufe 3) |
 | PCF: Preisbaustein-Katalog als Vorlage für Preisbausteine | nicht begonnen |

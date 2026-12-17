@@ -131,7 +131,10 @@ Schichtmodells, ohne beides keine Beitragsfreiheit (mit Hinweis). Fall A, Lager 
 FTE brutto = FTE netto × (1 + Bruttofaktor). **Kosten** = AG-Lohn × produktive Stunden × FTE brutto × Monate / 12.
 *Standard* ([ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md) Nr. 16): Die Brutto-FTE kommen aus der Abdeckungsrechnung des Prozesszeitentools
 (Leistung → Abdeckung → Netto-FTE → Ausfall → Brutto-FTE, je Funktion, Bereich und Jahr). Der Kern rechnet daraus nur die Kosten je
-Kopf; Bruttofaktor und R3 bleiben für den Excel-Modus und die Grobkalkulation ohne Planung.
+Kopf, mit Arbeitszeit und Ausfall je Kopf aus der Übergabe (produktive Stunden = Anwesenheit, Quote bezahlter Abwesenheit =
+(Soll − Anwesenheit) ÷ Anwesenheit; Nr. 45). Ohne Übergabe wählt jede Funktion ihren Bedarf (Nr. 46): Brutto-FTE von Hand, FTE netto
+mit Bruttofaktor und R3, oder Einsatzstunden (Brutto-FTE = Stunden ÷ (produktive Stunden × Monate / 12)); dort gilt der Kalender
+der Kalkulation.
 
 **R5 Indirektes Personal:** Kosten = Jahresgehalt × (1 + Steigerung)ⁿ × (1 + Zuschlag) × (1 + SV-AG) × FTE × Monate / 12.
 

@@ -56,7 +56,7 @@ near(pb1.selbstkosten.fix + pb1.selbstkosten.variabel, pb1.selbstkosten.gesamt, 
 near(pb1.selbstkosten.jeEinheit * pb1.menge, pb1.selbstkosten.gesamt, 'Selbstkosten je Einheit');
 near(summe(J.map((j) => S.ueberleitung.margeJahr[j].ebita)), S.ueberleitung.ebita, 'EBITA je Jahr ergibt EBITA gesamt', 1e-6);
 ok(S.hinweise.some((h) => /Fixanteil von Hand gesetzt/.test(h)), 'Hinweis: Fixanteil gesetzt statt aus Treibern');
-ok(S.hinweise.some((h) => /Grobkalkulation/.test(h)), 'Hinweis: Brutto-FTE ohne Prozesszeitentool');
+ok(!S.hinweise.some((h) => /Grobkalkulation/.test(h)) && S.personal.every((x) => x.bedarf === 'netto' && x.quelleFte === 'bruttofaktor'), 'Bedarf aus FTE netto mit Bruttofaktor: kein Hinweis „Grobkalkulation“ (Abschnitt N)');
 ok(S.hinweise.some((h) => /Lager FTE 2029, 2030: wie Vorjahr/.test(h)), 'Hinweis: wie Vorjahr');
 near(S.laufzeitumsatz.walkaway, S.laufzeitumsatz.angebot * 0.96, 'Walkaway = Angebot ohne Verhandlungsaufschlag (bis auf Rundung)', 0.01 * summe(S.kostentraeger.map((p) => p.menge)));
 
@@ -178,7 +178,9 @@ ok(RV.hinweise.some((h) => /Wareneingang Palette Menge 2030: wie Vorjahr/.test(h
 // ── 12 Brutto-FTE aus dem Prozesszeitentool ──
 const PB = projekt(); PB.personal[0].fteBrutto = { 2028: 6 };
 const RP = K.rechne(PB), lp = RP.personal[0];
-ok(lp.quelleFte === 'prozesszeitentool' && lp.jahre[2029].fteBrutto === 6, 'Brutto-FTE übernommen (wie Vorjahr)');
+ok(lp.bedarf === 'brutto' && lp.quelleFte === 'brutto' && lp.jahre[2029].fteBrutto === 6, 'Brutto-FTE von Hand (wie Vorjahr), nicht als Übernahme gekennzeichnet');
+{ const PZ = projekt(); Object.assign(PZ.personal[0], { fteBrutto: { 2028: 6 }, pzt: 'z1', quelleFte: 'prozesszeitentool' }); const lz = K.rechne(PZ).personal[0];
+  ok(lz.bedarf === 'pzt' && lz.quelleFte === 'prozesszeitentool' && lz.jahre[2029].fteBrutto === 6, 'Brutto-FTE aus der Übernahme (wie Vorjahr)'); }
 near(lp.kosten[2028], lp.jahre[2028].agLohnStunde * RP.kalender[2028].prodStunden * 6, 'Kosten aus Brutto-FTE ohne Bruttofaktor');
 ok(!RP.hinweise.some((h) => /Grobkalkulation\): Lager/.test(h)), 'Lager nicht mehr als Grobkalkulation gemeldet');
 

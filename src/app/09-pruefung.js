@@ -67,7 +67,7 @@
     });
     return m;
   }
-  var INFO_HINWEISE = [/wie Vorjahr übernommen$/, /^Brutto-FTE im Kern aus dem Bruttofaktor/, /^Fixanteil von Hand gesetzt/, /^Überleitung: /, /^Einsatzstunden des Fremdpersonals aus FTE geschätzt/];
+  var INFO_HINWEISE = [/wie Vorjahr übernommen$/, /^Anlauf wirkt nicht auf Funktionen aus dem Prozesszeitentool/, /^Fixanteil von Hand gesetzt/, /^Überleitung: /, /^Einsatzstunden des Fremdpersonals aus FTE geschätzt/];
   function pruefungen() {
     var P = S.P, out = [], R = S.R;
     if (!P) return out;
@@ -145,8 +145,10 @@
         { feld: 'verteilung.' + id + '.anteile.' + Object.keys(v.anteile)[0], fix: v.korrektur && Object.keys(v.korrektur).length ? undefined : { text: 'Anteilig auf 100 % kürzen', tu: function (Q) { anteileAufHundert(Q.verteilung[id]); } } });
     });
     (P.personal || []).forEach(function (f) {
-      var pzt = f.fteBrutto !== undefined && f.fteBrutto !== null;
-      if (f.herkunft !== 'fremd' && !pzt && !f.schichtmodell) add('gelb', 'Personal ' + (f.name || f.id) + ': ohne Schichtmodell und ohne Brutto-FTE, kein Bruttofaktor (Brutto = Netto)', 'personal', 'Regel');
+      // Bedarf netto ohne Schichtmodell: Bruttofaktor aus Kunden-Arbeitstagen × Stunden je Tag; fehlen die Kunden-Arbeitstage, ist Brutto = Netto
+      var kat = (P.kalender || {}).kundenAT;
+      if (f.herkunft !== 'fremd' && K.bedarfVon(f) === 'netto' && !f.schichtmodell && !(typeof kat === 'number' && kat > 0))
+        add('gelb', 'Personal ' + (f.name || f.id) + ': FTE netto ohne Schichtmodell und ohne Kunden-Arbeitstage, kein Bruttofaktor (Brutto = Netto)', 'personal', 'Regel');
     });
     // Abgabe: freigegebener Stand und Arbeitsstand; Optionszeitraum unter der Zielmarge
     var fg = (P.staende || []).filter(function (s) { return V.freigabeGueltig(s); });

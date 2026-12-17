@@ -323,6 +323,8 @@
         }
         var teile = m[3].split('.'), f = teile[0];
         if (UE_STILL.indexOf(f) >= 0) return;
+        if (f === 'arbeitszeit') { push('wert', name + ' · Arbeitszeit und Ausfall je Kopf ' + (a.neu === undefined && !teile[1] ? 'entfernt (Datei ohne Arbeitszeit)' : 'aus dem Prozesszeitentool')); return; }
+        if (f === 'bedarf') { push('wert', name + ' · Bedarf: ' + (TEXTE.bedarf[a.neu] || a.neu || '–')); return; }
         if (f === 'lp' || f === 'pzt') { push('link', name + ' (' + wo + ') verknüpft mit ' + QUELLEN[f === 'lp' ? 'lagerplaner' : 'prozesszeitentool'].dem); return; }
         var jahr = teile[1] && /^\d{4}$/.test(teile[1]) ? ' ' + teile[1] : '';
         if (ueWert(f, a.alt) === ueWert(f, a.neu)) return;

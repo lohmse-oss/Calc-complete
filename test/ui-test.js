@@ -394,6 +394,31 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   const Pn = await pg.evaluate(() => window.KALK_TEST.S.P);
   ok(Pn.lohn.tarif[5] === 0 && Pn.personal.some((f) => f.lg === 5), 'Neue Lohngruppe aus dem Dialog im Tarif angelegt und der Funktion zugeordnet');
   ok(Pn.preise.map((x) => x.id).join() === 'pb-we,pb-ko,pb-va' && Pn.personal.every((f) => Pn.verteilung[f.id] && Pn.verteilung[f.id].quelle === 'prozesszeitentool'), 'Preisbausteine angelegt, Verteilung je Funktion vorgeschlagen');
+  // Abschnitt N: Bedarf je Funktion, Arbeitszeit je Kopf aus dem Prozesszeitentool, Kalender gilt nur für die übrigen
+  await pg.evaluate(() => window.KALK_TEST.aendere((P) => { P.personal.forEach((f) => { if (f.lg === undefined) f.lg = 5; }); }, 'Lohngruppe')); await pg.waitForTimeout(120);
+  ok(Pn.personal.every((f) => f.bedarf === 'pzt' && f.arbeitszeit) && await pg.evaluate(() => window.KALK_TEST.S.R.personal.every((x) => x.bedarf === 'pzt' && Object.values(x.jahre).every((z) => z.kalender === 'prozesszeitentool'))),
+    'Übernahme: Bedarf „pzt“, produktive Stunden je Kopf aus der Übergabe');
+  await geh('personal'); await pg.click('#main tbody tr'); await pg.waitForTimeout(120);
+  const iSel = await pg.evaluate(() => window.KALK_TEST.S.P.personal.findIndex((f) => f.id === window.KALK_TEST.S.sel.personal));
+  let mt = await pg.textContent('#main');
+  ok(iSel >= 0 && await pg.$('#az-box') !== null && mt.includes('Arbeitszeit je Kopf') && mt.includes('aus dem Prozesszeitentool') && mt.includes('Eigenpersonal · aus dem Prozesszeitentool'), 'Detail: Arbeitszeit je Kopf aus dem Prozesszeitentool, Liste nennt den Bedarf');
+  ok((await pg.$$eval('#f-personal-' + iSel + '-bedarf option', (o) => o.map((x) => x.value))).join() === ',pzt,brutto,netto,stunden', 'Bedarf: vier Wege zur Wahl (Übernahme nur bei verknüpften Funktionen)');
+  await geh('kalender'); ok((await pg.textContent('#kalender-gilt')).includes('Alle Funktionen des eigenen Personals'), 'Kalender: Hinweis, dass er für die Übernahme nicht gilt');
+  await geh('projekt'); ok(await pg.$('#f-anlauf-auchPzt') !== null && !(await pg.isChecked('#f-anlauf-auchPzt')), 'Anlauf: Schalter „auch auf die Übernahme“, aus');
+  await geh('personal'); await pg.waitForTimeout(120);   // Auswahl bleibt; ein Klick auf die Zeile schlösse das Detail
+  const uB = (await st()).undo;
+  await pg.selectOption('#f-personal-' + iSel + '-bedarf', 'brutto'); await pg.waitForTimeout(150);
+  mt = await pg.textContent('#main');
+  ok(await pg.evaluate((i) => { const S = window.KALK_TEST.S, x = S.R.personal.find((r) => r.id === S.P.personal[i].id); return x.bedarf === 'brutto' && Object.values(x.jahre).every((z) => z.kalender === 'kalender'); }, iSel) &&
+    await pg.$('#az-box') === null && mt.includes('Brutto-FTE (Köpfe)') && mt.includes('FTE netto je Tag (Gegenprobe)'), 'Bedarf „brutto“: Kalender der Kalkulation, Eingaben Brutto-FTE und Gegenprobe');
+  await pg.selectOption('#f-personal-' + iSel + '-bedarf', 'stunden'); await pg.waitForTimeout(150);
+  ok((await pg.textContent('#main')).includes('Einsatzstunden je Jahr') && await pg.evaluate(() => window.KALK_TEST.S.R && !window.KALK_TEST.S.R.gesperrt), 'Bedarf „stunden“: Eingabe Einsatzstunden, rechnet mit den Abdeckungsstunden');
+  await pg.keyboard.press('Control+z'); await pg.waitForTimeout(120); await pg.keyboard.press('Control+z'); await pg.waitForTimeout(120);
+  ok((await st()).undo === uB && await pg.evaluate((i) => window.KALK_TEST.S.P.personal[i].bedarf === 'pzt', iSel), 'Strg+Z: Bedarf wieder Übernahme');
+  await pg.click('[data-act="pers-neu"]:not([data-h])'); await pg.waitForTimeout(150);
+  ok(await pg.evaluate(() => { const S = window.KALK_TEST.S, f = S.P.personal[S.P.personal.length - 1], x = S.R.personal[S.R.personal.length - 1]; return f.bedarf === 'brutto' && f.fteBrutto === 1 && x.bedarf === 'brutto'; }),
+    'Neue Funktion ohne Prozesszeitentool: Bedarf Brutto-FTE (1 Kopf)');
+  await pg.keyboard.press('Control+z'); await pg.waitForTimeout(120); await pg.keyboard.press('Control+z'); await pg.waitForTimeout(120);
   await pg.setInputFiles('#file-ue', json('pzt-neu.json', PZTU)); await pg.waitForTimeout(150);
   dlg = await pg.textContent('#dlg');
   ok(dlg.includes('Preisbausteine: alle 3 über ihre Kennung zugeordnet') && dlg.includes('Keine Änderung'), 'Erneut: Preisbausteine eingeklappt, keine Änderung');

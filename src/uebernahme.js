@@ -160,6 +160,7 @@
   // Gibt eine Kopie zurück; ein zweiter Aufruf ändert nichts mehr (idempotent).
   var JAHR_RE = /^\d{4}$/, DATUM_RE = /^\d{4}-\d{2}-\d{2}$/;
   var PZT_TEXT = ['funktionId', 'funktion', 'kalkulation', 'schichtmodell', 'land', 'lohngruppe'];
+  var AZ_FELDER = ['soll', 'anwesenheit', 'stundenTag', 'werktage', 'tageWoche', 'urlaub', 'krank', 'schulung', 'freistellung', 'feiertage', 'pauschal', 'sollZeitraum', 'anwesenheitZeitraum'];
   var PZT_REIHEN = ['koepfe', 'stunden', 'abdeckungsStunden', 'fteNetto', 'fteBrutto', 'zuschlagAnteil', 'zuschlagSteuerfreiAnteil'];
   var LP_LISTEN = { flaechen: { text: ['name'], zahl: ['m2', 'mieteM2Monat', 'nebenkostenM2Monat'] }, investitionen: { text: ['name', 'einheit', 'kategorie'], zahl: ['menge', 'preis'] },
     ffz: { text: ['name', 'typ', 'beschaffung'], zahl: ['anzahl', 'laufzeitMonate', 'preisMonat', 'preis'] } };
@@ -228,6 +229,20 @@
       eintraege('zeilen', { text: PZT_TEXT }).forEach(function (z) {
         PZT_REIHEN.forEach(function (f) { var r = reihe(z[f], 'zeilen ' + z.id + '.' + f); if (r) z[f] = r; else delete z[f]; });
         if (z.bereiche !== undefined) { var b = Array.isArray(z.bereiche) ? z.bereiche.map(text).filter(function (t) { return t !== undefined; }) : []; if (!Array.isArray(z.bereiche) || b.length < z.bereiche.length) merke('zeilen ' + z.id + '.bereiche: Eintrag ohne Text übergangen'); z.bereiche = b; }
+        // Arbeitszeit und Ausfall je Kopf (Abschnitt N): je Jahr Zahlen ≥ 0; ohne Anwesenheit > 0 oder mit Anwesenheit über dem Soll entfällt das Jahr
+        if (z.arbeitszeit !== undefined) {
+          if (!istObj(z.arbeitszeit)) { merke('zeilen ' + z.id + '.arbeitszeit: keine Jahreswerte, übergangen'); delete z.arbeitszeit; }
+          else {
+            Object.keys(z.arbeitszeit).forEach(function (y) {
+              var a = z.arbeitszeit[y], o = {};
+              if (!JAHR_RE.test(y) || !istObj(a)) { delete z.arbeitszeit[y]; merke('zeilen ' + z.id + '.arbeitszeit: Jahr ohne Werte übergangen'); return; }
+              AZ_FELDER.forEach(function (f) { if (ok(a[f]) && a[f] >= 0) o[f] = glatt(a[f]); });
+              if (!(o.anwesenheit > 0) || !(o.soll >= o.anwesenheit)) { delete z.arbeitszeit[y]; merke('zeilen ' + z.id + '.arbeitszeit ' + y + ': Soll und Anwesenheit je Kopf fehlen oder passen nicht, übergangen'); return; }
+              z.arbeitszeit[y] = o;
+            });
+            if (!Object.keys(z.arbeitszeit).length) delete z.arbeitszeit;
+          }
+        }
         if (z.anteile !== undefined) {
           if (!istObj(z.anteile)) { merke('zeilen ' + z.id + '.anteile: keine Stunden-Anteile, übergangen'); delete z.anteile; }
           else Object.keys(z.anteile).forEach(function (y) {
@@ -368,6 +383,10 @@
       }
       genutzt[f.id] = 1;
       f.pzt = z.id; f.quelleFte = QUELLE;
+      // Bedarf aus der Übernahme, solange nicht von Hand ein anderer Weg gewählt ist; Arbeitszeit und Ausfall je Kopf fest aus der Übergabe
+      if (neu || !f.bedarf) f.bedarf = 'pzt';
+      var azU = {}; if (z.arbeitszeit) jahreU.forEach(function (y) { if (z.arbeitszeit[y]) azU[y] = copy(z.arbeitszeit[y]); });
+      if (Object.keys(azU).length) f.arbeitszeit = azU; else delete f.arbeitszeit;
       f.funktionPzt = z.funktion; f.schichtmodellName = z.schichtmodell || ''; f.bereiche = (z.bereiche || []).slice();
       if (z.land) f.land = z.land;
       abgleichen(f, { fteBrutto: jahresreihe(z.fteBrutto, jahreU) || undefined, fteNetto: jahresreihe(z.fteNetto, jahreU) || undefined,
