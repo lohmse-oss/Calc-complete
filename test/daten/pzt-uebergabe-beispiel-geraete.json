@@ -1,0 +1,433 @@
+{
+ "format": "pzt-uebergabe",
+ "formatVersion": 2,
+ "jahre": [
+  2027,
+  2028,
+  2029
+ ],
+ "pbs": [
+  {
+   "id": "pb-we",
+   "name": "Wareneingang Palette",
+   "einheit": "Palette",
+   "mengen": {
+    "2027": 380000,
+    "2028": 400000,
+    "2029": 600000
+   }
+  },
+  {
+   "id": "pb-ko",
+   "name": "Kommission Position",
+   "einheit": "Position",
+   "mengen": {
+    "2027": 2800000,
+    "2028": 3000000,
+    "2029": 3200000
+   }
+  },
+  {
+   "id": "pb-va",
+   "name": "Versand Palette",
+   "einheit": "Palette",
+   "mengen": {
+    "2027": 200000,
+    "2028": 210000,
+    "2029": 300000
+   }
+  }
+ ],
+ "zeilen": [
+  {
+   "id": "q2|MO-FR 3",
+   "funktionId": "q2",
+   "funktion": "Kommissionierer",
+   "kalkulation": "Kommissionierer",
+   "schichtmodell": "MO-FR 3",
+   "regime": "Projekt (aus Stammdaten)",
+   "land": "",
+   "bereiche": [
+    "Gesamt"
+   ],
+   "koepfe": {
+    "2027": 21,
+    "2028": 21,
+    "2029": 21
+   },
+   "start": 21,
+   "startJahr": 2027,
+   "feinjustierung": {},
+   "nichtGanz": false,
+   "bloecke": {
+    "2027": {
+     "Nacht": 7,
+     "Früh": 7,
+     "Spät": 7
+    },
+    "2028": {
+     "Nacht": 7,
+     "Früh": 7,
+     "Spät": 7
+    },
+    "2029": {
+     "Nacht": 7,
+     "Früh": 7,
+     "Spät": 7
+    }
+   },
+   "stunden": {
+    "2027": 35000,
+    "2028": 37500,
+    "2029": 40000
+   },
+   "abdeckungsStunden": {
+    "2027": 43848,
+    "2028": 43680,
+    "2029": 43848
+   },
+   "fteNetto": {
+    "2027": 21.53846153846154,
+    "2028": 21.53846153846154,
+    "2029": 21.53846153846154
+   },
+   "anteile": {
+    "2027": {
+     "pb-ko": 1
+    },
+    "2028": {
+     "pb-ko": 1
+    },
+    "2029": {
+     "pb-ko": 1
+    }
+   },
+   "stundenJeNettoFte": {
+    "2027": 2035.8,
+    "2028": 2028,
+    "2029": 2035.8
+   },
+   "einsatz": {
+    "2027": [
+     {
+      "regime": "Projekt (aus Stammdaten)",
+      "land": "",
+      "region": "",
+      "bloecke": {
+       "Nacht": 14616,
+       "Früh": 14616,
+       "Spät": 14616
+      }
+     }
+    ],
+    "2028": [
+     {
+      "regime": "Projekt (aus Stammdaten)",
+      "land": "",
+      "region": "",
+      "bloecke": {
+       "Nacht": 14560,
+       "Früh": 14560,
+       "Spät": 14560
+      }
+     }
+    ],
+    "2029": [
+     {
+      "regime": "Projekt (aus Stammdaten)",
+      "land": "",
+      "region": "",
+      "bloecke": {
+       "Nacht": 14616,
+       "Früh": 14616,
+       "Spät": 14616
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "q1|MO-FR 3",
+   "funktionId": "q1",
+   "funktion": "Staplerfahrer",
+   "kalkulation": "Staplerfahrer",
+   "schichtmodell": "MO-FR 3",
+   "regime": "Projekt (aus Stammdaten)",
+   "land": "",
+   "bereiche": [
+    "Gesamt"
+   ],
+   "koepfe": {
+    "2027": 15,
+    "2028": 18,
+    "2029": 24
+   },
+   "start": 15,
+   "startJahr": 2027,
+   "feinjustierung": {
+    "2028": 18,
+    "2029": 24
+   },
+   "nichtGanz": false,
+   "bloecke": {
+    "2027": {
+     "Nacht": 5,
+     "Früh": 5,
+     "Spät": 5
+    },
+    "2028": {
+     "Nacht": 6,
+     "Früh": 6,
+     "Spät": 6
+    },
+    "2029": {
+     "Nacht": 8,
+     "Früh": 8,
+     "Spät": 8
+    }
+   },
+   "stunden": {
+    "2027": 27333.333333333336,
+    "2028": 28750,
+    "2029": 42500
+   },
+   "abdeckungsStunden": {
+    "2027": 31320,
+    "2028": 37440,
+    "2029": 50112
+   },
+   "fteNetto": {
+    "2027": 15.384615384615385,
+    "2028": 18.46153846153846,
+    "2029": 24.615384615384617
+   },
+   "anteile": {
+    "2027": {
+     "pb-we": 0.6951219512195121,
+     "pb-va": 0.3048780487804878
+    },
+    "2028": {
+     "pb-we": 0.6956521739130435,
+     "pb-va": 0.3043478260869566
+    },
+    "2029": {
+     "pb-we": 0.7058823529411765,
+     "pb-va": 0.29411764705882354
+    }
+   },
+   "stundenJeNettoFte": {
+    "2027": 2035.8,
+    "2028": 2028,
+    "2029": 2035.8
+   },
+   "einsatz": {
+    "2027": [
+     {
+      "regime": "Projekt (aus Stammdaten)",
+      "land": "",
+      "region": "",
+      "bloecke": {
+       "Nacht": 10440,
+       "Früh": 10440,
+       "Spät": 10440
+      }
+     }
+    ],
+    "2028": [
+     {
+      "regime": "Projekt (aus Stammdaten)",
+      "land": "",
+      "region": "",
+      "bloecke": {
+       "Nacht": 12480,
+       "Früh": 12480,
+       "Spät": 12480
+      }
+     }
+    ],
+    "2029": [
+     {
+      "regime": "Projekt (aus Stammdaten)",
+      "land": "",
+      "region": "",
+      "bloecke": {
+       "Nacht": 16704,
+       "Früh": 16704,
+       "Spät": 16704
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "schichtmodelle": [
+  {
+   "schichtmodell": "MO-FR 3",
+   "regime": "Projekt (aus Stammdaten)",
+   "land": "",
+   "funktionen": [
+    "Kommissionierer",
+    "Staplerfahrer"
+   ],
+   "betriebstage": 5,
+   "schichtenTag": 3,
+   "stundenWoche": 39,
+   "betriebsstundenWoche": 120,
+   "stundenJahrPlatz": 2028,
+   "rotation": null,
+   "betriebstageJahr": {
+    "2027": 261,
+    "2028": 260,
+    "2029": 261
+   },
+   "betriebsstundenJahr": {
+    "2027": 6264,
+    "2028": 6240,
+    "2029": 6264
+   }
+  }
+ ],
+ "betrieb": {
+  "land": "",
+  "region": "",
+  "sop": "2027-01-01",
+  "eop": "2029-12-31",
+  "regime": {
+   "Projekt (aus Stammdaten)": {
+    "id": "Projekt (aus Stammdaten)",
+    "name": "Projekt (aus Stammdaten)",
+    "tage": {
+     "tag": {
+      "name": "3 Schichten",
+      "fenster": [
+       {
+        "von": 0,
+        "bis": 6,
+        "block": "Nacht"
+       },
+       {
+        "von": 6,
+        "bis": 14,
+        "block": "Früh"
+       },
+       {
+        "von": 14,
+        "bis": 22,
+        "block": "Spät"
+       },
+       {
+        "von": 22,
+        "bis": 24,
+        "block": "Nacht"
+       }
+      ]
+     }
+    },
+    "woche": {
+     "w": {
+      "name": "Standardwoche",
+      "tage": [
+       "tag",
+       "tag",
+       "tag",
+       "tag",
+       "tag",
+       null,
+       null
+      ]
+     }
+    },
+    "jahr": {
+     "woche": "w",
+     "kw": []
+    },
+    "ausnahmen": {
+     "feiertag": "ruhe",
+     "tage": []
+    }
+   }
+  }
+ },
+ "summe": {
+  "2027": 36,
+  "2028": 39,
+  "2029": 45
+ },
+ "kontrolle": {
+  "2027": 36,
+  "2028": 39,
+  "2029": 45
+ },
+ "arbeitstage": {
+  "2027": 256,
+  "2028": 255,
+  "2029": 256
+ },
+ "hinweise": [],
+ "mitPb": true,
+ "projekt": {
+  "name": "Beispiel mit Geräten",
+  "kunde": "Musterkunde",
+  "sop": "2027-01-01",
+  "eop": "2029-12-31"
+ },
+ "geraete": [
+  {
+   "id": "eq-stapler",
+   "name": "Schubmaststapler",
+   "verfuegbarkeit": 0.9,
+   "anzahl": {
+    "2027": 5,
+    "2028": 6,
+    "2029": 8
+   },
+   "einsatzstunden": {
+    "2027": 27333.33,
+    "2028": 28750,
+    "2029": 42500
+   },
+   "anteile": {
+    "2027": {
+     "pb-we": 0.6951219512195121,
+     "pb-va": 0.3048780487804878
+    },
+    "2028": {
+     "pb-we": 0.6956521739130435,
+     "pb-va": 0.3043478260869566
+    },
+    "2029": {
+     "pb-we": 0.7058823529411765,
+     "pb-va": 0.29411764705882354
+    }
+   },
+   "ffzTyp": "schubmast"
+  },
+  {
+   "id": "eq-scanner",
+   "name": "Handscanner",
+   "verfuegbarkeit": 0.9,
+   "anzahl": {
+    "2027": 7,
+    "2028": 7,
+    "2029": 8
+   },
+   "einsatzstunden": {
+    "2027": 35000,
+    "2028": 37500,
+    "2029": 40000
+   },
+   "anteile": {
+    "2027": {
+     "pb-ko": 1
+    },
+    "2028": {
+     "pb-ko": 1
+    },
+    "2029": {
+     "pb-ko": 1
+    }
+   }
+  }
+ ],
+ "mengenVariante": "Zielmenge"
+}

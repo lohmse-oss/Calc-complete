@@ -50,6 +50,7 @@ Stand der Übernahmen aus den Planungswerkzeugen.
 | `quellen.prozesszeitentool.datei` | Text |  |  | Dateiname |
 | `quellen.prozesszeitentool.erstellt` | Text |  |  | Zeitpunkt, zu dem das Werkzeug die Datei erstellt hat |
 | `quellen.prozesszeitentool.preisstand` | Text |  |  | Preisstand der Stückliste |
+| `quellen.prozesszeitentool.mengenVariante` | Text |  |  | Variante des Mengengerüsts im Prozesszeitentool, aus der die Übergabe stammt |
 | `quellen.lagerplaner` | Objekt |  |  | Letzte Übernahme aus dem Lagerplaner |
 | `quellen.lagerplaner.uebernommen` | Text |  |  | Zeitpunkt der Übernahme |
 | `quellen.lagerplaner.datei` | Text |  |  | Dateiname |
@@ -363,6 +364,8 @@ Investitionen.
 | `capex[].saetze.begruendung` | Text |  |  | Begründung der Abweichung vom Kostenblock |
 | `capex[].lp` | Text |  |  | Kennung im Lagerplaner (Übernahme), bei Standorten Standort/Kennung |
 | `capex[].lpStandort` | Text |  |  | Standort im Lagerplaner (Übernahme mehrerer Standorte) |
+| `capex[].pzt` | Text |  |  | Kennung des Geräts im Prozesszeitentool (Übernahme) |
+| `capex[].ffzTyp` | Text |  |  | Typ des Flurförderzeugs wie im Lagerplaner (aus dem Prozesszeitentool) |
 | `capex[].abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
 | `capex[].abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |
 | `capex[].uebersteuert` | je Feld |  |  | Begründung je übersteuertem Feld |
@@ -395,6 +398,8 @@ Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse.
 | `positionen[].saetze.begruendung` | Text |  |  | Begründung der Abweichung vom Kostenblock |
 | `positionen[].lp` | Text |  |  | Kennung im Lagerplaner (Übernahme), bei Standorten Standort/Kennung |
 | `positionen[].lpStandort` | Text |  |  | Standort im Lagerplaner (Übernahme mehrerer Standorte) |
+| `positionen[].pzt` | Text |  |  | Kennung des Geräts im Prozesszeitentool (Übernahme) |
+| `positionen[].ffzTyp` | Text |  |  | Typ des Flurförderzeugs wie im Lagerplaner (aus dem Prozesszeitentool) |
 | `positionen[].abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
 | `positionen[].abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |
 | `positionen[].uebersteuert` | je Feld |  |  | Begründung je übersteuertem Feld |

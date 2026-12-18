@@ -72,7 +72,7 @@
       name: T('Bezeichnung des Projekts'), kunde: T('Kunde'), standort: T('Standort'), nummer: T('Angebots- oder Projektnummer'),
       bearbeiter: T('Bearbeiter der Kalkulation')
     }),
-    quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { prozesszeitentool: QUELLSTAND('Prozesszeitentool'), lagerplaner: QUELLSTAND('Lagerplaner', { nutzung: NUTZUNG, lager: LAGERBASIS,
+    quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { prozesszeitentool: QUELLSTAND('Prozesszeitentool', { mengenVariante: T('Variante des Mengengerüsts im Prozesszeitentool, aus der die Übergabe stammt') }), lagerplaner: QUELLSTAND('Lagerplaner', { nutzung: NUTZUNG, lager: LAGERBASIS,
       standorte: je('Übernahmen je Standort (je Standort eine Planungsdatei); lager ist dann die Summe über die Standorte', { art: 'text', name: 'Standort' },
         QUELLSTAND('Lagerplaner für einen Standort', { name: T('Name des Standorts'), nutzung: NUTZUNG, lager: LAGERBASIS })) }) }),
     zeitraum: objekt('Laufzeit des Angebots', {
@@ -179,7 +179,8 @@
       preis: SATZ('Stückpreis'), menge: SATZ('Menge'), vonJahr: feld('ganz', 'erstes Jahr der Abschreibung', { pflicht: true }), bisJahr: feld('ganz', 'letztes Jahr der Abschreibung', { pflicht: true }),
       einsatzBisJahr: feld('ganz', 'Einsatz bis zu diesem Jahr; ohne Angabe bis zum Ende des Projekts, auch über die Abschreibung hinaus (Nr. 17)'), restwert: SATZ('Restwert am Ende'),
       zinsen: feld('bool', 'kalkulatorische Zinsen rechnen'), los: LOS(), saetze: SATZ_POSITION(),
-      lp: T('Kennung im Lagerplaner (Übernahme), bei Standorten Standort/Kennung'), lpStandort: T('Standort im Lagerplaner (Übernahme mehrerer Standorte)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(),
+      lp: T('Kennung im Lagerplaner (Übernahme), bei Standorten Standort/Kennung'), lpStandort: T('Standort im Lagerplaner (Übernahme mehrerer Standorte)'),
+      pzt: T('Kennung des Geräts im Prozesszeitentool (Übernahme)'), ffzTyp: T('Typ des Flurförderzeugs wie im Lagerplaner (aus dem Prozesszeitentool)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(),
       richtwert: T('lagerplaner: Kaufpreis ist ein Richtwert des Lagerplaners je Fahrzeugtyp; entfällt, wenn der Wert bestätigt ist')
     }), { raum: 'kostenposition' }),
     positionen: liste('Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse', objekt('Position', {
@@ -188,7 +189,8 @@
       art: feld('wahl', 'Art bei OPEX (Leasing zählt in den OtO-Wert „Leasing p. a.“)', { werte: K.OPEX_ARTEN, nur: { feld: 'block', werte: ['opex'], stufe: 'fehler' } }),
       preisMonat: SATZ('Preis je Monat'), menge: JW('Menge, ein Wert oder je Jahr', { min: 0 }), inflation: feld('bool', 'Preis steigt mit der Inflation'),
       vorlaufMonate: SATZ('Monate vor SOP in der Projektierungsphase (höchstens die Monate des Blocks)'), los: LOS(), saetze: SATZ_POSITION(),
-      lp: T('Kennung im Lagerplaner (Übernahme), bei Standorten Standort/Kennung'), lpStandort: T('Standort im Lagerplaner (Übernahme mehrerer Standorte)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(), richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40), oder lagerplaner (Richtwert für Kaufpreis bzw. Leasingrate aus dem Lagerplaner); entfällt, wenn der Wert bestätigt ist')
+      lp: T('Kennung im Lagerplaner (Übernahme), bei Standorten Standort/Kennung'), lpStandort: T('Standort im Lagerplaner (Übernahme mehrerer Standorte)'),
+      pzt: T('Kennung des Geräts im Prozesszeitentool (Übernahme)'), ffzTyp: T('Typ des Flurförderzeugs wie im Lagerplaner (aus dem Prozesszeitentool)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(), richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40), oder lagerplaner (Richtwert für Kaufpreis bzw. Leasingrate aus dem Lagerplaner); entfällt, wenn der Wert bestätigt ist')
     }), { raum: 'kostenposition' }),
     grob: objekt('Grobkalkulation aus Richtwerten (U7 b, Nr. 40): Eingaben und Stand der Richtwerttabelle', {
       stand: T('Stand der Richtwerttabelle'), flaeche: SATZ('Fläche in m²'), miete: SATZ('Miete in € je m² und Monat'),

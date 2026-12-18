@@ -29,6 +29,9 @@
  *     o.preisbausteine = { Preisbaustein-Id des Prozesszeitentools: Preisbaustein-Id der Kalkulation | 'neu' | '-' }
  *                     ohne Angabe gilt gleiche Kennung, sonst gleicher Name; 'neu' legt ihn an, '-' ordnet nicht zu
  *     Ergebnis zusätzlich: preisbausteine = [{ pzt, name, preis, wie: 'kennung' | 'name' | 'zuordnung' | 'neu' | null }]
+ *     o.geraete     = { Geräte-Id des Prozesszeitentools: 'leasing' | 'kauf' | '-' }   Beschaffung neuer Geräte bzw. nicht übernehmen
+ *     o.geraeteZuordnung = { Geräte-Id: Kennung einer bestehenden Leasingposition (Betrieb, kein Verbrauch) oder Investition ohne Verknüpfung }
+ *     Ergebnis zusätzlich: geraete = [{ geraet, name, anzahl, wie: 'neu' | 'bestand' | 'zuordnung' | 'lagerplaner' | 'aus', liste, id, lpAnzahl }]
  *     o.verteilung  = 'vorschlag' (Standard: nur wo keine Verteilung von Hand besteht) | 'ersetzen' | 'keine'
  *     o.zeit, o.datei = Zeitpunkt und Dateiname der Übernahme (für quellen; ohne Angabe nicht vermerkt)
  *
@@ -40,6 +43,13 @@
  * Aus den Stunden je Preisbaustein entsteht ein Vorschlag für die Verteilung: Treiber = Stunden je Einheit (Stunden über die
  * Laufzeit ÷ Abrechnungsmenge), ohne Mengen feste Anteile nach Stunden. Er ersetzt nur Verteilungen, die selbst aus dem
  * Prozesszeitentool stammen, nie eine von Hand.
+ * Geräte (optional, Prozesszeitentool 3): geraete = [{ id, name, ffzTyp?, verfuegbarkeit, anzahl: { Jahr }, einsatzstunden: { Jahr },
+ *   anteile: { Jahr: { Preisbaustein: Anteil } } }]. Je Gerät mit Bedarf entsteht eine Leasingposition (Betrieb, Menge je Jahr) oder,
+ *   bei Kauf, eine Investition (Menge = Höchstwert) mit pzt = Geräte-Id. Führend ist die Anzahl; Preis, Beschaffung, Abschreibung
+ *   pflegt die Kalkulation (das Prozesszeitentool kennt keine Preise). Aus den Einsatzstunden je Preisbaustein entsteht der Vorschlag
+ *   für die Verteilung. Liefert der Lagerplaner denselben Fahrzeugtyp (ffzTyp, sonst gleicher Name), führt er: kein zweiter Eintrag,
+ *   nur der Vergleich der Anzahl und der Vorschlag für die Verteilung. Eine Übergabe ohne geraete (ältere Fassung) lässt Geräte aus
+ *   einer früheren Übernahme unberührt; mit geraete entfallen die, die nicht mehr geliefert werden.
  *
  * Lagerplaner: Eingabe ist die Datei „JSON für die Kalkulation“ (src/js/10b-kalk-uebergabe.js im Lagerplaner, Format lp-uebergabe):
  *   { flaechen: [{ id, name, m2, mieteM2Monat }], investitionen: [{ id, name, menge, einheit, preis, kategorie }],
@@ -222,6 +232,16 @@
       if (weg) merke(wo + ': Jahreswert ohne Jahr oder Zahl übergangen');
       return o;
     }
+    // Stunden-Anteile je Jahr und Preisbaustein (Zeilen und Geräte)
+    function anteileLesen(x, wo) {
+      if (x.anteile === undefined) return;
+      if (!istObj(x.anteile)) { merke(wo + '.anteile: keine Stunden-Anteile, übergangen'); delete x.anteile; return; }
+      Object.keys(x.anteile).forEach(function (y) {
+        var a = x.anteile[y];
+        if (!JAHR_RE.test(y) || !istObj(a)) { delete x.anteile[y]; merke(wo + '.anteile: Jahr ohne Stunden-Anteile übergangen'); return; }
+        Object.keys(a).forEach(function (pb) { if (!ok(a[pb]) || a[pb] < 0) { delete a[pb]; merke(wo + '.anteile: Anteil ohne Zahl übergangen'); } else a[pb] = glatt(a[pb]); });
+      });
+    }
     if (U.hinweise !== undefined) U.hinweise = liste('hinweise').filter(function (h) { return typeof h === 'string'; });
     if (U.projekt !== undefined && (art === QUELLE || art === LP)) {
       if (!istObj(U.projekt)) { merke('„projekt“ ohne Aufbau übergangen'); delete U.projekt; }
@@ -279,15 +299,17 @@
             if (!Object.keys(z.einsatz).length) delete z.einsatz;
           }
         }
-        if (z.anteile !== undefined) {
-          if (!istObj(z.anteile)) { merke('zeilen ' + z.id + '.anteile: keine Stunden-Anteile, übergangen'); delete z.anteile; }
-          else Object.keys(z.anteile).forEach(function (y) {
-            var a = z.anteile[y];
-            if (!JAHR_RE.test(y) || !istObj(a)) { delete z.anteile[y]; merke('zeilen ' + z.id + '.anteile: Jahr ohne Stunden-Anteile übergangen'); return; }
-            Object.keys(a).forEach(function (pb) { if (!ok(a[pb]) || a[pb] < 0) { delete a[pb]; merke('zeilen ' + z.id + '.anteile: Anteil ohne Zahl übergangen'); } else a[pb] = glatt(a[pb]); });
-          });
-        }
+        anteileLesen(z, 'zeilen ' + z.id);
       });
+      // Geräte (optional, Prozesszeitentool 3): Anzahl und Einsatzstunden je Jahr, Anteile der Einsatzstunden je Preisbaustein
+      eintraege('geraete', { text: ['name', 'ffzTyp'], zahl: ['verfuegbarkeit'] }).forEach(function (g) {
+        ['anzahl', 'einsatzstunden'].forEach(function (f) {
+          var r = reihe(g[f], 'geraete ' + g.id + '.' + f);
+          if (r) { Object.keys(r).forEach(function (y) { if (r[y] < 0) { delete r[y]; merke('geraete ' + g.id + '.' + f + ': negativer Jahreswert übergangen'); } }); g[f] = r; } else delete g[f];
+        });
+        anteileLesen(g, 'geraete ' + g.id);
+      });
+      if (U.mengenVariante !== undefined) { var mv = text(U.mengenVariante); if (mv === undefined || !mv) delete U.mengenVariante; else U.mengenVariante = mv.slice(0, 120); }
       // Betrieb (Formatversion 2): Betriebszeiten-Modelle wie im Prozesszeitentool, Land und Region der Feiertage, SOP und EOP
       if (U.betrieb !== undefined) {
         if (!istObj(U.betrieb) || !istObj(U.betrieb.regime)) { merke('„betrieb“ ohne Betriebszeiten-Modelle übergangen'); delete U.betrieb; }
@@ -330,7 +352,7 @@
     o = o || {};
     var N = copy(P), hinweise = [], zuordnung = [], konflikte = [], q = { konflikte: konflikte, hinweise: hinweise }, vtModus = o.verteilung || 'vorschlag';
     U = bereinige(U, QUELLE);
-    if (!U || !Array.isArray(U.zeilen)) return { projekt: N, aenderungen: [], hinweise: ['Keine Übergabe des Prozesszeitentools (zeilen fehlen)'], zuordnung: [], konflikte: [], preisbausteine: [] };
+    if (!U || !Array.isArray(U.zeilen)) return { projekt: N, aenderungen: [], hinweise: ['Keine Übergabe des Prozesszeitentools (zeilen fehlen)'], zuordnung: [], konflikte: [], preisbausteine: [], geraete: [] };
     (U._lesehinweise || []).forEach(function (t) { hinweise.push(t); });
     var jahreU = (U.jahre || []).map(Number);
     N.personal = N.personal || []; N.verteilung = N.verteilung || {};
@@ -413,6 +435,36 @@
       });
       return Object.keys(sz).length ? { anteil: sz, steuerfrei: sfAlle && Object.keys(sf).length ? sf : null } : null;
     }
+    // Vorschlag für die Verteilung aus den Stunden je Preisbaustein (Funktionen: Personenstunden, Geräte: Einsatzstunden).
+    // → true, wenn der Eintrag danach eine Verteilung aus dem Prozesszeitentool hat
+    function verteile(f, anteile, stundenJ) {
+      if (vtModus === 'keine' || !anteile || !Object.keys(anteile).length) return false;
+      var alt = N.verteilung[f.id];
+      if (alt && alt.quelle !== QUELLE && vtModus !== 'ersetzen') { hinweise.push(f.name + ': Verteilung von Hand bleibt; der Vorschlag aus dem Prozesszeitentool wird nicht übernommen'); return false; }
+      var h = {}, hGes = 0, ohne = {};
+      jahreU.forEach(function (y) {
+        var a = anteile[y]; if (!a) return;
+        Object.keys(a).forEach(function (p) {
+          var stunden = a[p] * (ok((stundenJ || {})[y]) ? stundenJ[y] : 0);
+          if (!pbMap[p]) { ohne[p] = 1; return; }
+          h[pbMap[p]] = (h[pbMap[p]] || 0) + stunden; hGes += stunden;
+        });
+      });
+      Object.keys(ohne).forEach(function (p) { (ohnePb[p] = ohnePb[p] || []).push(f.name); });
+      if (!(hGes > 0)) return false;
+      var tr = {}, mitMenge = true;
+      Object.keys(h).forEach(function (pb) {
+        var q = (N.preise || []).filter(function (x) { return x.id === pb; })[0], m = 0;
+        jahreU.forEach(function (y) { var v = q && q.mengen ? q.mengen[y] : undefined; if (ok(v)) m += v; });
+        if (m > 0) tr[pb] = h[pb] / m; else mitMenge = false;
+      });
+      var v = { quelle: QUELLE };
+      if (mitMenge) v.treiber = tr;
+      else { v.anteile = {}; Object.keys(h).forEach(function (pb) { v.anteile[pb] = h[pb] / hGes; }); hinweise.push(f.name + ': Preisbausteine ohne Mengen, Verteilung nach Stundenanteil statt Treiber'); }
+      if (alt) ['mindest', 'stufe', 'korrektur'].forEach(function (k2) { if (alt[k2] !== undefined) v[k2] = alt[k2]; });
+      N.verteilung[f.id] = v;
+      return true;
+    }
     var genutzt = {}, lgNeu = [];
     U.zeilen.forEach(function (z) {
       if (!(z.fteBrutto && Object.keys(z.fteBrutto).some(function (y) { return ok(z.fteBrutto[y]) && z.fteBrutto[y] > 0; })) &&
@@ -463,32 +515,7 @@
       if (f.schichtzuschlag && f.schichtmodell) hinweise.push(f.name + ': Schichtzuschlag kommt ' + (ausStruktur ? 'aus der Zeitstruktur des Prozesszeitentools mit dem Zuschlagswerk der Kalkulation' : 'aus dem Prozesszeitentool') + ', das Schichtmodell der Kalkulation gilt nur noch im Excel-Modus');
       zuordnung.push({ zeile: z.id, personal: f.id, name: f.name, neu: neu });
 
-      // Vorschlag für die Verteilung aus den Stunden je Preisbaustein
-      if (vtModus === 'keine' || !z.anteile || !Object.keys(z.anteile).length) return;
-      var alt = N.verteilung[f.id];
-      if (alt && alt.quelle !== QUELLE && vtModus !== 'ersetzen') { hinweise.push(f.name + ': Verteilung von Hand bleibt; der Vorschlag aus dem Prozesszeitentool wird nicht übernommen'); return; }
-      var h = {}, hGes = 0, ohne = {};
-      jahreU.forEach(function (y) {
-        var a = z.anteile[y]; if (!a) return;
-        Object.keys(a).forEach(function (p) {
-          var stunden = a[p] * (ok((z.stunden || {})[y]) ? z.stunden[y] : 0);
-          if (!pbMap[p]) { ohne[p] = 1; return; }
-          h[pbMap[p]] = (h[pbMap[p]] || 0) + stunden; hGes += stunden;
-        });
-      });
-      Object.keys(ohne).forEach(function (p) { (ohnePb[p] = ohnePb[p] || []).push(f.name); });
-      if (!(hGes > 0)) return;
-      var tr = {}, mitMenge = true;
-      Object.keys(h).forEach(function (pb) {
-        var q = (N.preise || []).filter(function (x) { return x.id === pb; })[0], m = 0;
-        jahreU.forEach(function (y) { var v = q && q.mengen ? q.mengen[y] : undefined; if (ok(v)) m += v; });
-        if (m > 0) tr[pb] = h[pb] / m; else mitMenge = false;
-      });
-      var v = { quelle: QUELLE };
-      if (mitMenge) v.treiber = tr;
-      else { v.anteile = {}; Object.keys(h).forEach(function (pb) { v.anteile[pb] = h[pb] / hGes; }); hinweise.push(f.name + ': Preisbausteine ohne Mengen, Verteilung nach Stundenanteil statt Treiber'); }
-      if (alt) ['mindest', 'stufe', 'korrektur'].forEach(function (k2) { if (alt[k2] !== undefined) v[k2] = alt[k2]; });
-      N.verteilung[f.id] = v;
+      verteile(f, z.anteile, z.stunden);
     });
 
     if (ohneBruttoNamen.length) {
@@ -500,6 +527,85 @@
       if (bl && kl && (bl !== kl || (br && kr && br !== kr))) hinweise.push('Feiertage: Das Prozesszeitentool plant mit ' + bl + (br ? '/' + br : '') + ', die Kalkulation mit ' + kl + (kr ? '/' + kr : '') + '. Die Personenstunden folgen dem Prozesszeitentool, die produktiven Stunden je Kopf der Kalkulation');
     }
     if (lgNeu.length) hinweise.push((lgNeu.length === 1 ? 'Lohngruppe ' + lgNeu[0] : 'Lohngruppen ' + lgNeu.join(', ')) + ' im Tarif angelegt: Stundenlohn unter Kalender & Lohn eintragen');
+
+    // ───── Geräte (optional): Anzahl je Jahr → Leasingposition oder Investition; Preis und Beschaffung pflegt die Kalkulation ─────
+    var geraete = [], gGenutzt = {}, gLp = {}, gAus = {};
+    var GLISTEN = ['capex', 'positionen'];
+    function gNorm(t) { return String(t || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+    function zahlOk(v) { return ok(v) && v > 0; }
+    function gMax(m) { var x = 0; if (ok(m)) return m; Object.keys(m || {}).forEach(function (y) { if (ok(m[y]) && m[y] > x) x = m[y]; }); return x; }
+    // Einträge des Lagerplaners für denselben Fahrzeugtyp: Kennung ffz-<Typ> (auch Standort/ffz-<Typ>), ohne ffzTyp der gleiche Name
+    function gLagerplaner(g) {
+      var out = [], n = gNorm(g.name);
+      GLISTEN.forEach(function (l) { (N[l] || []).forEach(function (x) {
+        var m = x.lp ? /(?:^|\/)ffz-([^/]+)$/.exec(x.lp) : null; if (!m) return;
+        var xn = gNorm(x.name), gleichName = !!n && (xn === n || xn.slice(-(n.length + 3)) === ' · ' + n);
+        if (g.ffzTyp ? m[1] === g.ffzTyp : gleichName) out.push(x);
+      }); });
+      return out;
+    }
+    if (Array.isArray(U.geraete)) {
+      var gj0 = jahreP[0], gj1 = jahreP[jahreP.length - 1], gWahl = o.geraete || {}, gZu = o.geraeteZuordnung || {}, gOhneVt = [];
+      U.geraete.forEach(function (g) {
+        var name = g.name || g.id, anzJ = jahresreihe(g.anzahl, jahreU) || {}, max = Math.round(gMax(anzJ));
+        if (!(max > 0)) return;   // Gerät ohne Bedarf
+        var info = { geraet: g.id, name: name, anzahl: max };
+        if (g.ffzTyp) info.ffzTyp = g.ffzTyp;
+        var lp = gLagerplaner(g);
+        if (lp.length) {   // der Lagerplaner führt Anzahl und Beschaffung: kein zweiter Eintrag
+          var lpAnz = 0; lp.forEach(function (x) { lpAnz += gMax(x.menge); });
+          info.wie = 'lagerplaner'; info.lpAnzahl = lpAnz; info.id = lp[0].id; gLp[g.id] = 1; geraete.push(info);
+          if (Math.round(lpAnz) !== max) hinweise.push(name + ': Das Prozesszeitentool braucht bis zu ' + max + ' gleichzeitig, der Lagerplaner liefert ' + (Math.round(lpAnz * 100) / 100) + '. Die Anzahl führt der Lagerplaner: dort die Übergabe des Prozesszeitentools öffnen und neu exportieren');
+          lp.forEach(function (x) { verteile(x, g.anteile, g.einsatzstunden); });
+          return;
+        }
+        if (gWahl[g.id] === '-') { info.wie = 'aus'; gAus[g.id] = 1; geraete.push(info); return; }
+        var e = null, wo = null, ziel = gZu[g.id], perZuordnung = false;
+        GLISTEN.forEach(function (l) { (N[l] || []).forEach(function (x) { if (!e && x.pzt === g.id) { e = x; wo = l; } }); });
+        if (!e && ziel) GLISTEN.forEach(function (l) { (N[l] || []).forEach(function (x) { if (!e && x.id === ziel && !x.lp && !x.pzt && (l === 'capex' || (x.block === 'opex' && x.art !== 'verbrauch'))) { e = x; wo = l; perZuordnung = true; } }); });
+        var liste = perZuordnung ? wo : gWahl[g.id] === 'kauf' ? 'capex' : gWahl[g.id] === 'leasing' ? 'positionen' : wo || 'positionen';
+        if (e && wo !== liste) {   // Beschaffung geändert: der Eintrag wechselt die Liste, die Kennung bleibt
+          hinweise.push((e.name || e.id) + ': Beschaffung geändert, als ' + (liste === 'capex' ? 'Investition' : 'Leasingposition') + ' neu angelegt; Preis prüfen');
+          N[wo] = N[wo].filter(function (x) { return x !== e; }); e = null;
+        }
+        var neu = !e;
+        if (neu) {
+          var id = 'pzt-geraet-' + slug(g.id), k = 2;
+          while (['personal', 'overhead', 'capex', 'positionen', 'preise'].some(function (l) { return (N[l] || []).some(function (x) { return x.id === id; }); })) id = 'pzt-geraet-' + slug(g.id) + '-' + (k++);
+          e = liste === 'capex' ? { id: id, name: name, kategorie: 'FFZ & Fahrzeuge', vonJahr: gj0, bisJahr: gj1, zinsen: true } : { id: id, name: name, block: 'opex', art: 'leasing' };
+          (N[liste] = N[liste] || []).push(e);
+        }
+        e.pzt = g.id; gGenutzt[e.id] = 1;
+        if (g.ffzTyp) e.ffzTyp = g.ffzTyp; else delete e.ffzTyp;
+        // Leasing: Anzahl je Jahr (ein Wert, wenn sie sich nicht ändert); Kauf: Höchstwert
+        var werte = jahreU.map(function (y) { return anzJ[y]; }).filter(ok), konstant = werte.every(function (v) { return v === werte[0]; });
+        abgleichen(e, { menge: liste === 'capex' || konstant ? max : anzJ }, o, q);
+        if (liste === 'capex') {
+          if (!konstant) hinweise.push((e.name || e.id) + ': Kauf mit dem Höchstwert ' + max + ' (Bedarf je Jahr ' + Math.min.apply(null, werte) + ' bis ' + max + ')');
+          if (!zahlOk(e.preis)) hinweise.push((e.name || e.id) + ': Kaufpreis je Gerät fehlt (den Preis pflegt die Kalkulation)');
+        } else if (!zahlOk(e.preisMonat)) hinweise.push((e.name || e.id) + ': Leasingrate oder Miete je Gerät und Monat fehlt (den Preis pflegt die Kalkulation)');
+        info.wie = neu ? 'neu' : perZuordnung ? 'zuordnung' : 'bestand'; info.liste = liste; info.id = e.id; info.neu = neu; geraete.push(info);
+        if (!verteile(e, g.anteile, g.einsatzstunden) && !N.verteilung[e.id]) gOhneVt.push(e.name || e.id);
+      });
+      if (gOhneVt.length) hinweise.push(gOhneVt.join(', ') + ': ohne Verteilung; in der Verteilung den Preisbausteinen zuordnen');
+      // Geräte, die das Prozesszeitentool nicht mehr liefert
+      GLISTEN.forEach(function (l) {
+        if (!N[l]) return;
+        N[l] = N[l].filter(function (e) {
+          if (!e.pzt || gGenutzt[e.id]) return true;
+          hinweise.push((e.name || e.id) + (gLp[e.pzt] ? ': führt jetzt der Lagerplaner; der Eintrag aus dem Prozesszeitentool wurde entfernt' : gAus[e.pzt] ? ': nicht übernommen und entfernt' : ': kommt nicht mehr aus dem Prozesszeitentool und wurde entfernt'));
+          if (N.verteilung[e.id]) delete N.verteilung[e.id];
+          return false;
+        });
+      });
+    } else {
+      var gAlt = 0; GLISTEN.forEach(function (l) { (N[l] || []).forEach(function (e) { if (e.pzt) gAlt++; }); });
+      if (gAlt) hinweise.push('Übergabe ohne Geräte (ältere Fassung des Prozesszeitentools): ' + gAlt + (gAlt === 1 ? ' Gerät' : ' Geräte') + ' aus einer früheren Übernahme ' + (gAlt === 1 ? 'bleibt' : 'bleiben') + ' unverändert');
+    }
+    // Mengenvariante des Prozesszeitentools: vermerken, Wechsel als Hinweis
+    var mvAlt = P.quellen && P.quellen[QUELLE] && P.quellen[QUELLE].mengenVariante;
+    if (U.mengenVariante && mvAlt && mvAlt !== U.mengenVariante) hinweise.push('Mengenvariante im Prozesszeitentool geändert: ' + mvAlt + ' → ' + U.mengenVariante);
+    else if (U.mengenVariante && !mvAlt) hinweise.push('Mengenvariante im Prozesszeitentool: ' + U.mengenVariante);
     Object.keys(ohnePb).forEach(function (p) {
       hinweise.push('Preisbaustein ' + pbNamen[p] + ' aus dem Prozesszeitentool fehlt in der Kalkulation; die Stunden von ' + ohnePb[p].join(', ') + ' bleiben dafür unverteilt');
     });
@@ -512,8 +618,8 @@
       return false;
     });
     if (!P.verteilung && !Object.keys(N.verteilung).length) delete N.verteilung;
-    vermerke(N, QUELLE, o);
-    return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: zuordnung, konflikte: konflikte, preisbausteine: pbListe };
+    vermerke(N, QUELLE, o, U.mengenVariante ? { mengenVariante: U.mengenVariante } : undefined);
+    return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: zuordnung, konflikte: konflikte, preisbausteine: pbListe, geraete: geraete };
   }
 
   // ───────────── Lagerplaner ─────────────
@@ -542,11 +648,21 @@
     }
     function schluessel(id) { return st ? st.id + '/' + id : id; }
     // liste: 'capex' | 'positionen'; vorlage: neuer Eintrag ohne führende Felder; fuehrend: { Feld: Wert }
-    function eintrag(lpId, liste, vorlage, fuehrend) {
+    // typ (nur Flurförderzeuge): Ein Gerät gleichen Typs aus dem Prozesszeitentool (pzt, ffzTyp oder gleicher Name) geht an den
+    // Lagerplaner über, statt doppelt zu zählen; er führt danach Anzahl und Beschaffung
+    function eintrag(lpId, liste, vorlage, fuehrend, typ) {
       lpId = schluessel(lpId);
+      var nameRoh = String(vorlage.name || '').trim().toLowerCase();
       if (st && vorlage.name) vorlage.name = st.name + ' · ' + vorlage.name;
       var ziel = (o.zuordnung || {})[lpId], e = null, wo = null;
       ['capex', 'positionen'].forEach(function (l) { N[l].forEach(function (x) { if (!e && (x.lp === lpId || (ziel && x.id === ziel))) { e = x; wo = l; } }); });
+      if (!e && typ) ['capex', 'positionen'].forEach(function (l) { N[l].forEach(function (x) {
+        if (e || !x.pzt || x.lp) return;
+        if (x.ffzTyp ? x.ffzTyp === typ : String(x.name || '').trim().toLowerCase() === nameRoh) {
+          e = x; wo = l; delete e.pzt;
+          hinweise.push((e.name || e.id) + ': bisher Gerät aus dem Prozesszeitentool, jetzt führt der Lagerplaner Anzahl und Beschaffung');
+        }
+      }); });
       if (e && wo !== liste) {   // z. B. Kauf statt Leasing: der Eintrag wechselt die Liste
         wechsel[lpId] = hinweise.length;
         hinweise.push((e.name || e.id) + ': Beschaffung geändert, als ' + (liste === 'capex' ? 'Investition' : 'Leasingposition') + ' neu angelegt; Preis prüfen');
@@ -593,14 +709,14 @@
       if (!zahlOk(f.anzahl)) return;
       var kauf = (f.beschaffung || 'kauf') === 'kauf', e;
       if (kauf) {
-        e = eintrag(f.id, 'capex', { name: f.name || f.id, kategorie: 'FFZ & Fahrzeuge', vonJahr: j0, bisJahr: j1, zinsen: true }, { menge: f.anzahl });
+        e = eintrag(f.id, 'capex', { name: f.name || f.id, kategorie: 'FFZ & Fahrzeuge', vonJahr: j0, bisJahr: j1, zinsen: true }, { menge: f.anzahl }, f.typ);
         if (!zahlOk(e.preis) && zahlOk(f.preis)) {
           e.preis = f.preis; e.richtwert = 'lagerplaner';
           hinweise.push((e.name || e.id) + ': Kaufpreis ' + f.preis + ' € je Fahrzeug als Richtwert des Lagerplaners eingesetzt; Angebot einholen');
         }
         if (!zahlOk(e.preis)) fehlt(e, 'Kaufpreis je Fahrzeug fehlt (den Preis pflegt die Kalkulation)');
       } else {
-        e = eintrag(f.id, 'positionen', { name: f.name || f.id, block: 'opex', art: 'leasing' }, { menge: f.anzahl });
+        e = eintrag(f.id, 'positionen', { name: f.name || f.id, block: 'opex', art: 'leasing' }, { menge: f.anzahl }, f.typ);
         // Richtwert des Lagerplaners nur als Vorschlag, solange die Kalkulation keinen Preis hat (den Preis pflegt die Kalkulation)
         if (!zahlOk(e.preisMonat) && zahlOk(f.preisMonat)) {
           e.preisMonat = f.preisMonat; e.richtwert = 'lagerplaner';

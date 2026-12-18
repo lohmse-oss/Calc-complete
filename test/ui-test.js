@@ -8,6 +8,7 @@ let chromium;
 try { ({ chromium } = require('playwright')); } catch (e) { console.log('Playwright fehlt: Oberflächentest übersprungen (npm i -D playwright)'); process.exit(0); }
 const K = require('../src/kalk-kern.js'), S = require('../src/schema.js'), UE = require('../src/uebernahme.js'), { beispiel, baue } = require('../build.js');
 const LPU = require('./daten/lp-uebergabe-beispiel.json'), PZTU = require('./daten/pzt-uebergabe-beispiel.json');
+const PZTG = require('./daten/pzt-uebergabe-beispiel-geraete.json');
 const json = (name, x) => ({ name: name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(x)) });
 const DATEI = path.join(__dirname, '..', 'dist', 'kalkulationstool.html'), URL = 'file://' + DATEI;
 
@@ -623,6 +624,34 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   await pg2.fill('#sd-flaeche', '1000'); await pg2.click('#main [data-act="sd-nebenkosten"]'); await pg2.waitForTimeout(150);
   ok(await pg2.evaluate(() => window.KALK_TEST.S.P.positionen.some((x) => /^mi-nebenkosten-/.test(x.id))), 'Mietnebenkosten als Position angelegt');
   await ctx2.close();
+
+  // Geräte aus dem Prozesszeitentool 3: Abschnitt im Dialog, Beschaffung je Gerät; neben dem Lagerplaner kein zweiter Eintrag
+  await pg.setInputFiles('#file-open', { name: 'referenzfall-a.calc.json', mimeType: 'application/json', buffer: Buffer.from(datei) }); await pg.waitForTimeout(150);
+  if (await pg.evaluate(() => document.querySelector('#dlg').open)) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(150); }
+  await pg.setInputFiles('#file-ue', json('geraete.pzt-uebergabe.json', PZTG)); await pg.waitForTimeout(150);
+  dlg = await pg.textContent('#dlg');
+  ok((await pg.$$('#dlg [data-ue-geraete] [data-ue-g]')).length === 2 && /Schubmaststapler5 bis 8 Geräte/.test(dlg) && /Handscanner7 bis 8 Geräte/.test(dlg), 'Dialog: Abschnitt Geräte mit Anzahl je Gerät');
+  ok(await pg.$eval('#dlg [data-ue-g="eq-stapler"]', (e) => e.value) === 'z:cx-ffz' && !!(await pg.$('#dlg [data-ue-geraete] .chip.pzt')) && await pg.$eval('#dlg [data-ue-g="eq-scanner"]', (e) => e.value) === 'leasing', 'Gleicher Name: die bestehende Investition Schubmaststapler ist vorgeschlagen; der Handscanner wird Leasingposition');
+  ok(await pg.$$eval('#dlg [data-ue-g="eq-stapler"] option', (os) => os.map((o) => o.textContent)).then((t) => t.includes('bestehend: Leasing Stapler') && !t.includes('bestehend: Strom')), 'Auswahl nennt bestehende Leasingpositionen und Investitionen, keine Verbräuche');
+  ok(/Handscanner: Leasingrate oder Miete je Gerät und Monat fehlt/.test(dlg), 'der fehlende Preis ist genannt');
+  await pg.selectOption('#dlg [data-ue-g="eq-stapler"]', 'kauf'); await pg.waitForTimeout(80);
+  dlg = await pg.textContent('#dlg');
+  ok(await pg.evaluate(() => document.activeElement.getAttribute('data-ue-g')) === 'eq-stapler' && /Kaufpreis je Gerät fehlt/.test(dlg) && /Kauf mit dem Höchstwert 8/.test(dlg) && /Schubmaststapler \(Investition\)/.test(dlg), 'Kauf gewählt: Fokus bleibt, Vorschau zeigt die Investition mit dem Höchstwert');
+  for (let k = 0; k < (await pg.$$('#dlg input[data-ue-lg]')).length; k++) { await pg.fill('#dlg input[data-ue-lg] >> nth=' + k, '6'); await pg.press('#dlg input[data-ue-lg] >> nth=' + k, 'Tab'); await pg.waitForTimeout(60); }
+  await pg.click('#dlg button[value="ok"]'); await pg.waitForTimeout(200);
+  let ger = await pg.evaluate(() => { const P = window.KALK_TEST.S.P; return { cx: P.capex.filter((x) => x.pzt).map((x) => [x.pzt, x.menge]), po: P.positionen.filter((x) => x.pzt).map((x) => [x.pzt, x.menge, x.block, x.art]), vt: P.capex.concat(P.positionen).filter((x) => x.pzt).every((x) => P.verteilung && P.verteilung[x.id]), gesperrt: !!window.KALK_TEST.S.R.gesperrt }; });
+  ok(JSON.stringify(ger.cx) === '[["eq-stapler",8]]' && ger.po.length === 1 && ger.po[0][0] === 'eq-scanner' && ger.po[0][1][2029] === 8 && ger.po[0][2] === 'opex' && ger.po[0][3] === 'leasing' && ger.vt && !ger.gesperrt, 'Übernommen: Stapler als Investition (8), Scanner als Leasingposition je Jahr, beide mit Verteilung; der Kern rechnet');
+  ok(/Schubmaststapler/.test(await pg.textContent('#main')) && (await pg.$$('#main .chip.pzt')).length > 0, 'Übernahme & Abgleich nennt die Geräte mit Herkunft Prozesszeitentool');
+  // Lagerplaner liefert denselben Fahrzeugtyp: das Gerät geht an ihn über
+  await pg.setInputFiles('#file-ue', json('lager-geraete.json', LPU)); await pg.waitForTimeout(150);
+  ok(/bisher Gerät aus dem Prozesszeitentool, jetzt führt der Lagerplaner/.test(await pg.textContent('#dlg')), 'Lagerplaner danach: Hinweis, dass er das Gerät übernimmt');
+  await pg.click('#dlg button[value="ok"]'); await pg.waitForTimeout(200);
+  ger = await pg.evaluate(() => { const L = window.KALK_TEST.S.P.capex.concat(window.KALK_TEST.S.P.positionen); return { pzt: L.filter((x) => x.pzt).map((x) => x.pzt), lp: L.filter((x) => x.lp === 'ffz-schubmast').length }; });
+  ok(JSON.stringify(ger.pzt) === '["eq-scanner"]' && ger.lp === 1, 'kein doppelter Schubmaststapler: einer, geführt vom Lagerplaner');
+  await pg.setInputFiles('#file-ue', json('geraete.pzt-uebergabe.json', PZTG)); await pg.waitForTimeout(150);
+  dlg = await pg.textContent('#dlg');
+  ok(!(await pg.$('#dlg [data-ue-g="eq-stapler"]')) && !!(await pg.$('#dlg [data-ue-geraete] .chip.lp')) && /braucht bis zu 8 gleichzeitig, der Lagerplaner liefert 2/.test(dlg) && await pg.$eval('#dlg [data-ue-g="eq-scanner"]', (e) => e.value) === 'leasing', 'erneut aus dem Prozesszeitentool: Stapler ohne Wahl (führt der Lagerplaner), Abweichung der Anzahl genannt');
+  await pg.click('#dlg button[value="abbrechen"]'); await pg.waitForTimeout(80);
 
   ok(!fehler.length, 'Keine Fehler in der Konsole: ' + fehler.join(' | '));
   await browser.close();

@@ -33,7 +33,7 @@ tauschen ausschließlich versionierte JSON-Dateien aus. Begründung:
 Lagerplaner ── lp-layout (Layout, Fahrwege, Entfernungen) ──▶ Prozessplaner
 Lagerplaner ── lp-uebergabe (Flächen/Miete, Investitionen, FFZ) ──▶ Kalkulation
 Prozessplaner ── pzt-uebergabe (FTE, Abdeckungsstunden, Arbeitszeit je Kopf, Anteile je Preisbaustein) ──▶ Kalkulation
-Prozesszeitentool 3 ── pzt-uebergabe v2 (Köpfe, Personenstunden, Netto-FTE, Zeitstruktur, Anteile je Preisbaustein; ohne Tarif) ──▶ Kalkulation
+Prozesszeitentool 3 ── pzt-uebergabe v2 (Köpfe, Personenstunden, Netto-FTE, Zeitstruktur, Anteile je Preisbaustein, Geräte; ohne Tarif) ──▶ Kalkulation
 ```
 
 Die Kalkulation ist der Integrator; sie liest beide Übergaben in *Datei › Übergabe übernehmen …*
@@ -45,7 +45,7 @@ Die Kalkulation ist der Integrator; sie liest beide Übergaben in *Datei › Üb
 |---|---|---|---|
 | `calc-projekt` | Kalkulation (eigenes Speichern) | Projektakte mit Hülle, `formatVersion`, Migration in `SCH.lies()` | umgesetzt, `src/schema.js` |
 | `pzt-uebergabe` v1 | Prozessplaner → Kalkulation | `jahre`, `pbs`, `zeilen` (Funktion, `fteBrutto`, `fteNetto`, Abdeckungsstunden, Schichtzuschlag + steuerfreier Anteil, `arbeitszeit` je Jahr, `anteile` je Preisbaustein), `schichtmodelle`, `hinweise` | umgesetzt (`src/uebernahme.js` `uebernimm`), Export im Prozessplaner (PR #96, gemergt; `arbeitszeit` seit 17.12.2026) |
-| `pzt-uebergabe` v2 (ohne Tarif) | Prozesszeitentool 3 → Kalkulation | wie v1, aber ohne `fteBrutto`, `arbeitszeit` und Schichtzuschlag; dafür `zeilen[].einsatz` (Personenstunden je Betriebszeiten-Modell und Schichtblock), `zeilen[].stundenJeNettoFte`, `betrieb` (Betriebszeiten-Modelle, Land, Region, SOP, EOP), `schichtmodelle[].betriebstageJahr` | umgesetzt (`uebernimm`, ENTSCHEIDUNGEN Nr. 50), Export im Prozesszeitentool 3 (*Prüfen › Übergabe an die Kalkulation*) |
+| `pzt-uebergabe` v2 (ohne Tarif) | Prozesszeitentool 3 → Kalkulation | wie v1, aber ohne `fteBrutto`, `arbeitszeit` und Schichtzuschlag; dafür `zeilen[].einsatz` (Personenstunden je Betriebszeiten-Modell und Schichtblock), `zeilen[].stundenJeNettoFte`, `betrieb` (Betriebszeiten-Modelle, Land, Region, SOP, EOP), `schichtmodelle[].betriebstageJahr`, `geraete` (Anzahl und Einsatzstunden je Jahr, Anteile je Preisbaustein), `mengenVariante` | umgesetzt (`uebernimm`, ENTSCHEIDUNGEN Nr. 50), Export im Prozesszeitentool 3 (*Prüfen › Übergabe an die Kalkulation*) |
 | `lp-uebergabe` v1 | Lagerplaner → Kalkulation | `flaechen`, `investitionen`, `ffz`, `summeInvestition`, `preisstand`, `hinweise` | umgesetzt (`uebernimmLager`) |
 
 Erkennung: `UE.erkenne(datei)` → `'prozesszeitentool' | 'lagerplaner' | null`. Goldene Beispiele:
@@ -61,6 +61,16 @@ produktive Stunden je Kopf ihres Kalenders. Den Schichtzuschlag rechnet sie aus 
 Zuschlagswerk (`ABD.zuschlagAusEinsatz` im gemeinsamen Rechenbaustein `src/pzt/abdeckung.js`); ohne Zuschlagswerk bleibt er leer.
 `einsatz` je Jahr: Liste aus `{ regime, land, region, bloecke: { Schichtblock: Personenstunden } }`; die Summe ist
 `abdeckungsStunden`. Formatversion 1 bleibt lesbar und unverändert; eine Datei ohne `fteBrutto` gilt als Formatversion 2.
+
+**Block `geraete`** (seit 18.12.2026, Format bleibt v2, ENTSCHEIDUNGEN Nr. 51): je Gerät `id`, `name`, `verfuegbarkeit`, optional
+`ffzTyp` (Fahrzeugtyp des Lagerplaners), `anzahl` und `einsatzstunden` je Jahr, `anteile` je Jahr und Preisbaustein. Keine
+Geldwerte. Die Kalkulation legt je Gerät mit Bedarf eine Leasingposition im Betrieb an (auf Wunsch eine Investition mit dem
+Höchstwert), verknüpft über `pzt`; führend ist die Anzahl. Die Anteile ergeben den Vorschlag für die Verteilung. Optionen der
+Übernahme: `o.geraete = { Geräte-Id: 'leasing' | 'kauf' | '-' }`, `o.geraeteZuordnung = { Geräte-Id: Kennung eines bestehenden
+Eintrags }`. Liefert der Lagerplaner denselben Fahrzeugtyp, führt er Anzahl und Beschaffung; die Kalkulation meldet die
+Abweichung. Der Block wird immer geschrieben (leer = keine Geräte im Einsatz); fehlt er, bleiben früher übernommene Geräte
+unverändert. `mengenVariante` (Name der aktiven Variante des Mengengerüsts) steht im Vermerk der Quelle.
+Test: `test/uebernahme-geraete-test.js` (60 Prüfungen), Beispiel `test/daten/pzt-uebergabe-beispiel-geraete.json`.
 
 **`arbeitszeit` je Zeile und Jahr** (seit 17.12.2026, Format bleibt v1, ENTSCHEIDUNGEN Nr. 45): `soll`, `anwesenheit`
 (Stunden je Kopf und Jahr, ganzes Jahr), `stundenTag`, `werktage`, `tageWoche`, `urlaub`, `krank`, `schulung`, `freistellung`,
@@ -80,28 +90,29 @@ Abgleich-Semantik (gilt für beide Übergaben, siehe Header `src/uebernahme.js`)
 Werkzeug, abweichende bleiben übersteuert; Jahreswerte gleichen sich je Jahr ab; Optionen
 `o.uebersteuerung = 'uebernehmen'` bzw. `o.uebernehmen = ['Kennung.Feld', …]`.
 
-## 5 Neu zu definieren: `lp-layout` (Lagerplaner → Prozessplaner)
+## 5 `lp-layout` (Lagerplaner → Prozesszeitentool 3), umgesetzt am 18.12.2026
 
-Zweck: Fahrwege und Layout, damit der Prozessplaner Prozesszeiten inkl. Fahrzeit ableiten kann.
+Zweck: Orte, Wege und Flurförderzeuge aus dem Layout, damit das Prozesszeitentool Fahrzeiten aus Wegestrecken rechnet. Die
+Kalkulation liest dieses Format nicht.
 
 | Feld | Inhalt |
 |---|---|
-| `format` / `formatVersion` | `'lp-layout'`, Start 1 |
-| `projekt` / `erstellt` | Kennung, Zeitstempel |
-| `flaechen` | je Halle: id, Name, Maße, Bereiche |
-| `fahrwege` | je Bereichspaar: Entfernung/Fahrzeit (z. B. Quelle → Senke, Lagerplatz → Kommissionierplatz → Versand) |
-| `hinweise` | Warnungen des Lagerplaners |
+| `format` / `formatVersion` | `'lp-layout'`, 1 |
+| `projekt` / `erstellt` / `werkzeug` | Kennung, Zeitstempel, Fassung des Lagerplaners |
+| `halle` | Länge und Breite |
+| `orte` | je Ort: `id`, `name`, `art` (`tor`, `zone`, `lager`, `flaeche`), Lage, optional Rolle, Fläche, Tore |
+| `wege` | je Ortspaar: `von`, `nach`, `meter`, optional `mittel` |
+| `ffz` | je Fahrzeugtyp: `id`, `typ`, `name`, `anzahl`, Bereiche, Gangbreite |
+| `lager` / `kennwerte` / `hinweise` | Stellplätze, Bestand, Tagesmengen; Kennwerte und Warnungen des Lagerplaners |
 
-Konventionen analog `lp-uebergabe`: Goldenes Beispiel unter `test/daten/`, Generator unter `tools/`, Erkennung und
-Versionierung wie bei den bestehenden Formaten. Der Prozessplaner liest `lp-layout` und rechnet daraus
-Fahrzeitanteile in die Prozesszeiten ein; erst das Ergebnis (FTE, Abdeckungsstunden, Anteile) geht als
-`pzt-uebergabe` an die Kalkulation.
+Export im Lagerplaner (Menü oder Karte *Wegestrecken*: *Layout für das Prozesszeitentool*), Import im Prozesszeitentool 3
+(*Datei › Layout aus dem Lagerplaner laden …*). Der Fahrzeugtyp wandert als `ffzTyp` über die Geräte des Prozesszeitentools in die `pzt-uebergabe`; daran erkennt
+die Kalkulation, dass ein Gerät schon aus dem Lagerplaner kommt (Nr. 51).
 
 ## 6 Umsetzungs-Schritte
 
 1. ~~PR #96 im Prozessplaner mergen~~ (erledigt; Export `…-uebergabe.json` mit `"format": "pzt-uebergabe"`, `"formatVersion": 1`).
-2. **`lp-layout` definieren und in beiden Tools umsetzen** (Export im Lagerplaner, Import im Prozessplaner), inkl.
-   Golden-Beispiel und Tests.
+2. ~~`lp-layout` definieren und in beiden Tools umsetzen~~ (erledigt am 18.12.2026, Abschnitt 5).
 3. **PCF-Preisbaustein-Katalog** als Vorlage für Preisbausteine der Kalkulation anbinden
    ([OFFENE-PUNKTE.md](OFFENE-PUNKTE.md) Abschnitt 5, noch nicht begonnen).
 4. **Optional:** dünne Launcher-HTML, die die drei lokalen Dateien verlinkt — nur Navigation, kein gemeinsamer Code.

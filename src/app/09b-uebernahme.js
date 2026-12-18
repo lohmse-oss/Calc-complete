@@ -2,7 +2,7 @@
    * Übernehmen im Dialog zeigen, Herkunft und Übersteuerungen an den Einträgen. Regeln des Abgleichs: KONZEPT-RECHENKERN.md Abschnitt 7. */
   var UE = window.PZKALKUE;
   var QUELLEN = {
-    prozesszeitentool: { titel: 'Prozesszeitentool', dem: 'dem Prozesszeitentool', liefert: 'Funktionen mit Brutto- und Netto-FTE, Abdeckungsstunden und Schichtzuschlag je Jahr, dazu ein Vorschlag für die Verteilung auf die Preisbausteine.', pflegt: 'Lohngruppe, Zulage, Herkunft, Stundensatz des Dienstleisters, Name' },
+    prozesszeitentool: { titel: 'Prozesszeitentool', dem: 'dem Prozesszeitentool', liefert: 'Funktionen mit Brutto- und Netto-FTE, Abdeckungsstunden und Schichtzuschlag je Jahr, Geräte mit Anzahl je Jahr, dazu ein Vorschlag für die Verteilung auf die Preisbausteine.', pflegt: 'Lohngruppe, Zulage, Herkunft, Stundensatz des Dienstleisters, Name; bei Geräten Preis, Beschaffung und Abschreibung' },
     lagerplaner: { titel: 'Lagerplaner', dem: 'dem Lagerplaner', liefert: 'Halle mit Fläche und Miete je m², Stückliste mit Menge und Stückpreis (mit Montage, Rückbau und Zuschlägen), Flurförderzeuge mit Anzahl und Beschaffung.', pflegt: 'Name, Kategorie, Abschreibung, Restwert, Zinsen, Inflation, Vorlauf, Leasingrate und Kaufpreis der Flurförderzeuge' }
   };
   var FELD_TEXT = { mengen: 'Mengen je Jahr', kundenAT: 'Arbeitstage Kunde', fteBrutto: 'Brutto-FTE', fteNetto: 'FTE netto', stunden: 'Einsatzstunden', schichtzuschlag: 'Schichtzuschlag', menge: 'Menge', preis: 'Stückpreis', preisMonat: 'Preis je Monat',
@@ -273,12 +273,26 @@
       if (k) { UD.o.zuordnung[ueSchluessel(z)] = k.id; UD.vorschlag[ueSchluessel(z)] = true; }
     });
   }
+  // Geräte des Prozesszeitentools: bestehende Leasingpositionen (Betrieb) und Investitionen ohne Verknüpfung, die die Anzahl bekommen können
+  function ueGeraetKandidaten(gid) {
+    var belegt = {}; Object.keys(UD.o.geraeteZuordnung).forEach(function (k) { if (k !== gid) belegt[UD.o.geraeteZuordnung[k]] = true; });
+    var out = [];
+    (S.P.positionen || []).forEach(function (x) { if (x.block === 'opex' && x.art !== 'verbrauch' && !x.lp && !x.pzt && !belegt[x.id]) out.push({ x: x, liste: 'positionen' }); });
+    (S.P.capex || []).forEach(function (x) { if (!x.lp && !x.pzt && !belegt[x.id]) out.push({ x: x, liste: 'capex' }); });
+    return out;
+  }
+  function ueGeraeteVorschlaege() {
+    (UD.r.geraete || []).filter(function (g) { return g.wie === 'neu'; }).forEach(function (g) {
+      var n = normName(g.name), k = ueGeraetKandidaten(g.geraet).filter(function (c) { return normName(c.x.name) === n; })[0];
+      if (k) { UD.o.geraeteZuordnung[g.geraet] = k.x.id; UD.gVorschlag[g.geraet] = true; }
+    });
+  }
   function zeigeUebernahme(U, name) {
     var art = UE.erkenne(U);
-    UD = { U: U, art: art, name: name, vorschlag: {}, pbVorschlag: {}, o: { zeit: new Date().toISOString(), datei: name, zuordnung: {}, lohngruppen: {}, uebernehmen: [], preisbausteine: {} } };
+    UD = { U: U, art: art, name: name, vorschlag: {}, pbVorschlag: {}, gVorschlag: {}, o: { zeit: new Date().toISOString(), datei: name, zuordnung: {}, lohngruppen: {}, uebernehmen: [], preisbausteine: {}, geraete: {}, geraeteZuordnung: {} } };
     // Ohne eigene Preisbausteine schlägt der Dialog vor, die des Prozesszeitentools anzulegen
     if (art === 'prozesszeitentool' && !(S.P.preise || []).length) (U.pbs || []).forEach(function (p) { UD.o.preisbausteine[p.id] = 'neu'; UD.pbVorschlag[p.id] = true; });
-    ueRechne(); ueVorschlaege(); ueRechne();
+    ueRechne(); ueVorschlaege(); ueGeraeteVorschlaege(); ueRechne();
     var d = $('#dlg');
     d.classList.add('breit');
     zeichneUeDialog();
@@ -295,18 +309,22 @@
     var el = e.target, k;
     if ((k = el.getAttribute('data-ue-z')) !== null) { if (el.value) UD.o.zuordnung[k] = el.value; else delete UD.o.zuordnung[k]; delete UD.vorschlag[k]; }
     else if ((k = el.getAttribute('data-ue-pb')) !== null) { UD.o.preisbausteine[k] = el.value; delete UD.pbVorschlag[k]; }
+    else if ((k = el.getAttribute('data-ue-g')) !== null) {
+      delete UD.o.geraete[k]; delete UD.o.geraeteZuordnung[k]; delete UD.gVorschlag[k];
+      if (el.value.slice(0, 2) === 'z:') UD.o.geraeteZuordnung[k] = el.value.slice(2); else UD.o.geraete[k] = el.value;
+    }
     else if ((k = el.getAttribute('data-ue-lg')) !== null) { if (el.value) UD.o.lohngruppen[k] = /^\d+$/.test(el.value) ? +el.value : el.value; else delete UD.o.lohngruppen[k]; }
     else if ((k = el.getAttribute('data-ue-k')) !== null) { UD.o.uebernehmen = UD.o.uebernehmen.filter(function (x) { return x !== k; }); if (el.checked) UD.o.uebernehmen.push(k); }
     else if (el.hasAttribute('data-ue-alle')) UD.o.uebernehmen = el.checked ? UD.konflikte.map(function (c) { return c.id + '.' + c.feld; }) : [];
     else return;
-    var attr = ['data-ue-z', 'data-ue-pb', 'data-ue-lg', 'data-ue-k'].filter(function (a) { return el.getAttribute(a) !== null; })[0];
+    var attr = ['data-ue-z', 'data-ue-pb', 'data-ue-g', 'data-ue-lg', 'data-ue-k'].filter(function (a) { return el.getAttribute(a) !== null; })[0];
     var fokus = attr ? '[' + attr + '="' + String(k).replace(/"/g, '\\"') + '"]' : '[data-ue-alle]';
     ueRechne(); zeichneUeDialog();
     var f = $('#dlg').querySelector(fokus); if (f) f.focus();
   }
 
   // Lesbare Änderungen aus V.unterschiede (Verwaltungsfelder des Abgleichs ausgeblendet)
-  var UE_STILL = ['abgleich', 'uebersteuert', 'quelleFte', 'funktionPzt', 'schichtmodellName'];
+  var UE_STILL = ['abgleich', 'uebersteuert', 'quelleFte', 'funktionPzt', 'schichtmodellName', 'ffzTyp'];
   function ueAenderungen(r) {
     var out = [], gesehen = {};
     function eintrag(P, l, id) { return (P[l] || []).filter(function (x) { return x.id === id; })[0]; }
@@ -429,6 +447,29 @@
             pbsK.map(function (q) { return '<option value="' + esc(q.id) + '"' + (wert === q.id ? ' selected' : '') + '>' + esc(q.name || q.id) + '</option>'; }).join('') + '</select>' +
             (D.pbVorschlag[b.pzt] || (!w && b.wie === 'name') ? ' <span class="chip pzt" title="' + (b.wie === 'name' ? 'gleicher Name' : 'Kalkulation ohne Preisbausteine') + '">Vorschlag</span>' : !w && b.wie === 'kennung' ? ' <span class="dim">gleiche Kennung</span>' : '') + '</td></tr>';
         }).join('') + '</tbody></table></div>' + (pbFest ? '</details>' : '');
+    }
+
+    // Geräte des Prozesszeitentools: Anzahl je Jahr; Beschaffung und Preis gehören der Kalkulation
+    if (pzt && (r.geraete || []).length) {
+      var gU = {}; (U.geraete || []).forEach(function (g) { gU[g.id] = g; });
+      h += '<h4>Geräte</h4><p class="hinweis" style="margin-top:0">Das Prozesszeitentool liefert die Anzahl je Jahr, die Kalkulation Beschaffung und Preis.</p>' +
+        '<div class="tw"><table class="tb" data-ue-geraete><thead><tr><th>Aus dem Prozesszeitentool</th><th>In der Kalkulation</th></tr></thead><tbody>' +
+        r.geraete.map(function (g) {
+          var gu = gU[g.geraet] || {}, az = Object.keys(gu.anzahl || {}).map(function (y) { return gu.anzahl[y]; }).filter(function (v) { return typeof v === 'number'; });
+          var mn = az.length ? Math.min.apply(null, az) : g.anzahl, mx = az.length ? Math.max.apply(null, az) : g.anzahl;
+          var sub = (mn === mx ? zahl(mx) : zahl(mn) + ' bis ' + zahl(mx)) + (mx === 1 ? ' Gerät' : ' Geräte'), zelle;
+          if (g.wie === 'lagerplaner') {
+            var lx = (r.projekt.capex || []).concat(r.projekt.positionen || []).filter(function (x) { return x.id === g.id; })[0];
+            zelle = '<span class="chip lp" title="Der Lagerplaner liefert denselben Fahrzeugtyp und führt Anzahl und Beschaffung">Lagerplaner</span> ' + esc(lx ? lx.name || lx.id : g.id) + ' <span class="dim">(' + zahl(g.lpAnzahl) + ')</span>';
+          } else {
+            var zu = D.o.geraeteZuordnung[g.geraet], wert = zu ? 'z:' + zu : D.o.geraete[g.geraet] || (g.liste === 'capex' ? 'kauf' : 'leasing'), ks = ueGeraetKandidaten(g.geraet);
+            var opt = function (v, t) { return '<option value="' + esc(v) + '"' + (v === wert ? ' selected' : '') + '>' + esc(t) + '</option>'; };
+            zelle = '<select data-ue-g="' + esc(g.geraet) + '" aria-label="Beschaffung ' + esc(g.name) + '">' + opt('leasing', 'Leasing oder Miete (Position im Betrieb)') + opt('kauf', 'Kauf (Investition)') +
+              ks.map(function (c) { return opt('z:' + c.x.id, 'bestehend: ' + (c.x.name || c.x.id)); }).join('') + opt('-', 'nicht übernehmen') + '</select>' +
+              (D.gVorschlag[g.geraet] ? ' <span class="chip pzt" title="gleicher Name">Vorschlag</span>' : g.wie === 'bestand' && !D.o.geraete[g.geraet] ? ' <span class="dim">wie bisher</span>' : '');
+          }
+          return '<tr><td class="name">' + esc(g.name) + '<span class="sub">' + esc(sub) + '</span></td><td>' + zelle + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
     }
 
     // Konflikte: übersteuerte Werte, die das Werkzeug inzwischen anders liefert

@@ -1026,6 +1026,43 @@ deshalb an einer Stelle liegen, die für alle Quellen gilt.
   `test/uebergabe-fuzz-test.js` (jede zweite Übergabe des Prozesszeitentools in Formatversion 2); im Prozesszeitentool
   `test/uebergabe-ohne-tarif-test.js`.
 
+## Q. Geräte aus dem Prozesszeitentool 3 (18.12.2026)
+
+Anlass: Das Prozesszeitentool 3 ermittelt aus den Prozessen, wie viele Geräte (Flurförderzeuge, Scanner, Routenzug …) gleichzeitig
+gebraucht werden, und schreibt sie als Block `geraete` in die Übergabe. Bisher blieb der Block in der Kalkulation ungelesen.
+
+### 51 Anzahl und Verteilung aus dem Prozesszeitentool, Beschaffung und Preis aus der Kalkulation
+
+- **Entscheidung:** Je Gerät mit Bedarf legt die Übernahme einen Eintrag an: als Vorgabe eine Leasing- oder Mietposition im
+  Betrieb (`positionen`, `block: 'opex'`, `art: 'leasing'`, Anzahl je Jahr), auf Wunsch eine Investition (`capex`, Kategorie
+  „FFZ & Fahrzeuge“, Anzahl = Höchstwert der Laufzeit, weil gekaufte Geräte nicht je Jahr zurückgehen). Der Eintrag trägt `pzt`
+  (Kennung des Geräts) und, wenn bekannt, `ffzTyp`. Im Dialog wählt der Planer je Gerät: Leasing oder Miete, Kauf, nicht
+  übernehmen oder einen bestehenden Eintrag ohne Verknüpfung (gleicher Name wird vorgeschlagen).
+- **Kein Geldwert aus dem Prozesszeitentool:** Leasingrate, Miete oder Kaufpreis pflegt die Kalkulation. Fehlt der Preis, meldet
+  die Übernahme das je Gerät.
+- **Verteilung:** Die Einsatzstunden je Preisbaustein ergeben den Vorschlag für die Verteilung des Eintrags, mit denselben Regeln
+  wie beim Personal (nicht zugeordnete Bausteine bleiben unverteilt und werden gemeldet; eine Verteilung von Hand bleibt).
+- **Lagerplaner führt bei Flurförderzeugen:** Liefert der Lagerplaner denselben Fahrzeugtyp (`lp` = `ffz-<Typ>`, sonst gleicher
+  Name), entsteht kein zweiter Eintrag. Anzahl und Beschaffung bleiben beim Lagerplaner; die Übernahme gibt dem Eintrag den
+  Vorschlag für die Verteilung und meldet eine abweichende Anzahl („Das Prozesszeitentool braucht bis zu N gleichzeitig, der
+  Lagerplaner liefert M“). Der Weg zur Angleichung: im Lagerplaner die Übergabe des Prozesszeitentools öffnen und neu
+  exportieren. Kommt die Übergabe des Lagerplaners erst später, übernimmt sie den Eintrag des Prozesszeitentools (Kennung, Preis
+  und Verteilung bleiben, `pzt` entfällt).
+- **Abgleich:** Führend ist nur die Anzahl (`menge`). Eine von Hand geänderte Anzahl bleibt übersteuert wie bei jedem anderen
+  Wert. Wechselt die Beschaffung, zieht der Eintrag in die andere Liste um und behält Kennung und Verteilung; der Preis ist zu
+  prüfen.
+- **Entfallene Geräte:** Der Block `geraete` wird vom Prozesszeitentool 3 immer geschrieben, auch leer. Ein Gerät, das die neue
+  Übergabe nicht mehr enthält oder das keinen Bedarf mehr hat, wird entfernt und gemeldet. Fehlt der Block ganz (ältere Fassung
+  des Prozesszeitentools), bleiben die Geräte einer früheren Übernahme unverändert; ein Hinweis nennt sie.
+- **Variante des Mengengerüsts:** `mengenVariante` aus der Übergabe steht im Vermerk der Quelle
+  (`quellen.prozesszeitentool.mengenVariante`); ein Wechsel der Variante wird gemeldet.
+- **Verworfen:** Den Regiesatz (Nr. 30) aus den Einsatzstunden des Prozesszeitentools zu rechnen. Er bleibt bei Arbeitstagen ×
+  Schichten × Stunden × Auslastung, weil er für Abrufleistungen neben dem Mengengerüst gilt und die Mappe V6.1 so rechnet. Die
+  Einsatzstunden dienen nur als Gewichte der Verteilung.
+- **Absicherung:** `test/uebernahme-geraete-test.js` (60 Prüfungen, in `npm test`), `test/uebergabe-fuzz-test.js` (jede vierte
+  Übergabe des Prozesszeitentools mit Geräten), Abschnitt „Geräte“ in `test/ui-test.js`; Beispiel
+  `test/daten/pzt-uebergabe-beispiel-geraete.json` (von der Rechenschicht des Prozesszeitentools 3 geschrieben).
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.
