@@ -67,10 +67,10 @@ Zuschlagswerk (`ABD.zuschlagAusEinsatz` im gemeinsamen Rechenbaustein `src/pzt/a
 Geldwerte. Die Kalkulation legt je Gerät mit Bedarf eine Leasingposition im Betrieb an (auf Wunsch eine Investition mit dem
 Höchstwert), verknüpft über `pzt`; führend ist die Anzahl. Die Anteile ergeben den Vorschlag für die Verteilung. Optionen der
 Übernahme: `o.geraete = { Geräte-Id: 'leasing' | 'kauf' | '-' }`, `o.geraeteZuordnung = { Geräte-Id: Kennung eines bestehenden
-Eintrags }`. Liefert der Lagerplaner denselben Fahrzeugtyp, führt er Anzahl und Beschaffung; die Kalkulation meldet die
-Abweichung. Der Block wird immer geschrieben (leer = keine Geräte im Einsatz); fehlt er, bleiben früher übernommene Geräte
+Eintrags }`. Liefert der Lagerplaner denselben Fahrzeugtyp, bleibt es bei einem Eintrag: Der Lagerplaner liefert
+den Typ, die Anzahl führt das Prozesszeitentool, eine abweichende Angabe des Lagerplaners wird gemeldet (ENTSCHEIDUNGEN Nr. 54). Der Block wird immer geschrieben (leer = keine Geräte im Einsatz); fehlt er, bleiben früher übernommene Geräte
 unverändert. `mengenVariante` (Name der aktiven Variante des Mengengerüsts) steht im Vermerk der Quelle.
-Test: `test/uebernahme-geraete-test.js` (60 Prüfungen), Beispiel `test/daten/pzt-uebergabe-beispiel-geraete.json`.
+Test: `test/uebernahme-geraete-test.js` (69 Prüfungen), Beispiel `test/daten/pzt-uebergabe-beispiel-geraete.json`.
 
 **`arbeitszeit` je Zeile und Jahr** (seit 17.12.2026, Format bleibt v1, ENTSCHEIDUNGEN Nr. 45): `soll`, `anwesenheit`
 (Stunden je Kopf und Jahr, ganzes Jahr), `stundenTag`, `werktage`, `tageWoche`, `urlaub`, `krank`, `schulung`, `freistellung`,

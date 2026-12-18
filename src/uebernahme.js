@@ -32,6 +32,8 @@
  *     o.geraete     = { Geräte-Id des Prozesszeitentools: 'leasing' | 'kauf' | '-' }   Beschaffung neuer Geräte bzw. nicht übernehmen
  *     o.geraeteZuordnung = { Geräte-Id: Kennung einer bestehenden Leasingposition (Betrieb, kein Verbrauch) oder Investition ohne Verknüpfung }
  *     Ergebnis zusätzlich: geraete = [{ geraet, name, anzahl, wie: 'neu' | 'bestand' | 'zuordnung' | 'lagerplaner' | 'aus', liste, id, lpAnzahl }]
+ *       wie 'lagerplaner': Eintrag des Lagerplaners mit demselben Fahrzeugtyp; die Anzahl führt das Prozesszeitentool (Nr. 54),
+ *       lpAnzahl = Angabe des Lagerplaners, standorte = Zahl der Standorte, wenn mehrere denselben Typ nennen
  *     o.verteilung  = 'vorschlag' (Standard: nur wo keine Verteilung von Hand besteht) | 'ersetzen' | 'keine'
  *     o.zeit, o.datei = Zeitpunkt und Dateiname der Übernahme (für quellen; ohne Angabe nicht vermerkt)
  *
@@ -47,8 +49,9 @@
  *   anteile: { Jahr: { Preisbaustein: Anteil } } }]. Je Gerät mit Bedarf entsteht eine Leasingposition (Betrieb, Menge je Jahr) oder,
  *   bei Kauf, eine Investition (Menge = Höchstwert) mit pzt = Geräte-Id. Führend ist die Anzahl; Preis, Beschaffung, Abschreibung
  *   pflegt die Kalkulation (das Prozesszeitentool kennt keine Preise). Aus den Einsatzstunden je Preisbaustein entsteht der Vorschlag
- *   für die Verteilung. Liefert der Lagerplaner denselben Fahrzeugtyp (ffzTyp, sonst gleicher Name), führt er: kein zweiter Eintrag,
- *   nur der Vergleich der Anzahl und der Vorschlag für die Verteilung. Eine Übergabe ohne geraete (ältere Fassung) lässt Geräte aus
+ *   für die Verteilung. Liefert der Lagerplaner denselben Fahrzeugtyp (ffzTyp, sonst gleicher Name), bleibt es bei einem Eintrag
+ *   (lp und pzt): Den Typ liefert der Lagerplaner, die Anzahl das Prozesszeitentool, Beschaffung und Preis pflegt die Kalkulation
+ *   (Nr. 54). Bei mehreren Standorten mit demselben Typ bleibt die Anzahl je Standort beim Lagerplaner. Eine Übergabe ohne geraete (ältere Fassung) lässt Geräte aus
  *   einer früheren Übernahme unberührt; mit geraete entfallen die, die nicht mehr geliefert werden.
  *
  * Lagerplaner: Eingabe ist die Datei „JSON für die Kalkulation“ (src/js/10b-kalk-uebergabe.js im Lagerplaner, Format lp-uebergabe):
@@ -374,6 +377,151 @@
     if (art === LP) return !(U.flaechen || []).some(function (f) { return ok(f.m2) && f.m2 > 0; }) && !(U.investitionen || []).some(function (x) { return ok(x.menge) && x.menge > 0; }) && !(U.ffz || []).some(function (f) { return ok(f.anzahl) && f.anzahl > 0; });
     return true;
   }
+  // ───── Geräte aus dem Prozesszeitentool (Block geraete) ─────
+  // Aufgabenteilung (Entscheidung Nr. 54): Die Anzahl führt das Prozesszeitentool, den Typ der Flurförderzeuge der Lagerplaner,
+  // Beschaffung und Preis die Kalkulation. Liefert der Lagerplaner denselben Fahrzeugtyp, bleibt es bei einem Eintrag: Er trägt lp
+  // und pzt, und seine Anzahl kommt aus dem Prozesszeitentool.
+  var GLISTEN = ['capex', 'positionen'];
+  function gNorm(t) { return String(t || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+  function zahlPos(v) { return ok(v) && v > 0; }
+  function gMax(m) { var x = 0; if (ok(m)) return m; Object.keys(m || {}).forEach(function (y) { if (ok(m[y]) && m[y] > x) x = m[y]; }); return x; }
+  function gAlle(N, fn) { GLISTEN.forEach(function (l) { (N[l] || []).forEach(function (x) { fn(x, l); }); }); }
+  // Einträge des Lagerplaners für denselben Fahrzeugtyp: Kennung ffz-<Typ> (auch Standort/ffz-<Typ>), ohne ffzTyp der gleiche Name
+  function gVomLagerplaner(N, g) {
+    var out = [], n = gNorm(g.name);
+    gAlle(N, function (x, l) {
+      var m = x.lp ? /(?:^|\/)ffz-([^/]+)$/.exec(x.lp) : null; if (!m) return;
+      var xn = gNorm(x.name), gleichName = !!n && (xn === n || xn.slice(-(n.length + 3)) === ' · ' + n);
+      if (g.ffzTyp ? m[1] === g.ffzTyp : gleichName) out.push({ e: x, liste: l });
+    });
+    return out;
+  }
+  // Gerät des Prozesszeitentools mit demselben Fahrzeugtyp (ffzTyp, sonst gleicher Name), das noch zu keinem Eintrag des Lagerplaners gehört
+  function gDesPzt(N, typ, nameRoh) {
+    var r = null;
+    gAlle(N, function (x, l) {
+      if (r || !x.pzt || x.lp) return;
+      if (x.ffzTyp ? x.ffzTyp === typ : String(x.name || '').trim().toLowerCase() === nameRoh) r = { e: x, liste: l };
+    });
+    return r;
+  }
+  // Bedarf eines Geräts: Anzahl je Jahr, Höchstwert, ob sie sich über die Jahre ändert
+  function gBedarf(g, jahreU) {
+    var anzJ = jahresreihe(g.anzahl, jahreU) || {}, werte = jahreU.map(function (y) { return anzJ[y]; }).filter(ok);
+    return { jahre: anzJ, werte: werte, max: Math.round(gMax(anzJ)), konstant: werte.every(function (v) { return v === werte[0]; }) };
+  }
+  // Leasing: Anzahl je Jahr (ein Wert, wenn sie sich nicht ändert); Kauf: Höchstwert, weil gekaufte Geräte nicht je Jahr zurückgehen
+  function gMenge(b, liste) { return liste === 'capex' || b.konstant ? b.max : b.jahre; }
+  function gHoechstwert(c, e, liste, b) {
+    if (liste === 'capex' && !b.konstant) c.hinweise.push((e.name || e.id) + ': Kauf mit dem Höchstwert ' + b.max + ' (Bedarf je Jahr ' + Math.min.apply(null, b.werte) + ' bis ' + b.max + ')');
+  }
+  // Der Lagerplaner liefert denselben Fahrzeugtyp an einem Standort: derselbe Eintrag, die Anzahl kommt aus dem Prozesszeitentool
+  function gVerknuepfe(c, g, lp, b, info) {
+    var e = lp.e, vorher = gMax(e.menge), erstmals = e.pzt !== g.id;
+    e.pzt = g.id; c.genutzt[e.id] = 1; c.lp[g.id] = 1;
+    if (g.ffzTyp) e.ffzTyp = g.ffzTyp;
+    abgleichen(e, { menge: gMenge(b, lp.liste) }, c.o, c.q);
+    info.wie = 'lagerplaner'; info.lpAnzahl = vorher; info.id = e.id; info.liste = lp.liste;
+    if (erstmals && Math.round(vorher) !== b.max) c.hinweise.push((g.name || g.id) + ': Die Anzahl führt das Prozesszeitentool (bis zu ' + b.max + ' gleichzeitig, der Lagerplaner nannte ' + (Math.round(vorher * 100) / 100) + '). Den Fahrzeugtyp liefert der Lagerplaner, Beschaffung und Preis pflegt die Kalkulation');
+    gHoechstwert(c, e, lp.liste, b);
+    c.verteile(e, g.anteile, g.einsatzstunden);
+  }
+  // Mehrere Standorte des Lagerplaners mit demselben Fahrzeugtyp: Die Anzahl je Standort lässt sich aus einer Prozessplanung nicht
+  // aufteilen und bleibt beim Lagerplaner; gemeldet wird die Abweichung der Summe
+  function gMehrereStandorte(c, g, lps, b, info) {
+    var summe = 0;
+    lps.forEach(function (x) { summe += gMax(x.e.menge); if (x.e.pzt === g.id) delete x.e.pzt; c.verteile(x.e, g.anteile, g.einsatzstunden); });
+    info.wie = 'lagerplaner'; info.lpAnzahl = summe; info.id = lps[0].e.id; info.standorte = lps.length; c.lp[g.id] = 1;
+    if (Math.round(summe) !== b.max) c.hinweise.push((g.name || g.id) + ': Das Prozesszeitentool braucht bis zu ' + b.max + ' gleichzeitig, die ' + lps.length + ' Standorte des Lagerplaners nennen zusammen ' + (Math.round(summe * 100) / 100) + '. Bei mehreren Standorten bleibt die Anzahl je Standort beim Lagerplaner');
+  }
+  // Eigener Eintrag des Geräts: über pzt, sonst über die Zuordnung zu einem bestehenden Eintrag ohne Verknüpfung
+  function gFinde(N, g, ziel) {
+    var r = { e: null, wo: null, perZuordnung: false };
+    gAlle(N, function (x, l) { if (!r.e && x.pzt === g.id && !x.lp) { r.e = x; r.wo = l; } });
+    if (!r.e && ziel) gAlle(N, function (x, l) {
+      if (!r.e && x.id === ziel && !x.lp && !x.pzt && (l === 'capex' || (x.block === 'opex' && x.art !== 'verbrauch'))) { r.e = x; r.wo = l; r.perZuordnung = true; }
+    });
+    return r;
+  }
+  function gNeuerEintrag(c, g, liste) {
+    var N = c.N, id = 'pzt-geraet-' + slug(g.id), k = 2, name = g.name || g.id;
+    while (['personal', 'overhead', 'capex', 'positionen', 'preise'].some(function (l) { return (N[l] || []).some(function (x) { return x.id === id; }); })) id = 'pzt-geraet-' + slug(g.id) + '-' + (k++);
+    var e = liste === 'capex' ? { id: id, name: name, kategorie: 'FFZ & Fahrzeuge', vonJahr: c.jahreP[0], bisJahr: c.jahreP[c.jahreP.length - 1], zinsen: true } : { id: id, name: name, block: 'opex', art: 'leasing' };
+    (N[liste] = N[liste] || []).push(e);
+    return e;
+  }
+  // Beschaffung geändert: der Eintrag wechselt die Liste, die Kennung bleibt
+  function gListeVerlassen(c, e, von, nach) {
+    c.hinweise.push((e.name || e.id) + ': Beschaffung geändert, als ' + (nach === 'capex' ? 'Investition' : 'Leasingposition') + ' neu angelegt; Preis prüfen');
+    c.N[von] = c.N[von].filter(function (x) { return x !== e; });
+  }
+  function gPreisHinweis(c, e, liste) {
+    if (liste === 'capex') { if (!zahlPos(e.preis)) c.hinweise.push((e.name || e.id) + ': Kaufpreis je Gerät fehlt (den Preis pflegt die Kalkulation)'); }
+    else if (!zahlPos(e.preisMonat)) c.hinweise.push((e.name || e.id) + ': Leasingrate oder Miete je Gerät und Monat fehlt (den Preis pflegt die Kalkulation)');
+  }
+  function gEigen(c, g, b, info) {
+    var N = c.N, wahl = (c.o.geraete || {})[g.id], f = gFinde(N, g, (c.o.geraeteZuordnung || {})[g.id]), e = f.e;
+    var liste = f.perZuordnung ? f.wo : wahl === 'kauf' ? 'capex' : wahl === 'leasing' ? 'positionen' : f.wo || 'positionen';
+    if (e && f.wo !== liste) { gListeVerlassen(c, e, f.wo, liste); e = null; }
+    var neu = !e; if (neu) e = gNeuerEintrag(c, g, liste);
+    e.pzt = g.id; c.genutzt[e.id] = 1;
+    if (g.ffzTyp) e.ffzTyp = g.ffzTyp; else delete e.ffzTyp;
+    abgleichen(e, { menge: gMenge(b, liste) }, c.o, c.q);
+    gHoechstwert(c, e, liste, b);
+    gPreisHinweis(c, e, liste);
+    info.wie = neu ? 'neu' : f.perZuordnung ? 'zuordnung' : 'bestand'; info.liste = liste; info.id = e.id; info.neu = neu;
+    if (!c.verteile(e, g.anteile, g.einsatzstunden) && !N.verteilung[e.id]) c.ohneVt.push(e.name || e.id);
+  }
+  // Geräte, die das Prozesszeitentool nicht mehr liefert. Ein Eintrag, der auch dem Lagerplaner gehört, bleibt und folgt wieder ihm
+  function gAufraeumen(c) {
+    GLISTEN.forEach(function (l) {
+      if (!c.N[l]) return;
+      c.N[l] = c.N[l].filter(function (e) {
+        if (!e.pzt || c.genutzt[e.id]) return true;
+        var name = e.name || e.id;
+        if (e.lp) { delete e.pzt; c.hinweise.push(name + ': kommt nicht mehr aus dem Prozesszeitentool; die Anzahl folgt wieder dem Lagerplaner'); return true; }
+        c.hinweise.push(name + (c.lp[e.pzt] ? ': mit dem Eintrag des Lagerplaners für denselben Fahrzeugtyp zusammengeführt; der eigene Eintrag wurde entfernt' : c.aus[e.pzt] ? ': nicht übernommen und entfernt' : ': kommt nicht mehr aus dem Prozesszeitentool und wurde entfernt'));
+        if (c.N.verteilung[e.id]) delete c.N.verteilung[e.id];
+        return false;
+      });
+    });
+  }
+  // c = { N, U, o, q, hinweise, jahreP, jahreU, verteile }; Ergebnis: geraete (siehe Kopf der Datei)
+  function uebernimmGeraete(c) {
+    var geraete = [];
+    c.genutzt = {}; c.lp = {}; c.aus = {}; c.ohneVt = [];
+    if (!Array.isArray(c.U.geraete)) {
+      var alt = 0; gAlle(c.N, function (e) { if (e.pzt) alt++; });
+      if (alt) c.hinweise.push('Übergabe ohne Geräte (ältere Fassung des Prozesszeitentools): ' + alt + (alt === 1 ? ' Gerät' : ' Geräte') + ' aus einer früheren Übernahme ' + (alt === 1 ? 'bleibt' : 'bleiben') + ' unverändert');
+      return geraete;
+    }
+    c.U.geraete.forEach(function (g) {
+      var b = gBedarf(g, c.jahreU); if (!(b.max > 0)) return;   // Gerät ohne Bedarf
+      var info = { geraet: g.id, name: g.name || g.id, anzahl: b.max }, lps = gVomLagerplaner(c.N, g);
+      if (g.ffzTyp) info.ffzTyp = g.ffzTyp;
+      if (lps.length === 1) gVerknuepfe(c, g, lps[0], b, info);
+      else if (lps.length > 1) gMehrereStandorte(c, g, lps, b, info);
+      else if ((c.o.geraete || {})[g.id] === '-') { info.wie = 'aus'; c.aus[g.id] = 1; }
+      else gEigen(c, g, b, info);
+      geraete.push(info);
+    });
+    if (c.ohneVt.length) c.hinweise.push(c.ohneVt.join(', ') + ': ohne Verteilung; in der Verteilung den Preisbausteinen zuordnen');
+    gAufraeumen(c);
+    return geraete;
+  }
+  // Wechsel der Beschaffung im Lagerplaner: Verknüpfung mit dem Prozesszeitentool und dessen Anzahl gehen auf den neuen Eintrag über
+  function gUebertrage(alt, e, liste) {
+    if (!alt || !alt.pzt) return;
+    e.pzt = alt.pzt; if (alt.ffzTyp) e.ffzTyp = alt.ffzTyp;
+    e.menge = liste === 'capex' ? Math.round(gMax(alt.menge)) : copy(alt.menge);
+    e.abgleich = { werte: { menge: copy(e.menge) } };
+  }
+  // Fahrzeug, dessen Anzahl das Prozesszeitentool führt: Abweichung zur Angabe des Lagerplaners als Hinweis
+  function gAnzahlHinweis(e, anzahl, hinweise) {
+    var m = Math.round(gMax(e.menge));
+    if (e.pzt && Math.round(anzahl) !== m) hinweise.push((e.name || e.id) + ': Der Lagerplaner nennt ' + (Math.round(anzahl * 100) / 100) + ', die Anzahl führt das Prozesszeitentool (' + m + '). Im Lagerplaner die Übergabe des Prozesszeitentools übernehmen, damit beide Stände übereinstimmen');
+  }
+
   function uebernimm(P, U, o) {
     o = o || {};
     var N = copy(P), hinweise = [], zuordnung = [], konflikte = [], q = { konflikte: konflikte, hinweise: hinweise }, vtModus = o.verteilung || 'vorschlag';
@@ -555,79 +703,7 @@
     if (lgNeu.length) hinweise.push((lgNeu.length === 1 ? 'Lohngruppe ' + lgNeu[0] : 'Lohngruppen ' + lgNeu.join(', ')) + ' im Tarif angelegt: Stundenlohn unter Kalender & Lohn eintragen');
 
     // ───── Geräte (optional): Anzahl je Jahr → Leasingposition oder Investition; Preis und Beschaffung pflegt die Kalkulation ─────
-    var geraete = [], gGenutzt = {}, gLp = {}, gAus = {};
-    var GLISTEN = ['capex', 'positionen'];
-    function gNorm(t) { return String(t || '').trim().toLowerCase().replace(/\s+/g, ' '); }
-    function zahlOk(v) { return ok(v) && v > 0; }
-    function gMax(m) { var x = 0; if (ok(m)) return m; Object.keys(m || {}).forEach(function (y) { if (ok(m[y]) && m[y] > x) x = m[y]; }); return x; }
-    // Einträge des Lagerplaners für denselben Fahrzeugtyp: Kennung ffz-<Typ> (auch Standort/ffz-<Typ>), ohne ffzTyp der gleiche Name
-    function gLagerplaner(g) {
-      var out = [], n = gNorm(g.name);
-      GLISTEN.forEach(function (l) { (N[l] || []).forEach(function (x) {
-        var m = x.lp ? /(?:^|\/)ffz-([^/]+)$/.exec(x.lp) : null; if (!m) return;
-        var xn = gNorm(x.name), gleichName = !!n && (xn === n || xn.slice(-(n.length + 3)) === ' · ' + n);
-        if (g.ffzTyp ? m[1] === g.ffzTyp : gleichName) out.push(x);
-      }); });
-      return out;
-    }
-    if (Array.isArray(U.geraete)) {
-      var gj0 = jahreP[0], gj1 = jahreP[jahreP.length - 1], gWahl = o.geraete || {}, gZu = o.geraeteZuordnung || {}, gOhneVt = [];
-      U.geraete.forEach(function (g) {
-        var name = g.name || g.id, anzJ = jahresreihe(g.anzahl, jahreU) || {}, max = Math.round(gMax(anzJ));
-        if (!(max > 0)) return;   // Gerät ohne Bedarf
-        var info = { geraet: g.id, name: name, anzahl: max };
-        if (g.ffzTyp) info.ffzTyp = g.ffzTyp;
-        var lp = gLagerplaner(g);
-        if (lp.length) {   // der Lagerplaner führt Anzahl und Beschaffung: kein zweiter Eintrag
-          var lpAnz = 0; lp.forEach(function (x) { lpAnz += gMax(x.menge); });
-          info.wie = 'lagerplaner'; info.lpAnzahl = lpAnz; info.id = lp[0].id; gLp[g.id] = 1; geraete.push(info);
-          if (Math.round(lpAnz) !== max) hinweise.push(name + ': Das Prozesszeitentool braucht bis zu ' + max + ' gleichzeitig, der Lagerplaner liefert ' + (Math.round(lpAnz * 100) / 100) + '. Die Anzahl führt der Lagerplaner: dort die Übergabe des Prozesszeitentools öffnen und neu exportieren');
-          lp.forEach(function (x) { verteile(x, g.anteile, g.einsatzstunden); });
-          return;
-        }
-        if (gWahl[g.id] === '-') { info.wie = 'aus'; gAus[g.id] = 1; geraete.push(info); return; }
-        var e = null, wo = null, ziel = gZu[g.id], perZuordnung = false;
-        GLISTEN.forEach(function (l) { (N[l] || []).forEach(function (x) { if (!e && x.pzt === g.id) { e = x; wo = l; } }); });
-        if (!e && ziel) GLISTEN.forEach(function (l) { (N[l] || []).forEach(function (x) { if (!e && x.id === ziel && !x.lp && !x.pzt && (l === 'capex' || (x.block === 'opex' && x.art !== 'verbrauch'))) { e = x; wo = l; perZuordnung = true; } }); });
-        var liste = perZuordnung ? wo : gWahl[g.id] === 'kauf' ? 'capex' : gWahl[g.id] === 'leasing' ? 'positionen' : wo || 'positionen';
-        if (e && wo !== liste) {   // Beschaffung geändert: der Eintrag wechselt die Liste, die Kennung bleibt
-          hinweise.push((e.name || e.id) + ': Beschaffung geändert, als ' + (liste === 'capex' ? 'Investition' : 'Leasingposition') + ' neu angelegt; Preis prüfen');
-          N[wo] = N[wo].filter(function (x) { return x !== e; }); e = null;
-        }
-        var neu = !e;
-        if (neu) {
-          var id = 'pzt-geraet-' + slug(g.id), k = 2;
-          while (['personal', 'overhead', 'capex', 'positionen', 'preise'].some(function (l) { return (N[l] || []).some(function (x) { return x.id === id; }); })) id = 'pzt-geraet-' + slug(g.id) + '-' + (k++);
-          e = liste === 'capex' ? { id: id, name: name, kategorie: 'FFZ & Fahrzeuge', vonJahr: gj0, bisJahr: gj1, zinsen: true } : { id: id, name: name, block: 'opex', art: 'leasing' };
-          (N[liste] = N[liste] || []).push(e);
-        }
-        e.pzt = g.id; gGenutzt[e.id] = 1;
-        if (g.ffzTyp) e.ffzTyp = g.ffzTyp; else delete e.ffzTyp;
-        // Leasing: Anzahl je Jahr (ein Wert, wenn sie sich nicht ändert); Kauf: Höchstwert
-        var werte = jahreU.map(function (y) { return anzJ[y]; }).filter(ok), konstant = werte.every(function (v) { return v === werte[0]; });
-        abgleichen(e, { menge: liste === 'capex' || konstant ? max : anzJ }, o, q);
-        if (liste === 'capex') {
-          if (!konstant) hinweise.push((e.name || e.id) + ': Kauf mit dem Höchstwert ' + max + ' (Bedarf je Jahr ' + Math.min.apply(null, werte) + ' bis ' + max + ')');
-          if (!zahlOk(e.preis)) hinweise.push((e.name || e.id) + ': Kaufpreis je Gerät fehlt (den Preis pflegt die Kalkulation)');
-        } else if (!zahlOk(e.preisMonat)) hinweise.push((e.name || e.id) + ': Leasingrate oder Miete je Gerät und Monat fehlt (den Preis pflegt die Kalkulation)');
-        info.wie = neu ? 'neu' : perZuordnung ? 'zuordnung' : 'bestand'; info.liste = liste; info.id = e.id; info.neu = neu; geraete.push(info);
-        if (!verteile(e, g.anteile, g.einsatzstunden) && !N.verteilung[e.id]) gOhneVt.push(e.name || e.id);
-      });
-      if (gOhneVt.length) hinweise.push(gOhneVt.join(', ') + ': ohne Verteilung; in der Verteilung den Preisbausteinen zuordnen');
-      // Geräte, die das Prozesszeitentool nicht mehr liefert
-      GLISTEN.forEach(function (l) {
-        if (!N[l]) return;
-        N[l] = N[l].filter(function (e) {
-          if (!e.pzt || gGenutzt[e.id]) return true;
-          hinweise.push((e.name || e.id) + (gLp[e.pzt] ? ': führt jetzt der Lagerplaner; der Eintrag aus dem Prozesszeitentool wurde entfernt' : gAus[e.pzt] ? ': nicht übernommen und entfernt' : ': kommt nicht mehr aus dem Prozesszeitentool und wurde entfernt'));
-          if (N.verteilung[e.id]) delete N.verteilung[e.id];
-          return false;
-        });
-      });
-    } else {
-      var gAlt = 0; GLISTEN.forEach(function (l) { (N[l] || []).forEach(function (e) { if (e.pzt) gAlt++; }); });
-      if (gAlt) hinweise.push('Übergabe ohne Geräte (ältere Fassung des Prozesszeitentools): ' + gAlt + (gAlt === 1 ? ' Gerät' : ' Geräte') + ' aus einer früheren Übernahme ' + (gAlt === 1 ? 'bleibt' : 'bleiben') + ' unverändert');
-    }
+    var geraete = uebernimmGeraete({ N: N, U: U, o: o, q: q, hinweise: hinweise, jahreP: jahreP, jahreU: jahreU, verteile: verteile });
     // Mengenvariante des Prozesszeitentools: vermerken, Wechsel als Hinweis
     var mvAlt = P.quellen && P.quellen[QUELLE] && P.quellen[QUELLE].mengenVariante;
     if (U.mengenVariante && mvAlt && mvAlt !== U.mengenVariante) hinweise.push('Mengenvariante im Prozesszeitentool geändert: ' + mvAlt + ' → ' + U.mengenVariante);
@@ -675,25 +751,24 @@
     }
     function schluessel(id) { return st ? st.id + '/' + id : id; }
     // liste: 'capex' | 'positionen'; vorlage: neuer Eintrag ohne führende Felder; fuehrend: { Feld: Wert }
-    // typ (nur Flurförderzeuge): Ein Gerät gleichen Typs aus dem Prozesszeitentool (pzt, ffzTyp oder gleicher Name) geht an den
-    // Lagerplaner über, statt doppelt zu zählen; er führt danach Anzahl und Beschaffung
+    // typ (nur Flurförderzeuge): Ein Gerät gleichen Typs aus dem Prozesszeitentool (pzt, ffzTyp oder gleicher Name) wird derselbe
+    // Eintrag, statt doppelt zu zählen. Der Lagerplaner liefert den Typ und einen Vorschlag für die Beschaffung; die Anzahl führt
+    // das Prozesszeitentool, solange der Eintrag pzt trägt
     function eintrag(lpId, liste, vorlage, fuehrend, typ) {
       lpId = schluessel(lpId);
       var nameRoh = String(vorlage.name || '').trim().toLowerCase();
       if (st && vorlage.name) vorlage.name = st.name + ' · ' + vorlage.name;
       var ziel = (o.zuordnung || {})[lpId], e = null, wo = null;
       ['capex', 'positionen'].forEach(function (l) { N[l].forEach(function (x) { if (!e && (x.lp === lpId || (ziel && x.id === ziel))) { e = x; wo = l; } }); });
-      if (!e && typ) ['capex', 'positionen'].forEach(function (l) { N[l].forEach(function (x) {
-        if (e || !x.pzt || x.lp) return;
-        if (x.ffzTyp ? x.ffzTyp === typ : String(x.name || '').trim().toLowerCase() === nameRoh) {
-          e = x; wo = l; delete e.pzt;
-          hinweise.push((e.name || e.id) + ': bisher Gerät aus dem Prozesszeitentool, jetzt führt der Lagerplaner Anzahl und Beschaffung');
-        }
-      }); });
+      var ausPzt = !e && typ ? gDesPzt(N, typ, nameRoh) : null, vorgaenger = null;
+      if (ausPzt) {   // Gerät des Prozesszeitentools: derselbe Eintrag, kein zweiter; die Anzahl bleibt beim Prozesszeitentool
+        e = ausPzt.e; wo = ausPzt.liste;
+        hinweise.push((e.name || e.id) + ': Gerät aus dem Prozesszeitentool mit dem Fahrzeugtyp des Lagerplaners verbunden; die Anzahl führt weiter das Prozesszeitentool');
+      }
       if (e && wo !== liste) {   // z. B. Kauf statt Leasing: der Eintrag wechselt die Liste
         wechsel[lpId] = hinweise.length;
         hinweise.push((e.name || e.id) + ': Beschaffung geändert, als ' + (liste === 'capex' ? 'Investition' : 'Leasingposition') + ' neu angelegt; Preis prüfen');
-        N[wo] = N[wo].filter(function (x) { return x !== e; }); delete (N.verteilung || {})[e.id]; e = null;
+        N[wo] = N[wo].filter(function (x) { return x !== e; }); delete (N.verteilung || {})[e.id]; vorgaenger = e; e = null;
       }
       var neu = !e;
       if (neu) {
@@ -701,10 +776,11 @@
         while (['personal', 'overhead', 'capex', 'positionen'].some(function (l) { return (N[l] || []).some(function (x) { return x.id === id; }); })) id = 'lp-' + slug(lpId) + '-' + (k++);
         e = { id: id }; Object.keys(vorlage).forEach(function (f) { if (vorlage[f] !== undefined) e[f] = vorlage[f]; });
         N[liste].push(e); neuOhneVt.push(e);
+        gUebertrage(vorgaenger, e, liste);
       }
       e.lp = lpId; genutzt[e.id] = 1;
       if (st) e.lpStandort = st.id; else delete e.lpStandort;
-      abgleichen(e, fuehrend, o, q);
+      if (!(typ && e.pzt)) abgleichen(e, fuehrend, o, q);   // die Anzahl eines Fahrzeugs führt das Prozesszeitentool, sobald es das Gerät liefert (Nr. 54)
       zuordnung.push({ lp: lpId, liste: liste, id: e.id, name: e.name || e.id, neu: neu });
       return e;
     }
@@ -752,11 +828,13 @@
         if (!zahlOk(e.preisMonat)) fehlt(e, (f.beschaffung === 'miete' ? 'Miete' : 'Leasingrate') + ' je Fahrzeug und Monat fehlt (den Preis pflegt die Kalkulation)');
         if (zahlOk(f.laufzeitMonate) && laufzeit && f.laufzeitMonate < laufzeit - 0.5) hinweise.push((e.name || e.id) + ': Vertragslaufzeit ' + f.laufzeitMonate + ' Monate ist kürzer als die Laufzeit des Angebots (' + Math.round(laufzeit) + ' Monate)');
       }
+      gAnzahlHinweis(e, f.anzahl, hinweise);
     });
     // Einträge, die der Lagerplaner nicht mehr liefert
     ['capex', 'positionen'].forEach(function (l) {
       N[l] = N[l].filter(function (e) {
         if (!e.lp || genutzt[e.id] || (e.lpStandort || '') !== stId) return true;   // andere Standorte bleiben
+        if (e.pzt) { delete e.lp; delete e.lpStandort; hinweise.push((e.name || e.id) + ': kommt nicht mehr aus dem Lagerplaner' + (st ? ' (' + st.name + ')' : '') + ' und bleibt als Gerät des Prozesszeitentools'); return true; }
         hinweise.push((e.name || e.id) + ': kommt nicht mehr aus dem Lagerplaner' + (st ? ' (' + st.name + ')' : '') + ' und wurde entfernt');
         if (N.verteilung && N.verteilung[e.id]) delete N.verteilung[e.id];
         return false;

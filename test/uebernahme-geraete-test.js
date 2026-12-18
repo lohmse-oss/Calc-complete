@@ -1,6 +1,7 @@
 /* Geräte aus dem Prozesszeitentool 3 (Block geraete der pzt-uebergabe, ENTSCHEIDUNGEN Nr. 51): Anzahl je Jahr wird
    Leasingposition oder Investition, die Einsatzstunden je Preisbaustein ergeben den Vorschlag für die Verteilung. Den Preis pflegt
-   die Kalkulation. Liefert der Lagerplaner denselben Fahrzeugtyp, führt er: kein zweiter Eintrag.
+   die Kalkulation. Liefert der Lagerplaner denselben Fahrzeugtyp, bleibt es bei einem Eintrag: Typ aus dem Lagerplaner, Anzahl
+   aus dem Prozesszeitentool (ENTSCHEIDUNGEN Nr. 54).
    test/daten/pzt-uebergabe-beispiel-geraete.json: von der Rechenschicht des Prozesszeitentools 3 geschrieben (tools/pzt-uebergabe/erzeuge.js).
    Aufruf: node test/uebernahme-geraete-test.js */
 const K = require('../src/kalk-kern.js');
@@ -126,35 +127,64 @@ const APh = copy(AP); APh.verteilung[aSt.id] = { anteile: { 'pb-we': 1 } };
 const J3 = UE.uebernimm(APh, UG, { lohngruppen: LG });
 ok(J3.projekt.verteilung[aSt.id].anteile && !J3.projekt.verteilung[aSt.id].treiber && hat(J3, /^Schubmaststapler: Verteilung von Hand bleibt/), 'Verteilung von Hand bleibt');
 
-// --- Lagerplaner liefert denselben Fahrzeugtyp: er führt, kein zweiter Eintrag ---
+// --- Lagerplaner liefert denselben Fahrzeugtyp: ein Eintrag; Typ aus dem Lagerplaner, Anzahl aus dem Prozesszeitentool (Nr. 54) ---
 const PL = projektPzt(); PL.zeitraum = { sop: '2027-01-01', eop: '2029-12-31' };
 const L1 = UE.uebernimmLager(PL, ULP, {});
-const lSt = [].concat(L1.projekt.capex, L1.projekt.positionen).filter((x) => x.lp === 'ffz-schubmast')[0];
-ok(lSt && lSt.menge === 2, 'Vorbereitung: Schubmaststapler aus dem Lagerplaner mit Anzahl 2');
+const beide = (P) => [].concat(P.capex, P.positionen);
+const lSt = beide(L1.projekt).filter((x) => x.lp === 'ffz-schubmast')[0];
+ok(lSt && lSt.menge === 2, 'Vorbereitung: Schubmaststapler aus dem Lagerplaner mit Anzahl 2 (Startwert)');
 const L2 = UE.uebernimm(L1.projekt, UG, { lohngruppen: LG });
-ok(mitPzt(L2.projekt).length === 1 && mitPzt(L2.projekt)[0].pzt === 'eq-scanner' && L2.geraete[0].wie === 'lagerplaner' && L2.geraete[0].lpAnzahl === 2 && L2.geraete[0].id === lSt.id, 'gleicher Fahrzeugtyp im Lagerplaner: kein zweiter Eintrag, nur der Handscanner ist neu');
-ok(hat(L2, /^Schubmaststapler: Das Prozesszeitentool braucht bis zu 8 gleichzeitig, der Lagerplaner liefert 2\. Die Anzahl führt der Lagerplaner/), 'Abweichung der Anzahl als Hinweis mit dem Weg zur Lösung');
-const lNach = [].concat(L2.projekt.capex, L2.projekt.positionen).filter((x) => x.id === lSt.id)[0];
-ok(lNach.menge === 2 && lNach.lp === 'ffz-schubmast' && lNach.pzt === undefined && L2.projekt.verteilung[lSt.id] && L2.projekt.verteilung[lSt.id].quelle === 'prozesszeitentool' && L2.projekt.verteilung[lSt.id].treiber['pb-we'] > 0, 'Eintrag des Lagerplaners bleibt, bekommt aber den Vorschlag für die Verteilung');
+const lNach = beide(L2.projekt).filter((x) => x.id === lSt.id)[0];
+ok(beide(L2.projekt).filter((x) => /schubmast/i.test(x.name)).length === 1 && L2.geraete[0].wie === 'lagerplaner' && L2.geraete[0].lpAnzahl === 2 && L2.geraete[0].id === lSt.id && L2.geraete[1].wie === 'neu', 'gleicher Fahrzeugtyp im Lagerplaner: kein zweiter Eintrag, nur der Handscanner ist neu');
+ok(lNach.lp === 'ffz-schubmast' && lNach.pzt === 'eq-stapler' && lNach.ffzTyp === 'schubmast' && JSON.stringify(lNach.menge) === '{"2027":5,"2028":6,"2029":8}', 'der Eintrag trägt beide Quellen; die Anzahl je Jahr kommt aus dem Prozesszeitentool');
+ok(hat(L2, /^Schubmaststapler: Die Anzahl führt das Prozesszeitentool \(bis zu 8 gleichzeitig, der Lagerplaner nannte 2\)\. Den Fahrzeugtyp liefert der Lagerplaner, Beschaffung und Preis pflegt die Kalkulation/), 'Wechsel der führenden Quelle als Hinweis');
+ok(L2.projekt.verteilung[lSt.id] && L2.projekt.verteilung[lSt.id].quelle === 'prozesszeitentool' && L2.projekt.verteilung[lSt.id].treiber['pb-we'] > 0, 'Vorschlag für die Verteilung aus den Einsatzstunden');
 ok(SC.pruefe(L2.projekt).fehler.length === 0, 'Projektakte mit beiden Quellen gültig ' + JSON.stringify(SC.pruefe(L2.projekt).fehler).slice(0, 200));
+const L2b = UE.uebernimm(L2.projekt, UG, { lohngruppen: LG });
+ok(!L2b.hinweise.some((h) => /^Schubmaststapler/.test(h)) && L2b.geraete[0].wie === 'lagerplaner' && L2b.aenderungen.length === 0, 'erneute Übernahme derselben Übergabe: kein Hinweis, keine Änderung');
+// Der Lagerplaner liefert danach wieder 2: die Anzahl bleibt beim Prozesszeitentool, die Abweichung wird gemeldet
+const L2c = UE.uebernimmLager(L2.projekt, ULP, {});
+ok(JSON.stringify(beide(L2c.projekt).filter((x) => x.id === lSt.id)[0].menge) === '{"2027":5,"2028":6,"2029":8}' && hat(L2c, /^Schubmaststapler: Der Lagerplaner nennt 2, die Anzahl führt das Prozesszeitentool \(8\)\. Im Lagerplaner die Übergabe des Prozesszeitentools übernehmen/), 'Lagerplaner erneut eingelesen: Anzahl bleibt, Abweichung mit dem Weg zur Angleichung');
 const ULP8 = copy(ULP); ULP8.ffz[0].anzahl = 8;
-const L3 = UE.uebernimm(UE.uebernimmLager(PL, ULP8, {}).projekt, UG, { lohngruppen: LG });
-ok(!hat(L3, /Das Prozesszeitentool braucht bis zu/), 'gleiche Anzahl in beiden Werkzeugen: kein Hinweis');
+ok(!hat(UE.uebernimmLager(L2.projekt, ULP8, {}), /Der Lagerplaner nennt/), 'gleiche Anzahl in beiden Werkzeugen: kein Hinweis');
+// Anzahl von Hand geändert: bleibt als Übersteuerung, auch wenn das Prozesszeitentool einen anderen Wert liefert
+const PH = copy(L2.projekt); beide(PH).filter((x) => x.id === lSt.id)[0].menge = 4;
+const UG9 = copy(UG); UG9.geraete[0].anzahl = { 2027: 5, 2028: 6, 2029: 9 };
+const LH = UE.uebernimm(PH, UG9, { lohngruppen: LG });
+ok(JSON.stringify(beide(LH.projekt).filter((x) => x.id === lSt.id)[0].menge) === '{"2027":4,"2028":4,"2029":4}' && LH.konflikte.some((k) => k.id === lSt.id && k.feld === 'menge') && UE.uebersteuerungen(LH.projekt).some((u) => u.id === lSt.id && u.quelle === 'prozesszeitentool'), 'von Hand geänderte Anzahl bleibt übersteuert; die Quelle der Anzahl ist das Prozesszeitentool');
+// Das Prozesszeitentool liefert das Gerät nicht mehr: der Eintrag bleibt und folgt wieder dem Lagerplaner
+const UGo = copy(UG); UGo.geraete = UGo.geraete.filter((g) => g.id !== 'eq-stapler');
+const LO = UE.uebernimm(L2.projekt, UGo, { lohngruppen: LG }), lOhne = beide(LO.projekt).filter((x) => x.id === lSt.id)[0];
+ok(lOhne && lOhne.pzt === undefined && lOhne.lp === 'ffz-schubmast' && hat(LO, /^Schubmaststapler: kommt nicht mehr aus dem Prozesszeitentool; die Anzahl folgt wieder dem Lagerplaner/), 'Gerät entfällt im Prozesszeitentool: Eintrag des Lagerplaners bleibt');
+ok(beide(UE.uebernimmLager(LO.projekt, ULP, {}).projekt).filter((x) => x.id === lSt.id)[0].menge === 2, 'danach setzt der Lagerplaner seine Anzahl wieder');
+// Der Lagerplaner liefert den Typ nicht mehr: der Eintrag bleibt als Gerät des Prozesszeitentools
+const ULPo = copy(ULP); ULPo.ffz = ULPo.ffz.filter((f) => f.typ !== 'schubmast');
+const LQ = UE.uebernimmLager(L2.projekt, ULPo, {}), lQ = beide(LQ.projekt).filter((x) => x.id === lSt.id)[0];
+ok(lQ && lQ.lp === undefined && lQ.pzt === 'eq-stapler' && hat(LQ, /^Schubmaststapler: kommt nicht mehr aus dem Lagerplaner und bleibt als Gerät des Prozesszeitentools/), 'Typ entfällt im Lagerplaner: Eintrag bleibt beim Prozesszeitentool');
 // Gerät ohne Fahrzeugtyp: gleicher Name genügt
 const UGn = copy(UG); delete UGn.geraete[0].ffzTyp;
 ok(UE.uebernimm(L1.projekt, UGn, { lohngruppen: LG }).geraete[0].wie === 'lagerplaner', 'ohne Fahrzeugtyp ordnet der gleiche Name dem Fahrzeug des Lagerplaners zu');
+// Zwei Standorte mit demselben Typ: die Anzahl je Standort bleibt beim Lagerplaner
+const ULPn = copy(ULP), ULPs = copy(ULP); ULPn.projekt = Object.assign({}, ULPn.projekt, { standort: { id: 'nord', name: 'Nord' } }); ULPs.projekt = Object.assign({}, ULPs.projekt, { standort: { id: 'sued', name: 'Süd' } });
+const S1 = UE.uebernimmLager(PL, ULPn, {}), S2 = UE.uebernimmLager(S1.projekt, ULPs, {});
+const sFz = beide(S2.projekt).filter((x) => /ffz-schubmast$/.test(x.lp || ''));
+if (sFz.length === 2) {
+  const S3 = UE.uebernimm(S2.projekt, UG, { lohngruppen: LG });
+  ok(S3.geraete[0].wie === 'lagerplaner' && S3.geraete[0].standorte === 2 && beide(S3.projekt).filter((x) => /ffz-schubmast$/.test(x.lp || '')).every((x) => x.menge === 2 && x.pzt === undefined) && hat(S3, /^Schubmaststapler: Das Prozesszeitentool braucht bis zu 8 gleichzeitig, die 2 Standorte des Lagerplaners nennen zusammen 4\. Bei mehreren Standorten bleibt die Anzahl je Standort beim Lagerplaner/), 'zwei Standorte: Anzahl je Standort bleibt beim Lagerplaner, Abweichung der Summe gemeldet');
+} else ok(false, 'Vorbereitung zwei Standorte: ' + sFz.length + ' Einträge');
 
-// --- Umgekehrte Reihenfolge: erst Prozesszeitentool, dann Lagerplaner. Das Gerät geht an den Lagerplaner über ---
+// --- Umgekehrte Reihenfolge: erst Prozesszeitentool, dann Lagerplaner. Derselbe Eintrag, die Anzahl bleibt beim Prozesszeitentool ---
 const M1 = UE.uebernimmLager(AP, ULP, {});
 const mSt = pos(M1.projekt, aSt.id);
-ok(mSt && mSt.lp === 'ffz-schubmast' && mSt.pzt === undefined && mSt.menge === 2 && mSt.preisMonat === 650 && hat(M1, /^Schubmaststapler: bisher Gerät aus dem Prozesszeitentool, jetzt führt der Lagerplaner Anzahl und Beschaffung/), 'Lagerplaner übernimmt das Gerät gleichen Typs: Anzahl 2, Preis der Kalkulation bleibt');
-ok([].concat(M1.projekt.capex, M1.projekt.positionen).filter((x) => /schubmast/i.test(x.name)).length === 1 && M1.projekt.verteilung[aSt.id].quelle === 'prozesszeitentool', 'kein doppelter Schubmaststapler, die Verteilung bleibt');
+ok(mSt && mSt.lp === 'ffz-schubmast' && mSt.pzt === 'eq-stapler' && JSON.stringify(mSt.menge) === '{"2027":5,"2028":6,"2029":8}' && mSt.preisMonat === 650 && hat(M1, /^Schubmaststapler: Gerät aus dem Prozesszeitentool mit dem Fahrzeugtyp des Lagerplaners verbunden; die Anzahl führt weiter das Prozesszeitentool/), 'Lagerplaner verbindet sich mit dem Gerät gleichen Typs: Anzahl und Preis bleiben');
+ok(beide(M1.projekt).filter((x) => /schubmast/i.test(x.name)).length === 1 && M1.projekt.verteilung[aSt.id].quelle === 'prozesszeitentool' && hat(M1, /^Schubmaststapler: Der Lagerplaner nennt 2, die Anzahl führt das Prozesszeitentool \(8\)/), 'kein doppelter Schubmaststapler, die Verteilung bleibt, Abweichung gemeldet');
 ok(pos(M1.projekt, aSc.id).pzt === 'eq-scanner', 'der Handscanner bleibt beim Prozesszeitentool');
 const M2 = UE.uebernimm(M1.projekt, UG, { lohngruppen: LG });
-ok(M2.geraete[0].wie === 'lagerplaner' && mitPzt(M2.projekt).length === 1 && pos(M2.projekt, aSt.id).menge === 2, 'danach führt der Lagerplaner auch bei erneuter Übernahme aus dem Prozesszeitentool');
+ok(M2.geraete[0].wie === 'lagerplaner' && mitPzt(M2.projekt).length === 2 && JSON.stringify(pos(M2.projekt, aSt.id).menge) === '{"2027":5,"2028":6,"2029":8}' && M2.aenderungen.filter((a) => !/^quellen\./.test(a.pfad)).length === 0, 'erneute Übernahme aus dem Prozesszeitentool ändert nichts');
 const ULPk = copy(ULP); ULPk.ffz[0].beschaffung = 'kauf'; ULPk.ffz[0].preis = 30000;
-const M3 = UE.uebernimmLager(AP, ULPk, {});
-ok(M3.projekt.capex.some((x) => x.lp === 'ffz-schubmast') && !pos(M3.projekt, aSt.id) && mitPzt(M3.projekt).length === 1, 'Lagerplaner mit Kauf: das Leasinggerät des Prozesszeitentools wird zur Investition, ohne Doppelung');
+const M3 = UE.uebernimmLager(AP, ULPk, {}), m3 = M3.projekt.capex.filter((x) => x.lp === 'ffz-schubmast')[0];
+ok(m3 && m3.pzt === 'eq-stapler' && m3.menge === 8 && !pos(M3.projekt, aSt.id) && mitPzt(M3.projekt).length === 2, 'Lagerplaner mit Kauf: das Leasinggerät wird zur Investition mit dem Höchstwert 8 des Prozesszeitentools, ohne Doppelung');
+ok(UE.uebernimm(M3.projekt, UG, { lohngruppen: LG }).projekt.capex.filter((x) => x.lp === 'ffz-schubmast')[0].menge === 8 && SC.pruefe(M3.projekt).fehler.length === 0, 'danach bleibt die Investition bei 8; Projektakte gültig');
 
 // --- Mengenvariante wechselt ---
 const UGv = copy(UG); UGv.mengenVariante = 'Hochlauf';

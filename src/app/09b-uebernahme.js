@@ -393,6 +393,12 @@
     return '';
   }
 
+  // Zelle „In der Kalkulation“ für ein Gerät, dessen Fahrzeugtyp auch der Lagerplaner liefert (ENTSCHEIDUNGEN Nr. 54)
+  function ueGeraetLp(g, P) {
+    var lx = (P.capex || []).concat(P.positionen || []).filter(function (x) { return x.id === g.id; })[0], name = esc(lx ? lx.name || lx.id : g.id);
+    if (g.standorte) return '<span class="chip lp" title="Mehrere Standorte des Lagerplaners nennen denselben Fahrzeugtyp. Die Anzahl je Standort bleibt beim Lagerplaner.">Lagerplaner</span> ' + name + ' <span class="dim">(' + g.standorte + ' Standorte, zusammen ' + zahl(g.lpAnzahl) + ')</span>';
+    return '<span class="chip lp" title="Der Lagerplaner liefert den Fahrzeugtyp. Die Anzahl kommt aus dem Prozesszeitentool, Beschaffung und Preis pflegt die Kalkulation.">Typ aus dem Lagerplaner</span> ' + name;
+  }
   function zeichneUeDialog() {
     var D = UD, r = D.r, Qt = QUELLEN[D.art], A = ueAenderungen(r), n = function (a) { return A.filter(function (x) { return x.art === a; }).length; };
     var U = D.U, kopf = [esc(D.name)];
@@ -454,15 +460,14 @@
     // Geräte des Prozesszeitentools: Anzahl je Jahr; Beschaffung und Preis gehören der Kalkulation
     if (pzt && (r.geraete || []).length) {
       var gU = {}; (U.geraete || []).forEach(function (g) { gU[g.id] = g; });
-      h += '<h4>Geräte</h4><p class="hinweis" style="margin-top:0">Das Prozesszeitentool liefert die Anzahl je Jahr, die Kalkulation Beschaffung und Preis.</p>' +
+      h += '<h4>Geräte</h4><p class="hinweis" style="margin-top:0">Das Prozesszeitentool liefert die Anzahl je Jahr, der Lagerplaner den Typ der Flurförderzeuge, die Kalkulation Beschaffung und Preis.</p>' +
         '<div class="tw"><table class="tb" data-ue-geraete><thead><tr><th>Aus dem Prozesszeitentool</th><th>In der Kalkulation</th></tr></thead><tbody>' +
         r.geraete.map(function (g) {
           var gu = gU[g.geraet] || {}, az = Object.keys(gu.anzahl || {}).map(function (y) { return gu.anzahl[y]; }).filter(function (v) { return typeof v === 'number'; });
           var mn = az.length ? Math.min.apply(null, az) : g.anzahl, mx = az.length ? Math.max.apply(null, az) : g.anzahl;
           var sub = (mn === mx ? zahl(mx) : zahl(mn) + ' bis ' + zahl(mx)) + (mx === 1 ? ' Gerät' : ' Geräte'), zelle;
           if (g.wie === 'lagerplaner') {
-            var lx = (r.projekt.capex || []).concat(r.projekt.positionen || []).filter(function (x) { return x.id === g.id; })[0];
-            zelle = '<span class="chip lp" title="Der Lagerplaner liefert denselben Fahrzeugtyp und führt Anzahl und Beschaffung">Lagerplaner</span> ' + esc(lx ? lx.name || lx.id : g.id) + ' <span class="dim">(' + zahl(g.lpAnzahl) + ')</span>';
+            zelle = ueGeraetLp(g, r.projekt);
           } else {
             var zu = D.o.geraeteZuordnung[g.geraet], wert = zu ? 'z:' + zu : D.o.geraete[g.geraet] || (g.liste === 'capex' ? 'kauf' : 'leasing'), ks = ueGeraetKandidaten(g.geraet);
             var opt = function (v, t) { return '<option value="' + esc(v) + '"' + (v === wert ? ' selected' : '') + '>' + esc(t) + '</option>'; };

@@ -1042,12 +1042,9 @@ gebraucht werden, und schreibt sie als Block `geraete` in die Übergabe. Bisher 
   die Übernahme das je Gerät.
 - **Verteilung:** Die Einsatzstunden je Preisbaustein ergeben den Vorschlag für die Verteilung des Eintrags, mit denselben Regeln
   wie beim Personal (nicht zugeordnete Bausteine bleiben unverteilt und werden gemeldet; eine Verteilung von Hand bleibt).
-- **Lagerplaner führt bei Flurförderzeugen:** Liefert der Lagerplaner denselben Fahrzeugtyp (`lp` = `ffz-<Typ>`, sonst gleicher
-  Name), entsteht kein zweiter Eintrag. Anzahl und Beschaffung bleiben beim Lagerplaner; die Übernahme gibt dem Eintrag den
-  Vorschlag für die Verteilung und meldet eine abweichende Anzahl („Das Prozesszeitentool braucht bis zu N gleichzeitig, der
-  Lagerplaner liefert M“). Der Weg zur Angleichung: im Lagerplaner die Übergabe des Prozesszeitentools öffnen und neu
-  exportieren. Kommt die Übergabe des Lagerplaners erst später, übernimmt sie den Eintrag des Prozesszeitentools (Kennung, Preis
-  und Verteilung bleiben, `pzt` entfällt).
+- **Flurförderzeuge aus beiden Werkzeugen (geändert durch Nr. 54):** Liefert der Lagerplaner denselben Fahrzeugtyp (`lp` =
+  `ffz-<Typ>`, sonst gleicher Name), entsteht kein zweiter Eintrag. Bis 18.12.2026 führte dabei der Lagerplaner die Anzahl;
+  seit Nr. 54 führt sie das Prozesszeitentool.
 - **Abgleich:** Führend ist nur die Anzahl (`menge`). Eine von Hand geänderte Anzahl bleibt übersteuert wie bei jedem anderen
   Wert. Wechselt die Beschaffung, zieht der Eintrag in die andere Liste um und behält Kennung und Verteilung; der Preis ist zu
   prüfen.
@@ -1098,8 +1095,40 @@ SharePoint-Ordner (Microsoft 365), der Browser Edge; einen Server gibt es nicht.
   der Projektmappe (Nr. 52).
 - **Verhältnis zu Nr. 37 und Nr. 43:** Die drei Werkzeuge bleiben eigenständig (Nr. 43). Der Leitstand tritt an die Stelle des
   vereinten Werkzeugs aus Nr. 37, Etappe 2: zusammengeführt werden die Daten, nicht die Oberflächen.
-- **Offen:** welche Angaben der Leitstand führt (zum Beispiel Preisbausteine und Mengengerüst) und welche bei den Werkzeugen
-  bleiben; eigenes Repository; Umfang der ersten Fassung.
+- **Offen:** eigenes Repository; Umfang der ersten Fassung. Was der Leitstand führt, regelt Nr. 54.
+
+### 54 Aufgabenteilung der Werkzeuge
+
+- **Entscheidung (Festlegung vom 18.12.2026):**
+
+  | Werkzeug | führt |
+  |---|---|
+  | Leitstand | Preisbausteine (Name, Einheit) und Mengengerüst; Management-Summary, OtO-Werte und das Reporting allgemein |
+  | Lagerplaner | Basis der Betriebsumgebung (Layout, Flächen, Wege, Stellplätze), Investitionen für Lagerequipment (Regale, Lagertechnik), Auswahl der Geräte: **Typ** der Flurförderzeuge |
+  | Prozesszeitentool | operatives Personal netto zur Abdeckung der Kundenbedarfe (Blue Collar aus den Prozessen, Grey Collar als feste Stellen), **Anzahl** der Flurförderzeuge und Geräte, Verteilerschlüssel auf die Preisbausteine |
+  | Kalkulation | Angebotswerte und Preisbildung: Tarife, Brutto-FTE, Zuschläge, White Collar, Beschaffung und Preis der Flurförderzeuge und Geräte, Preise |
+
+- **Reporting:** Management-Summary und OtO-Werte rechnet weiter der Kern der Kalkulation; der Leitstand zeigt sie an und rechnet
+  sie nicht nach. Dafür gibt die Kalkulation ihr Ergebnis in die Projektmappe frei (neues Übergabeformat, noch nicht gebaut).
+- **Flurförderzeuge in der Übernahme (umgesetzt):** Liefert das Prozesszeitentool ein Gerät und der Lagerplaner denselben
+  Fahrzeugtyp, bleibt es bei einem Eintrag. Er trägt `lp` und `pzt`. Die Anzahl (`menge`) führt das Prozesszeitentool, in
+  beiden Reihenfolgen der Übernahme; der Lagerplaner ändert sie nicht mehr und meldet nur eine abweichende Angabe („Der
+  Lagerplaner nennt 2, die Anzahl führt das Prozesszeitentool (8)“). Ohne Gerät aus dem Prozesszeitentool gilt die Anzahl des
+  Lagerplaners als Startwert. Eine von Hand geänderte Anzahl bleibt übersteuert wie jeder andere Wert.
+  - Entfällt das Gerät im Prozesszeitentool, bleibt der Eintrag und folgt wieder dem Lagerplaner; entfällt der Typ im
+    Lagerplaner, bleibt der Eintrag als Gerät des Prozesszeitentools.
+  - Wechselt der Lagerplaner die Beschaffung, zieht der Eintrag in die andere Liste um und behält Verknüpfung und Anzahl
+    (Kauf: Höchstwert der Laufzeit).
+  - Mehrere Standorte des Lagerplaners mit demselben Typ: Eine Prozessplanung lässt sich nicht auf Standorte aufteilen. Die
+    Anzahl je Standort bleibt beim Lagerplaner, die Abweichung der Summe wird gemeldet.
+- **Noch nicht umgesetzt:**
+  - Die Beschaffung eines Flurförderzeugs (Kauf, Leasing, Miete) kommt weiter als Vorgabe aus der Übergabe des Lagerplaners
+    und wird bei jedem Einlesen neu gesetzt. Damit die Kalkulation sie führt, braucht sie eine Wahl der Beschaffung für
+    bestehende Einträge; danach gilt die Angabe des Lagerplaners nur noch beim Anlegen.
+  - Preisbausteine und Mengengerüst definiert bis zum Leitstand weiter das Prozesszeitentool; die Kalkulation ordnet zu.
+  - Grey Collar als feste Stellen im Prozesszeitentool 3 und die Freigabe der Kalkulation in die Projektmappe.
+- **Absicherung:** `test/uebernahme-geraete-test.js` (69 Prüfungen): beide Reihenfolgen, erneutes Einlesen, Übersteuerung von
+  Hand, Wegfall in einem der Werkzeuge, Wechsel der Beschaffung, zwei Standorte.
 
 ## Noch offen (Werte, keine Grundsatzfragen)
 

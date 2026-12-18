@@ -69,7 +69,7 @@
     "abgleichBox": 22,
     "ueAenderungen": 46,
     "ueberPruefungen": 22,
-    "zeichneUeDialog": 103
+    "zeichneUeDialog": 99
    },
    "tiefe": 5
   },
@@ -190,9 +190,9 @@
    "funktionen": {
     "abgleichen": 29,
     "bereinige": 136,
-    "eintrag": 29,
+    "eintrag": 26,
     "standZu": 25,
-    "uebernimm": 276,
+    "uebernimm": 199,
     "uebernimmLager": 140,
     "uebersteuerungen": 21,
     "verteile": 22

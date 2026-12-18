@@ -642,15 +642,16 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   let ger = await pg.evaluate(() => { const P = window.KALK_TEST.S.P; return { cx: P.capex.filter((x) => x.pzt).map((x) => [x.pzt, x.menge]), po: P.positionen.filter((x) => x.pzt).map((x) => [x.pzt, x.menge, x.block, x.art]), vt: P.capex.concat(P.positionen).filter((x) => x.pzt).every((x) => P.verteilung && P.verteilung[x.id]), gesperrt: !!window.KALK_TEST.S.R.gesperrt }; });
   ok(JSON.stringify(ger.cx) === '[["eq-stapler",8]]' && ger.po.length === 1 && ger.po[0][0] === 'eq-scanner' && ger.po[0][1][2029] === 8 && ger.po[0][2] === 'opex' && ger.po[0][3] === 'leasing' && ger.vt && !ger.gesperrt, 'Übernommen: Stapler als Investition (8), Scanner als Leasingposition je Jahr, beide mit Verteilung; der Kern rechnet');
   ok(/Schubmaststapler/.test(await pg.textContent('#main')) && (await pg.$$('#main .chip.pzt')).length > 0, 'Übernahme & Abgleich nennt die Geräte mit Herkunft Prozesszeitentool');
-  // Lagerplaner liefert denselben Fahrzeugtyp: das Gerät geht an ihn über
+  // Lagerplaner liefert denselben Fahrzeugtyp: ein Eintrag, Typ vom Lagerplaner, Anzahl weiter aus dem Prozesszeitentool (Nr. 54)
   await pg.setInputFiles('#file-ue', json('lager-geraete.json', LPU)); await pg.waitForTimeout(150);
-  ok(/bisher Gerät aus dem Prozesszeitentool, jetzt führt der Lagerplaner/.test(await pg.textContent('#dlg')), 'Lagerplaner danach: Hinweis, dass er das Gerät übernimmt');
+  dlg = await pg.textContent('#dlg');
+  ok(/mit dem Fahrzeugtyp des Lagerplaners verbunden; die Anzahl führt weiter das Prozesszeitentool/.test(dlg) && /Der Lagerplaner nennt 2, die Anzahl führt das Prozesszeitentool \(8\)/.test(dlg), 'Lagerplaner danach: Hinweis auf die Verbindung und auf die abweichende Anzahl');
   await pg.click('#dlg button[value="ok"]'); await pg.waitForTimeout(200);
-  ger = await pg.evaluate(() => { const L = window.KALK_TEST.S.P.capex.concat(window.KALK_TEST.S.P.positionen); return { pzt: L.filter((x) => x.pzt).map((x) => x.pzt), lp: L.filter((x) => x.lp === 'ffz-schubmast').length }; });
-  ok(JSON.stringify(ger.pzt) === '["eq-scanner"]' && ger.lp === 1, 'kein doppelter Schubmaststapler: einer, geführt vom Lagerplaner');
+  ger = await pg.evaluate(() => { const L = window.KALK_TEST.S.P.capex.concat(window.KALK_TEST.S.P.positionen), st = L.filter((x) => x.lp === 'ffz-schubmast'); return { pzt: L.filter((x) => x.pzt).map((x) => x.pzt).sort(), lp: st.length, stPzt: st[0] && st[0].pzt, menge: st[0] && (typeof st[0].menge === 'object' ? Math.max(...Object.values(st[0].menge)) : st[0].menge) }; });
+  ok(JSON.stringify(ger.pzt) === '["eq-scanner","eq-stapler"]' && ger.lp === 1 && ger.stPzt === 'eq-stapler' && ger.menge === 8, 'kein doppelter Schubmaststapler: ein Eintrag mit beiden Verknüpfungen, die Anzahl 8 bleibt');
   await pg.setInputFiles('#file-ue', json('geraete.pzt-uebergabe.json', PZTG)); await pg.waitForTimeout(150);
   dlg = await pg.textContent('#dlg');
-  ok(!(await pg.$('#dlg [data-ue-g="eq-stapler"]')) && !!(await pg.$('#dlg [data-ue-geraete] .chip.lp')) && /braucht bis zu 8 gleichzeitig, der Lagerplaner liefert 2/.test(dlg) && await pg.$eval('#dlg [data-ue-g="eq-scanner"]', (e) => e.value) === 'leasing', 'erneut aus dem Prozesszeitentool: Stapler ohne Wahl (führt der Lagerplaner), Abweichung der Anzahl genannt');
+  ok(!(await pg.$('#dlg [data-ue-g="eq-stapler"]')) && /Typ aus dem Lagerplaner/.test(await pg.textContent('#dlg [data-ue-geraete] .chip.lp')) && await pg.$eval('#dlg [data-ue-g="eq-scanner"]', (e) => e.value) === 'leasing', 'erneut aus dem Prozesszeitentool: Stapler ohne Wahl der Beschaffung (Typ aus dem Lagerplaner), der Scanner bleibt wählbar');
   await pg.click('#dlg button[value="abbrechen"]'); await pg.waitForTimeout(80);
 
   ok(!fehler.length, 'Keine Fehler in der Konsole: ' + fehler.join(' | '));
