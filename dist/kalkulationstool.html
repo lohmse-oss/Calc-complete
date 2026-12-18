@@ -5410,6 +5410,14 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   var TAGNAMEN = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
   function num(v) { if (v === null || v === undefined || v === '') return null; var n = typeof v === 'number' ? v : ZAHL_TEXT(v); return isFinite(n) ? n : null; }
+  // Mindestbesetzung eines Blocks: eine Zahl (gilt an jedem Tag) oder sieben Zahlen (Montag bis Sonntag, aus dem Wochenraster)
+  function mindZahl(v, wt) { return Array.isArray(v) ? Math.max(0, num(v[wt]) || 0) : Math.max(0, num(v) || 0); }
+  function mindMax(v) { return Array.isArray(v) ? v.reduce(function (a, x) { return Math.max(a, num(x) || 0); }, 0) : Math.max(0, num(v) || 0); }
+  function mindVereint(a, b) {
+    if (a === undefined || a === null) return b; if (b === undefined || b === null) return a;
+    if (!Array.isArray(a) && !Array.isArray(b)) return Math.max(num(a) || 0, num(b) || 0);
+    var r = []; for (var d = 0; d < 7; d++) r.push(Math.max(mindZahl(a, d), mindZahl(b, d))); return r;
+  }
   function ceilTo(x, step) { return !(step > 0) ? x : Math.ceil(Math.round(x / step * 1e9) / 1e9) * step; }
   function utc(y, m, d) { return new Date(Date.UTC(y, m, d)); }
   function p2(n) { return (n < 10 ? '0' : '') + n; }
@@ -5429,14 +5437,15 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
 
   // ---------- Ebene A: Tagprofil ----------
   function tagInfo(t) {
-    var h = 0, bl = {}, ok = true, f = ((t && t.fenster) || []).map(function (w) { return { von: zeit(w.von), bis: zeit(w.bis), block: w.block || '' }; }).filter(function (w) { return w.von !== null && w.bis !== null; });
+    var h = 0, bl = {}, ok = true, start = false, f = ((t && t.fenster) || []).map(function (w) { return { von: zeit(w.von), bis: zeit(w.bis), block: w.block || '', fort: !!w.fort }; }).filter(function (w) { return w.von !== null && w.bis !== null; });
     f.sort(function (a, b) { return a.von - b.von; });
     f.forEach(function (w, i) {
       var d = w.bis - w.von; if (d <= 0 || w.von < 0 || w.bis > 24) ok = false;
       if (i > 0 && w.von < f[i - 1].bis - 1e-9) ok = false;
-      h += Math.max(0, d); bl[w.block] = (bl[w.block] || 0) + Math.max(0, d);
+      h += Math.max(0, d); bl[w.block] = (bl[w.block] || 0) + Math.max(0, d); if (!w.fort && d > 0) start = true;
     });
-    return { stunden: h, bloecke: bl, gueltig: ok && h <= 24 + 1e-9 };
+    // start: An diesem Tag beginnt mindestens eine Schicht. Ein Tag, der nur den Rest einer Nachtschicht des Vortags trägt (Fenster mit fort), ist kein Betriebstag.
+    return { stunden: h, bloecke: bl, gueltig: ok && h <= 24 + 1e-9, start: start };
   }
 
   // ---------- Ebene C: Woche für eine Kalenderwoche ----------
@@ -5465,7 +5474,8 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   function regelwoche(regime) {
     var id = (regime.jahr || {}).woche, w = id && regime.woche && regime.woche[id], r = { stunden: 0, bloecke: {}, tage: 0, perWochentag: [0, 0, 0, 0, 0, 0, 0] };
     if (!w) return r;
-    (w.tage || []).forEach(function (t, i) { var ti = t && regime.tage && regime.tage[t] ? tagInfo(regime.tage[t]) : null; if (!ti || !(ti.stunden > 0)) return; r.stunden += ti.stunden; r.tage++; r.perWochentag[i] = ti.stunden; Object.keys(ti.bloecke).forEach(function (b) { r.bloecke[b] = (r.bloecke[b] || 0) + ti.bloecke[b]; }); });
+    r.start = [false, false, false, false, false, false, false];
+    (w.tage || []).forEach(function (t, i) { var ti = t && regime.tage && regime.tage[t] ? tagInfo(regime.tage[t]) : null; if (!ti || !(ti.stunden > 0)) return; r.stunden += ti.stunden; if (ti.start) { r.tage++; r.start[i] = true; } r.perWochentag[i] = ti.stunden; Object.keys(ti.bloecke).forEach(function (b) { r.bloecke[b] = (r.bloecke[b] || 0) + ti.bloecke[b]; }); });
     return r;
   }
 
@@ -5481,7 +5491,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       if (t.art === 'feiertag' && !(h > 0) && t.normal && regime.tage && regime.tage[t.normal] && tagInfo(regime.tage[t.normal]).stunden > 0) res.feiertageRuhe++;
       if ((t.art === 'feiertag' || t.art === 'feiertagBetrieb') && h > 0) res.feiertageBetrieb++;
       if (!(h > 0)) continue;
-      res.stunden += h; res.betriebstage++; res.perWochentag[wt - 1] += h;
+      res.stunden += h; if (ti.start) res.betriebstage++; res.perWochentag[wt - 1] += h;
       var kw = isoWoche(d).kw; res.perKw[kw] = (res.perKw[kw] || 0) + h;
       Object.keys(ti.bloecke).forEach(function (b) { res.bloecke[b] = (res.bloecke[b] || 0) + ti.bloecke[b]; });
     }
@@ -5697,6 +5707,40 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     return { abd: abd, bloecke: bl, tabelle: tab, betriebstage: n, gewichte: m };
   }
 
+  // ---------- Wochenraster: Gewichte je Schicht und Wochentag des Schichtbeginns (Prozesszeitentool 3) ----------
+  // z.schichtGewichte = 7 Objekte (Montag bis Sonntag) { Block: Gewicht }: Anteil der Wochenmenge, den die Schicht trägt, die an diesem Wochentag beginnt.
+  // Eine Schicht zählt zu dem Tag, an dem sie beginnt: Das Fenster des Beginns trägt in nach die Stunden nach Mitternacht (22–24 Uhr mit nach: 6 = Nachtschicht bis 6 Uhr).
+  // Fenster mit fort: true sind der Rest am Folgetag; sie stehen im Tagprofil für alle Auswertungen nach Uhrzeit (Betriebsstunden, Zuschläge) und zählen hier nicht noch einmal.
+  // Fällt der Beginntag aus (Feiertag mit Betriebsruhe), entfällt die ganze Schicht. Je Schicht wird einzeln aufgerundet, mindestens die Mindestbesetzung des Blocks
+  // (z.mindest[Block] als Zahl oder als sieben Zahlen je Wochentag des Schichtbeginns). mindest[Wochentag][Block] und mindestStunden nennen, wo und wie viel sie über den Mengenbedarf hinaus bindet.
+  function tagesJahrSchicht(regime, jahr, o, z, hAnw, einheit) {
+    var sg = z.schichtGewichte; if (!Array.isArray(sg) || sg.length !== 7) return null;
+    var rg = bereich(jahr, o), feier = feiertageMap(o, jahr), gr = {}, n = [0, 0, 0, 0, 0, 0, 0], d, mind = z.mindest || {};
+    function beginne(key) {
+      return (((regime.tage || {})[key] || {}).fenster || []).map(function (w) { var v = zeit(w.von), b = zeit(w.bis); return w.fort || v === null || b === null || !(b > v) ? null : { block: w.block || '', dauer: b - v + Math.max(0, num(w.nach) || 0) }; }).filter(Boolean);
+    }
+    for (d = rg.von; d <= rg.bis; d = utc(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)) {
+      var t = tagFuer(regime, d, feier), key = t.tag && regime.tage && regime.tage[t.tag] ? t.tag : null; if (!key) continue;
+      var wt = wochentag(d) - 1, gk = wt + '|' + key; if (!gr[gk]) { var f = beginne(key); if (!f.length) continue; gr[gk] = { wt: wt, fen: f, c: 0 }; }
+      gr[gk].c++; n[wt]++;
+    }
+    function gew(g, w) { return Math.max(0, num((sg[g.wt] || {})[w.block]) || 0); }
+    var zs = 0; Object.keys(gr).forEach(function (k) { var g = gr[k]; g.fen.forEach(function (w) { zs += gew(g, w) * g.c; }); });
+    if (!(zs > 0)) return null;
+    var bl = {}, tab = [{}, {}, {}, {}, {}, {}, {}], bed = [{}, {}, {}, {}, {}, {}, {}], mit = [{}, {}, {}, {}, {}, {}, {}], abd = 0, std = 0, mStd = 0;
+    Object.keys(gr).forEach(function (k) {
+      var g = gr[k];
+      g.fen.forEach(function (w) {
+        var b = w.block, be = hAnw * gew(g, w) / zs / w.dauer, mi = mindZahl(mind[b], g.wt), ohne = ceilTo(be, einheit), pos = Math.max(mi, ohne);
+        if (mi > 0) mit[g.wt][b] = Math.max(mit[g.wt][b] || 0, mi);
+        if (mi > ohne) mStd += (mi - ohne) * w.dauer * g.c;
+        var B = bl[b] = bl[b] || { stunden: 0, abd: 0, bedarf: 0, pos: 0 }; B.stunden += w.dauer * g.c; B.abd += pos * w.dauer * g.c; B.bedarf = Math.max(B.bedarf, be); B.pos = Math.max(B.pos, pos);
+        abd += pos * w.dauer * g.c; std += w.dauer * g.c; tab[g.wt][b] = Math.max(tab[g.wt][b] || 0, pos); bed[g.wt][b] = Math.max(bed[g.wt][b] || 0, be);
+      });
+    });
+    return { abd: abd, bloecke: bl, tabelle: tab, bedarf: bed, mindest: mit, mindestStunden: mStd, betriebstage: n, tage: n.reduce(function (a, x) { return a + x; }, 0), stunden: std };
+  }
+
   // ---------- Die vier Stufen ----------
   // Zeile: { id, funktion, bereich, regime, tarif, stunden (Zahl oder {Jahr: h}: produktive Prozessstunden), nettoFaktor (produktive Zeit je Anwesenheitsstunde = (1 − Verteilzeit) × Leistungsfaktor, Standard 1),
   //   mindest { Block: n }, anteile { Block: Anteil } (Standard: nach Betriebsstunden des Blocks), einheit (Rundung der Positionen: 1, 0,5, 0,25; 0 = keine) }
@@ -5710,9 +5754,10 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     var namen = Object.keys(bo.bloecke), summeBh = namen.reduce(function (a, b) { return a + bo.bloecke[b]; }, 0), anteile = z.anteile || {}, aSum = namen.reduce(function (a, b) { return a + (num(anteile[b]) || 0); }, 0);
     var gm = gewichtsMatrix(z);
     var td = !pj && z.tagesanteile ? tagesJahr(regime, jahr, o, z, hAnw, einheit)
+      : !pj && z.schichtGewichte ? tagesJahrSchicht(regime, jahr, o, z, hAnw, einheit)
       : (!pj && gm && !istGleichverteilung(gm) && gm.some(function (r) { return r.some(function (x) { return x > 0; }); })) ? tagesJahrMatrix(regime, jahr, o, z, hAnw, einheit, gm) : null;
-    var bloecke = td ? Object.keys(td.bloecke).map(function (b) { var B = td.bloecke[b]; return { name: b, stunden: B.stunden, anteil: td.abd > 0 ? B.abd / td.abd : 0, bedarf: B.bedarf, mindest: num((z.mindest || {})[b]) || 0, positionen: B.pos, mittel: B.stunden > 0 ? B.abd / B.stunden : 0 }; }) : namen.map(function (b) {
-      var bh = bo.bloecke[b], ant = aSum > 0 ? (num(anteile[b]) || 0) / aSum : (summeBh ? bh / summeBh : 0), bedarf = bh > 0 ? hAnw * ant / bh : 0, mi = num((z.mindest || {})[b]) || 0;
+    var bloecke = td ? Object.keys(td.bloecke).map(function (b) { var B = td.bloecke[b]; return { name: b, stunden: B.stunden, anteil: td.abd > 0 ? B.abd / td.abd : 0, bedarf: B.bedarf, mindest: mindMax((z.mindest || {})[b]), positionen: B.pos, mittel: B.stunden > 0 ? B.abd / B.stunden : 0 }; }) : namen.map(function (b) {
+      var bh = bo.bloecke[b], ant = aSum > 0 ? (num(anteile[b]) || 0) / aSum : (summeBh ? bh / summeBh : 0), bedarf = bh > 0 ? hAnw * ant / bh : 0, mi = mindMax((z.mindest || {})[b]);
       return { name: b, stunden: bh, anteil: ant, bedarf: bedarf, mindest: mi, positionen: bh > 0 ? Math.max(mi, ceilTo(bedarf, einheit)) : 0 };
     });
     var abd = pj ? pj.abdeckung : td ? td.abd : bloecke.reduce(function (a, b) { return a + b.positionen * b.stunden; }, 0), spitze = bloecke.reduce(function (a, b) { return Math.max(a, b.positionen); }, 0), zu = null;
@@ -5721,10 +5766,10 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       id: z.id, funktionId: z.funktionId, funktion: z.funktion, bereichId: z.bereichId, bereich: z.bereich, regime: z.regime, tarif: z.tarif, land: o.land || '', region: o.region || '', jahr: jahr, zuschlag: zu,
       leistung: { stunden: h, anwesenheitsStunden: hAnw, plaetze: bo.stunden ? hAnw / bo.stunden : 0, fte: an.soll ? hAnw / an.soll : 0 },
       positionen: { bloecke: bloecke, spitze: spitze },
-      abdeckung: { stunden: abd, fteNetto: an.soll ? abd / an.soll : 0, betriebsstunden: bo.stunden, betriebstage: bo.betriebstage },
+      abdeckung: { stunden: abd, fteNetto: an.soll ? abd / an.soll : 0, betriebsstunden: td && td.stunden !== undefined ? td.stunden : bo.stunden, betriebstage: td && td.tage !== undefined ? td.tage : bo.betriebstage },
       brutto: { fte: an.anwesenheit ? abd / an.anwesenheit : 0, faktor: an.bruttofaktor, anwesenheitProKopf: an.anwesenheit, sollProKopf: an.soll,
         ganzjahr: { tageWoche: anJ.tageWoche, werktage: anJ.werktage, stundenTag: anJ.stundenTag, soll: anJ.soll, anwesenheit: anJ.anwesenheit, tage: anJ.tage, quote: anJ.quote, sollZeitraum: an.soll, anwesenheitZeitraum: an.anwesenheit } },
-      auslastung: abd > 0 ? hAnw / abd : null, leerlaufStunden: Math.max(0, abd - hAnw), eigen: !!z.eigen, wochentage: td ? { anteile: td.anteile, tabelle: td.tabelle, betriebstage: td.betriebstage } : null,
+      auslastung: abd > 0 ? hAnw / abd : null, leerlaufStunden: Math.max(0, abd - hAnw), eigen: !!z.eigen, wochentage: td ? { anteile: td.anteile, tabelle: td.tabelle, betriebstage: td.betriebstage, bedarf: td.bedarf, jeSchicht: td.bedarf ? true : undefined, mindest: td.mindest, mindestStunden: td.mindestStunden } : null,
       profil: pj ? { raster: profilBedarf(regime, z.profil, z.mindest), stunden: pj.stunden, bloecke: pj.bloecke, jeTag: pj.jeTag, tage: pj.tage, ausserhalb: pj.ausserhalb, fteNetto: an.soll ? pj.stunden / an.soll : 0 } : null
     };
   }
@@ -5777,9 +5822,11 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   }
   function rechne(e) {
     e = e || {}; var jahr = +e.jahr;
+    var kontext = {};   // je Zeilen-Id: Regime, Optionen und Zuschlagsregel, damit die Leitung ihren Zuschlag nachrechnen kann
     var zeilen = (e.zeilen || []).map(function (z) {
       var rg = (e.regime || {})[z.regime], tf = (e.tarife || {})[z.tarif]; if (!rg || !tf) return { id: z.id, funktionId: z.funktionId, funktion: z.funktion, bereich: z.bereich, fehler: !rg ? 'Regime „' + z.regime + '“ fehlt' : 'Tarif „' + z.tarif + '“ fehlt' };
-      var zz = zeile(z, rg, tf, jahr, zeilenOptionen(z, e));
+      var oz = zeilenOptionen(z, e), zz = zeile(z, rg, tf, jahr, oz);
+      kontext[z.id] = { rg: rg, o: oz, regel: z.zuschlagRegel };
       zz.spanne = z.spanne; zz.fuehrt = z.fuehrt; zz.spanneSchicht = z.spanneSchicht; zz.gruppe = z.gruppe;   // E4/E11: durchgereicht für Pool-Key und Leitung
       return zz;
     });
@@ -5807,6 +5854,19 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
         z.leitung = lei; z.abdeckung.stunden += extra;
         z.abdeckung.fteNetto = z.brutto.sollProKopf ? z.abdeckung.stunden / z.brutto.sollProKopf : 0;
         z.brutto.fte = z.brutto.anwesenheitProKopf ? z.abdeckung.stunden / z.brutto.anwesenheitProKopf : 0;
+        // Die Leitungspositionen zählen als Köpfe je Block (Übergabe: Köpfe, Blöcke) und tragen den Schichtzuschlag ihres Blocks (bis 2.13 ohne beides, Version 2.14)
+        var gewL = {};
+        z.positionen.bloecke.forEach(function (b) {
+          var p = lei[b.name] || 0;
+          gewL[b.name] = (b.mittel !== undefined ? b.mittel : b.positionen) + p;
+          b.positionen += p; if (b.mittel !== undefined && b.stunden > 0) b.mittel += p;
+        });
+        z.positionen.spitze = z.positionen.bloecke.reduce(function (a, b) { return Math.max(a, b.positionen); }, 0);
+        var kx = kontext[z.id];
+        if (kx && kx.regel && (kx.o.wochen === undefined || kx.o.wochen === null)) {
+          var zuL = zuschlagBerechnen(kategorieStunden(kx.rg, jahr, kx.o, kx.regel), kx.regel, gewL), sfL = zuschlagSteuerfrei(kx.rg, jahr, kx.o, kx.regel, gewL);
+          zuL.steuerfrei = sfL; zuL.steuerfreiAnteil = sfL === null ? null : (zuL.stunden ? sfL / zuL.stunden : 0); z.zuschlag = zuL;
+        }
       }
     });
     // Pool je Funktion: die Köpfe aller Bereiche zusammen, einmal gerundet (Springer decken mehrere Bereiche ab). Liegen Bereiche in verschiedenen Ländern, gibt es je Land einen eigenen Pool.
@@ -5838,9 +5898,9 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     var zs = (e.zeilen || []).filter(function (z) { return z.funktion === pool.funktion && wirksamesLand(z, e) === String(pool.land || ''); }), o = zeilenOptionen(zs[0] || {}, e);
     if (zs.length < 2 || zs.some(function (z) { return z.regime !== zs[0].regime || z.tarif !== zs[0].tarif; })) return null;
     var rg = (e.regime || {})[zs[0].regime], tf = (e.tarife || {})[zs[0].tarif]; if (!rg || !tf) return null;
-    var mi = {}; zs.forEach(function (z) { Object.keys(z.mindest || {}).forEach(function (b) { mi[b] = Math.max(mi[b] || 0, num(z.mindest[b]) || 0); }); });
+    var mi = {}; zs.forEach(function (z) { Object.keys(z.mindest || {}).forEach(function (b) { mi[b] = mindVereint(mi[b], z.mindest[b]); }); });
     var z0 = zs[0], h = 0; zs.forEach(function (z) { var nf = num(z.nettoFaktor) > 0 ? num(z.nettoFaktor) : 1, hh = z.stunden && typeof z.stunden === 'object' ? num(z.stunden[jahr]) || 0 : num(z.stunden) || 0; h += hh / nf; });
-    var z1 = zeile({ funktion: z0.funktion, stunden: h, nettoFaktor: 1, mindest: mi, anteile: z0.anteile, einheit: z0.einheit, profil: z0.profil, tagesanteile: z0.tagesanteile, gewichte: z0.gewichte }, rg, tf, jahr, o), an = anwesenheit(tf, jahr, o);
+    var z1 = zeile({ funktion: z0.funktion, stunden: h, nettoFaktor: 1, mindest: mi, anteile: z0.anteile, einheit: z0.einheit, profil: z0.profil, tagesanteile: z0.tagesanteile, gewichte: z0.gewichte, schichtGewichte: z0.schichtGewichte }, rg, tf, jahr, o), an = anwesenheit(tf, jahr, o);
     var diff = pool.abdeckungsStunden - z1.abdeckung.stunden; return { stunden: diff, fte: an.anwesenheit ? diff / an.anwesenheit : 0, zusammengelegt: z1.abdeckung.stunden };
   }
 
@@ -5993,7 +6053,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     return out;
   }
 
-  var api = { zeitText: zeitText, profilBedarf: profilBedarf, profilJahr: profilJahr, profilSummen: profilSummen, profilRaster: profilRaster, betrieb: betrieb, anwesenheit: anwesenheit, rechne: rechne, vorlage: vorlage, pruefe: pruefe, vorlagenRegime: vorlagenRegime, isoWoche: isoWoche, kwImJahr: kwImJahr, tagInfo: tagInfo, zeit: zeit, regelwoche: regelwoche, feiertageVorhanden: function (land) { return !!land && FT.landKey(land) !== null; }, zuschlagsregelFuer: zuschlagsregelFuer, zuschlagRegime: zuschlagRegime, kategorieStunden: kategorieStunden, zuschlagBerechnen: zuschlagBerechnen, zuschlagSteuerfrei: zuschlagSteuerfrei, zuschlagAusEinsatz: zuschlagAusEinsatz, hoechstsatz3b: hoechstsatz3b, satzFuer: satzFuer, ZUSCHLAGSWERKE: ZUSCHLAGSWERKE, rasterAusRegime: rasterAusRegime, regimeAusRaster: regimeAusRaster, tagesJahrMatrix: tagesJahrMatrix, gewichtsMatrix: gewichtsMatrix, istGleichverteilung: istGleichverteilung, deckungWoche: deckungWoche, kwJahr: kwJahr, TAGNAMEN: TAGNAMEN };
+  var api = { mindVereint: mindVereint, zeitText: zeitText, profilBedarf: profilBedarf, profilJahr: profilJahr, profilSummen: profilSummen, profilRaster: profilRaster, betrieb: betrieb, anwesenheit: anwesenheit, rechne: rechne, vorlage: vorlage, pruefe: pruefe, vorlagenRegime: vorlagenRegime, isoWoche: isoWoche, kwImJahr: kwImJahr, tagInfo: tagInfo, zeit: zeit, regelwoche: regelwoche, feiertageVorhanden: function (land) { return !!land && FT.landKey(land) !== null; }, zuschlagsregelFuer: zuschlagsregelFuer, zuschlagRegime: zuschlagRegime, kategorieStunden: kategorieStunden, zuschlagBerechnen: zuschlagBerechnen, zuschlagSteuerfrei: zuschlagSteuerfrei, zuschlagAusEinsatz: zuschlagAusEinsatz, hoechstsatz3b: hoechstsatz3b, satzFuer: satzFuer, ZUSCHLAGSWERKE: ZUSCHLAGSWERKE, rasterAusRegime: rasterAusRegime, regimeAusRaster: regimeAusRaster, tagesJahrMatrix: tagesJahrMatrix, gewichtsMatrix: gewichtsMatrix, istGleichverteilung: istGleichverteilung, deckungWoche: deckungWoche, kwJahr: kwJahr, TAGNAMEN: TAGNAMEN };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PZABD = api;
 })(typeof window !== 'undefined' ? window : this);
 </script>
