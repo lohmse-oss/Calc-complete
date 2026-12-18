@@ -1,0 +1,209 @@
+{
+ "detektor": "3.23.1",
+ "schwelle": 20,
+ "dateien": {
+  "src/app/02-felder.js": {
+   "funktionen": {
+    "eingabe": 51,
+    "verlauf": 47
+   }
+  },
+  "src/app/03-rahmen.js": {
+   "funktionen": {
+    "liesEingabe": 33,
+    "wertText": 24,
+    "zeichneJetzt": 43,
+    "zeichneKennzahlen": 57,
+    "zeichneKopf": 25,
+    "zeichneNav": 28
+   },
+   "muster": {
+    "js_console_log": 1
+   }
+  },
+  "src/app/04-start.js": {
+   "funktionen": {
+    "meilensteine": 22,
+    "regStand": 62
+   }
+  },
+  "src/app/06-leistung.js": {
+   "funktionen": {
+    "pbDetail": 23
+   }
+  },
+  "src/app/06b-import.js": {
+   "funktionen": {
+    "impZeichne": 34
+   },
+   "tiefe": 5
+  },
+  "src/app/07-ressourcen.js": {
+   "funktionen": {
+    "ansichtPositionen": 31,
+    "persDetail": 46,
+    "spitzenKarte": 31
+   }
+  },
+  "src/app/07a-schichthilfe.js": {
+   "funktionen": {
+    "hilfsrechnungBox": 29
+   },
+   "tiefe": 5
+  },
+  "src/app/08-preisbildung.js": {
+   "funktionen": {
+    "zuschlagBox": 23
+   },
+   "tiefe": 7
+  },
+  "src/app/09-pruefung.js": {
+   "funktionen": {
+    "ortVon": 25,
+    "pruefungen": 123
+   },
+   "tiefe": 5
+  },
+  "src/app/09b-uebernahme.js": {
+   "funktionen": {
+    "abgleichBox": 22,
+    "ueAenderungen": 46,
+    "ueberPruefungen": 22,
+    "zeichneUeDialog": 103
+   },
+   "tiefe": 5
+  },
+  "src/app/09c-bewertung.js": {
+   "funktionen": {
+    "rkVorschlagHtml": 26,
+    "wendeHebel": 22
+   }
+  },
+  "src/app/09d-abgabe.js": {
+   "tiefe": 5
+  },
+  "src/app/09f-grob.js": {
+   "funktionen": {
+    "grobDialog": 22
+   }
+  },
+  "src/app/10-datei.js": {
+   "funktionen": {
+    "schnellstart": 32
+   }
+  },
+  "src/grobkalkulation.js": {
+   "funktionen": {
+    "erzeuge": 33
+   },
+   "tiefe": 5
+  },
+  "src/kalk-kern.js": {
+   "funktionen": {
+    "cbd": 25,
+    "cbdTabelle": 36,
+    "implementierung": 27,
+    "kostenFaktor": 26,
+    "kostentraeger": 164,
+    "optionszeitraum": 26,
+    "otoWerte": 22,
+    "personal": 66,
+    "preisbausteine": 31,
+    "pruefe": 332,
+    "rechne": 90,
+    "schichtmodell": 26,
+    "schluesselAnteile": 26,
+    "teamSatz": 22
+   },
+   "tiefe": 7
+  },
+  "src/monte-carlo.js": {
+   "funktionen": {
+    "risikosatzVorschlag": 23,
+    "simuliere": 64
+   },
+   "tiefe": 5
+  },
+  "src/pzt/abdeckung.js": {
+   "funktionen": {
+    "anwesenheit": 28,
+    "betrieb": 23,
+    "deckungWoche": 45,
+    "kategorieStunden": 26,
+    "profilJahr": 48,
+    "pruefe": 45,
+    "rechne": 56,
+    "regimeAusRaster": 29,
+    "tagesJahr": 25,
+    "tagesJahrMatrix": 28,
+    "tagesJahrSchicht": 29,
+    "zeile": 56,
+    "zuschlagAusEinsatz": 24,
+    "zuschlagSteuerfrei": 36
+   },
+   "tiefe": 6
+  },
+  "src/pzt/mappe.js": {
+   "tiefe": 6
+  },
+  "src/risiko.js": {
+   "funktionen": {
+    "ereignisse": 35,
+    "kipppunkte": 34,
+    "parameter": 24,
+    "parameterVorschlag": 26,
+    "wende": 56
+   },
+   "tiefe": 7
+  },
+  "src/schema.js": {
+   "funktionen": {
+    "pruefe": 127,
+    "pruefeFeld": 68,
+    "typ": 23
+   },
+   "tiefe": 7
+  },
+  "src/schichthilfe.js": {
+   "funktionen": {
+    "rechne": 32
+   },
+   "tiefe": 5
+  },
+  "src/stammdaten.js": {
+   "funktionen": {
+    "anwenden": 23,
+    "pruefe": 48
+   },
+   "tiefe": 6
+  },
+  "src/tabellen-import.js": {
+   "funktionen": {
+    "auswerten": 42
+   },
+   "tiefe": 6,
+   "muster": {
+    "js_double_equals": 2
+   }
+  },
+  "src/uebernahme.js": {
+   "funktionen": {
+    "abgleichen": 29,
+    "bereinige": 136,
+    "eintrag": 29,
+    "standZu": 25,
+    "uebernimm": 276,
+    "uebernimmLager": 140,
+    "uebersteuerungen": 21,
+    "verteile": 22
+   },
+   "tiefe": 9
+  },
+  "src/varianten.js": {
+   "funktionen": {
+    "freigeben": 24
+   },
+   "tiefe": 6
+  }
+ }
+}

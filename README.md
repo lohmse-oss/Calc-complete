@@ -51,6 +51,8 @@ npm test           # Rechenkern, Schema, Referenzfälle
 npm run build      # dist/kalkulationstool.html aus den Quellen bauen (nach jeder Änderung an src/); bricht ab, wenn zwei Teile
                    # von src/app/ denselben Namen auf oberster Ebene vergeben (alle teilen einen Gültigkeitsbereich)
 npm run verify     # prüfen, ob dist/ zu den Quellen passt
+npm run slop       # Zusatzprüfung des Quellcodes (AI-SLOP Detector): meldet nur Verschlechterungen gegenüber test/slop-basis.json;
+                   # braucht slop-detector oder uvx (Python), sonst übersprungen; nicht Teil von npm test
 npm run test:ui    # Oberflächentest im Browser (braucht Playwright mit Chromium)
 ```
 
