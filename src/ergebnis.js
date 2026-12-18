@@ -1,0 +1,75 @@
+/* Ergebnis der Kalkulation für die Projektmappe: Format kalk-ergebnis, Version 1 (ENTSCHEIDUNGEN Nr. 56).
+ * Der Leitstand zeigt diese Werte an und rechnet sie nicht nach (Aufgabenteilung Nr. 54). Inhalt: Kopf und Laufzeit, OtO-Werte
+ * p. a., Laufzeitwerte, Gewinn und Verlust je Jahr, Preise und Mengen je Preisbaustein und Jahr, Personal (FTE), Freigabestufe
+ * und der Stand der übernommenen Planungen. Keine Projektakte: Tarife, Sätze und Kostenpositionen bleiben in der Kalkulation.
+ * Beträge in Euro; Angebotswährung und Kurs stehen im Kopf.
+ *
+ *   ergebnis(P, R, opt) → Objekt     opt = { werkzeug, erstellt (ISO) }; R = Ergebnis von PZKALK.rechne(P), nicht gesperrt
+ *   vergleichbar(d)     → d ohne erstellt und freigabe (gleicher Inhalt = keine neue Freigabe nötig)
+ */
+(function (root) {
+  'use strict';
+  var FORMAT = 'kalk-ergebnis', VERSION = 1;
+
+  function zahl(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
+  function rund(v, n) { v = zahl(v); if (v === null) return null; var f = Math.pow(10, n === undefined ? 2 : n); return Math.round(v * f) / f; }
+  function jeJahr(m, jahre, n) { var o = {}; jahre.forEach(function (j) { if (m && zahl(m[j]) !== null) o[j] = rund(m[j], n); }); return o; }
+  function kopie(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
+  function werte(w) { return { umsatz: rund(w.umsatz), grossProfit: rund(w.grossProfit), ebita: rund(w.ebita), ebitaMarge: rund(w.ebitaMarge, 4) }; }
+
+  function kopf(P, R) {
+    var k = P.kopf || {}, Z = P.zeitraum || {}, A = P.angebot || {}, o = {};
+    ['name', 'kunde', 'standort', 'nummer', 'bearbeiter'].forEach(function (f) { if (typeof k[f] === 'string' && k[f]) o[f] = k[f]; });
+    o.sop = Z.sop; o.eop = Z.eop; o.laufzeitMonate = rund(R.laufzeitMonate, 1);
+    o.preisregel = P.preisregel || 'festpreis'; o.waehrung = A.waehrung || 'EUR'; o.kurs = zahl(A.kurs) || 1;
+    if (zahl(P.zielmarge) !== null) o.zielmarge = P.zielmarge;
+    return o;
+  }
+  function oto(O) {
+    return { angebot: werte(O.angebot), walkaway: werte(O.walkaway), invest: rund(O.invest), gwg: rund(O.gwg), leasing: rund(O.leasing),
+      fte: { direkt: rund(O.fte.direkt, 3), indirekt: rund(O.fte.indirekt, 3), gesamt: rund(O.fte.gesamt, 3) },
+      nettoStunden: rund(O.nettoStunden, 1), umsatzJeFte: rund(O.umsatzJeFte), vollkostenStundensatz: rund(O.vollkostenStundensatz) };
+  }
+  function laufzeit(R) {
+    var U = R.ueberleitung;
+    return { umsatz: rund(R.laufzeitumsatz.angebot), umsatzWalkaway: rund(R.laufzeitumsatz.walkaway), selbstkosten: rund(U.selbstkosten),
+      risiko: rund(U.risiko), umlagen: rund(U.umlagen), ebita: rund(U.ebita), marge: rund(U.marge, 4) };
+  }
+  function jahre(R) {
+    return R.jahre.map(function (j) {
+      var m = R.ueberleitung.margeJahr[j] || {};
+      return { jahr: j, monate: rund(R.monate[j], 2), umsatz: rund(m.umsatz), selbstkosten: rund(m.selbstkosten), risiko: rund(m.risiko), umlagen: rund(m.umlagen), ebita: rund(m.ebita), marge: rund(m.marge, 4) };
+    });
+  }
+  function preise(R) {
+    return (R.kostentraeger || []).filter(function (k) { return k.aktiv !== false; }).map(function (k) {
+      var p = { id: k.id, name: k.name || k.id, preise: jeJahr(k.preise, R.jahre, 4), mengen: jeJahr(k.mengen, R.jahre, 3), umsatz: rund(k.umsatz) };
+      if (k.einheit) p.einheit = k.einheit;
+      if (k.option) p.option = true;
+      if (k.imLaufzeitumsatz === false) p.imLaufzeitumsatz = false;
+      return p;
+    });
+  }
+
+  function ergebnis(P, R, opt) {
+    opt = opt || {};
+    if (!P || !R || R.gesperrt) throw new Error('Die Kalkulation ist gesperrt; erst die roten Prüfungen beheben');
+    var d = { format: FORMAT, formatVersion: VERSION, erstellt: opt.erstellt || new Date().toISOString() };
+    if (opt.werkzeug) d.werkzeug = opt.werkzeug;
+    d.projekt = kopf(P, R);
+    d.stufe = { stufe: R.ueberleitung.freigabe.stufe, grund: R.ueberleitung.freigabe.grund };
+    d.oto = oto(R.oto);
+    d.laufzeit = laufzeit(R);
+    d.jahre = jahre(R);
+    d.preise = preise(R);
+    if (P.quellen && Object.keys(P.quellen).length) d.quellen = kopie(P.quellen);
+    return d;
+  }
+  function vergleichbar(d) {
+    var o = {}; Object.keys(d || {}).forEach(function (k) { if (k !== 'erstellt' && k !== 'freigabe') o[k] = d[k]; });
+    return JSON.stringify(o);
+  }
+
+  var API = { FORMAT: FORMAT, VERSION: VERSION, ergebnis: ergebnis, vergleichbar: vergleichbar };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKERG = API;
+})(typeof window !== 'undefined' ? window : this);

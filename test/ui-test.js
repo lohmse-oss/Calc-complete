@@ -653,6 +653,17 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   dlg = await pg.textContent('#dlg');
   ok(!(await pg.$('#dlg [data-ue-g="eq-stapler"]')) && /Typ aus dem Lagerplaner/.test(await pg.textContent('#dlg [data-ue-geraete] .chip.lp')) && await pg.$eval('#dlg [data-ue-g="eq-scanner"]', (e) => e.value) === 'leasing', 'erneut aus dem Prozesszeitentool: Stapler ohne Wahl der Beschaffung (Typ aus dem Lagerplaner), der Scanner bleibt wählbar');
   await pg.click('#dlg button[value="abbrechen"]'); await pg.waitForTimeout(80);
+  // Beschaffung in der Kalkulation wechseln (Nr. 55): Kauf → Leasing, Verknüpfungen bleiben, Rückgängig
+  const stId = await pg.evaluate(() => { const S = window.KALK_TEST.S, x = S.P.capex.find((e) => e.lp === 'ffz-schubmast'); S.sel.capex = x.id; location.hash = '#/capex'; window.dispatchEvent(new PopStateEvent('popstate')); return x.id; });
+  await pg.waitForTimeout(120);
+  ok(/Leasing statt Kauf/.test(await pg.textContent('#main .detail button[data-act="bs-wechsel"]')) && !!(await pg.getAttribute('#main .detail button[data-act="bs-wechsel"]', 'title')), 'Detail der Investition: Knopf „Leasing statt Kauf“ mit Tooltip');
+  await pg.click('#main .detail button[data-act="bs-wechsel"]'); await pg.waitForTimeout(150);
+  ger = await pg.evaluate((id) => { const S = window.KALK_TEST.S, c = S.P.positionen.find((e) => e.id === id); return { view: S.view, c: c && [c.menge, c.lp, c.pzt, c.art, c.preisMonat], cx: (S.P.capex || []).some((e) => e.id === id), knopf: (document.querySelector('#main .detail button[data-act="bs-wechsel"]') || {}).textContent }; }, stId);
+  ok(ger.view === 'opex' && JSON.stringify(ger.c) === '[8,"ffz-schubmast","eq-stapler","leasing",null]' && !ger.cx && /Kauf statt Leasing/.test(ger.knopf), 'Leasing statt Kauf: Leasingposition, Verknüpfungen bleiben, Ansicht folgt (' + JSON.stringify(ger) + ')');
+  await pg.keyboard.press('Control+z'); await pg.waitForTimeout(150);
+  ok(await pg.evaluate((id) => !window.KALK_TEST.S.P.positionen.some((e) => e.id === id) && window.KALK_TEST.S.P.capex.some((e) => e.id === id), stId), 'Wechsel der Beschaffung ist rückgängig zu machen');
+  const ohneGeraet = await pg.evaluate(() => { const S = window.KALK_TEST.S, x = S.P.positionen.find((e) => !e.pzt && !e.lp && e.block === 'opex'); if (!x) return true; S.sel.opex = x.id; location.hash = '#/opex'; window.dispatchEvent(new PopStateEvent('popstate')); return null; });
+  if (ohneGeraet === null) { await pg.waitForTimeout(100); ok(!(await pg.$('#main .detail button[data-act="bs-wechsel"]')), 'Position ohne Gerät: kein Knopf zum Wechsel'); }
 
   ok(!fehler.length, 'Keine Fehler in der Konsole: ' + fehler.join(' | '));
   await browser.close();

@@ -120,6 +120,7 @@ und das optionale Feld `freigabe`.
     lp-layout-2026-12-18-091500-kt.json        Lagerplaner → Prozesszeitentool
     lp-uebergabe-2026-12-18-091600-kt.json     Lagerplaner → Kalkulation
     pzt-uebergabe-2026-12-18-161000-ml.json    Prozesszeitentool → Kalkulation (und Lagerplaner: Geräte)
+    kalk-ergebnis-2026-12-18-170000-ab.json    Kalkulation → Leitstand
 ```
 
 | Regel | Inhalt |
@@ -132,6 +133,16 @@ und das optionale Feld `freigabe`.
 
 Die Kalkulation vermerkt die übernommene Freigabe (`quellen.<werkzeug>.freigabe`) und zeigt je Übergabe, ob in der Mappe ein neuerer
 Stand liegt (`UE.standZu(P, U)`). Baustein: `src/pzt/mappe.js` (`PZMAPPE`), in allen drei Repositorys dieselbe Datei.
+
+**`kalk-ergebnis` Version 1** (Kalkulation → Leitstand, seit 18.12.2026, ENTSCHEIDUNGEN Nr. 56): `projekt` (`name`, `kunde`,
+`standort`, `nummer`, `bearbeiter`, `sop`, `eop`, `laufzeitMonate`, `preisregel`, `waehrung`, `kurs`, `zielmarge`), `stufe`
+(`stufe`, `grund` der Überleitung), `oto` (`angebot` und `walkaway` je `umsatz`, `grossProfit`, `ebita`, `ebitaMarge`; `invest`,
+`gwg`, `leasing`, `fte` {`direkt`, `indirekt`, `gesamt`}, `nettoStunden`, `umsatzJeFte`, `vollkostenStundensatz`), `laufzeit`
+(`umsatz`, `umsatzWalkaway`, `selbstkosten`, `risiko`, `umlagen`, `ebita`, `marge`), `jahre[]` (`jahr`, `monate`, `umsatz`,
+`selbstkosten`, `risiko`, `umlagen`, `ebita`, `marge`), `preise[]` (`id`, `name`, `einheit`, `preise` und `mengen` je Jahr,
+`umsatz`, optional `option`, `imLaufzeitumsatz`), `quellen` wie in der Projektakte. Beträge in Euro, Margen als Anteil. Der
+Leitstand zeigt an und rechnet nicht nach. Beispiel: `test/daten/kalk-ergebnis-beispiel.json` (`node test/ergebnis-test.js
+--schreiben`).
 
 ## 6 Umsetzungs-Schritte
 

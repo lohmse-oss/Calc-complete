@@ -8,7 +8,7 @@
   // ───── Management-Summary ─────
   ANSICHTEN.summary = function () {
     var P = S.P, k = P.kopf || {};
-    var h = ansichtKopf(REG_BY.summary, 'Die Werte für die Entscheidungsvorlage (OtO) auf einer Seite.', '<button type="button" class="btn" data-act="drucken">Drucken …</button>');
+    var h = ansichtKopf(REG_BY.summary, 'Die Werte für die Entscheidungsvorlage (OtO) auf einer Seite.', '<button type="button" class="btn" data-act="mappe-ergebnis" title="Legt die Werte dieser Seite als Ergebnis der Kalkulation in die Projektmappe (ohne Ordner als Datei zum Herunterladen). Der Leitstand zeigt sie an."' + (ok() ? '' : ' disabled') + '>In die Projektmappe freigeben</button><button type="button" class="btn" data-act="drucken">Drucken …</button>');
     if (!ok()) return h + '<div class="card"><p class="leer-text">Die Kalkulation ist gesperrt; erst die roten Prüfungen beheben.</p></div>';
     var R = S.R, O = R.oto, U = R.ueberleitung, f = U.freigabe, js = R.jahre;
     h += '<div class="card"><h3>' + esc(titel() || 'Kalkulation') + '</h3><div class="felder eng">' + anzeige('Kunde', esc(k.kunde || '–')) + anzeige('Standort', esc(k.standort || '–')) +

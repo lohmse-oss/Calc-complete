@@ -95,9 +95,12 @@ const N4 = copy(N); N4.verteilung['lp-bom-grating'] = { fix: 1, anteile: { pb3: 
 const G4 = UE.uebernimmLager(N4, U4, { zuordnung: { halle: 'mi-halle' } });
 ok(!finde(G4.projekt, 'lp-bom-grating') && !G4.projekt.verteilung['lp-bom-grating'] && G4.hinweise.some((h) => /Gitterroste.*nicht mehr aus dem Lagerplaner/.test(h)), 'Nicht mehr geliefert: entfernt samt Verteilung');
 ok(!finde(G4.projekt, 'lp-ffz-ameise'), 'Anzahl 0: entfernt');
-const sm = G4.projekt.capex.find((c) => c.lp === 'ffz-schubmast');
-ok(sm && sm.menge === 2 && sm.kategorie === 'FFZ & Fahrzeuge' && !G4.projekt.positionen.some((p) => p.lp === 'ffz-schubmast'), 'Kauf statt Leasing: als Investition neu angelegt');
-ok(G4.hinweise.filter((h) => /^Schubmaststapler:/.test(h)).length === 1 && G4.hinweise.some((h) => /Schubmaststapler: Beschaffung geändert, als Investition neu angelegt; Kaufpreis je Fahrzeug fehlt/.test(h)), 'Ein Hinweis zum Wechsel mit dem fehlenden Kaufpreis');
+const sm = G4.projekt.positionen.find((c) => c.lp === 'ffz-schubmast');
+ok(sm && sm.menge === 2 && !G4.projekt.capex.some((p) => p.lp === 'ffz-schubmast'), 'Kauf statt Leasing im Lagerplaner: der Eintrag bleibt Leasing, die Beschaffung führt die Kalkulation (Nr. 55)');
+ok(G4.hinweise.some((h) => /^Schubmaststapler: Der Lagerplaner nennt Kauf, die Beschaffung führt die Kalkulation \(Leasing oder Miete\)$/.test(h)), 'Hinweis auf die abweichende Beschaffung');
+const NU = copy(U4); NU.ffz.push({ id: 'ffz-neu', typ: 'neu', name: 'Neues Fahrzeug', anzahl: 1, beschaffung: 'kauf' });
+const G5 = UE.uebernimmLager(N4, NU, { zuordnung: { halle: 'mi-halle' } });
+ok(G5.projekt.capex.some((c) => c.lp === 'ffz-neu' && c.kategorie === 'FFZ & Fahrzeuge') && G5.hinweise.some((h) => /Neues Fahrzeug: Kaufpreis je Fahrzeug fehlt/.test(h)), 'neues Fahrzeug: die Beschaffung des Lagerplaners gilt beim Anlegen');
 const ohneLp = N4.capex.filter((c) => !c.lp).map((c) => c.id).join();
 ok(G4.projekt.capex.filter((c) => !c.lp).map((c) => c.id).join() === ohneLp, 'Einträge ohne Verknüpfung bleiben unberührt');
 schemaOk(G4.projekt, 'nach Entfernen und Wechsel');

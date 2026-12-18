@@ -685,3 +685,6 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
 .ue-pop .tb td:last-child { white-space: nowrap; }
 .ue-pop-fuss { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 0; }
 .ue-pop-fuss .hinweis { margin: 0; font-size: 11.5px; }
+
+.mappe-kuerzel { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted, #5b6170); }
+.mappe-kuerzel input { width: 6em; padding: 3px 6px; }

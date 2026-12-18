@@ -691,6 +691,9 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
 .ue-pop .tb td:last-child { white-space: nowrap; }
 .ue-pop-fuss { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 0; }
 .ue-pop-fuss .hinweis { margin: 0; font-size: 11.5px; }
+
+.mappe-kuerzel { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted, #5b6170); }
+.mappe-kuerzel input { width: 6em; padding: 3px 6px; }
 </style>
 </head>
 <body>
@@ -4038,6 +4041,41 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   }
 
   // ───────────── Lagerplaner ─────────────
+  // Beschaffung eines Geräts in der Kalkulation wechseln (Nr. 55): Kauf (capex) ↔ Leasing oder Miete (positionen). Kennung,
+  // Verknüpfungen, Verteilung und Übersteuerungen bleiben; der Preis entfällt, weil er eine andere Größe ist (Stückpreis ↔ Monat).
+  // P wird geändert. Ergebnis: { liste, eintrag } oder null, wenn die Kennung fehlt
+  function wechsleBeschaffung(P, id) {
+    var von = GLISTEN.filter(function (l) { return (P[l] || []).some(function (x) { return x.id === id; }); })[0];
+    if (!von) return null;
+    var alt = P[von].filter(function (x) { return x.id === id; })[0], nach = von === 'capex' ? 'positionen' : 'capex';
+    var e = { id: alt.id }, zu = nach === 'capex' ? function (m) { return Math.round(gMax(m)); } : copy;
+    ['name', 'lp', 'lpStandort', 'pzt', 'ffzTyp', 'los', 'uebersteuert'].forEach(function (f) { if (alt[f] !== undefined) e[f] = copy(alt[f]); });
+    if (nach === 'capex') {
+      var Z = P.zeitraum || {}, js = Z.sop && Z.eop ? K.zeitachse(Z.sop, Z.eop).jahre : [];
+      e.kategorie = 'FFZ & Fahrzeuge'; e.vonJahr = js[0]; e.bisJahr = js[js.length - 1]; e.zinsen = true;
+    } else { e.block = 'opex'; e.art = 'leasing'; }
+    e.menge = zu(alt.menge === undefined ? 1 : alt.menge);
+    if (alt.abgleich && alt.abgleich.werte) {
+      e.abgleich = { werte: copy(alt.abgleich.werte) };
+      if (e.abgleich.werte.menge !== undefined) e.abgleich.werte.menge = zu(e.abgleich.werte.menge);
+      ['preis', 'preisMonat'].forEach(function (f) { delete e.abgleich.werte[f]; });
+    }
+    if (e.uebersteuert) { delete e.uebersteuert.preis; delete e.uebersteuert.preisMonat; if (!Object.keys(e.uebersteuert).length) delete e.uebersteuert; }
+    P[von] = P[von].filter(function (x) { return x !== alt; });
+    (P[nach] = P[nach] || []).push(e);
+    return { liste: nach, eintrag: e };
+  }
+
+  // Beschaffung eines Fahrzeugs des Lagerplaners: Ein bestehender Eintrag behält seine Liste, die Beschaffung führt die Kalkulation
+  // (Nr. 55); die Angabe des Lagerplaners gilt nur beim Anlegen. c = { N, o, st, hinweise }, key = Kennung mit Standort
+  function ffzListe(c, f, key) {
+    var ziel = (c.o.zuordnung || {})[key], vorschlag = (f.beschaffung || 'kauf') === 'kauf' ? 'capex' : 'positionen', wo = null;
+    GLISTEN.forEach(function (l) { c.N[l].forEach(function (x) { if (!wo && (x.lp === key || (ziel && x.id === ziel))) wo = l; }); });
+    if (!wo && f.typ) { var p = gDesPzt(c.N, f.typ, String(f.name || f.id).trim().toLowerCase()); if (p) wo = p.liste; }
+    if (wo && wo !== vorschlag) c.hinweise.push((c.st ? c.st.name + ' · ' : '') + (f.name || f.id) + ': Der Lagerplaner nennt ' + (vorschlag === 'capex' ? 'Kauf' : f.beschaffung === 'miete' ? 'Miete' : 'Leasing') + ', die Beschaffung führt die Kalkulation (' + (wo === 'capex' ? 'Kauf' : 'Leasing oder Miete') + ')');
+    return wo || vorschlag;
+  }
+
   function uebernimmLager(P, U, o) {
     o = o || {};
     var N = copy(P), hinweise = [], zuordnung = [], konflikte = [], q = { konflikte: konflikte, hinweise: hinweise };
@@ -4122,7 +4160,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     });
     (U.ffz || []).forEach(function (f) {
       if (!zahlOk(f.anzahl)) return;
-      var kauf = (f.beschaffung || 'kauf') === 'kauf', e;
+      var kauf = ffzListe({ N: N, o: o, st: st, hinweise: hinweise }, f, schluessel(f.id)) === 'capex', e;
       if (kauf) {
         e = eintrag(f.id, 'capex', { name: f.name || f.id, kategorie: 'FFZ & Fahrzeuge', vonJahr: j0, bisJahr: j1, zinsen: true }, { menge: f.anzahl }, f.typ);
         if (!zahlOk(e.preis) && zahlOk(f.preis)) {
@@ -4174,7 +4212,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: zuordnung, konflikte: konflikte };
   }
 
-  var API = { bereinige: bereinige, uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, standZu: standZu, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, PZT_VERSION: PZT_VERSION, FORMAT_VERSION: FORMAT_VERSION };
+  var API = { bereinige: bereinige, wechsleBeschaffung: wechsleBeschaffung, uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, standZu: standZu, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, PZT_VERSION: PZT_VERSION, FORMAT_VERSION: FORMAT_VERSION };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKUE = API;
 })(typeof window !== 'undefined' ? window : this);
 </script>
@@ -5301,6 +5339,82 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKGROB = API;
 })(typeof window !== 'undefined' ? window : this);
 </script>
+<script id="js-ergebnis">/* Ergebnis der Kalkulation für die Projektmappe: Format kalk-ergebnis, Version 1 (ENTSCHEIDUNGEN Nr. 56).
+ * Der Leitstand zeigt diese Werte an und rechnet sie nicht nach (Aufgabenteilung Nr. 54). Inhalt: Kopf und Laufzeit, OtO-Werte
+ * p. a., Laufzeitwerte, Gewinn und Verlust je Jahr, Preise und Mengen je Preisbaustein und Jahr, Personal (FTE), Freigabestufe
+ * und der Stand der übernommenen Planungen. Keine Projektakte: Tarife, Sätze und Kostenpositionen bleiben in der Kalkulation.
+ * Beträge in Euro; Angebotswährung und Kurs stehen im Kopf.
+ *
+ *   ergebnis(P, R, opt) → Objekt     opt = { werkzeug, erstellt (ISO) }; R = Ergebnis von PZKALK.rechne(P), nicht gesperrt
+ *   vergleichbar(d)     → d ohne erstellt und freigabe (gleicher Inhalt = keine neue Freigabe nötig)
+ */
+(function (root) {
+  'use strict';
+  var FORMAT = 'kalk-ergebnis', VERSION = 1;
+
+  function zahl(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
+  function rund(v, n) { v = zahl(v); if (v === null) return null; var f = Math.pow(10, n === undefined ? 2 : n); return Math.round(v * f) / f; }
+  function jeJahr(m, jahre, n) { var o = {}; jahre.forEach(function (j) { if (m && zahl(m[j]) !== null) o[j] = rund(m[j], n); }); return o; }
+  function kopie(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
+  function werte(w) { return { umsatz: rund(w.umsatz), grossProfit: rund(w.grossProfit), ebita: rund(w.ebita), ebitaMarge: rund(w.ebitaMarge, 4) }; }
+
+  function kopf(P, R) {
+    var k = P.kopf || {}, Z = P.zeitraum || {}, A = P.angebot || {}, o = {};
+    ['name', 'kunde', 'standort', 'nummer', 'bearbeiter'].forEach(function (f) { if (typeof k[f] === 'string' && k[f]) o[f] = k[f]; });
+    o.sop = Z.sop; o.eop = Z.eop; o.laufzeitMonate = rund(R.laufzeitMonate, 1);
+    o.preisregel = P.preisregel || 'festpreis'; o.waehrung = A.waehrung || 'EUR'; o.kurs = zahl(A.kurs) || 1;
+    if (zahl(P.zielmarge) !== null) o.zielmarge = P.zielmarge;
+    return o;
+  }
+  function oto(O) {
+    return { angebot: werte(O.angebot), walkaway: werte(O.walkaway), invest: rund(O.invest), gwg: rund(O.gwg), leasing: rund(O.leasing),
+      fte: { direkt: rund(O.fte.direkt, 3), indirekt: rund(O.fte.indirekt, 3), gesamt: rund(O.fte.gesamt, 3) },
+      nettoStunden: rund(O.nettoStunden, 1), umsatzJeFte: rund(O.umsatzJeFte), vollkostenStundensatz: rund(O.vollkostenStundensatz) };
+  }
+  function laufzeit(R) {
+    var U = R.ueberleitung;
+    return { umsatz: rund(R.laufzeitumsatz.angebot), umsatzWalkaway: rund(R.laufzeitumsatz.walkaway), selbstkosten: rund(U.selbstkosten),
+      risiko: rund(U.risiko), umlagen: rund(U.umlagen), ebita: rund(U.ebita), marge: rund(U.marge, 4) };
+  }
+  function jahre(R) {
+    return R.jahre.map(function (j) {
+      var m = R.ueberleitung.margeJahr[j] || {};
+      return { jahr: j, monate: rund(R.monate[j], 2), umsatz: rund(m.umsatz), selbstkosten: rund(m.selbstkosten), risiko: rund(m.risiko), umlagen: rund(m.umlagen), ebita: rund(m.ebita), marge: rund(m.marge, 4) };
+    });
+  }
+  function preise(R) {
+    return (R.kostentraeger || []).filter(function (k) { return k.aktiv !== false; }).map(function (k) {
+      var p = { id: k.id, name: k.name || k.id, preise: jeJahr(k.preise, R.jahre, 4), mengen: jeJahr(k.mengen, R.jahre, 3), umsatz: rund(k.umsatz) };
+      if (k.einheit) p.einheit = k.einheit;
+      if (k.option) p.option = true;
+      if (k.imLaufzeitumsatz === false) p.imLaufzeitumsatz = false;
+      return p;
+    });
+  }
+
+  function ergebnis(P, R, opt) {
+    opt = opt || {};
+    if (!P || !R || R.gesperrt) throw new Error('Die Kalkulation ist gesperrt; erst die roten Prüfungen beheben');
+    var d = { format: FORMAT, formatVersion: VERSION, erstellt: opt.erstellt || new Date().toISOString() };
+    if (opt.werkzeug) d.werkzeug = opt.werkzeug;
+    d.projekt = kopf(P, R);
+    d.stufe = { stufe: R.ueberleitung.freigabe.stufe, grund: R.ueberleitung.freigabe.grund };
+    d.oto = oto(R.oto);
+    d.laufzeit = laufzeit(R);
+    d.jahre = jahre(R);
+    d.preise = preise(R);
+    if (P.quellen && Object.keys(P.quellen).length) d.quellen = kopie(P.quellen);
+    return d;
+  }
+  function vergleichbar(d) {
+    var o = {}; Object.keys(d || {}).forEach(function (k) { if (k !== 'erstellt' && k !== 'freigabe') o[k] = d[k]; });
+    return JSON.stringify(o);
+  }
+
+  var API = { FORMAT: FORMAT, VERSION: VERSION, ergebnis: ergebnis, vergleichbar: vergleichbar };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKERG = API;
+})(typeof window !== 'undefined' ? window : this);
+</script>
 <script>/* Import von Preisbausteinen und Mengen aus Excel oder CSV (Gestaltungsrichtlinie Massenimport, ENTSCHEIDUNGEN Nr. 44).
  * Muster: Artikellisten-Import des Lagerplaners. Einfügen aus der Zwischenablage oder CSV-Datei; Spalten werden an den Überschriften
  * erkannt und lassen sich im Dialog zuordnen; die Vorschau nennt jede Fehlerzeile; Ergänzen oder Ersetzen; ein Rückgängig-Schritt.
@@ -6305,9 +6419,9 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
  */
 (function (root) {
   'use strict';
-  var FORMATE = { 'lp-layout': 'Layout des Lagerplaners', 'lp-uebergabe': 'Übergabe des Lagerplaners', 'pzt-uebergabe': 'Übergabe des Prozesszeitentools' };
+  var FORMATE = { 'lp-layout': 'Layout des Lagerplaners', 'lp-uebergabe': 'Übergabe des Lagerplaners', 'pzt-uebergabe': 'Übergabe des Prozesszeitentools', 'kalk-ergebnis': 'Ergebnis der Kalkulation' };
   var ORDNER = 'freigaben', MAX_DATEIEN = 400, MAX_BYTES = 40e6, DB = 'pz-projektmappe', LS_KUERZEL = 'pz-projektmappe.kuerzel';
-  var ERKENNE = /"format"\s*:\s*"(lp-layout|lp-uebergabe|pzt-uebergabe)"/;
+  var ERKENNE = /"format"\s*:\s*"(lp-layout|lp-uebergabe|pzt-uebergabe|kalk-ergebnis)"/;
 
   // ---------- rein
   function zwei(n) { return (n < 10 ? '0' : '') + n; }
@@ -8836,7 +8950,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     var i = liste.findIndex(function (c) { return c.id === sel; });
     if (i >= 0) {
       var c = liste[i], b = ['capex', i], r = rVon('capex', c.id), jo = js.map(function (j) { return [j, String(j)]; });
-      h += '<div class="card detail">' + detailKopf(c.name || c.id, 'capex', 'cx-weg', i, rwKnopf('capex', i) + herkunftChip(c)) + '<div class="felder">' + feld(b.concat('name'), 'Bezeichnung', 'text') + feld(b.concat('kategorie'), 'Kategorie', 'text', { platzhalter: 'z. B. FFZ & Fahrzeuge' }) +
+      h += '<div class="card detail">' + detailKopf(c.name || c.id, 'capex', 'cx-weg', i, bsKnopf('capex', i) + rwKnopf('capex', i) + herkunftChip(c)) + '<div class="felder">' + feld(b.concat('name'), 'Bezeichnung', 'text') + feld(b.concat('kategorie'), 'Kategorie', 'text', { platzhalter: 'z. B. FFZ & Fahrzeuge' }) +
         feld(b.concat('preis'), 'Stückpreis', 'euro', { dez: 2 }) + feld(b.concat('menge'), 'Menge', 'zahl', { platzhalter: '1' }) +
         feld(b.concat('vonJahr'), 'Abschreibung ab', 'wahl', { werte: jo, leer: 'wählen', nach: 'jahrZahl' }) + feld(b.concat('bisJahr'), 'Abschreibung bis', 'wahl', { werte: jo, leer: 'wählen', nach: 'jahrZahl' }) +
         feld(b.concat('einsatzBisJahr'), 'Einsatz bis (Wartung)', 'wahl', { werte: jo, leer: 'Ende der Laufzeit', nach: 'jahrZahl' }) + feld(b.concat('restwert'), 'Restwert am Ende', 'euro', { dez: 0 }) +
@@ -8853,6 +8967,19 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     var id = neueId('cx'), js = jahre();
     aendere(function (P) { var c = { id: id, name: 'Neue Investition', preis: 10000, menge: 1, zinsen: true }; if (js.length) { c.vonJahr = js[0]; c.bisJahr = js[js.length - 1]; } (P.capex = P.capex || []).push(c); }, 'Investition angelegt');
     S.sel.capex = id; S.fokusNach = 'capex.' + (S.P.capex.length - 1) + '.name'; if (t && t.hasAttribute('data-nach')) geheZu('capex'); else zeichne();
+  };
+  // Beschaffung eines Geräts wechseln: Kauf ↔ Leasing oder Miete (ENTSCHEIDUNGEN Nr. 55)
+  function istGeraet(x) { return !!(x.pzt || x.ffzTyp || /(^|\/)ffz-/.test(x.lp || '') || x.kategorie === 'FFZ & Fahrzeuge'); }
+  function bsKnopf(liste, i) {
+    var x = S.P[liste][i];
+    if (!x || !istGeraet(x) || (liste === 'positionen' && x.art !== 'leasing')) return '';
+    return '<button type="button" class="btn klein" data-act="bs-wechsel" data-l="' + liste + '" data-i="' + i + '" title="Die Beschaffung führt die Kalkulation. Kennung, Verknüpfung, Anzahl und Verteilung bleiben, der Preis ist neu zu pflegen.">' + (liste === 'capex' ? 'Leasing statt Kauf' : 'Kauf statt Leasing') + '</button>';
+  }
+  AKTIONEN['bs-wechsel'] = function (t) {
+    var l = t.getAttribute('data-l'), x = S.P[l] && S.P[l][+t.getAttribute('data-i')];
+    if (!x) return;
+    var id = x.id, nach = l === 'capex' ? 'opex' : 'capex';
+    if (aendere(function (P) { window.PZKALKUE.wechsleBeschaffung(P, id); }, 'Beschaffung gewechselt: ' + (x.name || id) + (nach === 'capex' ? ' als Kauf' : ' als Leasing'))) geheZu(nach, id);
   };
   AKTIONEN['cx-weg'] = function (t) { loeschen('capex', +t.getAttribute('data-i'), 'capex', 'Investition'); };
 
@@ -8904,7 +9031,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     var o = liste.filter(function (y) { return y.x.id === sel; })[0];
     if (o) {
       var x = o.x, b = ['positionen', o.i], r = rVon('positionen', x.id);
-      h += '<div class="card detail">' + detailKopf(x.name || x.id, block, 'pos-weg', o.i, rwKnopf('positionen', o.i) + herkunftChip(x)) + '<div class="felder">' + feld(b.concat('name'), 'Bezeichnung', 'text') +
+      h += '<div class="card detail">' + detailKopf(x.name || x.id, block, 'pos-weg', o.i, bsKnopf('positionen', o.i) + rwKnopf('positionen', o.i) + herkunftChip(x)) + '<div class="felder">' + feld(b.concat('name'), 'Bezeichnung', 'text') +
         (opex ? feld(b.concat('art'), 'Art', 'wahl', { werte: werteVon(TEXTE.opexArt, K.OPEX_ARTEN), leer: 'ohne' }) : '') +
         feld(b.concat('block'), 'Kostenblock', 'wahl', { werte: werteVon(TEXTE.block, K.POS_BLOECKE), leer: false, nach: 'blockWechsel' }) +
         feld(b.concat('preisMonat'), 'Preis je Monat', 'euro', { dez: 2 }) + feld(b.concat('inflation'), 'Inflation', 'bool', { text: 'Preis steigt mit der Inflation' }) +
@@ -10725,7 +10852,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   // ───── Management-Summary ─────
   ANSICHTEN.summary = function () {
     var P = S.P, k = P.kopf || {};
-    var h = ansichtKopf(REG_BY.summary, 'Die Werte für die Entscheidungsvorlage (OtO) auf einer Seite.', '<button type="button" class="btn" data-act="drucken">Drucken …</button>');
+    var h = ansichtKopf(REG_BY.summary, 'Die Werte für die Entscheidungsvorlage (OtO) auf einer Seite.', '<button type="button" class="btn" data-act="mappe-ergebnis" title="Legt die Werte dieser Seite als Ergebnis der Kalkulation in die Projektmappe (ohne Ordner als Datei zum Herunterladen). Der Leitstand zeigt sie an."' + (ok() ? '' : ' disabled') + '>In die Projektmappe freigeben</button><button type="button" class="btn" data-act="drucken">Drucken …</button>');
     if (!ok()) return h + '<div class="card"><p class="leer-text">Die Kalkulation ist gesperrt; erst die roten Prüfungen beheben.</p></div>';
     var R = S.R, O = R.oto, U = R.ueberleitung, f = U.freigabe, js = R.jahre;
     h += '<div class="card"><h3>' + esc(titel() || 'Kalkulation') + '</h3><div class="felder eng">' + anzeige('Kunde', esc(k.kunde || '–')) + anzeige('Standort', esc(k.standort || '–')) +
@@ -11088,8 +11215,9 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   // ───── Projektmappe ─────
   // Gemeinsamer Ordner mit den freigegebenen Ständen der Planungswerkzeuge (Baustein src/pzt/mappe.js, derselbe wie im
   // Prozesszeitentool und im Lagerplaner). Die Kalkulation liest: Sie zeigt je Übergabe den neuesten Stand der Mappe, ob er neuer ist
-  // als die letzte Übernahme, und übernimmt ihn über den bekannten Dialog mit Abgleich.
-  var MP = window.PZMAPPE;
+  // als die letzte Übernahme, und übernimmt ihn über den bekannten Dialog mit Abgleich. Sie gibt ihr Ergebnis frei (Format
+  // kalk-ergebnis, src/ergebnis.js, ENTSCHEIDUNGEN Nr. 56), das der Leitstand anzeigt.
+  var MP = window.PZMAPPE, ERG = window.PZKALKERG;
   var MAPPE = null;          // offene Mappe { name, handle | null, eintraege, fehler }
   var MAPPE_GEMERKT = null;  // gemerkter Ordner, den der Browser erst nach einem Klick wieder öffnet
   var MAPPE_DANACH = null;   // was nach dem Einlesen folgt (Auswahl ohne geöffnete Kalkulation)
@@ -11154,6 +11282,35 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   });
   $('#file-mappe').addEventListener('cancel', function () { MAPPE_DANACH = null; });
 
+  // ───── Ergebnis der Kalkulation freigeben ─────
+  function ergebnisJetzt() { if (!ok()) return null; try { return ERG.ergebnis(S.P, S.R, { werkzeug: 'Kalkulationstool ' + VERSION }); } catch (e) { return null; } }
+  // Letzte Freigabe des Ergebnisses in der Mappe und ob sie dem Arbeitsstand entspricht
+  function ergebnisStand() {
+    var e = MAPPE ? MP.neueste(MAPPE.eintraege, ERG.FORMAT) : null, d = e && ergebnisJetzt();
+    return { e: e, gleich: !!(e && d && ERG.vergleichbar(e.daten) === ERG.vergleichbar(d)) };
+  }
+  function ergebnisFreigeben() {
+    var d = ergebnisJetzt();
+    if (!d) { melde('Die Kalkulation ist gesperrt; erst die roten Prüfungen beheben.'); return Promise.resolve(null); }
+    return MP.gibFrei(MAPPE && MAPPE.handle ? MAPPE : null, d, { von: MP.kuerzelLesen(), werkzeug: 'Kalkulationstool' }).then(function (r) {
+      if (r.ok) { melde('Ergebnis in die Projektmappe „' + MAPPE.name + '“ freigegeben: ' + r.pfad); return mappeLesen(false).then(function () { return r; }); }
+      herunterladen(r.name, r.inhalt, 'application/json');
+      melde(r.grund === 'kein-ordner' ? 'Ohne Ordner mit Schreibzugriff: Ergebnis als ' + r.name + ' heruntergeladen. Die Datei in den Unterordner freigaben der Mappe legen.' : 'Freigabe nicht möglich (' + r.meldung + '): Ergebnis als ' + r.name + ' heruntergeladen.');
+      return r;
+    });
+  }
+  AKTIONEN['mappe-ergebnis'] = function () { ergebnisFreigeben(); };
+  document.addEventListener('change', function (ev) { if (ev.target && ev.target.id === 'mappe-kuerzel') ev.target.value = MP.kuerzelSetzen(ev.target.value); });
+  // Eigene Zeile der Tabelle: letzte Freigabe des Ergebnisses und Knopf zum Freigeben
+  function ergebnisZeile() {
+    var st = ergebnisStand(), e = st.e, rechnet = ok();
+    var chip = !rechnet ? '<span class="chip" title="Freigeben lässt sich erst, wenn die Kalkulation rechnet (keine roten Prüfungen).">gesperrt</span>'
+      : !e ? '<span class="chip">noch nicht freigegeben</span>' : st.gleich ? '<span class="chip ok">entspricht dem Arbeitsstand</span>' : '<span class="chip gelb">weicht vom Arbeitsstand ab</span>';
+    return '<tr data-mappe="' + ERG.FORMAT + '"><td class="name">' + esc(MP.FORMATE[ERG.FORMAT]) + '<span class="sub">' + (e ? esc(e.pfad) : 'für den Leitstand: Management-Summary, OtO-Werte, GuV je Jahr, Preise') + '</span></td>' +
+      '<td>' + (e && e.von ? esc(e.von) : '–') + '</td><td>' + (e ? esc(MP.wann(e.zeit)) : '–') + '</td><td>' + chip + '</td>' +
+      '<td class="c"><button type="button" class="btn klein' + (rechnet && !st.gleich ? ' prim' : '') + '" data-act="mappe-ergebnis"' + (rechnet ? '' : ' disabled') + ' title="Legt das Ergebnis als neue Datei in den Unterordner freigaben. Der Leitstand zeigt es an.">Ergebnis freigeben</button></td></tr>';
+  }
+
   var MAPPE_STAND = { neu: '<span class="chip gelb">neu</span>', uebernommen: '<span class="chip ok">übernommen</span>', aelter: '<span class="chip" title="In der Kalkulation liegt schon ein jüngerer Stand.">älter als die Übernahme</span>',
     unklar: '<span class="chip" title="Die Datei wurde ohne Freigabe in den Ordner gelegt; ihr Alter lässt sich nicht mit der letzten Übernahme vergleichen.">ohne Freigabe abgelegt</span>' };
   function mappeKarte() {
@@ -11167,21 +11324,21 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     var L = mappeStaende();
     h += '<span class="chip" data-mappe-ordner="1">Ordner „' + esc(MAPPE.name) + '“' + (MAPPE.handle ? '' : ' · nur gelesen') + '</span>' +
       '<button type="button" class="btn klein" data-act="mappe-neu" title="Liest den Ordner erneut, zum Beispiel nach einer Freigabe der Planung.">Neu einlesen</button>' +
+      '<label class="mappe-kuerzel" title="Kürzel im Dateinamen Ihrer Freigaben, zum Beispiel Ihre Initialen">Kürzel <input type="text" id="mappe-kuerzel" maxlength="8" size="6" value="' + esc(MP.kuerzelLesen()) + '" autocomplete="off"></label>' +
       '<button type="button" class="btn klein" data-act="mappe-waehlen">Anderen Ordner wählen …</button></div></div>';
+    h += '<div class="tw"><table class="tb" id="mappe-tab"><thead><tr><th>Stand</th><th>von</th><th>freigegeben</th><th>in der Kalkulation</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
+      L.map(function (x) {
+        return '<tr data-mappe="' + esc(x.e.format) + '"><td class="name">' + esc(x.titel) + '<span class="sub">' + esc(x.e.pfad) + '</span></td><td>' + (x.e.von ? esc(x.e.von) : x.e.freigegeben ? '–' : 'von Hand abgelegt') + '</td><td>' + esc(MP.wann(x.e.zeit)) + '</td><td>' + MAPPE_STAND[x.stand] + '</td>' +
+          '<td class="c"><button type="button" class="btn klein' + (x.stand === 'neu' ? ' prim' : '') + '" data-act="mappe-nimm" data-i="' + x.i + '">' + (x.stand === 'uebernommen' ? 'Erneut übernehmen …' : 'Übernehmen …') + '</button></td></tr>';
+      }).join('') + ergebnisZeile() + '</tbody></table></div>';
     if (!L.length) h += '<p class="leer-text">In diesem Ordner liegt noch keine Übergabe des Prozesszeitentools oder des Lagerplaners.</p>';
-    else {
-      h += '<div class="tw"><table class="tb" id="mappe-tab"><thead><tr><th>Stand</th><th>von</th><th>freigegeben</th><th>in der Kalkulation</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
-        L.map(function (x) {
-          return '<tr data-mappe="' + esc(x.e.format) + '"><td class="name">' + esc(x.titel) + '<span class="sub">' + esc(x.e.pfad) + '</span></td><td>' + (x.e.von ? esc(x.e.von) : x.e.freigegeben ? '–' : 'von Hand abgelegt') + '</td><td>' + esc(MP.wann(x.e.zeit)) + '</td><td>' + MAPPE_STAND[x.stand] + '</td>' +
-            '<td class="c"><button type="button" class="btn klein' + (x.stand === 'neu' ? ' prim' : '') + '" data-act="mappe-nimm" data-i="' + x.i + '">' + (x.stand === 'uebernommen' ? 'Erneut übernehmen …' : 'Übernehmen …') + '</button></td></tr>';
-        }).join('') + '</tbody></table></div>';
-    }
     if (MAPPE.fehler.length) h += '<p class="hinweis">Nicht lesbar: ' + MAPPE.fehler.map(esc).join('; ') + '</p>';
     return h + '</div>';
   }
   // Prüfungen: ein neuerer Stand in der Mappe heißt, die Kalkulation rechnet mit überholten Werten
   function mappePruefungen(add) {
-    var Q = S.P.quellen || {};
+    var Q = S.P.quellen || {}, er = ergebnisStand();
+    if (er.e && !er.gleich && ok()) add('info', 'Projektmappe: Das freigegebene Ergebnis der Kalkulation (' + MP.wann(er.e.zeit) + ') entspricht nicht dem Arbeitsstand', 'uebernahme', 'Abgleich');
     mappeStaende().forEach(function (x) {
       if (x.stand !== 'neu') return;
       add(Q[x.quelle] ? 'gelb' : 'info', 'Projektmappe: ' + x.titel + (Q[x.quelle] ? ' liegt in einem neueren Stand vor' : ' liegt vor und ist noch nicht übernommen') + ' (' + MP.wann(x.e.zeit) + (x.e.von ? ', von ' + x.e.von : '') + ')', 'uebernahme', 'Abgleich');

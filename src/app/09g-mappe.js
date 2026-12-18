@@ -1,8 +1,9 @@
   // ───── Projektmappe ─────
   // Gemeinsamer Ordner mit den freigegebenen Ständen der Planungswerkzeuge (Baustein src/pzt/mappe.js, derselbe wie im
   // Prozesszeitentool und im Lagerplaner). Die Kalkulation liest: Sie zeigt je Übergabe den neuesten Stand der Mappe, ob er neuer ist
-  // als die letzte Übernahme, und übernimmt ihn über den bekannten Dialog mit Abgleich.
-  var MP = window.PZMAPPE;
+  // als die letzte Übernahme, und übernimmt ihn über den bekannten Dialog mit Abgleich. Sie gibt ihr Ergebnis frei (Format
+  // kalk-ergebnis, src/ergebnis.js, ENTSCHEIDUNGEN Nr. 56), das der Leitstand anzeigt.
+  var MP = window.PZMAPPE, ERG = window.PZKALKERG;
   var MAPPE = null;          // offene Mappe { name, handle | null, eintraege, fehler }
   var MAPPE_GEMERKT = null;  // gemerkter Ordner, den der Browser erst nach einem Klick wieder öffnet
   var MAPPE_DANACH = null;   // was nach dem Einlesen folgt (Auswahl ohne geöffnete Kalkulation)
@@ -67,6 +68,35 @@
   });
   $('#file-mappe').addEventListener('cancel', function () { MAPPE_DANACH = null; });
 
+  // ───── Ergebnis der Kalkulation freigeben ─────
+  function ergebnisJetzt() { if (!ok()) return null; try { return ERG.ergebnis(S.P, S.R, { werkzeug: 'Kalkulationstool ' + VERSION }); } catch (e) { return null; } }
+  // Letzte Freigabe des Ergebnisses in der Mappe und ob sie dem Arbeitsstand entspricht
+  function ergebnisStand() {
+    var e = MAPPE ? MP.neueste(MAPPE.eintraege, ERG.FORMAT) : null, d = e && ergebnisJetzt();
+    return { e: e, gleich: !!(e && d && ERG.vergleichbar(e.daten) === ERG.vergleichbar(d)) };
+  }
+  function ergebnisFreigeben() {
+    var d = ergebnisJetzt();
+    if (!d) { melde('Die Kalkulation ist gesperrt; erst die roten Prüfungen beheben.'); return Promise.resolve(null); }
+    return MP.gibFrei(MAPPE && MAPPE.handle ? MAPPE : null, d, { von: MP.kuerzelLesen(), werkzeug: 'Kalkulationstool' }).then(function (r) {
+      if (r.ok) { melde('Ergebnis in die Projektmappe „' + MAPPE.name + '“ freigegeben: ' + r.pfad); return mappeLesen(false).then(function () { return r; }); }
+      herunterladen(r.name, r.inhalt, 'application/json');
+      melde(r.grund === 'kein-ordner' ? 'Ohne Ordner mit Schreibzugriff: Ergebnis als ' + r.name + ' heruntergeladen. Die Datei in den Unterordner freigaben der Mappe legen.' : 'Freigabe nicht möglich (' + r.meldung + '): Ergebnis als ' + r.name + ' heruntergeladen.');
+      return r;
+    });
+  }
+  AKTIONEN['mappe-ergebnis'] = function () { ergebnisFreigeben(); };
+  document.addEventListener('change', function (ev) { if (ev.target && ev.target.id === 'mappe-kuerzel') ev.target.value = MP.kuerzelSetzen(ev.target.value); });
+  // Eigene Zeile der Tabelle: letzte Freigabe des Ergebnisses und Knopf zum Freigeben
+  function ergebnisZeile() {
+    var st = ergebnisStand(), e = st.e, rechnet = ok();
+    var chip = !rechnet ? '<span class="chip" title="Freigeben lässt sich erst, wenn die Kalkulation rechnet (keine roten Prüfungen).">gesperrt</span>'
+      : !e ? '<span class="chip">noch nicht freigegeben</span>' : st.gleich ? '<span class="chip ok">entspricht dem Arbeitsstand</span>' : '<span class="chip gelb">weicht vom Arbeitsstand ab</span>';
+    return '<tr data-mappe="' + ERG.FORMAT + '"><td class="name">' + esc(MP.FORMATE[ERG.FORMAT]) + '<span class="sub">' + (e ? esc(e.pfad) : 'für den Leitstand: Management-Summary, OtO-Werte, GuV je Jahr, Preise') + '</span></td>' +
+      '<td>' + (e && e.von ? esc(e.von) : '–') + '</td><td>' + (e ? esc(MP.wann(e.zeit)) : '–') + '</td><td>' + chip + '</td>' +
+      '<td class="c"><button type="button" class="btn klein' + (rechnet && !st.gleich ? ' prim' : '') + '" data-act="mappe-ergebnis"' + (rechnet ? '' : ' disabled') + ' title="Legt das Ergebnis als neue Datei in den Unterordner freigaben. Der Leitstand zeigt es an.">Ergebnis freigeben</button></td></tr>';
+  }
+
   var MAPPE_STAND = { neu: '<span class="chip gelb">neu</span>', uebernommen: '<span class="chip ok">übernommen</span>', aelter: '<span class="chip" title="In der Kalkulation liegt schon ein jüngerer Stand.">älter als die Übernahme</span>',
     unklar: '<span class="chip" title="Die Datei wurde ohne Freigabe in den Ordner gelegt; ihr Alter lässt sich nicht mit der letzten Übernahme vergleichen.">ohne Freigabe abgelegt</span>' };
   function mappeKarte() {
@@ -80,21 +110,21 @@
     var L = mappeStaende();
     h += '<span class="chip" data-mappe-ordner="1">Ordner „' + esc(MAPPE.name) + '“' + (MAPPE.handle ? '' : ' · nur gelesen') + '</span>' +
       '<button type="button" class="btn klein" data-act="mappe-neu" title="Liest den Ordner erneut, zum Beispiel nach einer Freigabe der Planung.">Neu einlesen</button>' +
+      '<label class="mappe-kuerzel" title="Kürzel im Dateinamen Ihrer Freigaben, zum Beispiel Ihre Initialen">Kürzel <input type="text" id="mappe-kuerzel" maxlength="8" size="6" value="' + esc(MP.kuerzelLesen()) + '" autocomplete="off"></label>' +
       '<button type="button" class="btn klein" data-act="mappe-waehlen">Anderen Ordner wählen …</button></div></div>';
+    h += '<div class="tw"><table class="tb" id="mappe-tab"><thead><tr><th>Stand</th><th>von</th><th>freigegeben</th><th>in der Kalkulation</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
+      L.map(function (x) {
+        return '<tr data-mappe="' + esc(x.e.format) + '"><td class="name">' + esc(x.titel) + '<span class="sub">' + esc(x.e.pfad) + '</span></td><td>' + (x.e.von ? esc(x.e.von) : x.e.freigegeben ? '–' : 'von Hand abgelegt') + '</td><td>' + esc(MP.wann(x.e.zeit)) + '</td><td>' + MAPPE_STAND[x.stand] + '</td>' +
+          '<td class="c"><button type="button" class="btn klein' + (x.stand === 'neu' ? ' prim' : '') + '" data-act="mappe-nimm" data-i="' + x.i + '">' + (x.stand === 'uebernommen' ? 'Erneut übernehmen …' : 'Übernehmen …') + '</button></td></tr>';
+      }).join('') + ergebnisZeile() + '</tbody></table></div>';
     if (!L.length) h += '<p class="leer-text">In diesem Ordner liegt noch keine Übergabe des Prozesszeitentools oder des Lagerplaners.</p>';
-    else {
-      h += '<div class="tw"><table class="tb" id="mappe-tab"><thead><tr><th>Stand</th><th>von</th><th>freigegeben</th><th>in der Kalkulation</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
-        L.map(function (x) {
-          return '<tr data-mappe="' + esc(x.e.format) + '"><td class="name">' + esc(x.titel) + '<span class="sub">' + esc(x.e.pfad) + '</span></td><td>' + (x.e.von ? esc(x.e.von) : x.e.freigegeben ? '–' : 'von Hand abgelegt') + '</td><td>' + esc(MP.wann(x.e.zeit)) + '</td><td>' + MAPPE_STAND[x.stand] + '</td>' +
-            '<td class="c"><button type="button" class="btn klein' + (x.stand === 'neu' ? ' prim' : '') + '" data-act="mappe-nimm" data-i="' + x.i + '">' + (x.stand === 'uebernommen' ? 'Erneut übernehmen …' : 'Übernehmen …') + '</button></td></tr>';
-        }).join('') + '</tbody></table></div>';
-    }
     if (MAPPE.fehler.length) h += '<p class="hinweis">Nicht lesbar: ' + MAPPE.fehler.map(esc).join('; ') + '</p>';
     return h + '</div>';
   }
   // Prüfungen: ein neuerer Stand in der Mappe heißt, die Kalkulation rechnet mit überholten Werten
   function mappePruefungen(add) {
-    var Q = S.P.quellen || {};
+    var Q = S.P.quellen || {}, er = ergebnisStand();
+    if (er.e && !er.gleich && ok()) add('info', 'Projektmappe: Das freigegebene Ergebnis der Kalkulation (' + MP.wann(er.e.zeit) + ') entspricht nicht dem Arbeitsstand', 'uebernahme', 'Abgleich');
     mappeStaende().forEach(function (x) {
       if (x.stand !== 'neu') return;
       add(Q[x.quelle] ? 'gelb' : 'info', 'Projektmappe: ' + x.titel + (Q[x.quelle] ? ' liegt in einem neueren Stand vor' : ' liegt vor und ist noch nicht übernommen') + ' (' + MP.wann(x.e.zeit) + (x.e.von ? ', von ' + x.e.von : '') + ')', 'uebernahme', 'Abgleich');

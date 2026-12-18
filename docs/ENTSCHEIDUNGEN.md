@@ -1117,18 +1117,47 @@ SharePoint-Ordner (Microsoft 365), der Browser Edge; einen Server gibt es nicht.
   Lagerplaners als Startwert. Eine von Hand geänderte Anzahl bleibt übersteuert wie jeder andere Wert.
   - Entfällt das Gerät im Prozesszeitentool, bleibt der Eintrag und folgt wieder dem Lagerplaner; entfällt der Typ im
     Lagerplaner, bleibt der Eintrag als Gerät des Prozesszeitentools.
-  - Wechselt der Lagerplaner die Beschaffung, zieht der Eintrag in die andere Liste um und behält Verknüpfung und Anzahl
-    (Kauf: Höchstwert der Laufzeit).
+  - Die Beschaffung führt die Kalkulation (Nr. 55); ein Wechsel im Lagerplaner verschiebt den Eintrag nicht mehr.
   - Mehrere Standorte des Lagerplaners mit demselben Typ: Eine Prozessplanung lässt sich nicht auf Standorte aufteilen. Die
     Anzahl je Standort bleibt beim Lagerplaner, die Abweichung der Summe wird gemeldet.
-- **Noch nicht umgesetzt:**
-  - Die Beschaffung eines Flurförderzeugs (Kauf, Leasing, Miete) kommt weiter als Vorgabe aus der Übergabe des Lagerplaners
-    und wird bei jedem Einlesen neu gesetzt. Damit die Kalkulation sie führt, braucht sie eine Wahl der Beschaffung für
-    bestehende Einträge; danach gilt die Angabe des Lagerplaners nur noch beim Anlegen.
-  - Preisbausteine und Mengengerüst definiert bis zum Leitstand weiter das Prozesszeitentool; die Kalkulation ordnet zu.
-  - Grey Collar als feste Stellen im Prozesszeitentool 3 und die Freigabe der Kalkulation in die Projektmappe.
-- **Absicherung:** `test/uebernahme-geraete-test.js` (69 Prüfungen): beide Reihenfolgen, erneutes Einlesen, Übersteuerung von
+- **Umgesetzt danach:** Beschaffung in der Kalkulation (Nr. 55), Freigabe des Ergebnisses in die Projektmappe (Nr. 56).
+- **Noch nicht umgesetzt:** Preisbausteine und Mengengerüst definiert bis zum Leitstand weiter das Prozesszeitentool; die
+  Kalkulation ordnet zu. Der Leitstand selbst ist nicht gebaut.
+- **Absicherung:** `test/uebernahme-geraete-test.js` (73 Prüfungen): beide Reihenfolgen, erneutes Einlesen, Übersteuerung von
   Hand, Wegfall in einem der Werkzeuge, Wechsel der Beschaffung, zwei Standorte.
+
+### 55 Beschaffung der Geräte führt die Kalkulation
+
+- **Entscheidung (Festlegung vom 18.12.2026, Aufgabenteilung Nr. 54):** Ob ein Flurförderzeug gekauft, geleast oder gemietet wird,
+  entscheidet die Kalkulation. Die Angabe `beschaffung` in der Übergabe des Lagerplaners gilt nur, wenn der Eintrag neu angelegt
+  wird. Ein bestehender Eintrag bleibt in seiner Liste (Investitionen oder Monatspositionen); nennt der Lagerplaner etwas anderes,
+  meldet die Übernahme das („Der Lagerplaner nennt Kauf, die Beschaffung führt die Kalkulation (Leasing oder Miete)“).
+- **Wechsel in der Kalkulation:** Im Detail einer Investition oder Leasingposition, die ein Gerät ist (Verknüpfung mit dem
+  Prozesszeitentool, Fahrzeugtyp, Kennung `ffz-…` des Lagerplaners oder Kategorie „FFZ & Fahrzeuge“), wechselt der Knopf „Leasing
+  statt Kauf“ bzw. „Kauf statt Leasing“ die Liste (`UE.wechsleBeschaffung(P, id)`). Kennung, Verknüpfungen, Verteilung und
+  Übersteuerungen bleiben; die Anzahl wird umgerechnet (Kauf: Höchstwert der Laufzeit, gerundet), der Stand des Abgleichs mit.
+  Der Preis entfällt, weil er eine andere Größe ist (Stückpreis gegen Monatsrate); die Prüfung meldet ihn als fehlend. Rückgängig
+  wie jede Änderung.
+- **Absicherung:** `test/lager-test.js`, `test/uebernahme-geraete-test.js` (Wechsel, danach beide Übernahmen ohne Konflikt),
+  `test/ui-test.js` (Knopf, Ansicht, Rückgängig).
+
+### 56 Ergebnis der Kalkulation in die Projektmappe (Format `kalk-ergebnis`)
+
+- **Entscheidung (Festlegung vom 18.12.2026, Aufgabenteilung Nr. 54):** Management-Summary, OtO-Werte und Reporting zeigt der
+  Leitstand; gerechnet werden sie weiter in der Kalkulation. Die Kalkulation gibt dafür ihr Ergebnis als eigene Datei in die
+  Projektmappe frei (`freigaben/kalk-ergebnis-<Zeit>-<Kürzel>.json`, nie überschrieben).
+- **Inhalt (Version 1, `src/ergebnis.js`):** Kopf (Name, Kunde, Standort, Laufzeit, Preisregel, Währung, Zielmarge), Freigabestufe
+  der Überleitung, OtO-Werte p. a. (Angebot und Walkaway, Investitionen, GWG, Leasing, FTE, Netto-Stunden, Umsatz je FTE,
+  Vollkosten-Stundensatz), Laufzeitwerte, Gewinn und Verlust je Jahr, Preise und Mengen je Preisbaustein und Jahr, Stand der
+  übernommenen Planungen (`quellen`). Beträge in Euro. Keine Projektakte: Tarife, Sätze, Personal und Kostenpositionen bleiben in
+  der Kalkulation.
+- **Bedienung:** Zeile „Ergebnis der Kalkulation“ in der Karte Projektmappe (letzte Freigabe, ob sie dem Arbeitsstand entspricht,
+  Knopf „Ergebnis freigeben“, Kürzel im Kopf der Karte) und Knopf „In die Projektmappe freigeben“ in der Management-Summary.
+  Weicht die letzte Freigabe vom Arbeitsstand ab, steht das als Auskunft in den Prüfungen. Ohne Ordner mit Schreibzugriff wird
+  die Datei heruntergeladen. Eine gesperrte Kalkulation lässt sich nicht freigeben.
+- **Abgrenzung:** Die Freigabe nach vier Augen (Stände) bleibt davon unberührt; die Datei trägt die Freigabestufe nur als Angabe.
+- **Absicherung:** `test/ergebnis-test.js` (Werte gegenüber dem Rechenkern, Beispieldatei `test/daten/kalk-ergebnis-beispiel.json`
+  für den Leitstand), `test/mappe-ui-test.js` (Freigabe, Abweichung, Download ohne Ordner).
 
 ## Noch offen (Werte, keine Grundsatzfragen)
 

@@ -182,9 +182,19 @@ ok(pos(M1.projekt, aSc.id).pzt === 'eq-scanner', 'der Handscanner bleibt beim Pr
 const M2 = UE.uebernimm(M1.projekt, UG, { lohngruppen: LG });
 ok(M2.geraete[0].wie === 'lagerplaner' && mitPzt(M2.projekt).length === 2 && JSON.stringify(pos(M2.projekt, aSt.id).menge) === '{"2027":5,"2028":6,"2029":8}' && M2.aenderungen.filter((a) => !/^quellen\./.test(a.pfad)).length === 0, 'erneute Übernahme aus dem Prozesszeitentool ändert nichts');
 const ULPk = copy(ULP); ULPk.ffz[0].beschaffung = 'kauf'; ULPk.ffz[0].preis = 30000;
-const M3 = UE.uebernimmLager(AP, ULPk, {}), m3 = M3.projekt.capex.filter((x) => x.lp === 'ffz-schubmast')[0];
-ok(m3 && m3.pzt === 'eq-stapler' && m3.menge === 8 && !pos(M3.projekt, aSt.id) && mitPzt(M3.projekt).length === 2, 'Lagerplaner mit Kauf: das Leasinggerät wird zur Investition mit dem Höchstwert 8 des Prozesszeitentools, ohne Doppelung');
-ok(UE.uebernimm(M3.projekt, UG, { lohngruppen: LG }).projekt.capex.filter((x) => x.lp === 'ffz-schubmast')[0].menge === 8 && SC.pruefe(M3.projekt).fehler.length === 0, 'danach bleibt die Investition bei 8; Projektakte gültig');
+const M3 = UE.uebernimmLager(AP, ULPk, {});
+ok(pos(M3.projekt, aSt.id) && pos(M3.projekt, aSt.id).lp === 'ffz-schubmast' && !M3.projekt.capex.some((x) => x.lp === 'ffz-schubmast') && hat(M3, /^Schubmaststapler: Der Lagerplaner nennt Kauf, die Beschaffung führt die Kalkulation \(Leasing oder Miete\)$/), 'Lagerplaner mit Kauf: der Eintrag bleibt Leasing, die Beschaffung führt die Kalkulation (Nr. 55)');
+// Beschaffung in der Kalkulation wechseln: Leasing → Kauf mit dem Höchstwert, Verknüpfungen und Verteilung bleiben
+const W = copy(M3.projekt); W.verteilung[aSt.id] = { anteile: { 'pb-we': 1 } };
+const w1 = UE.wechsleBeschaffung(W, aSt.id), wc = cap(W, aSt.id);
+ok(w1 && w1.liste === 'capex' && wc && !pos(W, aSt.id) && wc.menge === 8 && wc.pzt === 'eq-stapler' && wc.lp === 'ffz-schubmast' && wc.ffzTyp === 'schubmast' && wc.preis === undefined && wc.kategorie === 'FFZ & Fahrzeuge' && wc.vonJahr === 2027 && wc.bisJahr === 2029 && W.verteilung[aSt.id] && SC.pruefe(W).fehler.length === 0, 'Wechsel zu Kauf: Investition mit dem Höchstwert 8, Verknüpfungen und Verteilung bleiben, Preis neu zu pflegen');
+ok(wc.abgleich.werte.menge === 8, 'Wechsel zu Kauf: der Stand des Abgleichs wird mit umgerechnet');
+const W2 = UE.uebernimmLager(W, ULPk, {}), W3 = UE.uebernimm(W2.projekt, UG, { lohngruppen: LG });
+ok(cap(W2.projekt, aSt.id) && cap(W3.projekt, aSt.id) && cap(W3.projekt, aSt.id).menge === 8 && !pos(W3.projekt, aSt.id) && W3.konflikte.length === 0 && !hat(W2, /Der Lagerplaner nennt Kauf/), 'danach bleibt die Investition bei beiden Übernahmen, ohne Konflikt');
+const ULPl = copy(ULP); const W4 = UE.uebernimmLager(W3.projekt, ULPl, {});
+ok(cap(W4.projekt, aSt.id) && hat(W4, /^Schubmaststapler: Der Lagerplaner nennt Leasing, die Beschaffung führt die Kalkulation \(Kauf\)$/), 'Lagerplaner wieder mit Leasing: die Kalkulation bleibt beim Kauf und meldet es');
+const w2 = UE.wechsleBeschaffung(W, aSt.id);
+ok(w2.liste === 'positionen' && pos(W, aSt.id).menge === 8 && pos(W, aSt.id).art === 'leasing' && pos(W, aSt.id).block === 'opex' && SC.pruefe(W).fehler.length === 0 && UE.wechsleBeschaffung(W, 'gibt-es-nicht') === null, 'zurück zu Leasing; unbekannte Kennung ändert nichts');
 
 // --- Mengenvariante wechselt ---
 const UGv = copy(UG); UGv.mengenVariante = 'Hochlauf';

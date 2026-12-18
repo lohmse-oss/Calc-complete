@@ -726,6 +726,41 @@
   }
 
   // ───────────── Lagerplaner ─────────────
+  // Beschaffung eines Geräts in der Kalkulation wechseln (Nr. 55): Kauf (capex) ↔ Leasing oder Miete (positionen). Kennung,
+  // Verknüpfungen, Verteilung und Übersteuerungen bleiben; der Preis entfällt, weil er eine andere Größe ist (Stückpreis ↔ Monat).
+  // P wird geändert. Ergebnis: { liste, eintrag } oder null, wenn die Kennung fehlt
+  function wechsleBeschaffung(P, id) {
+    var von = GLISTEN.filter(function (l) { return (P[l] || []).some(function (x) { return x.id === id; }); })[0];
+    if (!von) return null;
+    var alt = P[von].filter(function (x) { return x.id === id; })[0], nach = von === 'capex' ? 'positionen' : 'capex';
+    var e = { id: alt.id }, zu = nach === 'capex' ? function (m) { return Math.round(gMax(m)); } : copy;
+    ['name', 'lp', 'lpStandort', 'pzt', 'ffzTyp', 'los', 'uebersteuert'].forEach(function (f) { if (alt[f] !== undefined) e[f] = copy(alt[f]); });
+    if (nach === 'capex') {
+      var Z = P.zeitraum || {}, js = Z.sop && Z.eop ? K.zeitachse(Z.sop, Z.eop).jahre : [];
+      e.kategorie = 'FFZ & Fahrzeuge'; e.vonJahr = js[0]; e.bisJahr = js[js.length - 1]; e.zinsen = true;
+    } else { e.block = 'opex'; e.art = 'leasing'; }
+    e.menge = zu(alt.menge === undefined ? 1 : alt.menge);
+    if (alt.abgleich && alt.abgleich.werte) {
+      e.abgleich = { werte: copy(alt.abgleich.werte) };
+      if (e.abgleich.werte.menge !== undefined) e.abgleich.werte.menge = zu(e.abgleich.werte.menge);
+      ['preis', 'preisMonat'].forEach(function (f) { delete e.abgleich.werte[f]; });
+    }
+    if (e.uebersteuert) { delete e.uebersteuert.preis; delete e.uebersteuert.preisMonat; if (!Object.keys(e.uebersteuert).length) delete e.uebersteuert; }
+    P[von] = P[von].filter(function (x) { return x !== alt; });
+    (P[nach] = P[nach] || []).push(e);
+    return { liste: nach, eintrag: e };
+  }
+
+  // Beschaffung eines Fahrzeugs des Lagerplaners: Ein bestehender Eintrag behält seine Liste, die Beschaffung führt die Kalkulation
+  // (Nr. 55); die Angabe des Lagerplaners gilt nur beim Anlegen. c = { N, o, st, hinweise }, key = Kennung mit Standort
+  function ffzListe(c, f, key) {
+    var ziel = (c.o.zuordnung || {})[key], vorschlag = (f.beschaffung || 'kauf') === 'kauf' ? 'capex' : 'positionen', wo = null;
+    GLISTEN.forEach(function (l) { c.N[l].forEach(function (x) { if (!wo && (x.lp === key || (ziel && x.id === ziel))) wo = l; }); });
+    if (!wo && f.typ) { var p = gDesPzt(c.N, f.typ, String(f.name || f.id).trim().toLowerCase()); if (p) wo = p.liste; }
+    if (wo && wo !== vorschlag) c.hinweise.push((c.st ? c.st.name + ' · ' : '') + (f.name || f.id) + ': Der Lagerplaner nennt ' + (vorschlag === 'capex' ? 'Kauf' : f.beschaffung === 'miete' ? 'Miete' : 'Leasing') + ', die Beschaffung führt die Kalkulation (' + (wo === 'capex' ? 'Kauf' : 'Leasing oder Miete') + ')');
+    return wo || vorschlag;
+  }
+
   function uebernimmLager(P, U, o) {
     o = o || {};
     var N = copy(P), hinweise = [], zuordnung = [], konflikte = [], q = { konflikte: konflikte, hinweise: hinweise };
@@ -810,7 +845,7 @@
     });
     (U.ffz || []).forEach(function (f) {
       if (!zahlOk(f.anzahl)) return;
-      var kauf = (f.beschaffung || 'kauf') === 'kauf', e;
+      var kauf = ffzListe({ N: N, o: o, st: st, hinweise: hinweise }, f, schluessel(f.id)) === 'capex', e;
       if (kauf) {
         e = eintrag(f.id, 'capex', { name: f.name || f.id, kategorie: 'FFZ & Fahrzeuge', vonJahr: j0, bisJahr: j1, zinsen: true }, { menge: f.anzahl }, f.typ);
         if (!zahlOk(e.preis) && zahlOk(f.preis)) {
@@ -862,6 +897,6 @@
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: zuordnung, konflikte: konflikte };
   }
 
-  var API = { bereinige: bereinige, uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, standZu: standZu, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, PZT_VERSION: PZT_VERSION, FORMAT_VERSION: FORMAT_VERSION };
+  var API = { bereinige: bereinige, wechsleBeschaffung: wechsleBeschaffung, uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, standZu: standZu, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, PZT_VERSION: PZT_VERSION, FORMAT_VERSION: FORMAT_VERSION };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKUE = API;
 })(typeof window !== 'undefined' ? window : this);

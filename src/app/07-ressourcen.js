@@ -190,7 +190,7 @@
     var i = liste.findIndex(function (c) { return c.id === sel; });
     if (i >= 0) {
       var c = liste[i], b = ['capex', i], r = rVon('capex', c.id), jo = js.map(function (j) { return [j, String(j)]; });
-      h += '<div class="card detail">' + detailKopf(c.name || c.id, 'capex', 'cx-weg', i, rwKnopf('capex', i) + herkunftChip(c)) + '<div class="felder">' + feld(b.concat('name'), 'Bezeichnung', 'text') + feld(b.concat('kategorie'), 'Kategorie', 'text', { platzhalter: 'z. B. FFZ & Fahrzeuge' }) +
+      h += '<div class="card detail">' + detailKopf(c.name || c.id, 'capex', 'cx-weg', i, bsKnopf('capex', i) + rwKnopf('capex', i) + herkunftChip(c)) + '<div class="felder">' + feld(b.concat('name'), 'Bezeichnung', 'text') + feld(b.concat('kategorie'), 'Kategorie', 'text', { platzhalter: 'z. B. FFZ & Fahrzeuge' }) +
         feld(b.concat('preis'), 'Stückpreis', 'euro', { dez: 2 }) + feld(b.concat('menge'), 'Menge', 'zahl', { platzhalter: '1' }) +
         feld(b.concat('vonJahr'), 'Abschreibung ab', 'wahl', { werte: jo, leer: 'wählen', nach: 'jahrZahl' }) + feld(b.concat('bisJahr'), 'Abschreibung bis', 'wahl', { werte: jo, leer: 'wählen', nach: 'jahrZahl' }) +
         feld(b.concat('einsatzBisJahr'), 'Einsatz bis (Wartung)', 'wahl', { werte: jo, leer: 'Ende der Laufzeit', nach: 'jahrZahl' }) + feld(b.concat('restwert'), 'Restwert am Ende', 'euro', { dez: 0 }) +
@@ -207,6 +207,19 @@
     var id = neueId('cx'), js = jahre();
     aendere(function (P) { var c = { id: id, name: 'Neue Investition', preis: 10000, menge: 1, zinsen: true }; if (js.length) { c.vonJahr = js[0]; c.bisJahr = js[js.length - 1]; } (P.capex = P.capex || []).push(c); }, 'Investition angelegt');
     S.sel.capex = id; S.fokusNach = 'capex.' + (S.P.capex.length - 1) + '.name'; if (t && t.hasAttribute('data-nach')) geheZu('capex'); else zeichne();
+  };
+  // Beschaffung eines Geräts wechseln: Kauf ↔ Leasing oder Miete (ENTSCHEIDUNGEN Nr. 55)
+  function istGeraet(x) { return !!(x.pzt || x.ffzTyp || /(^|\/)ffz-/.test(x.lp || '') || x.kategorie === 'FFZ & Fahrzeuge'); }
+  function bsKnopf(liste, i) {
+    var x = S.P[liste][i];
+    if (!x || !istGeraet(x) || (liste === 'positionen' && x.art !== 'leasing')) return '';
+    return '<button type="button" class="btn klein" data-act="bs-wechsel" data-l="' + liste + '" data-i="' + i + '" title="Die Beschaffung führt die Kalkulation. Kennung, Verknüpfung, Anzahl und Verteilung bleiben, der Preis ist neu zu pflegen.">' + (liste === 'capex' ? 'Leasing statt Kauf' : 'Kauf statt Leasing') + '</button>';
+  }
+  AKTIONEN['bs-wechsel'] = function (t) {
+    var l = t.getAttribute('data-l'), x = S.P[l] && S.P[l][+t.getAttribute('data-i')];
+    if (!x) return;
+    var id = x.id, nach = l === 'capex' ? 'opex' : 'capex';
+    if (aendere(function (P) { window.PZKALKUE.wechsleBeschaffung(P, id); }, 'Beschaffung gewechselt: ' + (x.name || id) + (nach === 'capex' ? ' als Kauf' : ' als Leasing'))) geheZu(nach, id);
   };
   AKTIONEN['cx-weg'] = function (t) { loeschen('capex', +t.getAttribute('data-i'), 'capex', 'Investition'); };
 
@@ -258,7 +271,7 @@
     var o = liste.filter(function (y) { return y.x.id === sel; })[0];
     if (o) {
       var x = o.x, b = ['positionen', o.i], r = rVon('positionen', x.id);
-      h += '<div class="card detail">' + detailKopf(x.name || x.id, block, 'pos-weg', o.i, rwKnopf('positionen', o.i) + herkunftChip(x)) + '<div class="felder">' + feld(b.concat('name'), 'Bezeichnung', 'text') +
+      h += '<div class="card detail">' + detailKopf(x.name || x.id, block, 'pos-weg', o.i, bsKnopf('positionen', o.i) + rwKnopf('positionen', o.i) + herkunftChip(x)) + '<div class="felder">' + feld(b.concat('name'), 'Bezeichnung', 'text') +
         (opex ? feld(b.concat('art'), 'Art', 'wahl', { werte: werteVon(TEXTE.opexArt, K.OPEX_ARTEN), leer: 'ohne' }) : '') +
         feld(b.concat('block'), 'Kostenblock', 'wahl', { werte: werteVon(TEXTE.block, K.POS_BLOECKE), leer: false, nach: 'blockWechsel' }) +
         feld(b.concat('preisMonat'), 'Preis je Monat', 'euro', { dez: 2 }) + feld(b.concat('inflation'), 'Inflation', 'bool', { text: 'Preis steigt mit der Inflation' }) +

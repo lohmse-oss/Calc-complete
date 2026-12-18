@@ -46,6 +46,7 @@ function baue() {
     '/*__MC__*/': safe(rd('src/monte-carlo.js')),
     '/*__STAMMDATEN__*/': safe(rd('src/stammdaten.js')),
     '/*__GROB__*/': safe(rd('src/grobkalkulation.js')),
+    '/*__ERGEBNIS__*/': safe(rd('src/ergebnis.js')),
     '/*__IMPORT__*/': safe(rd('src/tabellen-import.js')),
     '/*__PZFT__*/': safe(rd('src/pzt/feiertage.js')),
     '/*__PZABD__*/': safe(rd('src/pzt/abdeckung.js')),

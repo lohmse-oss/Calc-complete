@@ -1,0 +1,164 @@
+{
+ "format": "kalk-ergebnis",
+ "formatVersion": 1,
+ "erstellt": "2026-12-18T12:00:00.000Z",
+ "werkzeug": "Kalkulationstool 0.3.0",
+ "projekt": {
+  "name": "Referenzfall A",
+  "kunde": "Muster AG",
+  "bearbeiter": "kt",
+  "sop": "2028-01-01",
+  "eop": "2030-06-30",
+  "laufzeitMonate": 30,
+  "preisregel": "festpreis",
+  "waehrung": "EUR",
+  "kurs": 1
+ },
+ "stufe": {
+  "stufe": "regulaer",
+  "grund": "keine Preise unter der Kalkulation"
+ },
+ "oto": {
+  "angebot": {
+   "umsatz": 1479314.39,
+   "grossProfit": 252083.45,
+   "ebita": 145565.6,
+   "ebitaMarge": 0.0984
+  },
+  "walkaway": {
+   "umsatz": 1420416.57,
+   "grossProfit": 193185.63,
+   "ebita": 86667.78,
+   "ebitaMarge": 0.061
+  },
+  "invest": 90000,
+  "gwg": 8000,
+  "leasing": 407306.4,
+  "fte": {
+   "direkt": 8.548,
+   "indirekt": 1.5,
+   "gesamt": 10.048
+  },
+  "nettoStunden": 1668.8,
+  "umsatzJeFte": 147228.8,
+  "vollkostenStundensatz": 88.22
+ },
+ "laufzeit": {
+  "umsatz": 3698285.98,
+  "umsatzWalkaway": 3551041.43,
+  "selbstkosten": 2960133.49,
+  "risiko": 36931.97,
+  "umlagen": 337306.53,
+  "ebita": 363914,
+  "marge": 0.0984
+ },
+ "jahre": [
+  {
+   "jahr": 2028,
+   "monate": 12,
+   "umsatz": 1608231.84,
+   "selbstkosten": 1257381.78,
+   "risiko": 15660.92,
+   "umlagen": 143267.75,
+   "ebita": 191921.39,
+   "marge": 0.1193
+  },
+  {
+   "jahr": 2029,
+   "monate": 12,
+   "umsatz": 1387924.76,
+   "selbstkosten": 1128711.64,
+   "risiko": 14119.79,
+   "umlagen": 128627.03,
+   "ebita": 116466.3,
+   "marge": 0.0839
+  },
+  {
+   "jahr": 2030,
+   "monate": 6,
+   "umsatz": 702129.38,
+   "selbstkosten": 574040.07,
+   "risiko": 7151.26,
+   "umlagen": 65411.74,
+   "ebita": 55526.31,
+   "marge": 0.0791
+  }
+ ],
+ "preise": [
+  {
+   "id": "pb1",
+   "name": "Wareneingang Palette",
+   "preise": {
+    "2028": 16.41,
+    "2029": 16.41,
+    "2030": 16.41
+   },
+   "mengen": {
+    "2028": 40000,
+    "2029": 42000,
+    "2030": 21000
+   },
+   "umsatz": 1690230
+  },
+  {
+   "id": "pb2",
+   "name": "Kommission Position",
+   "preise": {
+    "2028": 1.6334,
+    "2029": 1.6334,
+    "2030": 1.6334
+   },
+   "mengen": {
+    "2028": 300000,
+    "2029": 310000,
+    "2030": 160000
+   },
+   "umsatz": 1257718
+  },
+  {
+   "id": "pb3",
+   "name": "Fixpauschale Monat",
+   "preise": {
+    "2028": 16029.23,
+    "2029": 16029.23,
+    "2030": 16029.23
+   },
+   "mengen": {
+    "2028": 12,
+    "2029": 12,
+    "2030": 6
+   },
+   "umsatz": 480876.9
+  },
+  {
+   "id": "implementierung",
+   "name": "Implementierung (Einmalpreis)",
+   "preise": {
+    "2028": 269461.08,
+    "2029": 269461.08,
+    "2030": 269461.08
+   },
+   "mengen": {
+    "2028": 1,
+    "2029": 0,
+    "2030": 0
+   },
+   "umsatz": 269461.08
+  }
+ ],
+ "quellen": {
+  "prozesszeitentool": {
+   "uebernommen": "2026-12-12T10:00:00.000Z",
+   "datei": "pzt.json",
+   "freigabe": {
+    "zeit": "2026-12-12T09:00:00.000Z",
+    "von": "ml"
+   }
+  }
+ },
+ "freigabe": {
+  "zeit": "2026-12-18T12:00:00.000Z",
+  "von": "kt",
+  "werkzeug": "Kalkulationstool"
+ }
+}
