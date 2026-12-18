@@ -162,6 +162,7 @@
     Object.keys(QUELLEN).forEach(function (q) {
       if (Q[q] && Q[q].uebernommen) add('info', 'Übernahme aus ' + QUELLEN[q].dem + ' vom ' + datumZeit(Q[q].uebernommen) + (Q[q].datei ? ' (' + Q[q].datei + ')' : '') + (Q[q].preisstand ? ', Preisstand ' + Q[q].preisstand : ''), 'uebernahme', 'Abgleich');
     });
+    mappePruefungen(add);
     // Nutzungsszenario des Lagerplaners: Abweichungen von seinen Prämissen sind Annahmen der Lagerplanung, die das Angebot trägt
     var nu = Q.lagerplaner && Q.lagerplaner.nutzung;
     if (nu && nu.abweichungen && nu.abweichungen.length) add('info', 'Lagerplanung „' + (nu.name || nu.id) + '“ weicht von den Prämissen des Szenarios ab: ' + nu.abweichungen.join('; '), 'uebernahme', 'Abgleich');
@@ -182,6 +183,7 @@
         anzeige('Verknüpfte Einträge', String(n)) + anzeige('Übersteuert', nu ? '<span class="amber">' + nu + '</span>' : '0') + '</div>' +
         '<p class="hinweis tt">Die Kalkulation pflegt: ' + esc(QUELLEN[q].pflegt) + '.</p></div>';
     }).join('') + '</div>';
+    h += mappeKarte();
 
     if (ue.length) {
       h += '<div class="card"><h3>Übersteuerungen</h3><div class="tw"><table class="tb"><thead><tr><th>Eintrag</th><th>Feld</th><th class="z">Kalkulation</th><th class="z">Geliefert</th><th>Begründung</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +

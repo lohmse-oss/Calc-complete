@@ -1063,6 +1063,44 @@ gebraucht werden, und schreibt sie als Block `geraete` in die Übergabe. Bisher 
   Übergabe des Prozesszeitentools mit Geräten), Abschnitt „Geräte“ in `test/ui-test.js`; Beispiel
   `test/daten/pzt-uebergabe-beispiel-geraete.json` (von der Rechenschicht des Prozesszeitentools 3 geschrieben).
 
+## R. Projektmappe und Leitstand (18.12.2026)
+
+Anlass: Lagerplanung, Prozessplanung und Kalkulation machen verschiedene Personen im Arbeitsverbund. Die Ablage ist ein freigegebener
+SharePoint-Ordner (Microsoft 365), der Browser Edge; einen Server gibt es nicht.
+
+### 52 Projektmappe: gemeinsamer Ordner mit Freigaben statt Dateien von Hand
+
+- **Entscheidung:** Die drei Werkzeuge bleiben getrennt (Nr. 43) und tauschen ihre Stände über einen gemeinsamen Ordner je Projekt,
+  die Projektmappe. Lagerplaner und Prozesszeitentool legen ihre Übergaben dort unter `freigaben/` ab; die Kalkulation liest sie.
+  Vorbild ist der Modellnavigator des Betriebsmodells (Repository BMLOG): Ordner wählen, lesen, im Browser merken.
+- **Regeln der Mappe:**
+  - Eine Freigabe ist immer eine neue Datei `<format>-<Datum>-<Uhrzeit>-<Kürzel>.json`; überschrieben wird nichts. So entstehen im
+    synchronisierten Ordner keine Schreibkonflikte, und es braucht keine Sperre.
+  - Erkannt wird am Feld `format`, nicht am Namen. Auch von Hand abgelegte Übergaben zählen.
+  - Der Stand trägt das Feld `freigabe` = `{ zeit, von, werkzeug }`. Die Formate selbst bleiben unverändert (neues Feld optional).
+- **In der Kalkulation:** Karte „Projektmappe“ in *2 Übernahme & Abgleich*: je Übergabe der neueste Stand (Lagerplaner je Standort),
+  mit dem Stand gegenüber der letzten Übernahme: neu, übernommen, älter, ohne Freigabe abgelegt. *Übernehmen …* öffnet den bekannten
+  Dialog; Abgleich, Übersteuerung und Konflikte gelten unverändert. Ein neuerer Stand in der Mappe ist eine gelbe Prüfung. Die
+  Quelle vermerkt die Freigabe (`quellen.<werkzeug>.freigabe`).
+- **Ohne Ordnerzugriff des Browsers:** Der Ordner wird über die Dateiauswahl gelesen. Ohne Mappe bleibt alles wie bisher
+  („Übergabe laden …“).
+- **Baustein:** `src/pzt/mappe.js`, unveränderte Kopie aus dem Prozesszeitentool (`tools/pzt-sync.js`); der Lagerplaner führt dieselbe
+  Datei.
+- **Verworfen:** eine gemeinsame Datei für alle (Schreibkonflikte), Sperrdateien im synchronisierten Ordner (nicht verlässlich),
+  ein Server (nicht verfügbar).
+- **Absicherung:** `test/mappe-test.js` (in `npm test`), `test/mappe-ui-test.js` (Browser, 19 Prüfungen) mit dem Ersatzordner
+  `test/hilfe-mappe-ordner.js`.
+
+### 53 Leitstand für das Angebot
+
+- **Entscheidung (Festlegung vom 18.12.2026):** Es entsteht ein Leitstand als eigenes Werkzeug. Er bringt die Stände aller
+  Werkzeuge eines Angebots zusammen, harmonisiert sie und gleicht Änderungen zwischen den Dateien ab. Grundlage sind die Freigaben
+  der Projektmappe (Nr. 52).
+- **Verhältnis zu Nr. 37 und Nr. 43:** Die drei Werkzeuge bleiben eigenständig (Nr. 43). Der Leitstand tritt an die Stelle des
+  vereinten Werkzeugs aus Nr. 37, Etappe 2: zusammengeführt werden die Daten, nicht die Oberflächen.
+- **Offen:** welche Angaben der Leitstand führt (zum Beispiel Preisbausteine und Mengengerüst) und welche bei den Werkzeugen
+  bleiben; eigenes Repository; Umfang der ersten Fassung.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

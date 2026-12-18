@@ -47,6 +47,7 @@
       <button type="button" role="menuitem" data-act="save"><b>Speichern …</b><span>Kalkulation als Datei herunterladen</span></button>
       <hr class="dd-sep">
       <button type="button" role="menuitem" data-act="ue-laden"><b>Übergabe übernehmen …</b><span>aus Prozesszeitentool oder Lagerplaner (.json)</span></button>
+      <button type="button" role="menuitem" data-act="mappe-oeffnen"><b>Projektmappe …</b><span>gemeinsamer Ordner mit den Ständen der Planungswerkzeuge</span></button>
       <hr class="dd-sep">
       <button type="button" role="menuitem" data-act="beispiel"><b>Beispiel öffnen</b><span>Referenzfall A: Lager mit drei Preisbausteinen</span></button>
     </div>
@@ -54,6 +55,7 @@
   <button class="hb ico" data-act="hilfe" id="btn-hilfe" type="button" aria-label="Hilfe" title="Hilfe und Bedienung"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></button>
   <input type="file" id="file-open" accept=".json,application/json" hidden aria-label="Kalkulation (.calc.json) zum Öffnen auswählen">
   <input type="file" id="file-ue" accept=".json,application/json" hidden aria-label="Übergabe des Prozesszeitentools oder des Lagerplaners auswählen">
+  <input type="file" id="file-mappe" webkitdirectory multiple hidden aria-label="Ordner der Projektmappe auswählen">
 </header>
 <div class="sb-backdrop" id="sb-backdrop" hidden></div>
 <div class="shell" id="shell">
@@ -79,6 +81,7 @@
 <!-- Rechenbaustein des Prozesszeitentools (src/pzt/, unveränderte Kopien) und Hilfsrechnung Schichtplan (src/schichthilfe.js) -->
 <script id="js-pzft">/*__PZFT__*/</script>
 <script id="js-pzabd">/*__PZABD__*/</script>
+<script id="js-pzmappe">/*__PZMAPPE__*/</script>
 <script id="js-schichthilfe">/*__SCHICHTHILFE__*/</script>
 <script>window.KALK_BEISPIEL = /*__BEISPIEL__*/;</script>
 <script>window.KALK_VERSION = '/*__VERSION__*/';</script>

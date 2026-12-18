@@ -163,6 +163,28 @@
     Object.keys(extra || {}).forEach(function (k) { if (extra[k] !== undefined && extra[k] !== '') v[k] = extra[k]; });
     N.quellen[quelle] = v;
   }
+  function freigabeAus(U) {
+    var f = U && U.freigabe; if (!istObj(f) || typeof f.zeit !== 'string' || isNaN(Date.parse(f.zeit))) return undefined;
+    var out = { zeit: f.zeit }; if (typeof f.von === 'string' && f.von) out.von = f.von;
+    return out;
+  }
+  // Stand einer Übergabe gegenüber der letzten Übernahme (für die Projektmappe):
+  // 'neu' = noch nicht übernommen oder jünger, 'uebernommen' = dieselbe Freigabe, 'aelter', 'unklar' = ohne Zeitangabe abgelegt.
+  // Lagerplaner mit Standorten: verglichen wird mit der Übernahme desselben Standorts.
+  function standZu(P, U) {
+    var art = erkenne(U), Q = art && P && istObj(P.quellen) ? P.quellen[art] : null; if (!istObj(Q)) return 'neu';
+    if (art === LP && istObj(Q.standorte)) {
+      var so = istObj(U.projekt) && istObj(U.projekt.standort) ? U.projekt.standort.id : null;
+      Q = so && istObj(Q.standorte[so]) ? Q.standorte[so] : so ? null : Q;
+      if (!Q) return 'neu';
+    }
+    var fu = freigabeAus(U), fq = freigabeAus(Q), a = fu && fu.zeit, b = fq && fq.zeit;
+    if (!a && !b && typeof U.erstellt === 'string' && typeof Q.erstellt === 'string') { a = U.erstellt; b = Q.erstellt; }
+    if (a && !b) b = Q.uebernommen;   // freigegeben nach der letzten Übernahme einer Datei ohne Freigabe?
+    var ta = Date.parse(a), tb = Date.parse(b);
+    if (!isFinite(ta) || !isFinite(tb)) return 'unklar';
+    return ta === tb ? 'uebernommen' : ta > tb ? 'neu' : 'aelter';
+  }
   function nutzungAus(U) {
     var n = U && U.projekt && U.projekt.nutzung;
     if (!n || typeof n !== 'object' || typeof n.id !== 'string' || !n.id) return null;
@@ -255,6 +277,10 @@
           else U.projekt.standort = { id: sid, name: text(so.name) || sid };
         }
       }
+    }
+    if (U.freigabe !== undefined) {   // Freigabe in der Projektmappe (optional): Zeit und Kürzel der Person
+      var fg = U.freigabe, fz = istObj(fg) ? text(fg.zeit) : undefined, fv = istObj(fg) && typeof fg.von === 'string' ? fg.von.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 8) : '';
+      if (!fz || isNaN(Date.parse(fz))) delete U.freigabe; else { U.freigabe = { zeit: fz.slice(0, 40) }; if (fv) U.freigabe.von = fv; }
     }
     if (art === QUELLE) {
       if (U.jahre !== undefined) {
@@ -618,7 +644,8 @@
       return false;
     });
     if (!P.verteilung && !Object.keys(N.verteilung).length) delete N.verteilung;
-    vermerke(N, QUELLE, o, U.mengenVariante ? { mengenVariante: U.mengenVariante } : undefined);
+    var ex = {}, fgU = freigabeAus(U); if (U.mengenVariante) ex.mengenVariante = U.mengenVariante; if (fgU) ex.freigabe = fgU;
+    vermerke(N, QUELLE, o, Object.keys(ex).length ? ex : undefined);
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: zuordnung, konflikte: konflikte, preisbausteine: pbListe, geraete: geraete };
   }
 
@@ -741,7 +768,7 @@
     if (nu && vorNu && vorNu.id && vorNu.id !== nu.id) hinweise.push('Nutzungsszenario im Lagerplaner geändert: ' + (vorNu.name || vorNu.id) + ' → ' + nu.name);
     if (nu && nu.abweichungen) hinweise.push('Nutzungsszenario „' + nu.name + '“: ' + nu.abweichungen.length + ' Eingabe' + (nu.abweichungen.length > 1 ? 'n weichen' : ' weicht') + ' von den Prämissen ab (' + nu.abweichungen.join('; ') + ')');
     var lager = U.lager && (zahlOk(U.lager.stellplaetze) || zahlOk(U.lager.bestand)) ? { stellplaetze: U.lager.stellplaetze, bestand: U.lager.bestand } : undefined;
-    var stand = { erstellt: U.erstellt, preisstand: U.preisstand && U.preisstand.datum, nutzung: nu || undefined, lager: lager };
+    var stand = { erstellt: U.erstellt, preisstand: U.preisstand && U.preisstand.datum, nutzung: nu || undefined, lager: lager, freigabe: freigabeAus(U) };
     if (st) {   // je Standort vermerken; die Lagerbasis ist die Summe über alle Standorte
       var alle = {}; Object.keys(vorSt).forEach(function (k) { alle[k] = copy(vorSt[k]); });
       var eigen = { name: st.name }; if (o.zeit) eigen.uebernommen = o.zeit; if (o.datei) eigen.datei = o.datei;
@@ -757,6 +784,6 @@
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: zuordnung, konflikte: konflikte };
   }
 
-  var API = { bereinige: bereinige, uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, PZT_VERSION: PZT_VERSION, FORMAT_VERSION: FORMAT_VERSION };
+  var API = { bereinige: bereinige, uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, standZu: standZu, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, PZT_VERSION: PZT_VERSION, FORMAT_VERSION: FORMAT_VERSION };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKUE = API;
 })(typeof window !== 'undefined' ? window : this);

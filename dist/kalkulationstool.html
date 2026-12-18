@@ -734,6 +734,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       <button type="button" role="menuitem" data-act="save"><b>Speichern …</b><span>Kalkulation als Datei herunterladen</span></button>
       <hr class="dd-sep">
       <button type="button" role="menuitem" data-act="ue-laden"><b>Übergabe übernehmen …</b><span>aus Prozesszeitentool oder Lagerplaner (.json)</span></button>
+      <button type="button" role="menuitem" data-act="mappe-oeffnen"><b>Projektmappe …</b><span>gemeinsamer Ordner mit den Ständen der Planungswerkzeuge</span></button>
       <hr class="dd-sep">
       <button type="button" role="menuitem" data-act="beispiel"><b>Beispiel öffnen</b><span>Referenzfall A: Lager mit drei Preisbausteinen</span></button>
     </div>
@@ -741,6 +742,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   <button class="hb ico" data-act="hilfe" id="btn-hilfe" type="button" aria-label="Hilfe" title="Hilfe und Bedienung"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></button>
   <input type="file" id="file-open" accept=".json,application/json" hidden aria-label="Kalkulation (.calc.json) zum Öffnen auswählen">
   <input type="file" id="file-ue" accept=".json,application/json" hidden aria-label="Übergabe des Prozesszeitentools oder des Lagerplaners auswählen">
+  <input type="file" id="file-mappe" webkitdirectory multiple hidden aria-label="Ordner der Projektmappe auswählen">
 </header>
 <div class="sb-backdrop" id="sb-backdrop" hidden></div>
 <div class="shell" id="shell">
@@ -2524,7 +2526,8 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   };
   var UEBERSTEUERT = function () { return je('Begründung je übersteuertem Feld', { art: 'text', name: 'Feld' }, T('Begründung')); };
   var QUELLSTAND = function (w, extra) {
-    return objekt('Letzte Übernahme aus dem ' + w, mit({ uebernommen: T('Zeitpunkt der Übernahme'), datei: T('Dateiname'), erstellt: T('Zeitpunkt, zu dem das Werkzeug die Datei erstellt hat'), preisstand: T('Preisstand der Stückliste') }, extra || {}));
+    return objekt('Letzte Übernahme aus dem ' + w, mit({ uebernommen: T('Zeitpunkt der Übernahme'), datei: T('Dateiname'), erstellt: T('Zeitpunkt, zu dem das Werkzeug die Datei erstellt hat'), preisstand: T('Preisstand der Stückliste'),
+      freigabe: objekt('Freigabe in der Projektmappe, aus der die Übernahme stammt', { zeit: T('Zeitpunkt der Freigabe'), von: T('Kürzel der Person, die freigegeben hat') }) }, extra || {}));
   };
   // Nutzungsszenario des Lagerplaners (ENTSCHEIDUNGEN Nr. 44): nur vermerkt und angezeigt, der Kern rechnet nicht damit
   var NUTZUNG = objekt('Nutzungsszenario der Lagerplanung', { id: T('Kennung des Szenarios (warehouse, crossdock, production, spares, ecom)'), name: T('Bezeichnung'),
@@ -3472,6 +3475,28 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     Object.keys(extra || {}).forEach(function (k) { if (extra[k] !== undefined && extra[k] !== '') v[k] = extra[k]; });
     N.quellen[quelle] = v;
   }
+  function freigabeAus(U) {
+    var f = U && U.freigabe; if (!istObj(f) || typeof f.zeit !== 'string' || isNaN(Date.parse(f.zeit))) return undefined;
+    var out = { zeit: f.zeit }; if (typeof f.von === 'string' && f.von) out.von = f.von;
+    return out;
+  }
+  // Stand einer Übergabe gegenüber der letzten Übernahme (für die Projektmappe):
+  // 'neu' = noch nicht übernommen oder jünger, 'uebernommen' = dieselbe Freigabe, 'aelter', 'unklar' = ohne Zeitangabe abgelegt.
+  // Lagerplaner mit Standorten: verglichen wird mit der Übernahme desselben Standorts.
+  function standZu(P, U) {
+    var art = erkenne(U), Q = art && P && istObj(P.quellen) ? P.quellen[art] : null; if (!istObj(Q)) return 'neu';
+    if (art === LP && istObj(Q.standorte)) {
+      var so = istObj(U.projekt) && istObj(U.projekt.standort) ? U.projekt.standort.id : null;
+      Q = so && istObj(Q.standorte[so]) ? Q.standorte[so] : so ? null : Q;
+      if (!Q) return 'neu';
+    }
+    var fu = freigabeAus(U), fq = freigabeAus(Q), a = fu && fu.zeit, b = fq && fq.zeit;
+    if (!a && !b && typeof U.erstellt === 'string' && typeof Q.erstellt === 'string') { a = U.erstellt; b = Q.erstellt; }
+    if (a && !b) b = Q.uebernommen;   // freigegeben nach der letzten Übernahme einer Datei ohne Freigabe?
+    var ta = Date.parse(a), tb = Date.parse(b);
+    if (!isFinite(ta) || !isFinite(tb)) return 'unklar';
+    return ta === tb ? 'uebernommen' : ta > tb ? 'neu' : 'aelter';
+  }
   function nutzungAus(U) {
     var n = U && U.projekt && U.projekt.nutzung;
     if (!n || typeof n !== 'object' || typeof n.id !== 'string' || !n.id) return null;
@@ -3564,6 +3589,10 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
           else U.projekt.standort = { id: sid, name: text(so.name) || sid };
         }
       }
+    }
+    if (U.freigabe !== undefined) {   // Freigabe in der Projektmappe (optional): Zeit und Kürzel der Person
+      var fg = U.freigabe, fz = istObj(fg) ? text(fg.zeit) : undefined, fv = istObj(fg) && typeof fg.von === 'string' ? fg.von.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 8) : '';
+      if (!fz || isNaN(Date.parse(fz))) delete U.freigabe; else { U.freigabe = { zeit: fz.slice(0, 40) }; if (fv) U.freigabe.von = fv; }
     }
     if (art === QUELLE) {
       if (U.jahre !== undefined) {
@@ -3927,7 +3956,8 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       return false;
     });
     if (!P.verteilung && !Object.keys(N.verteilung).length) delete N.verteilung;
-    vermerke(N, QUELLE, o, U.mengenVariante ? { mengenVariante: U.mengenVariante } : undefined);
+    var ex = {}, fgU = freigabeAus(U); if (U.mengenVariante) ex.mengenVariante = U.mengenVariante; if (fgU) ex.freigabe = fgU;
+    vermerke(N, QUELLE, o, Object.keys(ex).length ? ex : undefined);
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: zuordnung, konflikte: konflikte, preisbausteine: pbListe, geraete: geraete };
   }
 
@@ -4050,7 +4080,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     if (nu && vorNu && vorNu.id && vorNu.id !== nu.id) hinweise.push('Nutzungsszenario im Lagerplaner geändert: ' + (vorNu.name || vorNu.id) + ' → ' + nu.name);
     if (nu && nu.abweichungen) hinweise.push('Nutzungsszenario „' + nu.name + '“: ' + nu.abweichungen.length + ' Eingabe' + (nu.abweichungen.length > 1 ? 'n weichen' : ' weicht') + ' von den Prämissen ab (' + nu.abweichungen.join('; ') + ')');
     var lager = U.lager && (zahlOk(U.lager.stellplaetze) || zahlOk(U.lager.bestand)) ? { stellplaetze: U.lager.stellplaetze, bestand: U.lager.bestand } : undefined;
-    var stand = { erstellt: U.erstellt, preisstand: U.preisstand && U.preisstand.datum, nutzung: nu || undefined, lager: lager };
+    var stand = { erstellt: U.erstellt, preisstand: U.preisstand && U.preisstand.datum, nutzung: nu || undefined, lager: lager, freigabe: freigabeAus(U) };
     if (st) {   // je Standort vermerken; die Lagerbasis ist die Summe über alle Standorte
       var alle = {}; Object.keys(vorSt).forEach(function (k) { alle[k] = copy(vorSt[k]); });
       var eigen = { name: st.name }; if (o.zeit) eigen.uebernommen = o.zeit; if (o.datei) eigen.datei = o.datei;
@@ -4066,7 +4096,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: zuordnung, konflikte: konflikte };
   }
 
-  var API = { bereinige: bereinige, uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, PZT_VERSION: PZT_VERSION, FORMAT_VERSION: FORMAT_VERSION };
+  var API = { bereinige: bereinige, uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, standZu: standZu, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, PZT_VERSION: PZT_VERSION, FORMAT_VERSION: FORMAT_VERSION };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKUE = API;
 })(typeof window !== 'undefined' ? window : this);
 </script>
@@ -6174,6 +6204,171 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
   var api = { mindVereint: mindVereint, zeitText: zeitText, profilBedarf: profilBedarf, profilJahr: profilJahr, profilSummen: profilSummen, profilRaster: profilRaster, betrieb: betrieb, anwesenheit: anwesenheit, rechne: rechne, vorlage: vorlage, pruefe: pruefe, vorlagenRegime: vorlagenRegime, isoWoche: isoWoche, kwImJahr: kwImJahr, tagInfo: tagInfo, zeit: zeit, regelwoche: regelwoche, feiertageVorhanden: function (land) { return !!land && FT.landKey(land) !== null; }, zuschlagsregelFuer: zuschlagsregelFuer, zuschlagRegime: zuschlagRegime, kategorieStunden: kategorieStunden, zuschlagBerechnen: zuschlagBerechnen, zuschlagSteuerfrei: zuschlagSteuerfrei, zuschlagAusEinsatz: zuschlagAusEinsatz, hoechstsatz3b: hoechstsatz3b, satzFuer: satzFuer, ZUSCHLAGSWERKE: ZUSCHLAGSWERKE, rasterAusRegime: rasterAusRegime, regimeAusRaster: regimeAusRaster, tagesJahrMatrix: tagesJahrMatrix, gewichtsMatrix: gewichtsMatrix, istGleichverteilung: istGleichverteilung, deckungWoche: deckungWoche, kwJahr: kwJahr, TAGNAMEN: TAGNAMEN };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PZABD = api;
 })(typeof window !== 'undefined' ? window : this);
+</script>
+<script id="js-pzmappe">/* Projektmappe: ein gemeinsamer Ordner (zum Beispiel ein synchronisierter SharePoint-Ordner), in dem Lagerplaner, Prozesszeitentool
+ * und Kalkulationstool ihre freigegebenen Stände ablegen und die der anderen finden. Muster wie im Modellnavigator des
+ * Betriebsmodells: Ordner wählen (Leserecht), lesen, Ordner im Browser merken, Schreibrecht erst beim Freigeben; ohne Ordnerzugriff
+ * des Browsers Dateiauswahl des Ordners und Download.
+ *
+ * Regeln der Mappe:
+ * - Freigaben liegen in <Mappe>/freigaben/ und werden nie überschrieben. Jede Freigabe ist eine neue Datei
+ *   <format>-<JJJJ-MM-TT-hhmmss>[-<Kürzel>].json. In einem synchronisierten Ordner entstehen so keine Schreibkonflikte.
+ * - Erkannt wird am Inhalt (Feld format), nicht am Dateinamen. Auch von Hand abgelegte Übergaben zählen, in der Mappe selbst oder in
+ *   freigaben/.
+ * - Eine Freigabe trägt das Feld freigabe = { zeit (ISO), von (Kürzel), werkzeug }. Es ist optional; Empfänger ignorieren es.
+ * - Der neueste Stand eines Formats ist der mit der spätesten Zeit: freigabe.zeit, sonst erstellt, sonst Zeit im Dateinamen, sonst
+ *   Änderungszeit der Datei.
+ *
+ * Dieselbe Datei liegt in drei Repositorys und bleibt gleich: Prozessplaner src/mappe.js, Calc-complete src/pzt/mappe.js,
+ * Lagerplaner src/js/00b-mappe.js. Die Oberfläche dazu baut jedes Werkzeug selbst.
+ *
+ * Rein (auch in Node):   stempel, kuerzel, dateiname, mitFreigabe, eintrag, ordne, neueste, wann, FORMATE, ORDNER
+ * Browser:               kann, waehle, ausDateien, gemerkt, oeffne, lies, schreibe, gibFrei, vergiss, kuerzelLesen, kuerzelSetzen
+ */
+(function (root) {
+  'use strict';
+  var FORMATE = { 'lp-layout': 'Layout des Lagerplaners', 'lp-uebergabe': 'Übergabe des Lagerplaners', 'pzt-uebergabe': 'Übergabe des Prozesszeitentools' };
+  var ORDNER = 'freigaben', MAX_DATEIEN = 400, MAX_BYTES = 40e6, DB = 'pz-projektmappe', LS_KUERZEL = 'pz-projektmappe.kuerzel';
+  var ERKENNE = /"format"\s*:\s*"(lp-layout|lp-uebergabe|pzt-uebergabe)"/;
+
+  // ---------- rein
+  function zwei(n) { return (n < 10 ? '0' : '') + n; }
+  function text(v, max) { return typeof v === 'string' ? v.replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, max || 120) : ''; }
+  function stempel(d) { return d.getFullYear() + '-' + zwei(d.getMonth() + 1) + '-' + zwei(d.getDate()) + '-' + zwei(d.getHours()) + zwei(d.getMinutes()) + zwei(d.getSeconds()); }
+  function ausStempel(name) {
+    var m = /(\d{4})-(\d\d)-(\d\d)-(\d\d)(\d\d)(\d\d)/.exec(String(name || '')); if (!m) return NaN;
+    return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime();
+  }
+  function kuerzel(t) { return String(t || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '').slice(0, 8); }
+  function dateiname(format, zeit, von) { var k = kuerzel(von); return format + '-' + stempel(zeit) + (k ? '-' + k : '') + '.json'; }
+  // Kopie des Stands mit dem Feld freigabe; der übergebene Stand bleibt unverändert
+  function mitFreigabe(daten, f) {
+    var k = {}; Object.keys(daten).forEach(function (n) { k[n] = daten[n]; });
+    k.freigabe = { zeit: (f.zeit || new Date()).toISOString(), von: kuerzel(f.von), werkzeug: text(f.werkzeug, 60) };
+    return k;
+  }
+  // Eintrag der Mappe aus einem gelesenen Stand; null, wenn es keine bekannte Übergabe ist
+  function eintrag(daten, meta) {
+    if (!daten || typeof daten !== 'object' || Array.isArray(daten) || !Object.prototype.hasOwnProperty.call(FORMATE, daten.format)) return null;
+    meta = meta || {};
+    var f = daten.freigabe && typeof daten.freigabe === 'object' ? daten.freigabe : {}, p = daten.projekt && typeof daten.projekt === 'object' ? daten.projekt : {};
+    var pfad = String(meta.pfad || ''), name = pfad.split('/').pop(), z = Date.parse(f.zeit), q = 'freigabe';
+    if (!isFinite(z)) { z = Date.parse(daten.erstellt); q = 'erstellt'; }
+    if (!isFinite(z)) { z = ausStempel(name); q = 'name'; }
+    if (!isFinite(z)) { z = Number(meta.geaendert) || 0; q = 'datei'; }
+    var von = kuerzel(f.von);
+    return { pfad: pfad, name: name, format: daten.format, formatVersion: Number(daten.formatVersion) || 1, titel: FORMATE[daten.format], zeit: z, zeitQuelle: q,
+      von: von, werkzeug: text(f.werkzeug, 60), projekt: text(p.name), freigegeben: q === 'freigabe', kennung: daten.format + '|' + z + '|' + von, daten: daten };
+  }
+  function ordne(liste) { return (liste || []).slice().sort(function (a, b) { return b.zeit - a.zeit || (a.pfad < b.pfad ? -1 : a.pfad > b.pfad ? 1 : 0); }); }
+  function neueste(liste, format) { var l = ordne(liste).filter(function (e) { return e.format === format; }); return l.length ? l[0] : null; }
+  function wann(ms) { if (!ms) return '–'; var d = new Date(ms); return zwei(d.getDate()) + '.' + zwei(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + zwei(d.getHours()) + ':' + zwei(d.getMinutes()); }
+
+  // ---------- Browser: gemerkter Ordner (IndexedDB; nur dort lässt sich ein Ordner des Rechners ablegen) und Kürzel
+  function idb(modus, fn) {
+    return new Promise(function (ok, fehl) {
+      var r; try { r = root.indexedDB.open(DB, 1); } catch (e) { fehl(e); return; }
+      r.onupgradeneeded = function () { r.result.createObjectStore('kv'); };
+      r.onerror = function () { fehl(r.error); };
+      r.onsuccess = function () {
+        try { var tx = r.result.transaction('kv', modus), q = fn(tx.objectStore('kv')); tx.oncomplete = function () { r.result.close(); ok(q && q.result); }; tx.onerror = function () { r.result.close(); fehl(tx.error); }; }
+        catch (e) { fehl(e); }
+      };
+    });
+  }
+  function gemerkt() { return kann() ? idb('readonly', function (s) { return s.get('ordner'); }).then(function (h) { return h || null; }, function () { return null; }) : Promise.resolve(null); }
+  function merke(h) { return idb('readwrite', function (s) { return s.put(h, 'ordner'); }).then(function () { return true; }, function () { return false; }); }
+  function vergiss() { return idb('readwrite', function (s) { return s.delete('ordner'); }).then(function () { return true; }, function () { return false; }); }
+  function kuerzelLesen() { try { return kuerzel(root.localStorage.getItem(LS_KUERZEL)); } catch (e) { return ''; } }
+  function kuerzelSetzen(t) { try { root.localStorage.setItem(LS_KUERZEL, kuerzel(t)); } catch (e) { /* ohne lokalen Speicher gilt das Kürzel nur für diesen Besuch */ } return kuerzel(t); }
+
+  // ---------- Browser: Ordner
+  function kann() { return typeof root.showDirectoryPicker === 'function'; }
+  async function recht(h, modus, fragen) {
+    if (!h || typeof h.queryPermission !== 'function') return !!h;
+    if ((await h.queryPermission({ mode: modus })) === 'granted') return true;
+    return fragen ? (await h.requestPermission({ mode: modus })) === 'granted' : false;
+  }
+  function lesbar(name) { return /\.json$/i.test(name) && !/^[.~]/.test(name); }
+  async function sammle(h) {
+    var L = [];
+    async function ebene(dir, vor) {
+      for await (var x of dir.values()) {
+        if (L.length >= MAX_DATEIEN) return;
+        if (x.kind === 'file' && lesbar(x.name)) L.push({ pfad: vor + x.name, handle: x });
+      }
+    }
+    await ebene(h, '');
+    try { await ebene(await h.getDirectoryHandle(ORDNER), ORDNER + '/'); } catch (e) { if (!e || e.name !== 'NotFoundError') throw e; }
+    return L;
+  }
+  // Ordner wählen. Ergebnis: Mappe { name, handle } oder null (abgebrochen). Ohne Ordnerzugriff des Browsers: Fehler mit name
+  // 'KeinOrdnerzugriff'; das Werkzeug öffnet dann die Dateiauswahl des Ordners und ruft ausDateien.
+  async function waehle() {
+    if (!kann()) { var k = new Error('Dieser Browser bietet keinen Ordnerzugriff'); k.name = 'KeinOrdnerzugriff'; throw k; }
+    var h;
+    try { h = await root.showDirectoryPicker({ id: 'projektmappe', mode: 'read' }); } catch (e) { if (e && e.name === 'AbortError') return null; var f = new Error(e && e.message || 'Ordnerauswahl nicht möglich'); f.name = 'KeinOrdnerzugriff'; throw f; }
+    await merke(h);
+    return { name: h.name, handle: h };
+  }
+  // Gemerkten Ordner öffnen. fragen = true nur aus einem Klick heraus (der Browser fragt sonst nicht nach dem Recht).
+  async function oeffne(h, fragen) { return h && (await recht(h, 'read', !!fragen)) ? { name: h.name, handle: h } : null; }
+  // Mappe aus der Dateiauswahl eines Ordners (input webkitdirectory): nur lesen, Freigaben gehen als Download
+  function ausDateien(dateien) {
+    var fs = Array.prototype.slice.call(dateien || []), name = '', L = [];
+    fs.forEach(function (f) {
+      var t = String(f.webkitRelativePath || f.name).split('/'); if (t.length > 1) { name = name || t[0]; t = t.slice(1); }
+      if (!lesbar(f.name) || !(t.length === 1 || (t.length === 2 && t[0] === ORDNER))) return;
+      if (L.length < MAX_DATEIEN) L.push({ pfad: t.join('/'), datei: f });
+    });
+    return { name: name || 'Ordner', handle: null, dateien: L };
+  }
+  // Mappe lesen: { eintraege (neueste zuerst), gelesen, fehler[] }
+  async function lies(mappe) {
+    var L = mappe.handle ? await sammle(mappe.handle) : (mappe.dateien || []), E = [], fehler = [];
+    for (var i = 0; i < L.length; i++) {
+      try {
+        var d = L[i].datei || await L[i].handle.getFile();
+        if (d.size > MAX_BYTES) continue;
+        var t = (await d.text()).replace(/^\uFEFF/, ''); if (!ERKENNE.test(t)) continue;
+        var e = eintrag(JSON.parse(t), { pfad: L[i].pfad, geaendert: d.lastModified }); if (e) E.push(e);
+      } catch (x) { fehler.push(L[i].pfad + ': ' + (x && x.message || 'nicht lesbar')); }
+    }
+    return { eintraege: ordne(E), gelesen: L.length, fehler: fehler };
+  }
+  // Datei in freigaben/ anlegen. Überschrieben wird nie: bei gleichem Namen entsteht <name>-2.json.
+  // Ergebnis: { ok: true, pfad } oder { ok: false, grund: 'kein-ordner' | 'recht' | 'fehler', meldung }
+  async function schreibe(mappe, name, inhalt) {
+    if (!mappe || !mappe.handle) return { ok: false, grund: 'kein-ordner', meldung: 'Kein Ordner mit Schreibzugriff gewählt' };
+    try {
+      if (!(await recht(mappe.handle, 'readwrite', true))) return { ok: false, grund: 'recht', meldung: 'Schreibrecht für den Ordner nicht erteilt' };
+      var dir = await mappe.handle.getDirectoryHandle(ORDNER, { create: true }), frei = name, n = 1;
+      for (;;) {
+        try { await dir.getFileHandle(frei); n++; frei = name.replace(/\.json$/i, '') + '-' + n + '.json'; }
+        catch (e) { if (e && e.name === 'NotFoundError') break; throw e; }
+      }
+      var fh = await dir.getFileHandle(frei, { create: true }), w = await fh.createWritable();
+      await w.write(inhalt); await w.close();
+      if ((await (await fh.getFile()).text()) !== inhalt) return { ok: false, grund: 'fehler', meldung: 'Die Datei wurde nicht vollständig geschrieben' };
+      return { ok: true, pfad: ORDNER + '/' + frei };
+    } catch (e) { return { ok: false, grund: 'fehler', meldung: e && e.message || 'Schreiben nicht möglich' }; }
+  }
+  // Stand freigeben: Feld freigabe setzen, Namen bilden, in die Mappe schreiben. opt = { von, werkzeug, text(daten) → Dateiinhalt }.
+  // Ergebnis wie schreibe, dazu name, inhalt und daten; bei ok: false lädt das Werkzeug inhalt unter name herunter.
+  async function gibFrei(mappe, daten, opt) {
+    opt = opt || {};
+    var zeit = new Date(), d = mitFreigabe(daten, { zeit: zeit, von: opt.von, werkzeug: opt.werkzeug });
+    var format = opt.format || d.format, name = dateiname(format, zeit, opt.von), inhalt = opt.text ? opt.text(d) : JSON.stringify(d, null, 1) + '\n';
+    var r = await schreibe(mappe, name, inhalt);
+    r.name = r.ok ? r.pfad.split('/').pop() : name; r.inhalt = inhalt; r.daten = d;
+    return r;
+  }
+
+  var api = { FORMATE: FORMATE, ORDNER: ORDNER, stempel: stempel, kuerzel: kuerzel, dateiname: dateiname, mitFreigabe: mitFreigabe, eintrag: eintrag, ordne: ordne, neueste: neueste, wann: wann,
+    kann: kann, waehle: waehle, ausDateien: ausDateien, gemerkt: gemerkt, oeffne: oeffne, lies: lies, schreibe: schreibe, gibFrei: gibFrei, vergiss: vergiss, kuerzelLesen: kuerzelLesen, kuerzelSetzen: kuerzelSetzen };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.PZMAPPE = api;
+})(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script id="js-schichthilfe">/* Hilfsrechnung Schichtplan: Einsatzstunden und gewichteter Schichtzuschlag einer Funktion aus Schichten (von, bis, Tage, Köpfe).
  * Rechnet mit dem Rechenbaustein des Prozesszeitentools (src/pzt/abdeckung.js, src/pzt/feiertage.js, unveränderte Kopien): Dieselbe
@@ -9757,6 +9952,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     Object.keys(QUELLEN).forEach(function (q) {
       if (Q[q] && Q[q].uebernommen) add('info', 'Übernahme aus ' + QUELLEN[q].dem + ' vom ' + datumZeit(Q[q].uebernommen) + (Q[q].datei ? ' (' + Q[q].datei + ')' : '') + (Q[q].preisstand ? ', Preisstand ' + Q[q].preisstand : ''), 'uebernahme', 'Abgleich');
     });
+    mappePruefungen(add);
     // Nutzungsszenario des Lagerplaners: Abweichungen von seinen Prämissen sind Annahmen der Lagerplanung, die das Angebot trägt
     var nu = Q.lagerplaner && Q.lagerplaner.nutzung;
     if (nu && nu.abweichungen && nu.abweichungen.length) add('info', 'Lagerplanung „' + (nu.name || nu.id) + '“ weicht von den Prämissen des Szenarios ab: ' + nu.abweichungen.join('; '), 'uebernahme', 'Abgleich');
@@ -9777,6 +9973,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
         anzeige('Verknüpfte Einträge', String(n)) + anzeige('Übersteuert', nu ? '<span class="amber">' + nu + '</span>' : '0') + '</div>' +
         '<p class="hinweis tt">Die Kalkulation pflegt: ' + esc(QUELLEN[q].pflegt) + '.</p></div>';
     }).join('') + '</div>';
+    h += mappeKarte();
 
     if (ue.length) {
       h += '<div class="card"><h3>Übersteuerungen</h3><div class="tw"><table class="tb"><thead><tr><th>Eintrag</th><th>Feld</th><th class="z">Kalkulation</th><th class="z">Geliefert</th><th>Begründung</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
@@ -10805,6 +11002,114 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
     });
   }
 
+  // ───── Projektmappe ─────
+  // Gemeinsamer Ordner mit den freigegebenen Ständen der Planungswerkzeuge (Baustein src/pzt/mappe.js, derselbe wie im
+  // Prozesszeitentool und im Lagerplaner). Die Kalkulation liest: Sie zeigt je Übergabe den neuesten Stand der Mappe, ob er neuer ist
+  // als die letzte Übernahme, und übernimmt ihn über den bekannten Dialog mit Abgleich.
+  var MP = window.PZMAPPE;
+  var MAPPE = null;          // offene Mappe { name, handle | null, eintraege, fehler }
+  var MAPPE_GEMERKT = null;  // gemerkter Ordner, den der Browser erst nach einem Klick wieder öffnet
+  var MAPPE_DANACH = null;   // was nach dem Einlesen folgt (Auswahl ohne geöffnete Kalkulation)
+
+  // Neueste Stände der Mappe: Übergabe des Prozesszeitentools, Übergabe des Lagerplaners je Standort
+  function mappeStaende() {
+    if (!MAPPE) return [];
+    var L = [], pzt = MP.neueste(MAPPE.eintraege, 'pzt-uebergabe'), so = {};
+    function standort(e) { var p = e.daten.projekt, s = p && typeof p === 'object' ? p.standort : null; return s && typeof s === 'object' ? s : {}; }
+    MAPPE.eintraege.forEach(function (e) {
+      if (e.format !== 'lp-uebergabe') return;
+      var k = typeof standort(e).id === 'string' ? standort(e).id : '';
+      if (!so[k]) { so[k] = 1; L.push(e); }
+    });
+    if (pzt) L.push(pzt);
+    return L.map(function (e, i) {
+      var n = typeof standort(e).name === 'string' ? standort(e).name : '';
+      return { i: i, e: e, quelle: UE.erkenne(e.daten), titel: e.titel + (n ? ' · ' + n : ''), stand: S.P ? UE.standZu(S.P, e.daten) : 'neu' };
+    });
+  }
+  function mappeGeaendert() { if (S.P) { S.pruef = pruefungen(); S.pruefFeld = feldKarte(S.pruef); } zeichne(); }
+  function mappeLesen(laut) {
+    if (!MAPPE) return Promise.resolve();
+    return MP.lies(MAPPE).then(function (r) { MAPPE.eintraege = r.eintraege; MAPPE.fehler = r.fehler; }, function (e) { MAPPE.eintraege = MAPPE.eintraege || []; MAPPE.fehler = ['Der Ordner ist nicht lesbar: ' + (e && e.message || e)]; })
+      .then(function () {
+        mappeGeaendert();
+        var n = mappeStaende().filter(function (x) { return x.stand === 'neu'; }).length;
+        if (laut) melde('Projektmappe „' + MAPPE.name + '“: ' + (MAPPE.eintraege.length ? anz(mappeStaende().length, 'Übergabe', 'Übergaben') + (n ? ', ' + n + ' neu' : '') : 'noch keine Übergabe'));
+        var d = MAPPE_DANACH; MAPPE_DANACH = null; if (d) d();
+      });
+  }
+  function mappeSetzen(m, laut) { MAPPE = m; MAPPE.eintraege = []; MAPPE.fehler = []; MAPPE_GEMERKT = null; return mappeLesen(laut); }
+  function mappeWaehlen() {
+    return MP.waehle().then(function (m) { if (m) return mappeSetzen(m, true); MAPPE_DANACH = null; return null; },
+      function () { $('#file-mappe').click(); });   // ohne Ordnerzugriff des Browsers: Dateiauswahl des Ordners
+  }
+  // Ohne geöffnete Kalkulation: aus einem Stand der Mappe eine neue Kalkulation beginnen
+  function mappeOhneAkte() {
+    var L = mappeStaende();
+    if (!L.length) { frage('Projektmappe „' + MAPPE.name + '“', '<p>In diesem Ordner liegt noch keine Übergabe des Prozesszeitentools oder des Lagerplaners.</p>'); return; }
+    frage('Projektmappe „' + MAPPE.name + '“', '<p>Neue Kalkulation aus einem Stand der Mappe beginnen:</p><ul>' + L.map(function (x) { return '<li>' + esc(x.titel) + ' vom ' + esc(MP.wann(x.e.zeit)) + (x.e.von ? ', von ' + esc(x.e.von) : '') + '</li>'; }).join('') + '</ul>',
+      L.map(function (x, i) { return { wert: i, text: x.titel, prim: i === 0 }; }).concat([{ wert: null, text: 'Abbrechen' }]))
+      .then(function (i) { if (i === null || !L[i]) return; S.neuAusUebergabe = true; uebergabe(L[i].e.daten, L[i].e.name); });
+  }
+  AKTIONEN['mappe-waehlen'] = function () { mappeWaehlen(); };
+  AKTIONEN['mappe-gemerkt'] = function () {
+    var hd = MAPPE_GEMERKT; if (!hd) return;
+    MP.oeffne(hd, true).then(function (m) { if (m) return mappeSetzen(m, true); melde('Der Ordner „' + hd.name + '“ ist nicht erreichbar oder der Zugriff wurde nicht erteilt.'); return null; }, function () { melde('Der Ordner „' + hd.name + '“ ist nicht erreichbar.'); });
+  };
+  AKTIONEN['mappe-neu'] = function () { if (MAPPE && MAPPE.handle) mappeLesen(true); else $('#file-mappe').click(); };
+  AKTIONEN['mappe-nimm'] = function (t) { var x = mappeStaende()[+t.getAttribute('data-i')]; if (x) uebergabe(x.e.daten, x.e.name); };
+  AKTIONEN['mappe-oeffnen'] = function () {
+    if (S.P) { geheZu('uebernahme'); if (!MAPPE && !MAPPE_GEMERKT) mappeWaehlen(); return; }
+    if (MAPPE) { mappeOhneAkte(); return; }
+    MAPPE_DANACH = mappeOhneAkte;
+    if (MAPPE_GEMERKT) AKTIONEN['mappe-gemerkt'](); else mappeWaehlen();
+  };
+  $('#file-mappe').addEventListener('change', function () {
+    var fs = Array.prototype.slice.call(this.files || []); this.value = '';
+    if (!fs.length) { MAPPE_DANACH = null; melde('Der gewählte Ordner ist leer.'); return; }
+    mappeSetzen(MP.ausDateien(fs), true);
+  });
+  $('#file-mappe').addEventListener('cancel', function () { MAPPE_DANACH = null; });
+
+  var MAPPE_STAND = { neu: '<span class="chip gelb">neu</span>', uebernommen: '<span class="chip ok">übernommen</span>', aelter: '<span class="chip" title="In der Kalkulation liegt schon ein jüngerer Stand.">älter als die Übernahme</span>',
+    unklar: '<span class="chip" title="Die Datei wurde ohne Freigabe in den Ordner gelegt; ihr Alter lässt sich nicht mit der letzten Übernahme vergleichen.">ohne Freigabe abgelegt</span>' };
+  function mappeKarte() {
+    var h = '<div class="card" id="mappe-karte"><div class="card-kopf"><h3>Projektmappe</h3><div class="aktionen">';
+    if (!MAPPE) {
+      return h + (MAPPE_GEMERKT ? '<button type="button" class="btn klein prim" data-act="mappe-gemerkt">Ordner „' + esc(MAPPE_GEMERKT.name) + '“ öffnen</button>' : '') +
+        '<button type="button" class="btn klein" data-act="mappe-waehlen">Ordner wählen …</button></div></div>' +
+        '<p class="hinweis tt">Gemeinsamer Ordner des Projekts, zum Beispiel der synchronisierte SharePoint-Ordner. Lagerplaner und Prozesszeitentool legen ihre freigegebenen Stände dort im Unterordner freigaben ab. Die Kalkulation zeigt, welcher Stand neu ist, und übernimmt ihn mit dem Abgleich.</p>' +
+        '<p class="leer-text">Noch kein Ordner gewählt.</p></div>';
+    }
+    var L = mappeStaende();
+    h += '<span class="chip" data-mappe-ordner="1">Ordner „' + esc(MAPPE.name) + '“' + (MAPPE.handle ? '' : ' · nur gelesen') + '</span>' +
+      '<button type="button" class="btn klein" data-act="mappe-neu" title="Liest den Ordner erneut, zum Beispiel nach einer Freigabe der Planung.">Neu einlesen</button>' +
+      '<button type="button" class="btn klein" data-act="mappe-waehlen">Anderen Ordner wählen …</button></div></div>';
+    if (!L.length) h += '<p class="leer-text">In diesem Ordner liegt noch keine Übergabe des Prozesszeitentools oder des Lagerplaners.</p>';
+    else {
+      h += '<div class="tw"><table class="tb" id="mappe-tab"><thead><tr><th>Stand</th><th>von</th><th>freigegeben</th><th>in der Kalkulation</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
+        L.map(function (x) {
+          return '<tr data-mappe="' + esc(x.e.format) + '"><td class="name">' + esc(x.titel) + '<span class="sub">' + esc(x.e.pfad) + '</span></td><td>' + (x.e.von ? esc(x.e.von) : x.e.freigegeben ? '–' : 'von Hand abgelegt') + '</td><td>' + esc(MP.wann(x.e.zeit)) + '</td><td>' + MAPPE_STAND[x.stand] + '</td>' +
+            '<td class="c"><button type="button" class="btn klein' + (x.stand === 'neu' ? ' prim' : '') + '" data-act="mappe-nimm" data-i="' + x.i + '">' + (x.stand === 'uebernommen' ? 'Erneut übernehmen …' : 'Übernehmen …') + '</button></td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    if (MAPPE.fehler.length) h += '<p class="hinweis">Nicht lesbar: ' + MAPPE.fehler.map(esc).join('; ') + '</p>';
+    return h + '</div>';
+  }
+  // Prüfungen: ein neuerer Stand in der Mappe heißt, die Kalkulation rechnet mit überholten Werten
+  function mappePruefungen(add) {
+    var Q = S.P.quellen || {};
+    mappeStaende().forEach(function (x) {
+      if (x.stand !== 'neu') return;
+      add(Q[x.quelle] ? 'gelb' : 'info', 'Projektmappe: ' + x.titel + (Q[x.quelle] ? ' liegt in einem neueren Stand vor' : ' liegt vor und ist noch nicht übernommen') + ' (' + MP.wann(x.e.zeit) + (x.e.von ? ', von ' + x.e.von : '') + ')', 'uebernahme', 'Abgleich');
+    });
+  }
+  // Beim Start: gemerkten Ordner öffnen, wenn der Browser das Leserecht noch führt; sonst bleibt er als Angebot in der Karte
+  MP.gemerkt().then(function (hd) {
+    if (!hd) return null;
+    return MP.oeffne(hd, false).then(function (m) { if (m) return mappeSetzen(m, false); MAPPE_GEMERKT = hd; zeichne(); return null; });
+  }).catch(function () { /* ohne gemerkten Ordner geht es ohne Mappe weiter */ });
+
   /* Datei: Speichern (.calc.json), Öffnen, Neu, Beispiel, Export als CSV, Drucken und der Start der Oberfläche.
    * Diese Teildatei schließt den gemeinsamen Gültigkeitsbereich und muss die letzte bleiben. */
   function herunterladen(name, text, typ) {
@@ -11006,7 +11311,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; }
       melde('Entwurf aus dem Browser wiederhergestellt' + (S.dirty ? ' (nicht als Datei gespeichert)' : ''));
     } else zeichne();
     stammMenue();
-    if (window.KALK_TEST) { window.KALK_TEST.S = S; window.KALK_TEST.aendere = aendere; window.KALK_TEST.FUNKTIONEN = FUNKTIONEN; window.KALK_TEST.stammLaden = stammLaden; window.KALK_TEST.liesZahl = liesZahl; window.KALK_TEST.entwurfJetzt = entwurfJetzt; }
+    if (window.KALK_TEST) { window.KALK_TEST.mappe = function () { return MAPPE; }; window.KALK_TEST.S = S; window.KALK_TEST.aendere = aendere; window.KALK_TEST.FUNKTIONEN = FUNKTIONEN; window.KALK_TEST.stammLaden = stammLaden; window.KALK_TEST.liesZahl = liesZahl; window.KALK_TEST.entwurfJetzt = entwurfJetzt; }
   })();
 })();
 </script>

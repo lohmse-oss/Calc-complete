@@ -1,0 +1,107 @@
+  // ───── Projektmappe ─────
+  // Gemeinsamer Ordner mit den freigegebenen Ständen der Planungswerkzeuge (Baustein src/pzt/mappe.js, derselbe wie im
+  // Prozesszeitentool und im Lagerplaner). Die Kalkulation liest: Sie zeigt je Übergabe den neuesten Stand der Mappe, ob er neuer ist
+  // als die letzte Übernahme, und übernimmt ihn über den bekannten Dialog mit Abgleich.
+  var MP = window.PZMAPPE;
+  var MAPPE = null;          // offene Mappe { name, handle | null, eintraege, fehler }
+  var MAPPE_GEMERKT = null;  // gemerkter Ordner, den der Browser erst nach einem Klick wieder öffnet
+  var MAPPE_DANACH = null;   // was nach dem Einlesen folgt (Auswahl ohne geöffnete Kalkulation)
+
+  // Neueste Stände der Mappe: Übergabe des Prozesszeitentools, Übergabe des Lagerplaners je Standort
+  function mappeStaende() {
+    if (!MAPPE) return [];
+    var L = [], pzt = MP.neueste(MAPPE.eintraege, 'pzt-uebergabe'), so = {};
+    function standort(e) { var p = e.daten.projekt, s = p && typeof p === 'object' ? p.standort : null; return s && typeof s === 'object' ? s : {}; }
+    MAPPE.eintraege.forEach(function (e) {
+      if (e.format !== 'lp-uebergabe') return;
+      var k = typeof standort(e).id === 'string' ? standort(e).id : '';
+      if (!so[k]) { so[k] = 1; L.push(e); }
+    });
+    if (pzt) L.push(pzt);
+    return L.map(function (e, i) {
+      var n = typeof standort(e).name === 'string' ? standort(e).name : '';
+      return { i: i, e: e, quelle: UE.erkenne(e.daten), titel: e.titel + (n ? ' · ' + n : ''), stand: S.P ? UE.standZu(S.P, e.daten) : 'neu' };
+    });
+  }
+  function mappeGeaendert() { if (S.P) { S.pruef = pruefungen(); S.pruefFeld = feldKarte(S.pruef); } zeichne(); }
+  function mappeLesen(laut) {
+    if (!MAPPE) return Promise.resolve();
+    return MP.lies(MAPPE).then(function (r) { MAPPE.eintraege = r.eintraege; MAPPE.fehler = r.fehler; }, function (e) { MAPPE.eintraege = MAPPE.eintraege || []; MAPPE.fehler = ['Der Ordner ist nicht lesbar: ' + (e && e.message || e)]; })
+      .then(function () {
+        mappeGeaendert();
+        var n = mappeStaende().filter(function (x) { return x.stand === 'neu'; }).length;
+        if (laut) melde('Projektmappe „' + MAPPE.name + '“: ' + (MAPPE.eintraege.length ? anz(mappeStaende().length, 'Übergabe', 'Übergaben') + (n ? ', ' + n + ' neu' : '') : 'noch keine Übergabe'));
+        var d = MAPPE_DANACH; MAPPE_DANACH = null; if (d) d();
+      });
+  }
+  function mappeSetzen(m, laut) { MAPPE = m; MAPPE.eintraege = []; MAPPE.fehler = []; MAPPE_GEMERKT = null; return mappeLesen(laut); }
+  function mappeWaehlen() {
+    return MP.waehle().then(function (m) { if (m) return mappeSetzen(m, true); MAPPE_DANACH = null; return null; },
+      function () { $('#file-mappe').click(); });   // ohne Ordnerzugriff des Browsers: Dateiauswahl des Ordners
+  }
+  // Ohne geöffnete Kalkulation: aus einem Stand der Mappe eine neue Kalkulation beginnen
+  function mappeOhneAkte() {
+    var L = mappeStaende();
+    if (!L.length) { frage('Projektmappe „' + MAPPE.name + '“', '<p>In diesem Ordner liegt noch keine Übergabe des Prozesszeitentools oder des Lagerplaners.</p>'); return; }
+    frage('Projektmappe „' + MAPPE.name + '“', '<p>Neue Kalkulation aus einem Stand der Mappe beginnen:</p><ul>' + L.map(function (x) { return '<li>' + esc(x.titel) + ' vom ' + esc(MP.wann(x.e.zeit)) + (x.e.von ? ', von ' + esc(x.e.von) : '') + '</li>'; }).join('') + '</ul>',
+      L.map(function (x, i) { return { wert: i, text: x.titel, prim: i === 0 }; }).concat([{ wert: null, text: 'Abbrechen' }]))
+      .then(function (i) { if (i === null || !L[i]) return; S.neuAusUebergabe = true; uebergabe(L[i].e.daten, L[i].e.name); });
+  }
+  AKTIONEN['mappe-waehlen'] = function () { mappeWaehlen(); };
+  AKTIONEN['mappe-gemerkt'] = function () {
+    var hd = MAPPE_GEMERKT; if (!hd) return;
+    MP.oeffne(hd, true).then(function (m) { if (m) return mappeSetzen(m, true); melde('Der Ordner „' + hd.name + '“ ist nicht erreichbar oder der Zugriff wurde nicht erteilt.'); return null; }, function () { melde('Der Ordner „' + hd.name + '“ ist nicht erreichbar.'); });
+  };
+  AKTIONEN['mappe-neu'] = function () { if (MAPPE && MAPPE.handle) mappeLesen(true); else $('#file-mappe').click(); };
+  AKTIONEN['mappe-nimm'] = function (t) { var x = mappeStaende()[+t.getAttribute('data-i')]; if (x) uebergabe(x.e.daten, x.e.name); };
+  AKTIONEN['mappe-oeffnen'] = function () {
+    if (S.P) { geheZu('uebernahme'); if (!MAPPE && !MAPPE_GEMERKT) mappeWaehlen(); return; }
+    if (MAPPE) { mappeOhneAkte(); return; }
+    MAPPE_DANACH = mappeOhneAkte;
+    if (MAPPE_GEMERKT) AKTIONEN['mappe-gemerkt'](); else mappeWaehlen();
+  };
+  $('#file-mappe').addEventListener('change', function () {
+    var fs = Array.prototype.slice.call(this.files || []); this.value = '';
+    if (!fs.length) { MAPPE_DANACH = null; melde('Der gewählte Ordner ist leer.'); return; }
+    mappeSetzen(MP.ausDateien(fs), true);
+  });
+  $('#file-mappe').addEventListener('cancel', function () { MAPPE_DANACH = null; });
+
+  var MAPPE_STAND = { neu: '<span class="chip gelb">neu</span>', uebernommen: '<span class="chip ok">übernommen</span>', aelter: '<span class="chip" title="In der Kalkulation liegt schon ein jüngerer Stand.">älter als die Übernahme</span>',
+    unklar: '<span class="chip" title="Die Datei wurde ohne Freigabe in den Ordner gelegt; ihr Alter lässt sich nicht mit der letzten Übernahme vergleichen.">ohne Freigabe abgelegt</span>' };
+  function mappeKarte() {
+    var h = '<div class="card" id="mappe-karte"><div class="card-kopf"><h3>Projektmappe</h3><div class="aktionen">';
+    if (!MAPPE) {
+      return h + (MAPPE_GEMERKT ? '<button type="button" class="btn klein prim" data-act="mappe-gemerkt">Ordner „' + esc(MAPPE_GEMERKT.name) + '“ öffnen</button>' : '') +
+        '<button type="button" class="btn klein" data-act="mappe-waehlen">Ordner wählen …</button></div></div>' +
+        '<p class="hinweis tt">Gemeinsamer Ordner des Projekts, zum Beispiel der synchronisierte SharePoint-Ordner. Lagerplaner und Prozesszeitentool legen ihre freigegebenen Stände dort im Unterordner freigaben ab. Die Kalkulation zeigt, welcher Stand neu ist, und übernimmt ihn mit dem Abgleich.</p>' +
+        '<p class="leer-text">Noch kein Ordner gewählt.</p></div>';
+    }
+    var L = mappeStaende();
+    h += '<span class="chip" data-mappe-ordner="1">Ordner „' + esc(MAPPE.name) + '“' + (MAPPE.handle ? '' : ' · nur gelesen') + '</span>' +
+      '<button type="button" class="btn klein" data-act="mappe-neu" title="Liest den Ordner erneut, zum Beispiel nach einer Freigabe der Planung.">Neu einlesen</button>' +
+      '<button type="button" class="btn klein" data-act="mappe-waehlen">Anderen Ordner wählen …</button></div></div>';
+    if (!L.length) h += '<p class="leer-text">In diesem Ordner liegt noch keine Übergabe des Prozesszeitentools oder des Lagerplaners.</p>';
+    else {
+      h += '<div class="tw"><table class="tb" id="mappe-tab"><thead><tr><th>Stand</th><th>von</th><th>freigegeben</th><th>in der Kalkulation</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
+        L.map(function (x) {
+          return '<tr data-mappe="' + esc(x.e.format) + '"><td class="name">' + esc(x.titel) + '<span class="sub">' + esc(x.e.pfad) + '</span></td><td>' + (x.e.von ? esc(x.e.von) : x.e.freigegeben ? '–' : 'von Hand abgelegt') + '</td><td>' + esc(MP.wann(x.e.zeit)) + '</td><td>' + MAPPE_STAND[x.stand] + '</td>' +
+            '<td class="c"><button type="button" class="btn klein' + (x.stand === 'neu' ? ' prim' : '') + '" data-act="mappe-nimm" data-i="' + x.i + '">' + (x.stand === 'uebernommen' ? 'Erneut übernehmen …' : 'Übernehmen …') + '</button></td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    if (MAPPE.fehler.length) h += '<p class="hinweis">Nicht lesbar: ' + MAPPE.fehler.map(esc).join('; ') + '</p>';
+    return h + '</div>';
+  }
+  // Prüfungen: ein neuerer Stand in der Mappe heißt, die Kalkulation rechnet mit überholten Werten
+  function mappePruefungen(add) {
+    var Q = S.P.quellen || {};
+    mappeStaende().forEach(function (x) {
+      if (x.stand !== 'neu') return;
+      add(Q[x.quelle] ? 'gelb' : 'info', 'Projektmappe: ' + x.titel + (Q[x.quelle] ? ' liegt in einem neueren Stand vor' : ' liegt vor und ist noch nicht übernommen') + ' (' + MP.wann(x.e.zeit) + (x.e.von ? ', von ' + x.e.von : '') + ')', 'uebernahme', 'Abgleich');
+    });
+  }
+  // Beim Start: gemerkten Ordner öffnen, wenn der Browser das Leserecht noch führt; sonst bleibt er als Angebot in der Karte
+  MP.gemerkt().then(function (hd) {
+    if (!hd) return null;
+    return MP.oeffne(hd, false).then(function (m) { if (m) return mappeSetzen(m, false); MAPPE_GEMERKT = hd; zeichne(); return null; });
+  }).catch(function () { /* ohne gemerkten Ordner geht es ohne Mappe weiter */ });

@@ -1,0 +1,108 @@
+/* Oberflächentest Projektmappe: dist/kalkulationstool.html im Browser (Playwright, Chromium), der Ordner ist ein Ersatzordner im
+ * Speicher (test/hilfe-mappe-ordner.js).
+ *   npm run build && node test/mappe-ui-test.js
+ * Prüft: Ordner wählen, neueste Stände je Übergabe, Stand gegenüber der letzten Übernahme (neu, übernommen), Übernehmen über den
+ * bekannten Dialog, neuer Stand nach „Neu einlesen“ mit Prüfung, neue Kalkulation aus der Mappe, Browser ohne Ordnerzugriff. */
+const path = require('path'), fs = require('fs'), os = require('os'), assert = require('assert');
+let chromium;
+try { ({ chromium } = require('playwright')); } catch (e) { console.log('Playwright fehlt: Oberflächentest Projektmappe übersprungen (npm i -D playwright)'); process.exit(0); }
+const { baue } = require('../build.js');
+const { fakeOrdner } = require('./hilfe-mappe-ordner.js');
+const M = require('../src/pzt/mappe.js');
+const LPU = require('./daten/lp-uebergabe-beispiel.json'), PZTG = require('./daten/pzt-uebergabe-beispiel-geraete.json');
+const DATEI = path.join(__dirname, '..', 'dist', 'kalkulationstool.html'), URL = 'file://' + DATEI;
+const frei = (U, zeit, von) => JSON.stringify(M.mitFreigabe(U, { zeit: new Date(zeit), von, werkzeug: 'Test' }));
+const BAUM = { 'notiz.txt': 'x', freigaben: { 'lp-uebergabe-2026-12-11-100000-kt.json': frei(LPU, '2026-12-11T09:00:00Z', 'kt'), 'pzt-uebergabe-2026-12-12-100000-ml.json': frei(PZTG, '2026-12-12T09:00:00Z', 'ml'),
+  'pzt-uebergabe-2026-12-01-100000-ml.json': frei(PZTG, '2026-12-01T09:00:00Z', 'ml') } };
+
+let n = 0;
+function ok(cond, text) { assert.ok(cond, text); n++; }
+
+(async () => {
+  assert.strictEqual(fs.readFileSync(DATEI, 'utf8'), baue(), 'dist/kalkulationstool.html ist nicht aktuell: npm run build');
+  const browser = await chromium.launch();
+  const fehler = [];
+  const seite = async (init, arg) => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true, deviceScaleFactor: process.env.KALK_BILDER ? 2 : 1 }), pg = await ctx.newPage();
+    pg.on('console', (m) => { if (m.type() === 'error') fehler.push(m.text()); });
+    pg.on('pageerror', (e) => fehler.push(e.message));
+    await pg.addInitScript('window.KALK_TEST = {}; window.fakeOrdner = ' + fakeOrdner.toString() + ';');
+    await pg.addInitScript(init, arg);
+    await pg.goto(URL);
+    await pg.evaluate(() => { localStorage.clear(); localStorage.setItem('kalk-stufe', 'voll'); });
+    await pg.reload(); await pg.waitForTimeout(150);
+    return { ctx, pg };
+  };
+  const geh = async (pg, v) => { await pg.evaluate((v) => { location.hash = '#/' + v; window.dispatchEvent(new PopStateEvent('popstate')); }, v); await pg.waitForTimeout(80); };
+  const zeile = (pg, f) => pg.$eval('#mappe-tab tr[data-mappe="' + f + '"]', (tr) => Array.prototype.map.call(tr.cells, (c) => c.textContent.trim()).join(' | '));
+  const staende = (pg, k) => pg.waitForFunction((k) => { const m = window.KALK_TEST.mappe(); return m && m.eintraege.length === k; }, k);
+
+  // ───── 1. Ordner wählen, Stände lesen ─────
+  let { ctx, pg } = await seite((baum) => { window.ORDNER = window.fakeOrdner('Projekt Muster', baum); window.showDirectoryPicker = async () => window.ORDNER; }, BAUM);
+  await pg.click('#main [data-act="beispiel"]'); await pg.waitForTimeout(150);
+  await geh(pg, 'uebernahme');
+  ok(/Noch kein Ordner gewählt/.test(await pg.textContent('#mappe-karte')) && !(await pg.$('#mappe-tab')), 'Karte Projektmappe: noch kein Ordner');
+  await pg.click('#mappe-karte [data-act="mappe-waehlen"]'); await staende(pg, 3); await pg.waitForTimeout(120);
+  ok(/Ordner „Projekt Muster“$/.test(await pg.textContent('[data-mappe-ordner]')) && (await pg.$$('#mappe-tab tbody tr')).length === 2, 'Ordner gewählt: je Übergabe der neueste Stand (zwei Zeilen aus drei Dateien)');
+  let zl = await zeile(pg, 'lp-uebergabe'), zp = await zeile(pg, 'pzt-uebergabe');
+  ok(/^Übergabe des Lagerplanersfreigaben\/lp-uebergabe-2026-12-11-100000-kt\.json \| kt \| 11\.12\.2026 \d\d:00 \| neu \| Übernehmen …$/.test(zl), 'Lagerplaner: Datei, Kürzel, Zeit, neu (' + zl + ')');
+  ok(/pzt-uebergabe-2026-12-12-100000-ml\.json \| ml \| 12\.12\.2026 \d\d:00 \| neu \| Übernehmen …$/.test(zp), 'Prozesszeitentool: der jüngere der beiden Stände');
+  ok(/Projektmappe „Projekt Muster“: 2 Übergaben, 2 neu/.test(await pg.textContent('#toast')), 'Meldung nennt die Zahl der neuen Stände');
+  let pr = await pg.evaluate(() => window.KALK_TEST.S.pruef.filter((p) => /^Projektmappe:/.test(p.text)).map((p) => p.ampel + ' ' + p.text));
+  ok(pr.length === 2 && pr.every((t) => /^info Projektmappe: .* liegt vor und ist noch nicht übernommen \(1[12]\.12\.2026/.test(t)), 'Prüfungen: Stände der Mappe als Auskunft, solange nichts übernommen ist');
+  if (process.env.KALK_BILDER) await (await pg.$('#mappe-karte')).screenshot({ path: path.join(process.env.KALK_BILDER, 'kalk-mappe-karte.png') });
+
+  // ───── 2. Übernehmen über den bekannten Dialog ─────
+  await pg.click('#mappe-tab tr[data-mappe="lp-uebergabe"] [data-act="mappe-nimm"]'); await pg.waitForTimeout(200);
+  ok(await pg.evaluate(() => document.querySelector('#dlg').open) && /Übernahme aus dem Lagerplaner/.test(await pg.textContent('#dlg')), 'Übernehmen öffnet den Dialog der Übernahme');
+  await pg.click('#dlg button[value="ok"]'); await pg.waitForTimeout(250);
+  let q = await pg.evaluate(() => window.KALK_TEST.S.P.quellen.lagerplaner);
+  ok(q.freigabe.von === 'kt' && q.freigabe.zeit === '2026-12-11T09:00:00.000Z' && q.datei === 'lp-uebergabe-2026-12-11-100000-kt.json', 'Quelle vermerkt Freigabe und Datei');
+  ok(/\| übernommen \| Erneut übernehmen …$/.test(await zeile(pg, 'lp-uebergabe')) && /\| neu \|/.test(await zeile(pg, 'pzt-uebergabe')), 'Lagerplaner jetzt „übernommen“, Prozesszeitentool weiter „neu“');
+  await pg.click('#mappe-tab tr[data-mappe="pzt-uebergabe"] [data-act="mappe-nimm"]'); await pg.waitForTimeout(200);
+  for (let k = 0; k < (await pg.$$('#dlg input[data-ue-lg]')).length; k++) { await pg.fill('#dlg input[data-ue-lg] >> nth=' + k, '6'); await pg.press('#dlg input[data-ue-lg] >> nth=' + k, 'Tab'); await pg.waitForTimeout(60); }
+  await pg.click('#dlg button[value="ok"]'); await pg.waitForTimeout(250);
+  ok(/\| übernommen \|/.test(await zeile(pg, 'pzt-uebergabe')) && await pg.evaluate(() => window.KALK_TEST.S.P.quellen.prozesszeitentool.freigabe.von) === 'ml', 'Prozesszeitentool übernommen');
+  pr = await pg.evaluate(() => window.KALK_TEST.S.pruef.filter((p) => /^Projektmappe:/.test(p.text)).length);
+  ok(pr === 0, 'alles übernommen: keine Prüfung zur Mappe');
+
+  // ───── 3. Neuer Stand von außen ─────
+  await pg.evaluate((t) => window.ORDNER._lege('freigaben/pzt-uebergabe-2026-12-15-100000-ml.json', t), frei(PZTG, '2026-12-15T09:00:00Z', 'ml'));
+  await pg.click('#mappe-karte [data-act="mappe-neu"]'); await staende(pg, 4); await pg.waitForTimeout(120);
+  ok(/pzt-uebergabe-2026-12-15-100000-ml\.json \| ml \| 15\.12\.2026 \d\d:00 \| neu \| Übernehmen …$/.test(await zeile(pg, 'pzt-uebergabe')), 'Neu einlesen: der jüngere Stand ist neu');
+  pr = await pg.evaluate(() => window.KALK_TEST.S.pruef.filter((p) => /^Projektmappe:/.test(p.text)).map((p) => p.ampel + ' ' + p.text));
+  ok(pr.length === 1 && /^gelb Projektmappe: Übergabe des Prozesszeitentools liegt in einem neueren Stand vor \(15\.12\.2026 \d\d:00, von ml\)$/.test(pr[0]), 'Prüfung gelb: neuerer Stand in der Mappe (' + pr[0] + ')');
+  if (process.env.KALK_BILDER) await (await pg.$('#mappe-karte')).screenshot({ path: path.join(process.env.KALK_BILDER, 'kalk-mappe-neu.png') });
+  // von Hand abgelegte Datei ohne Zeitangabe, jünger als alles andere
+  await pg.evaluate((t) => window.ORDNER._lege('uebergabe-von-hand.json', t), JSON.stringify(PZTG));
+  await pg.click('#mappe-karte [data-act="mappe-neu"]'); await staende(pg, 5); await pg.waitForTimeout(120);
+  ok(/uebergabe-von-hand\.json \| von Hand abgelegt \| .* \| ohne Freigabe abgelegt \| Übernehmen …$/.test(await zeile(pg, 'pzt-uebergabe')), 'von Hand abgelegte Übergabe: Stand unklar, Übernehmen möglich');
+  await ctx.close();
+
+  // ───── 4. Ohne geöffnete Kalkulation: neue Kalkulation aus der Mappe ─────
+  ({ ctx, pg } = await seite((baum) => { window.ORDNER = window.fakeOrdner('Projekt Muster', baum); window.showDirectoryPicker = async () => window.ORDNER; }, BAUM));
+  await pg.evaluate(() => document.querySelector('[data-act="mappe-oeffnen"]').click());
+  await staende(pg, 3); await pg.waitForTimeout(200);
+  ok(await pg.evaluate(() => document.querySelector('#dlg').open) && /Neue Kalkulation aus einem Stand der Mappe/.test(await pg.textContent('#dlg')) && (await pg.$$('#dlg .dlg-f button')).length === 3, 'ohne Kalkulation: Auswahl der Stände der Mappe');
+  await pg.click('#dlg .dlg-f button >> nth=1'); await pg.waitForTimeout(250);
+  ok(/Übernahme aus dem Prozesszeitentool/.test(await pg.textContent('#dlg')), 'gewählter Stand öffnet die Übernahme');
+  for (let k = 0; k < (await pg.$$('#dlg input[data-ue-lg]')).length; k++) { await pg.fill('#dlg input[data-ue-lg] >> nth=' + k, '6'); await pg.press('#dlg input[data-ue-lg] >> nth=' + k, 'Tab'); await pg.waitForTimeout(60); }
+  await pg.click('#dlg button[value="ok"]'); await pg.waitForTimeout(250);
+  ok(await pg.evaluate(() => { const P = window.KALK_TEST.S.P; return !!P && P.kopf.name === 'Beispiel mit Geräten' && P.quellen.prozesszeitentool.freigabe.von === 'ml'; }), 'neue Kalkulation aus dem Stand der Mappe, Freigabe vermerkt');
+  await ctx.close();
+
+  // ───── 5. Browser ohne Ordnerzugriff: Dateiauswahl des Ordners ─────
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kalk-mappe-')); fs.mkdirSync(path.join(tmp, 'freigaben')); fs.mkdirSync(path.join(tmp, 'archiv'));
+  fs.writeFileSync(path.join(tmp, 'freigaben', 'lp-uebergabe-2026-12-11-100000-kt.json'), BAUM.freigaben['lp-uebergabe-2026-12-11-100000-kt.json']); fs.writeFileSync(path.join(tmp, 'archiv', 'alt.json'), JSON.stringify(PZTG));
+  ({ ctx, pg } = await seite(() => { window.showDirectoryPicker = undefined; }));
+  await pg.click('#main [data-act="beispiel"]'); await pg.waitForTimeout(150);
+  await geh(pg, 'uebernahme');
+  const [wahl] = await Promise.all([pg.waitForEvent('filechooser'), pg.click('#mappe-karte [data-act="mappe-waehlen"]')]);
+  await wahl.setFiles(tmp); await staende(pg, 1); await pg.waitForTimeout(120);
+  ok(/nur gelesen$/.test(await pg.textContent('[data-mappe-ordner]')) && (await pg.$$('#mappe-tab tbody tr')).length === 1 && /\| kt \|.*\| neu \|/.test(await zeile(pg, 'lp-uebergabe')), 'Dateiauswahl des Ordners: gelesen wird dasselbe (nur die Mappe und freigaben/)');
+  await ctx.close(); fs.rmSync(tmp, { recursive: true, force: true });
+
+  ok(!fehler.length, 'Keine Fehler in der Konsole: ' + fehler.join(' | '));
+  await browser.close();
+  console.log('Oberflächentest Projektmappe: ' + n + ' Prüfungen bestanden');
+})().catch((e) => { console.error(e); process.exit(1); });

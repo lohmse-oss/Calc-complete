@@ -1,0 +1,164 @@
+/* Projektmappe: ein gemeinsamer Ordner (zum Beispiel ein synchronisierter SharePoint-Ordner), in dem Lagerplaner, Prozesszeitentool
+ * und Kalkulationstool ihre freigegebenen Stände ablegen und die der anderen finden. Muster wie im Modellnavigator des
+ * Betriebsmodells: Ordner wählen (Leserecht), lesen, Ordner im Browser merken, Schreibrecht erst beim Freigeben; ohne Ordnerzugriff
+ * des Browsers Dateiauswahl des Ordners und Download.
+ *
+ * Regeln der Mappe:
+ * - Freigaben liegen in <Mappe>/freigaben/ und werden nie überschrieben. Jede Freigabe ist eine neue Datei
+ *   <format>-<JJJJ-MM-TT-hhmmss>[-<Kürzel>].json. In einem synchronisierten Ordner entstehen so keine Schreibkonflikte.
+ * - Erkannt wird am Inhalt (Feld format), nicht am Dateinamen. Auch von Hand abgelegte Übergaben zählen, in der Mappe selbst oder in
+ *   freigaben/.
+ * - Eine Freigabe trägt das Feld freigabe = { zeit (ISO), von (Kürzel), werkzeug }. Es ist optional; Empfänger ignorieren es.
+ * - Der neueste Stand eines Formats ist der mit der spätesten Zeit: freigabe.zeit, sonst erstellt, sonst Zeit im Dateinamen, sonst
+ *   Änderungszeit der Datei.
+ *
+ * Dieselbe Datei liegt in drei Repositorys und bleibt gleich: Prozessplaner src/mappe.js, Calc-complete src/pzt/mappe.js,
+ * Lagerplaner src/js/00b-mappe.js. Die Oberfläche dazu baut jedes Werkzeug selbst.
+ *
+ * Rein (auch in Node):   stempel, kuerzel, dateiname, mitFreigabe, eintrag, ordne, neueste, wann, FORMATE, ORDNER
+ * Browser:               kann, waehle, ausDateien, gemerkt, oeffne, lies, schreibe, gibFrei, vergiss, kuerzelLesen, kuerzelSetzen
+ */
+(function (root) {
+  'use strict';
+  var FORMATE = { 'lp-layout': 'Layout des Lagerplaners', 'lp-uebergabe': 'Übergabe des Lagerplaners', 'pzt-uebergabe': 'Übergabe des Prozesszeitentools' };
+  var ORDNER = 'freigaben', MAX_DATEIEN = 400, MAX_BYTES = 40e6, DB = 'pz-projektmappe', LS_KUERZEL = 'pz-projektmappe.kuerzel';
+  var ERKENNE = /"format"\s*:\s*"(lp-layout|lp-uebergabe|pzt-uebergabe)"/;
+
+  // ---------- rein
+  function zwei(n) { return (n < 10 ? '0' : '') + n; }
+  function text(v, max) { return typeof v === 'string' ? v.replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, max || 120) : ''; }
+  function stempel(d) { return d.getFullYear() + '-' + zwei(d.getMonth() + 1) + '-' + zwei(d.getDate()) + '-' + zwei(d.getHours()) + zwei(d.getMinutes()) + zwei(d.getSeconds()); }
+  function ausStempel(name) {
+    var m = /(\d{4})-(\d\d)-(\d\d)-(\d\d)(\d\d)(\d\d)/.exec(String(name || '')); if (!m) return NaN;
+    return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime();
+  }
+  function kuerzel(t) { return String(t || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '').slice(0, 8); }
+  function dateiname(format, zeit, von) { var k = kuerzel(von); return format + '-' + stempel(zeit) + (k ? '-' + k : '') + '.json'; }
+  // Kopie des Stands mit dem Feld freigabe; der übergebene Stand bleibt unverändert
+  function mitFreigabe(daten, f) {
+    var k = {}; Object.keys(daten).forEach(function (n) { k[n] = daten[n]; });
+    k.freigabe = { zeit: (f.zeit || new Date()).toISOString(), von: kuerzel(f.von), werkzeug: text(f.werkzeug, 60) };
+    return k;
+  }
+  // Eintrag der Mappe aus einem gelesenen Stand; null, wenn es keine bekannte Übergabe ist
+  function eintrag(daten, meta) {
+    if (!daten || typeof daten !== 'object' || Array.isArray(daten) || !Object.prototype.hasOwnProperty.call(FORMATE, daten.format)) return null;
+    meta = meta || {};
+    var f = daten.freigabe && typeof daten.freigabe === 'object' ? daten.freigabe : {}, p = daten.projekt && typeof daten.projekt === 'object' ? daten.projekt : {};
+    var pfad = String(meta.pfad || ''), name = pfad.split('/').pop(), z = Date.parse(f.zeit), q = 'freigabe';
+    if (!isFinite(z)) { z = Date.parse(daten.erstellt); q = 'erstellt'; }
+    if (!isFinite(z)) { z = ausStempel(name); q = 'name'; }
+    if (!isFinite(z)) { z = Number(meta.geaendert) || 0; q = 'datei'; }
+    var von = kuerzel(f.von);
+    return { pfad: pfad, name: name, format: daten.format, formatVersion: Number(daten.formatVersion) || 1, titel: FORMATE[daten.format], zeit: z, zeitQuelle: q,
+      von: von, werkzeug: text(f.werkzeug, 60), projekt: text(p.name), freigegeben: q === 'freigabe', kennung: daten.format + '|' + z + '|' + von, daten: daten };
+  }
+  function ordne(liste) { return (liste || []).slice().sort(function (a, b) { return b.zeit - a.zeit || (a.pfad < b.pfad ? -1 : a.pfad > b.pfad ? 1 : 0); }); }
+  function neueste(liste, format) { var l = ordne(liste).filter(function (e) { return e.format === format; }); return l.length ? l[0] : null; }
+  function wann(ms) { if (!ms) return '–'; var d = new Date(ms); return zwei(d.getDate()) + '.' + zwei(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + zwei(d.getHours()) + ':' + zwei(d.getMinutes()); }
+
+  // ---------- Browser: gemerkter Ordner (IndexedDB; nur dort lässt sich ein Ordner des Rechners ablegen) und Kürzel
+  function idb(modus, fn) {
+    return new Promise(function (ok, fehl) {
+      var r; try { r = root.indexedDB.open(DB, 1); } catch (e) { fehl(e); return; }
+      r.onupgradeneeded = function () { r.result.createObjectStore('kv'); };
+      r.onerror = function () { fehl(r.error); };
+      r.onsuccess = function () {
+        try { var tx = r.result.transaction('kv', modus), q = fn(tx.objectStore('kv')); tx.oncomplete = function () { r.result.close(); ok(q && q.result); }; tx.onerror = function () { r.result.close(); fehl(tx.error); }; }
+        catch (e) { fehl(e); }
+      };
+    });
+  }
+  function gemerkt() { return kann() ? idb('readonly', function (s) { return s.get('ordner'); }).then(function (h) { return h || null; }, function () { return null; }) : Promise.resolve(null); }
+  function merke(h) { return idb('readwrite', function (s) { return s.put(h, 'ordner'); }).then(function () { return true; }, function () { return false; }); }
+  function vergiss() { return idb('readwrite', function (s) { return s.delete('ordner'); }).then(function () { return true; }, function () { return false; }); }
+  function kuerzelLesen() { try { return kuerzel(root.localStorage.getItem(LS_KUERZEL)); } catch (e) { return ''; } }
+  function kuerzelSetzen(t) { try { root.localStorage.setItem(LS_KUERZEL, kuerzel(t)); } catch (e) { /* ohne lokalen Speicher gilt das Kürzel nur für diesen Besuch */ } return kuerzel(t); }
+
+  // ---------- Browser: Ordner
+  function kann() { return typeof root.showDirectoryPicker === 'function'; }
+  async function recht(h, modus, fragen) {
+    if (!h || typeof h.queryPermission !== 'function') return !!h;
+    if ((await h.queryPermission({ mode: modus })) === 'granted') return true;
+    return fragen ? (await h.requestPermission({ mode: modus })) === 'granted' : false;
+  }
+  function lesbar(name) { return /\.json$/i.test(name) && !/^[.~]/.test(name); }
+  async function sammle(h) {
+    var L = [];
+    async function ebene(dir, vor) {
+      for await (var x of dir.values()) {
+        if (L.length >= MAX_DATEIEN) return;
+        if (x.kind === 'file' && lesbar(x.name)) L.push({ pfad: vor + x.name, handle: x });
+      }
+    }
+    await ebene(h, '');
+    try { await ebene(await h.getDirectoryHandle(ORDNER), ORDNER + '/'); } catch (e) { if (!e || e.name !== 'NotFoundError') throw e; }
+    return L;
+  }
+  // Ordner wählen. Ergebnis: Mappe { name, handle } oder null (abgebrochen). Ohne Ordnerzugriff des Browsers: Fehler mit name
+  // 'KeinOrdnerzugriff'; das Werkzeug öffnet dann die Dateiauswahl des Ordners und ruft ausDateien.
+  async function waehle() {
+    if (!kann()) { var k = new Error('Dieser Browser bietet keinen Ordnerzugriff'); k.name = 'KeinOrdnerzugriff'; throw k; }
+    var h;
+    try { h = await root.showDirectoryPicker({ id: 'projektmappe', mode: 'read' }); } catch (e) { if (e && e.name === 'AbortError') return null; var f = new Error(e && e.message || 'Ordnerauswahl nicht möglich'); f.name = 'KeinOrdnerzugriff'; throw f; }
+    await merke(h);
+    return { name: h.name, handle: h };
+  }
+  // Gemerkten Ordner öffnen. fragen = true nur aus einem Klick heraus (der Browser fragt sonst nicht nach dem Recht).
+  async function oeffne(h, fragen) { return h && (await recht(h, 'read', !!fragen)) ? { name: h.name, handle: h } : null; }
+  // Mappe aus der Dateiauswahl eines Ordners (input webkitdirectory): nur lesen, Freigaben gehen als Download
+  function ausDateien(dateien) {
+    var fs = Array.prototype.slice.call(dateien || []), name = '', L = [];
+    fs.forEach(function (f) {
+      var t = String(f.webkitRelativePath || f.name).split('/'); if (t.length > 1) { name = name || t[0]; t = t.slice(1); }
+      if (!lesbar(f.name) || !(t.length === 1 || (t.length === 2 && t[0] === ORDNER))) return;
+      if (L.length < MAX_DATEIEN) L.push({ pfad: t.join('/'), datei: f });
+    });
+    return { name: name || 'Ordner', handle: null, dateien: L };
+  }
+  // Mappe lesen: { eintraege (neueste zuerst), gelesen, fehler[] }
+  async function lies(mappe) {
+    var L = mappe.handle ? await sammle(mappe.handle) : (mappe.dateien || []), E = [], fehler = [];
+    for (var i = 0; i < L.length; i++) {
+      try {
+        var d = L[i].datei || await L[i].handle.getFile();
+        if (d.size > MAX_BYTES) continue;
+        var t = (await d.text()).replace(/^\uFEFF/, ''); if (!ERKENNE.test(t)) continue;
+        var e = eintrag(JSON.parse(t), { pfad: L[i].pfad, geaendert: d.lastModified }); if (e) E.push(e);
+      } catch (x) { fehler.push(L[i].pfad + ': ' + (x && x.message || 'nicht lesbar')); }
+    }
+    return { eintraege: ordne(E), gelesen: L.length, fehler: fehler };
+  }
+  // Datei in freigaben/ anlegen. Überschrieben wird nie: bei gleichem Namen entsteht <name>-2.json.
+  // Ergebnis: { ok: true, pfad } oder { ok: false, grund: 'kein-ordner' | 'recht' | 'fehler', meldung }
+  async function schreibe(mappe, name, inhalt) {
+    if (!mappe || !mappe.handle) return { ok: false, grund: 'kein-ordner', meldung: 'Kein Ordner mit Schreibzugriff gewählt' };
+    try {
+      if (!(await recht(mappe.handle, 'readwrite', true))) return { ok: false, grund: 'recht', meldung: 'Schreibrecht für den Ordner nicht erteilt' };
+      var dir = await mappe.handle.getDirectoryHandle(ORDNER, { create: true }), frei = name, n = 1;
+      for (;;) {
+        try { await dir.getFileHandle(frei); n++; frei = name.replace(/\.json$/i, '') + '-' + n + '.json'; }
+        catch (e) { if (e && e.name === 'NotFoundError') break; throw e; }
+      }
+      var fh = await dir.getFileHandle(frei, { create: true }), w = await fh.createWritable();
+      await w.write(inhalt); await w.close();
+      if ((await (await fh.getFile()).text()) !== inhalt) return { ok: false, grund: 'fehler', meldung: 'Die Datei wurde nicht vollständig geschrieben' };
+      return { ok: true, pfad: ORDNER + '/' + frei };
+    } catch (e) { return { ok: false, grund: 'fehler', meldung: e && e.message || 'Schreiben nicht möglich' }; }
+  }
+  // Stand freigeben: Feld freigabe setzen, Namen bilden, in die Mappe schreiben. opt = { von, werkzeug, text(daten) → Dateiinhalt }.
+  // Ergebnis wie schreibe, dazu name, inhalt und daten; bei ok: false lädt das Werkzeug inhalt unter name herunter.
+  async function gibFrei(mappe, daten, opt) {
+    opt = opt || {};
+    var zeit = new Date(), d = mitFreigabe(daten, { zeit: zeit, von: opt.von, werkzeug: opt.werkzeug });
+    var format = opt.format || d.format, name = dateiname(format, zeit, opt.von), inhalt = opt.text ? opt.text(d) : JSON.stringify(d, null, 1) + '\n';
+    var r = await schreibe(mappe, name, inhalt);
+    r.name = r.ok ? r.pfad.split('/').pop() : name; r.inhalt = inhalt; r.daten = d;
+    return r;
+  }
+
+  var api = { FORMATE: FORMATE, ORDNER: ORDNER, stempel: stempel, kuerzel: kuerzel, dateiname: dateiname, mitFreigabe: mitFreigabe, eintrag: eintrag, ordne: ordne, neueste: neueste, wann: wann,
+    kann: kann, waehle: waehle, ausDateien: ausDateien, gemerkt: gemerkt, oeffne: oeffne, lies: lies, schreibe: schreibe, gibFrei: gibFrei, vergiss: vergiss, kuerzelLesen: kuerzelLesen, kuerzelSetzen: kuerzelSetzen };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.PZMAPPE = api;
+})(typeof window !== 'undefined' ? window : globalThis);

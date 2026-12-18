@@ -109,13 +109,37 @@ Export im Lagerplaner (Menü oder Karte *Wegestrecken*: *Layout für das Prozess
 (*Datei › Layout aus dem Lagerplaner laden …*). Der Fahrzeugtyp wandert als `ffzTyp` über die Geräte des Prozesszeitentools in die `pzt-uebergabe`; daran erkennt
 die Kalkulation, dass ein Gerät schon aus dem Lagerplaner kommt (Nr. 51).
 
+## 5a Projektmappe: Ablage der Übergaben (seit 18.12.2026, ENTSCHEIDUNGEN Nr. 52)
+
+Ein Ordner je Projekt, zum Beispiel der synchronisierte SharePoint-Ordner. Die Formate oben bleiben unverändert; neu ist nur der Ort
+und das optionale Feld `freigabe`.
+
+```
+<Projektmappe>/
+  freigaben/
+    lp-layout-2026-12-18-091500-kt.json        Lagerplaner → Prozesszeitentool
+    lp-uebergabe-2026-12-18-091600-kt.json     Lagerplaner → Kalkulation
+    pzt-uebergabe-2026-12-18-161000-ml.json    Prozesszeitentool → Kalkulation (und Lagerplaner: Geräte)
+```
+
+| Regel | Inhalt |
+|---|---|
+| Dateiname | `<format>-<JJJJ-MM-TT>-<hhmmss>[-<Kürzel>].json`; bei gleichem Namen `-2`, `-3` |
+| nie überschreiben | jede Freigabe ist eine neue Datei |
+| Erkennung | am Feld `format`; gelesen werden JSON-Dateien der Mappe und aus `freigaben/` |
+| `freigabe` | `{ zeit (ISO), von (Kürzel, höchstens 8 Zeichen), werkzeug }`, optional |
+| neuester Stand | späteste Zeit: `freigabe.zeit`, sonst `erstellt`, sonst Zeit im Dateinamen, sonst Änderungszeit der Datei |
+
+Die Kalkulation vermerkt die übernommene Freigabe (`quellen.<werkzeug>.freigabe`) und zeigt je Übergabe, ob in der Mappe ein neuerer
+Stand liegt (`UE.standZu(P, U)`). Baustein: `src/pzt/mappe.js` (`PZMAPPE`), in allen drei Repositorys dieselbe Datei.
+
 ## 6 Umsetzungs-Schritte
 
 1. ~~PR #96 im Prozessplaner mergen~~ (erledigt; Export `…-uebergabe.json` mit `"format": "pzt-uebergabe"`, `"formatVersion": 1`).
 2. ~~`lp-layout` definieren und in beiden Tools umsetzen~~ (erledigt am 18.12.2026, Abschnitt 5).
 3. **PCF-Preisbaustein-Katalog** als Vorlage für Preisbausteine der Kalkulation anbinden
    ([OFFENE-PUNKTE.md](OFFENE-PUNKTE.md) Abschnitt 5, noch nicht begonnen).
-4. **Optional:** dünne Launcher-HTML, die die drei lokalen Dateien verlinkt — nur Navigation, kein gemeinsamer Code.
+4. **Leitstand für das Angebot** (ENTSCHEIDUNGEN Nr. 53): eigenes Werkzeug über den Freigaben der Projektmappe, das die Stände zusammenführt, harmonisiert und Änderungen abgleicht. Umfang und Zuständigkeit je Angabe sind noch festzulegen.
 
 ## 7 Teststrategie
 

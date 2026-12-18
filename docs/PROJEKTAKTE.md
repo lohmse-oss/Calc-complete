@@ -50,12 +50,18 @@ Stand der Übernahmen aus den Planungswerkzeugen.
 | `quellen.prozesszeitentool.datei` | Text |  |  | Dateiname |
 | `quellen.prozesszeitentool.erstellt` | Text |  |  | Zeitpunkt, zu dem das Werkzeug die Datei erstellt hat |
 | `quellen.prozesszeitentool.preisstand` | Text |  |  | Preisstand der Stückliste |
+| `quellen.prozesszeitentool.freigabe` | Objekt |  |  | Freigabe in der Projektmappe, aus der die Übernahme stammt |
+| `quellen.prozesszeitentool.freigabe.zeit` | Text |  |  | Zeitpunkt der Freigabe |
+| `quellen.prozesszeitentool.freigabe.von` | Text |  |  | Kürzel der Person, die freigegeben hat |
 | `quellen.prozesszeitentool.mengenVariante` | Text |  |  | Variante des Mengengerüsts im Prozesszeitentool, aus der die Übergabe stammt |
 | `quellen.lagerplaner` | Objekt |  |  | Letzte Übernahme aus dem Lagerplaner |
 | `quellen.lagerplaner.uebernommen` | Text |  |  | Zeitpunkt der Übernahme |
 | `quellen.lagerplaner.datei` | Text |  |  | Dateiname |
 | `quellen.lagerplaner.erstellt` | Text |  |  | Zeitpunkt, zu dem das Werkzeug die Datei erstellt hat |
 | `quellen.lagerplaner.preisstand` | Text |  |  | Preisstand der Stückliste |
+| `quellen.lagerplaner.freigabe` | Objekt |  |  | Freigabe in der Projektmappe, aus der die Übernahme stammt |
+| `quellen.lagerplaner.freigabe.zeit` | Text |  |  | Zeitpunkt der Freigabe |
+| `quellen.lagerplaner.freigabe.von` | Text |  |  | Kürzel der Person, die freigegeben hat |
 | `quellen.lagerplaner.nutzung` | Objekt |  |  | Nutzungsszenario der Lagerplanung |
 | `quellen.lagerplaner.nutzung.id` | Text |  |  | Kennung des Szenarios (warehouse, crossdock, production, spares, ecom) |
 | `quellen.lagerplaner.nutzung.name` | Text |  |  | Bezeichnung |
@@ -68,6 +74,9 @@ Stand der Übernahmen aus den Planungswerkzeugen.
 | `quellen.lagerplaner.standorte.*.datei` | Text |  |  | Dateiname |
 | `quellen.lagerplaner.standorte.*.erstellt` | Text |  |  | Zeitpunkt, zu dem das Werkzeug die Datei erstellt hat |
 | `quellen.lagerplaner.standorte.*.preisstand` | Text |  |  | Preisstand der Stückliste |
+| `quellen.lagerplaner.standorte.*.freigabe` | Objekt |  |  | Freigabe in der Projektmappe, aus der die Übernahme stammt |
+| `quellen.lagerplaner.standorte.*.freigabe.zeit` | Text |  |  | Zeitpunkt der Freigabe |
+| `quellen.lagerplaner.standorte.*.freigabe.von` | Text |  |  | Kürzel der Person, die freigegeben hat |
 | `quellen.lagerplaner.standorte.*.name` | Text |  |  | Name des Standorts |
 | `quellen.lagerplaner.standorte.*.nutzung` | Objekt |  |  | Nutzungsszenario der Lagerplanung |
 | `quellen.lagerplaner.standorte.*.nutzung.id` | Text |  |  | Kennung des Szenarios (warehouse, crossdock, production, spares, ecom) |

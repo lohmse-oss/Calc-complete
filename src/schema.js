@@ -57,7 +57,8 @@
   };
   var UEBERSTEUERT = function () { return je('Begründung je übersteuertem Feld', { art: 'text', name: 'Feld' }, T('Begründung')); };
   var QUELLSTAND = function (w, extra) {
-    return objekt('Letzte Übernahme aus dem ' + w, mit({ uebernommen: T('Zeitpunkt der Übernahme'), datei: T('Dateiname'), erstellt: T('Zeitpunkt, zu dem das Werkzeug die Datei erstellt hat'), preisstand: T('Preisstand der Stückliste') }, extra || {}));
+    return objekt('Letzte Übernahme aus dem ' + w, mit({ uebernommen: T('Zeitpunkt der Übernahme'), datei: T('Dateiname'), erstellt: T('Zeitpunkt, zu dem das Werkzeug die Datei erstellt hat'), preisstand: T('Preisstand der Stückliste'),
+      freigabe: objekt('Freigabe in der Projektmappe, aus der die Übernahme stammt', { zeit: T('Zeitpunkt der Freigabe'), von: T('Kürzel der Person, die freigegeben hat') }) }, extra || {}));
   };
   // Nutzungsszenario des Lagerplaners (ENTSCHEIDUNGEN Nr. 44): nur vermerkt und angezeigt, der Kern rechnet nicht damit
   var NUTZUNG = objekt('Nutzungsszenario der Lagerplanung', { id: T('Kennung des Szenarios (warehouse, crossdock, production, spares, ecom)'), name: T('Bezeichnung'),
