@@ -8,7 +8,8 @@
  * entsprechen, folgen dem Werkzeug; nur abweichende Jahre bleiben und ergeben einen Konflikt, wenn sich dort die Lieferung
  * ändert. o.uebersteuerung = 'uebernehmen' nimmt alle Werte des Werkzeugs,
  * o.uebernehmen = ['Kennung.Feld', …] einzelne. uebersteuerungen(P) listet alle übersteuerten Werte.
- *   erkenne(x) → 'prozesszeitentool' | 'lagerplaner' | null    (Datei an Format bzw. Aufbau erkennen)
+ *   erkenne(x) → 'prozesszeitentool' | 'lagerplaner' | 'leitstand' | null    (Datei an Format bzw. Aufbau erkennen)
+ *   uebernimmLeitstand(P, U, o) → wie uebernimm: Vorgaben des Leitstands (ls-vorgaben), Preisbausteine mit Mengen je Jahr (ENTSCHEIDUNGEN Nr. 57)
  *   bereinige(U, art?) → Kopie mit lesbarem Aufbau; Unlesbares ist übergangen und in _lesehinweise benannt (uebernimm* übernimmt sie als Hinweis)
  *   leer(U)    → true, wenn die Übergabe nichts Übernehmbares enthält (keine Funktion; keine Fläche, Investition, Fahrzeuganzahl)
  *   Beide Übergaben tragen formatVersion; eine höhere als FORMAT_VERSION wird gelesen, soweit bekannt, und als Hinweis gemeldet.
@@ -77,7 +78,7 @@
   var V = root.PZKALKV || (typeof require !== 'undefined' ? require('./varianten.js') : null);
   // Prozesszeitentool: Formatversion 1 (mit Brutto-FTE, Arbeitszeit je Kopf, Schichtzuschlag) und 2 (ohne Tarif: Personenstunden und
   // Zeitstruktur, Brutto-FTE und Schichtzuschlag rechnet die Kalkulation; ENTSCHEIDUNGEN Abschnitt P). Lagerplaner: Formatversion 1.
-  var QUELLE = 'prozesszeitentool', LP = 'lagerplaner', FORMAT_VERSION = 1, PZT_VERSION = 2;
+  var QUELLE = 'prozesszeitentool', LP = 'lagerplaner', LS = 'leitstand', FORMAT_VERSION = 1, PZT_VERSION = 2;
   function abd() { return root.PZABD || (typeof require !== 'undefined' ? require('./pzt/abdeckung.js') : null); }
   // Probe: Gibt es in der Zeitstruktur überhaupt Stunden in Nacht, am Wochenende oder an Feiertagen?
   var PROBE = { name: 'Probe', nachtVon: 22, nachtBis: 6, kumulieren: 'hoechster', saetze: { nacht: 1, samstag: 1, sonntag: 1, feiertag: 1 } };
@@ -140,7 +141,8 @@
     if (e.uebersteuert && !Object.keys(e.uebersteuert).length) delete e.uebersteuert;
   }
   // Alle übersteuerten Werte: [{ liste, id, name, feld, wert, geliefert, begruendung, quelle }]; der Kalender als Liste „kalender“
-  var FUEHREND = { personal: ['fteBrutto', 'fteNetto', 'stunden', 'schichtzuschlag', 'schichtzuschlagSteuerfrei'], capex: ['menge', 'preis'], positionen: ['menge', 'preisMonat'] };
+  var FUEHREND = { personal: ['fteBrutto', 'fteNetto', 'stunden', 'schichtzuschlag', 'schichtzuschlagSteuerfrei'], capex: ['menge', 'preis'], positionen: ['menge', 'preisMonat'], preise: ['mengen'] };
+  function quelleVon(e, l) { return l === 'preise' ? (e.ls ? LS : QUELLE) : e.pzt ? QUELLE : LP; }
   function uebersteuerungen(P) {
     var out = [];
     Object.keys(FUEHREND).forEach(function (l) {
@@ -150,7 +152,7 @@
           if (!(f in w) && e[f] === undefined) return;
           if (!(f in w) && !(e.pzt && l === 'personal')) return;   // Feld liefert das Werkzeug nicht: gehört der Kalkulation
           if (gleich(e[f], w[f])) return;
-          out.push({ liste: l, id: e.id, name: e.name || e.id, feld: f, wert: copy(e[f]), geliefert: copy(w[f]), begruendung: (e.uebersteuert || {})[f] || '', quelle: e.pzt ? QUELLE : LP });
+          out.push({ liste: l, id: e.id, name: e.name || e.id, feld: f, wert: copy(e[f]), geliefert: copy(w[f]), begruendung: (e.uebersteuert || {})[f] || '', quelle: quelleVon(e, l) });
         });
       });
     });
@@ -200,6 +202,7 @@
     if (!x || typeof x !== 'object') return null;
     if (x.format === 'pzt-uebergabe' || (!x.format && Array.isArray(x.zeilen) && Array.isArray(x.jahre))) return QUELLE;
     if (x.format === 'lp-uebergabe' || (!x.format && (Array.isArray(x.flaechen) || Array.isArray(x.investitionen)))) return LP;
+    if (x.format === 'ls-vorgaben') return LS;
     return null;
   }
 
@@ -213,6 +216,30 @@
   var LP_LISTEN = { flaechen: { text: ['name'], zahl: ['m2', 'mieteM2Monat', 'nebenkostenM2Monat'] }, investitionen: { text: ['name', 'einheit', 'kategorie'], zahl: ['menge', 'preis'] },
     ffz: { text: ['name', 'typ', 'beschaffung'], zahl: ['anzahl', 'laufzeitMonate', 'preisMonat', 'preis'] } };
   function istObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+  // Vorgaben des Leitstands: Mengen je Jahr ohne negative Werte, Option als Ja/Nein, Jahre als Liste
+  function lsMengen(b, reihe, merke) {
+    var m = reihe(b.mengen, 'preisbausteine ' + b.id) || {};
+    Object.keys(m).forEach(function (j) { if (m[j] < 0) { delete m[j]; merke('preisbausteine ' + b.id + ': negative Menge übergangen'); } });
+    if (Object.keys(m).length) b.mengen = m; else delete b.mengen;
+  }
+  function bereinigeLs(U, bausteine, reihe, merke) {
+    bausteine.forEach(function (b) {
+      lsMengen(b, reihe, merke);
+      if (b.option !== undefined && typeof b.option !== 'boolean') { delete b.option; merke('preisbausteine: Feld „option“ ohne Ja/Nein übergangen'); }
+    });
+    var jahrOk = function (j) { return ok(j) || (typeof j === 'string' && JAHR_RE.test(j)); };
+    if (U.jahre !== undefined && !(Array.isArray(U.jahre) && U.jahre.every(jahrOk))) { delete U.jahre; merke('„jahre“ ohne Jahresliste übergangen'); }
+  }
+  // Übergabe des Lagerplaners: Listen mit Kennung, Preisstand, Erstellzeit und die Lagerbasis
+  function bereinigeLp(U, eintraege, merke, glatt) {
+    Object.keys(LP_LISTEN).forEach(function (l) { eintraege(l, LP_LISTEN[l]); });
+    if (U.preisstand !== undefined && !(istObj(U.preisstand) && (U.preisstand.datum === undefined || typeof U.preisstand.datum === 'string'))) { delete U.preisstand; merke('„preisstand“ ohne Aufbau übergangen'); }
+    if (U.erstellt !== undefined && typeof U.erstellt !== 'string') { delete U.erstellt; merke('„erstellt“ ohne Text übergangen'); }
+    if (U.lager !== undefined) {   // optional: Palettenplätze und mittlerer Bestand (Basis für einen Preisbaustein Lagerung)
+      if (!istObj(U.lager)) { delete U.lager; merke('„lager“ ohne Aufbau übergangen'); }
+      else ['stellplaetze', 'bestand'].forEach(function (f) { var v = U.lager[f]; if (v === undefined) return; if (!ok(v) || v < 0) { delete U.lager[f]; merke('lager.' + f + ' ohne Zahl übergangen'); } else U.lager[f] = glatt(v); });
+    }
+  }
   function bereinige(U0, alsArt) {
     if (!istObj(U0)) return U0;
     var U = copy(U0), art = alsArt || erkenne(U), notiz = {}, vor = Array.isArray(U._lesehinweise) ? U._lesehinweise.filter(function (t) { return typeof t === 'string'; }) : [];
@@ -349,15 +376,9 @@
           U.betrieb = B;
         }
       }
-    } else if (art === LP) {
-      Object.keys(LP_LISTEN).forEach(function (l) { eintraege(l, LP_LISTEN[l]); });
-      if (U.preisstand !== undefined && !(istObj(U.preisstand) && (U.preisstand.datum === undefined || typeof U.preisstand.datum === 'string'))) { delete U.preisstand; merke('„preisstand“ ohne Aufbau übergangen'); }
-      if (U.erstellt !== undefined && typeof U.erstellt !== 'string') { delete U.erstellt; merke('„erstellt“ ohne Text übergangen'); }
-      if (U.lager !== undefined) {   // optional: Palettenplätze und mittlerer Bestand (Basis für einen Preisbaustein Lagerung)
-        if (!istObj(U.lager)) { delete U.lager; merke('„lager“ ohne Aufbau übergangen'); }
-        else ['stellplaetze', 'bestand'].forEach(function (f) { var v = U.lager[f]; if (v === undefined) return; if (!ok(v) || v < 0) { delete U.lager[f]; merke('lager.' + f + ' ohne Zahl übergangen'); } else U.lager[f] = glatt(v); });
-      }
-    }
+    } else if (art === LS) {
+      bereinigeLs(U, eintraege('preisbausteine', { text: ['name', 'einheit'] }), reihe, merke);
+    } else if (art === LP) bereinigeLp(U, eintraege, merke, glatt);
     var neu = Object.keys(notiz).map(function (t) { return 'Übergabe teilweise unlesbar: ' + t + (notiz[t] > 1 ? ' (' + notiz[t] + '×)' : ''); });
     var alle = vor.concat(neu.filter(function (t) { return vor.indexOf(t) < 0; }));
     if (alle.length) U._lesehinweise = alle; else delete U._lesehinweise;
@@ -374,6 +395,7 @@
     U = bereinige(U);
     var art = erkenne(U);
     if (art === QUELLE) return !(U.zeilen || []).length;
+    if (art === LS) return !(U.preisbausteine || []).length;
     if (art === LP) return !(U.flaechen || []).some(function (f) { return ok(f.m2) && f.m2 > 0; }) && !(U.investitionen || []).some(function (x) { return ok(x.menge) && x.menge > 0; }) && !(U.ffz || []).some(function (f) { return ok(f.anzahl) && f.anzahl > 0; });
     return true;
   }
@@ -590,7 +612,7 @@
       if (q) {
         pbMap[p.id] = q.id;
         // Mengen je Jahr aus dem Prozesszeitentool (optional): führend wie die FTE, Übersteuerung bleibt erhalten
-        if (p.mengen) abgleichen(q, { mengen: jahresreihe(p.mengen, jahreU) || undefined }, o, { konflikte: konflikte, hinweise: hinweise });
+        pbMengen(q, p, jahreU, o, { konflikte: konflikte, hinweise: hinweise });
       }
       pbListe.push({ pzt: p.id, name: pbNamen[p.id], preis: q ? q.id : null, wie: wie });
     });
@@ -897,6 +919,82 @@
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: zuordnung, konflikte: konflikte };
   }
 
-  var API = { bereinige: bereinige, wechsleBeschaffung: wechsleBeschaffung, uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, standZu: standZu, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, PZT_VERSION: PZT_VERSION, FORMAT_VERSION: FORMAT_VERSION };
+  // ───── Vorgaben aus dem Leitstand (Format ls-vorgaben) ─────
+  // Der Leitstand führt Preisbausteine (Name, Einheit) und Mengen je Jahr (Aufgabenteilung im Prozesszeitentool, docs/ZUSAMMENARBEIT.md).
+  // Übernommen werden die Mengen mit Abgleich: Eine Eingabe der Kalkulation bleibt führend und wird als übersteuert gemeldet.
+  // Neue Preisbausteine bekommen Name, Einheit, Mengen und Option; Abrechnungsart, Preise, Status und Name pflegt danach die Kalkulation.
+  // Preisbausteine, die der Leitstand nicht mehr nennt, bleiben (Hinweis). Projektname, Kunde und Laufzeit schreibt die Übernahme nicht.
+  // Ist ein Preisbaustein mit dem Leitstand verknüpft (ls), liefert das Prozesszeitentool dafür keine Mengen mehr, nur einen Hinweis.
+  function mengenFuehrtLeitstand(q, m, hinweise) {
+    if (!m) return;
+    var ab = Object.keys(m).filter(function (y) { return !gleich(jahrWert(q.mengen, +y), m[y]); });
+    if (ab.length) hinweise.push((q.name || q.id) + ': Mengen führt der Leitstand; das Prozesszeitentool rechnet ' + ab.map(function (y) { return y + ' mit ' + m[y]; }).join(', '));
+  }
+  // Mengen eines Preisbausteins aus dem Prozesszeitentool: führend wie die FTE, außer der Leitstand führt sie (q.ls)
+  function pbMengen(q, p, jahre, o, protokoll) {
+    if (!p.mengen) return;
+    var m = jahresreihe(p.mengen, jahre);
+    if (q.ls) mengenFuehrtLeitstand(q, m, protokoll.hinweise); else abgleichen(q, { mengen: m || undefined }, o, protokoll);
+  }
+  function lsName(x) { return String(x.name || '').trim().toLowerCase(); }
+  // Bestehender Preisbaustein zu einem der Vorgaben: Verknüpfung, sonst gleiche Kennung, sonst gleicher Name
+  function lsFinde(L, b) {
+    var q = L.filter(function (x) { return x.ls === b.id; })[0]; if (q) return { q: q, wie: 'kennung' };
+    q = L.filter(function (x) { return !x.ls && x.id === b.id; })[0]; if (q) return { q: q, wie: 'kennung' };
+    var n = lsName(b);
+    q = n ? L.filter(function (x) { return !x.ls && lsName(x) === n; })[0] : null;
+    return q ? { q: q, wie: 'name' } : null;
+  }
+  function lsNeu(N, b) {
+    var vergeben = {}, id = b.id, k = 2;
+    (N.preise || []).concat(N.personal || [], N.capex || [], N.positionen || [], N.overhead || []).forEach(function (x) { vergeben[x.id] = 1; });
+    while (vergeben[id]) { id = 'ls-' + slug(b.id) + (k > 2 ? '-' + k : ''); k++; }
+    var q = { id: id, name: b.name || b.id }; if (b.option === true) q.option = true;
+    (N.preise = N.preise || []).push(q);
+    return { q: q, wie: 'neu' };
+  }
+  // wahl: { Kennung im Leitstand: Kennung in der Kalkulation | 'neu' | '-' }
+  function lsZiel(N, b, wahl) {
+    var L = N.preise || [], w = wahl[b.id];
+    if (w === '-') return { q: null, wie: null };
+    if (w === 'neu') return L.filter(function (x) { return x.ls === b.id; }).map(function (x) { return { q: x, wie: 'kennung' }; })[0] || lsNeu(N, b);
+    if (w) { var z = L.filter(function (x) { return x.id === w; })[0]; return { q: z || null, wie: z ? 'zuordnung' : null }; }
+    return lsFinde(L, b) || lsNeu(N, b);
+  }
+  function lsProjekt(N, U, hinweise) {
+    var p = istObj(U.projekt) ? U.projekt : {}, kopf = N.kopf || {}, z = N.zeitraum || {}, ab = [];
+    [['Projekt', p.name, kopf.name], ['Kunde', p.kunde, kopf.kunde], ['SOP', p.sop, z.sop], ['EOP', p.eop, z.eop]].forEach(function (f) { if (f[1] && f[2] && f[1] !== f[2]) ab.push(f[0] + ' ' + f[1] + ' statt ' + f[2]); });
+    if (ab.length) hinweise.push('Projektdaten im Leitstand abweichend (die Kalkulation behält ihre): ' + ab.join(', '));
+  }
+  // Einen Preisbaustein der Vorgaben übernehmen: verknüpfen, Einheit beim Anlegen, Mengen mit Abgleich
+  function lsBaustein(q, b, jahre, o, protokoll) {
+    q.ls = b.id;
+    // Einheit: beim Anlegen aus dem Leitstand, danach pflegt sie die Kalkulation (Hinweis bei Abweichung)
+    if (b.einheit && !q.einheit) q.einheit = b.einheit;
+    else if (b.einheit && q.einheit !== b.einheit) protokoll.hinweise.push((q.name || q.id) + ': Einheit im Leitstand ' + b.einheit + ', in der Kalkulation ' + q.einheit);
+    // Mengen nur, wenn der Leitstand sie nennt: sonst bleiben die der Kalkulation
+    var m = jahre.length ? jahresreihe(b.mengen, jahre) : b.mengen;
+    if (m) abgleichen(q, { mengen: m }, o, protokoll);
+  }
+  function uebernimmLeitstand(P, U, o) {
+    o = o || {}; U = bereinige(U, LS);
+    var N = copy(P), hinweise = (U._lesehinweise || []).slice(), konflikte = [], q = { konflikte: konflikte, hinweise: hinweise }, liste = [], neu = [], gesehen = {};
+    version(U, 'des Leitstands', hinweise);
+    var jahre = (Array.isArray(U.jahre) ? U.jahre : []).map(String);
+    (U.preisbausteine || []).forEach(function (b) {
+      var z = lsZiel(N, b, o.preisbausteine || {});
+      liste.push({ ls: b.id, name: b.name || b.id, preis: z.q ? z.q.id : null, wie: z.wie });
+      if (!z.q) return;
+      gesehen[z.q.id] = 1; if (z.wie === 'neu') neu.push(z.q.name);
+      lsBaustein(z.q, b, jahre, o, q);
+    });
+    (N.preise || []).forEach(function (x) { if (x.ls && !gesehen[x.id]) hinweise.push((x.name || x.id) + ': nicht mehr in den Vorgaben des Leitstands, bleibt in der Kalkulation'); });
+    if (neu.length) hinweise.push((neu.length === 1 ? 'Preisbaustein ' + neu[0] : neu.length + ' Preisbausteine') + ' aus dem Leitstand angelegt' + (neu.length > 1 ? ' (' + neu.join(', ') + ')' : '') + ': Abrechnungsart und Preise fehlen noch');
+    lsProjekt(N, U, hinweise);
+    vermerke(N, LS, o, { erstellt: typeof U.erstellt === 'string' ? U.erstellt : undefined, freigabe: freigabeAus(U) });
+    return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: [], konflikte: konflikte, preisbausteine: liste };
+  }
+
+  var API = { bereinige: bereinige, wechsleBeschaffung: wechsleBeschaffung, uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebernimmLeitstand: uebernimmLeitstand, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, standZu: standZu, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, LS: LS, PZT_VERSION: PZT_VERSION, FORMAT_VERSION: FORMAT_VERSION };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKUE = API;
 })(typeof window !== 'undefined' ? window : this);

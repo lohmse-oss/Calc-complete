@@ -117,6 +117,7 @@ und das optionale Feld `freigabe`.
 ```
 <Projektmappe>/
   freigaben/
+    ls-vorgaben-2026-12-17-120000-ls.json      Leitstand → Prozesszeitentool und Kalkulation
     lp-layout-2026-12-18-091500-kt.json        Lagerplaner → Prozesszeitentool
     lp-uebergabe-2026-12-18-091600-kt.json     Lagerplaner → Kalkulation
     pzt-uebergabe-2026-12-18-161000-ml.json    Prozesszeitentool → Kalkulation (und Lagerplaner: Geräte)
@@ -132,7 +133,12 @@ und das optionale Feld `freigabe`.
 | neuester Stand | späteste Zeit: `freigabe.zeit`, sonst `erstellt`, sonst Zeit im Dateinamen, sonst Änderungszeit der Datei |
 
 Die Kalkulation vermerkt die übernommene Freigabe (`quellen.<werkzeug>.freigabe`) und zeigt je Übergabe, ob in der Mappe ein neuerer
-Stand liegt (`UE.standZu(P, U)`). Baustein: `src/pzt/mappe.js` (`PZMAPPE`), in allen drei Repositorys dieselbe Datei.
+Stand liegt (`UE.standZu(P, U)`). Baustein: `src/pzt/mappe.js` (`PZMAPPE`), in allen vier Repositorys dieselbe Datei.
+
+**`ls-vorgaben` Version 1** (Leitstand → Prozesszeitentool und Kalkulation, seit 18.12.2026, ENTSCHEIDUNGEN Nr. 57): `projekt`
+(`name`, `kunde`, `sop`, `eop`), `jahre[]`, `preisbausteine[]` (`id`, `name`, `einheit`, `mengen` je Jahr, optional `option`).
+Nur Jahresmengen; Monats- und Schichtprofile bleiben im Prozesszeitentool. Übernahme: `UE.uebernimmLeitstand(P, U, o)`, Verknüpfung
+über `preise[].ls`, Abgleich der Mengen wie bei den Planungswerkzeugen. Beispiel: `test/daten/ls-vorgaben-beispiel.json`.
 
 **`kalk-ergebnis` Version 1** (Kalkulation → Leitstand, seit 18.12.2026, ENTSCHEIDUNGEN Nr. 56): `projekt` (`name`, `kunde`,
 `standort`, `nummer`, `bearbeiter`, `sop`, `eop`, `laufzeitMonate`, `preisregel`, `waehrung`, `kurs`, `zielmarge`), `stufe`

@@ -1,5 +1,5 @@
-/* Projektmappe: ein gemeinsamer Ordner (zum Beispiel ein synchronisierter SharePoint-Ordner), in dem Lagerplaner, Prozesszeitentool
- * und Kalkulationstool ihre freigegebenen Stände ablegen und die der anderen finden. Muster wie im Modellnavigator des
+/* Projektmappe: ein gemeinsamer Ordner (zum Beispiel ein synchronisierter SharePoint-Ordner), in dem Lagerplaner, Prozesszeitentool,
+ * Kalkulationstool und Leitstand ihre freigegebenen Stände ablegen und die der anderen finden. Muster wie im Modellnavigator des
  * Betriebsmodells: Ordner wählen (Leserecht), lesen, Ordner im Browser merken, Schreibrecht erst beim Freigeben; ohne Ordnerzugriff
  * des Browsers Dateiauswahl des Ordners und Download.
  *
@@ -12,17 +12,17 @@
  * - Der neueste Stand eines Formats ist der mit der spätesten Zeit: freigabe.zeit, sonst erstellt, sonst Zeit im Dateinamen, sonst
  *   Änderungszeit der Datei.
  *
- * Dieselbe Datei liegt in drei Repositorys und bleibt gleich: Prozessplaner src/mappe.js, Calc-complete src/pzt/mappe.js,
- * Lagerplaner src/js/00b-mappe.js. Die Oberfläche dazu baut jedes Werkzeug selbst.
+ * Dieselbe Datei liegt in vier Repositorys und bleibt gleich: Prozessplaner src/mappe.js (Vorlage), Calc-complete src/pzt/mappe.js,
+ * Lagerplaner src/js/00b-mappe.js, Leitstand src/js/00-mappe.js. Die Oberfläche dazu baut jedes Werkzeug selbst.
  *
  * Rein (auch in Node):   stempel, kuerzel, dateiname, mitFreigabe, eintrag, ordne, neueste, wann, FORMATE, ORDNER
  * Browser:               kann, waehle, ausDateien, gemerkt, oeffne, lies, schreibe, gibFrei, vergiss, kuerzelLesen, kuerzelSetzen
  */
 (function (root) {
   'use strict';
-  var FORMATE = { 'lp-layout': 'Layout des Lagerplaners', 'lp-uebergabe': 'Übergabe des Lagerplaners', 'pzt-uebergabe': 'Übergabe des Prozesszeitentools', 'kalk-ergebnis': 'Ergebnis der Kalkulation' };
+  var FORMATE = { 'lp-layout': 'Layout des Lagerplaners', 'lp-uebergabe': 'Übergabe des Lagerplaners', 'pzt-uebergabe': 'Übergabe des Prozesszeitentools', 'kalk-ergebnis': 'Ergebnis der Kalkulation', 'ls-vorgaben': 'Vorgaben des Leitstands' };
   var ORDNER = 'freigaben', MAX_DATEIEN = 400, MAX_BYTES = 40e6, DB = 'pz-projektmappe', LS_KUERZEL = 'pz-projektmappe.kuerzel';
-  var ERKENNE = /"format"\s*:\s*"(lp-layout|lp-uebergabe|pzt-uebergabe|kalk-ergebnis)"/;
+  var ERKENNE = /"format"\s*:\s*"(lp-layout|lp-uebergabe|pzt-uebergabe|kalk-ergebnis|ls-vorgaben)"/;
 
   // ---------- rein
   function zwei(n) { return (n < 10 ? '0' : '') + n; }

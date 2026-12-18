@@ -1120,7 +1120,7 @@ SharePoint-Ordner (Microsoft 365), der Browser Edge; einen Server gibt es nicht.
   - Die Beschaffung führt die Kalkulation (Nr. 55); ein Wechsel im Lagerplaner verschiebt den Eintrag nicht mehr.
   - Mehrere Standorte des Lagerplaners mit demselben Typ: Eine Prozessplanung lässt sich nicht auf Standorte aufteilen. Die
     Anzahl je Standort bleibt beim Lagerplaner, die Abweichung der Summe wird gemeldet.
-- **Umgesetzt danach:** Beschaffung in der Kalkulation (Nr. 55), Freigabe des Ergebnisses in die Projektmappe (Nr. 56).
+- **Umgesetzt danach:** Beschaffung in der Kalkulation (Nr. 55), Freigabe des Ergebnisses in die Projektmappe (Nr. 56), Übernahme der Vorgaben des Leitstands (Nr. 57).
 - **Noch nicht umgesetzt:** Preisbausteine und Mengengerüst definiert bis zum Leitstand weiter das Prozesszeitentool; die
   Kalkulation ordnet zu. Der Leitstand selbst ist nicht gebaut.
 - **Absicherung:** `test/uebernahme-geraete-test.js` (73 Prüfungen): beide Reihenfolgen, erneutes Einlesen, Übersteuerung von
@@ -1158,6 +1158,25 @@ SharePoint-Ordner (Microsoft 365), der Browser Edge; einen Server gibt es nicht.
 - **Abgrenzung:** Die Freigabe nach vier Augen (Stände) bleibt davon unberührt; die Datei trägt die Freigabestufe nur als Angabe.
 - **Absicherung:** `test/ergebnis-test.js` (Werte gegenüber dem Rechenkern, Beispieldatei `test/daten/kalk-ergebnis-beispiel.json`
   für den Leitstand), `test/mappe-ui-test.js` (Freigabe, Abweichung, Download ohne Ordner).
+
+### 57 Vorgaben des Leitstands übernehmen (Format `ls-vorgaben`)
+
+- **Entscheidung (18.12.2026, Aufgabenteilung Nr. 54):** Der Leitstand führt Preisbausteine (Name, Einheit) und Mengen je Jahr und
+  gibt sie als `ls-vorgaben` in die Projektmappe frei. Die Kalkulation übernimmt sie wie eine Übergabe: Dialog mit allen Änderungen,
+  Zuordnung je Preisbaustein, Abgleich der Mengen.
+- **Eingaben der Kalkulation bleiben führend:** Eine Menge, die in der Kalkulation vom zuletzt Gelieferten abweicht, bleibt bei der
+  nächsten Übernahme (Jahr für Jahr) und steht als übersteuert in der Liste; liefert der Leitstand dort inzwischen etwas anderes,
+  zeigt der Dialog den Konflikt. Name, Einheit, Abrechnungsart, Preise, Status und Option pflegt die Kalkulation; eine andere
+  Einheit im Leitstand ergibt einen Hinweis. Projektname, Kunde und Laufzeit schreibt die Übernahme nicht (Hinweis bei Abweichung).
+- **Zuordnung:** über `preise[].ls` (Kennung im Leitstand), beim ersten Mal über gleiche Kennung oder gleichen Namen, sonst neu
+  angelegt (Name, Einheit, Mengen, Option). Preisbausteine, die der Leitstand nicht mehr nennt, bleiben (Hinweis).
+- **Prozesszeitentool:** Ist ein Preisbaustein mit dem Leitstand verknüpft, übernimmt die Kalkulation dafür keine Mengen mehr aus
+  der `pzt-uebergabe`; rechnet das Prozesszeitentool mit anderen Mengen, steht das als Hinweis im Dialog. Ohne Vorgaben gilt Nr. 16
+  unverändert.
+- **Vermerk:** `quellen.leitstand` (`uebernommen`, `datei`, `erstellt`, `freigabe`); er geht mit in `kalk-ergebnis`, damit der
+  Leitstand sieht, mit welchen Vorgaben die Kalkulation rechnet.
+- **Absicherung:** `test/uebernahme-leitstand-test.js` (Beispielfreigabe `test/daten/ls-vorgaben-beispiel.json` aus dem Repository
+  Leitstand), `test/mappe-ui-test.js` (Zeile in der Projektmappe, Dialog, Herkunft am Preisbaustein).
 
 ## Noch offen (Werte, keine Grundsatzfragen)
 

@@ -422,6 +422,7 @@ dialog#dlg::backdrop { background: rgba(15,20,50,.45); }
 
 /* Übernahme & Abgleich (Stufe 3) */
 .chip.lp { background: #e0f0f2; color: #0b5260; }
+.chip.ls { background: #ece6f7; color: #4a2f80; }
 .chip.ueber { background: #fdecd3; color: var(--abw-ink); }
 .amber { color: var(--warn); }
 button.lnk { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--blue2); cursor: pointer; text-align: left; }

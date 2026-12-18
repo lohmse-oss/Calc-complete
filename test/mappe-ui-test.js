@@ -10,7 +10,7 @@ try { ({ chromium } = require('playwright')); } catch (e) { console.log('Playwri
 const { baue } = require('../build.js');
 const { fakeOrdner } = require('./hilfe-mappe-ordner.js');
 const M = require('../src/pzt/mappe.js');
-const LPU = require('./daten/lp-uebergabe-beispiel.json'), PZTG = require('./daten/pzt-uebergabe-beispiel-geraete.json');
+const LPU = require('./daten/lp-uebergabe-beispiel.json'), PZTG = require('./daten/pzt-uebergabe-beispiel-geraete.json'), LSV = require('./daten/ls-vorgaben-beispiel.json');
 const DATEI = path.join(__dirname, '..', 'dist', 'kalkulationstool.html'), URL = 'file://' + DATEI;
 const frei = (U, zeit, von) => JSON.stringify(M.mitFreigabe(U, { zeit: new Date(zeit), von, werkzeug: 'Test' }));
 const BAUM = { 'notiz.txt': 'x', freigaben: { 'lp-uebergabe-2026-12-11-100000-kt.json': frei(LPU, '2026-12-11T09:00:00Z', 'kt'), 'pzt-uebergabe-2026-12-12-100000-ml.json': frei(PZTG, '2026-12-12T09:00:00Z', 'ml'),
@@ -98,6 +98,20 @@ function ok(cond, text) { assert.ok(cond, text); n++; }
   await geh(pg, 'summary');
   await pg.click('#main [data-act="mappe-ergebnis"]'); await staende(pg, 7); await pg.waitForTimeout(120);
   ok((await pg.evaluate(() => window.ORDNER._namen('freigaben').filter((x) => /^kalk-ergebnis-/.test(x)))).length === 2, 'Management-Summary: zweite Freigabe als weitere Datei, nichts überschrieben');
+
+  // ───── 3c. Vorgaben des Leitstands (Nr. 57) ─────
+  await geh(pg, 'uebernahme');
+  await pg.evaluate((t) => window.ORDNER._lege('freigaben/ls-vorgaben-2026-12-17-120000-ls.json', t), JSON.stringify(LSV));
+  await pg.click('#mappe-karte [data-act="mappe-neu"]'); await staende(pg, 8); await pg.waitForTimeout(120);
+  ok(/^Vorgaben des Leitstandsfreigaben\/ls-vorgaben-2026-12-17-120000-ls\.json \| ls \| 17\.12\.2026 \d\d:00 \| neu \| Übernehmen …$/.test(await zeile(pg, 'ls-vorgaben')), 'Vorgaben des Leitstands: Zeile in der Projektmappe, neu');
+  await pg.click('#mappe-tab tr[data-mappe="ls-vorgaben"] [data-act="mappe-nimm"]'); await pg.waitForTimeout(200);
+  ok(/Übernahme aus dem Leitstand/.test(await pg.textContent('#dlg')) && (await pg.$$('#dlg select[data-ue-pb]')).length === LSV.preisbausteine.length, 'Dialog der Übernahme mit der Zuordnung je Preisbaustein');
+  if (process.env.KALK_BILDER) await (await pg.$('#dlg')).screenshot({ path: path.join(process.env.KALK_BILDER, 'kalk-vorgaben-dialog.png') });
+  await pg.click('#dlg button[value="ok"]'); await pg.waitForTimeout(250);
+  const ls = await pg.evaluate(() => { const P = window.KALK_TEST.S.P; return { q: P.quellen.leitstand, n: P.preise.filter((x) => x.ls).length, ko: P.preise.filter((x) => x.ls === 'pb-ko')[0] }; });
+  ok(ls.q.freigabe.von === 'ls' && ls.n === LSV.preisbausteine.length && ls.ko.mengen['2028'] === 1250000, 'Vorgaben übernommen: Preisbausteine verknüpft, Mengen je Jahr, Freigabe vermerkt');
+  ok(/\| übernommen \| Erneut übernehmen …$/.test(await zeile(pg, 'ls-vorgaben')), 'Zeile jetzt „übernommen“');
+  ok(fehler.length === 0, 'bis hierher keine Fehler in der Konsole: ' + fehler.slice(0, 2).join(' | '));
   await ctx.close();
 
   // ───── 4. Ohne geöffnete Kalkulation: neue Kalkulation aus der Mappe ─────

@@ -2,14 +2,15 @@
    * Übernehmen im Dialog zeigen, Herkunft und Übersteuerungen an den Einträgen. Regeln des Abgleichs: KONZEPT-RECHENKERN.md Abschnitt 7. */
   var UE = window.PZKALKUE;
   var QUELLEN = {
+    leitstand: { titel: 'Leitstand', dem: 'dem Leitstand', liefert: 'Vorgaben des Angebots: Preisbausteine mit Einheit und Mengen je Jahr.', pflegt: 'Name, Abrechnungsart, Einheit, Preise, Status und Option der Preisbausteine' },
     prozesszeitentool: { titel: 'Prozesszeitentool', dem: 'dem Prozesszeitentool', liefert: 'Funktionen mit Brutto- und Netto-FTE, Abdeckungsstunden und Schichtzuschlag je Jahr, Geräte mit Anzahl je Jahr, dazu ein Vorschlag für die Verteilung auf die Preisbausteine.', pflegt: 'Lohngruppe, Zulage, Herkunft, Stundensatz des Dienstleisters, Name; bei Geräten Preis, Beschaffung und Abschreibung' },
     lagerplaner: { titel: 'Lagerplaner', dem: 'dem Lagerplaner', liefert: 'Halle mit Fläche und Miete je m², Stückliste mit Menge und Stückpreis (mit Montage, Rückbau und Zuschlägen), Flurförderzeuge mit Anzahl und Beschaffung.', pflegt: 'Name, Kategorie, Abschreibung, Restwert, Zinsen, Inflation, Vorlauf, Leasingrate und Kaufpreis der Flurförderzeuge' }
   };
-  var FELD_TEXT = { mengen: 'Mengen je Jahr', kundenAT: 'Arbeitstage Kunde', fteBrutto: 'Brutto-FTE', fteNetto: 'FTE netto', stunden: 'Einsatzstunden', schichtzuschlag: 'Schichtzuschlag', menge: 'Menge', preis: 'Stückpreis', preisMonat: 'Preis je Monat',
+  var FELD_TEXT = { mengen: 'Mengen je Jahr', einheit: 'Einheit', kundenAT: 'Arbeitstage Kunde', fteBrutto: 'Brutto-FTE', fteNetto: 'FTE netto', stunden: 'Einsatzstunden', schichtzuschlag: 'Schichtzuschlag', menge: 'Menge', preis: 'Stückpreis', preisMonat: 'Preis je Monat',
     name: 'Bezeichnung', block: 'Kostenblock', art: 'Art', kategorie: 'Kategorie', vonJahr: 'Abschreibung ab', bisJahr: 'Abschreibung bis', zinsen: 'Zinsen', bereiche: 'Bereiche', lg: 'Lohngruppe', land: 'Land' };
   var LISTE_TEXT = { personal: 'Personal', capex: 'Investition', positionen: 'Position', preise: 'Preisbaustein', overhead: 'Overhead' };
 
-  function quelleVon(x) { return x.lp ? 'lagerplaner' : (x.pzt ? 'prozesszeitentool' : null); }
+  function quelleVon(x) { return x.ls ? 'leitstand' : x.lp ? 'lagerplaner' : (x.pzt ? 'prozesszeitentool' : null); }
   function regVonEintrag(liste, x) { return liste === 'positionen' ? x.block : liste; }
   // Pfad eines übersteuerten Eintrags: Listen über den Index, der Kalender ist ein Objekt
   function ueberPfad(u) {
@@ -19,7 +20,7 @@
   }
   function verknuepft() {
     var out = [];
-    ['personal', 'capex', 'positionen'].forEach(function (l) { (S.P[l] || []).forEach(function (x, i) { var q = quelleVon(x); if (q) out.push({ liste: l, i: i, x: x, quelle: q }); }); });
+    ['preise', 'personal', 'capex', 'positionen'].forEach(function (l) { (S.P[l] || []).forEach(function (x, i) { var q = quelleVon(x); if (q) out.push({ liste: l, i: i, x: x, quelle: q }); }); });
     return out;
   }
   function uebersteuertVon(id) { return (S.ueber || []).filter(function (u) { return u.id === id; }); }
@@ -43,7 +44,8 @@
   // Herkunft am Eintrag (Listen und Detail): Werkzeug oder manuell, dazu „übersteuert“
   function herkunftChip(x) {
     var n = uebersteuertVon(x.id).length, h;
-    if (x.lp) h = '<span class="chip lp" title="aus dem Lagerplaner übernommen">Lagerplaner</span>';
+    if (x.ls) h = '<span class="chip ls" title="Mengen aus den Vorgaben des Leitstands">Leitstand</span>';
+    else if (x.lp) h = '<span class="chip lp" title="aus dem Lagerplaner übernommen">Lagerplaner</span>';
     else if (x.pzt || x.quelleFte === 'prozesszeitentool' || (x.fteBrutto !== undefined && x.fteBrutto !== null)) h = '<span class="chip pzt" title="aus dem Prozesszeitentool übernommen">PZT</span>';
     else if (x.richtwert) h = rwChip(x).trim();
     else h = '<span class="chip hand">manuell</span>';
@@ -229,7 +231,7 @@
   function uebergabe(U, name) {
     U = UE.bereinige(U);   // beschädigte Datei: Unlesbares übergehen, im Dialog als Hinweis nennen
     // Leere Übergabe: Sie würde verknüpfte Einträge entfernen und nichts liefern
-    if (UE.leer(U)) { S.neuAusUebergabe = false; frage('Übergabe ist leer', '<p>' + esc(name) + ' enthält ' + (UE.erkenne(U) === UE.QUELLE ? 'keine Funktionen' : 'keine Fläche, keine Investition und keine Fahrzeuganzahl') + '. Im Planungswerkzeug die Planung rechnen lassen und die Übergabe neu erzeugen.</p>'); return; }
+    if (UE.leer(U)) { S.neuAusUebergabe = false; frage('Übergabe ist leer', '<p>' + esc(name) + ' enthält ' + ({ prozesszeitentool: 'keine Funktionen', leitstand: 'keine Preisbausteine' }[UE.erkenne(U)] || 'keine Fläche, keine Investition und keine Fahrzeuganzahl') + '. Im Planungswerkzeug die Planung rechnen lassen und die Übergabe neu erzeugen.</p>'); return; }
     if (!S.P || S.neuAusUebergabe) {
       S.neuAusUebergabe = false;
       var P = leereAkte(), art = UE.erkenne(U);
@@ -251,7 +253,7 @@
   function ueRechne() {
     var o = kopie(UD.o), basis = kopie(UD.o);
     basis.uebernehmen = []; delete basis.uebersteuerung;
-    var f = UD.art === 'lagerplaner' ? UE.uebernimmLager : UE.uebernimm;
+    var f = UD.art === 'lagerplaner' ? UE.uebernimmLager : UD.art === 'leitstand' ? UE.uebernimmLeitstand : UE.uebernimm;
     UD.r = f(S.P, UD.U, o);
     UD.konflikte = (o.uebernehmen.length || o.uebersteuerung ? f(S.P, UD.U, basis) : UD.r).konflikte;
   }
@@ -345,7 +347,7 @@
         if (UE_STILL.indexOf(f) >= 0) return;
         if (f === 'arbeitszeit') { push('wert', name + ' · Arbeitszeit und Ausfall je Kopf ' + (a.neu === undefined && !teile[1] ? 'entfernt (Datei ohne Arbeitszeit)' : 'aus dem Prozesszeitentool')); return; }
         if (f === 'bedarf') { push('wert', name + ' · Bedarf: ' + (TEXTE.bedarf[a.neu] || a.neu || '–')); return; }
-        if (f === 'lp' || f === 'pzt') { push('link', name + ' (' + wo + ') verknüpft mit ' + QUELLEN[f === 'lp' ? 'lagerplaner' : 'prozesszeitentool'].dem); return; }
+        if (f === 'lp' || f === 'pzt' || f === 'ls') { push('link', name + ' (' + wo + ') verknüpft mit ' + QUELLEN[{ lp: 'lagerplaner', pzt: 'prozesszeitentool', ls: 'leitstand' }[f]].dem); return; }
         var jahr = teile[1] && /^\d{4}$/.test(teile[1]) ? ' ' + teile[1] : '';
         if (ueWert(f, a.alt) === ueWert(f, a.neu)) return;
         push('wert', name + ' · ' + (FELD_TEXT[f] || f) + jahr + ': ' + ueWert(f, a.alt) + ' → ' + ueWert(f, a.neu));
@@ -399,6 +401,26 @@
     if (g.standorte) return '<span class="chip lp" title="Mehrere Standorte des Lagerplaners nennen denselben Fahrzeugtyp. Die Anzahl je Standort bleibt beim Lagerplaner.">Lagerplaner</span> ' + name + ' <span class="dim">(' + g.standorte + ' Standorte, zusammen ' + zahl(g.lpAnzahl) + ')</span>';
     return '<span class="chip lp" title="Der Lagerplaner liefert den Fahrzeugtyp. Die Anzahl kommt aus dem Prozesszeitentool, Beschaffung und Preis pflegt die Kalkulation.">Typ aus dem Lagerplaner</span> ' + name;
   }
+  // Zeile der Zuordnung eines Preisbausteins: nicht zuordnen, neu anlegen oder ein bestehender der Kalkulation
+  function uePbZeile(D, b, pbsK) {
+    var k = b.pzt || b.ls;
+    var w = D.o.preisbausteine[k], wert = w || (b.wie === 'neu' ? 'neu' : b.preis ? b.preis : '-');
+    return '<tr><td class="name">' + esc(b.name) + '</td><td><select data-ue-pb="' + esc(k) + '" aria-label="Preisbaustein ' + esc(b.name) + '">' +
+      '<option value="-"' + (wert === '-' ? ' selected' : '') + '>nicht zuordnen</option><option value="neu"' + (wert === 'neu' ? ' selected' : '') + '>neu anlegen</option>' +
+      pbsK.map(function (q) { return '<option value="' + esc(q.id) + '"' + (wert === q.id ? ' selected' : '') + '>' + esc(q.name || q.id) + '</option>'; }).join('') + '</select>' +
+      (D.pbVorschlag[k] || (!w && b.wie === 'name') ? ' <span class="chip pzt" title="' + (b.wie === 'name' ? 'gleicher Name' : 'Kalkulation ohne Preisbausteine') + '">Vorschlag</span>' : !w && b.wie === 'kennung' ? ' <span class="dim">gleiche Kennung</span>' : '') + '</td></tr>';
+  }
+  // Preisbausteine des Prozesszeitentools (Ziel der Stunden für den Vorschlag der Verteilung) oder des Leitstands (Ziel der Mengen)
+  function uePreisbausteine(D, r, pzt, Qt) {
+    var pbsK = S.P.preise || [];
+    // Alle über ihre Kennung zugeordnet (erneute Übernahme) und nichts gewählt: nur eine Zeile, die Tabelle aufklappbar
+    var pbFest = !Object.keys(D.o.preisbausteine).length && r.preisbausteine.every(function (b) { return b.wie === 'kennung'; });
+    return (pbFest ? '<details class="rw ue-pb"><summary>Preisbausteine: alle ' + r.preisbausteine.length + ' über ihre Kennung zugeordnet</summary>' : '<h4>Preisbausteine</h4>') +
+      '<p class="hinweis" style="margin-top:' + (pbFest ? '6px' : '0') + '">' + (pzt ? 'Die Stunden je Preisbaustein ergeben den Vorschlag für die Verteilung. Ohne Zuordnung bleiben die Stunden dieses Bausteins unverteilt.' +
+      (!pbsK.length ? ' Die Kalkulation hat noch keine Preisbausteine: vorgeschlagen ist, sie aus dem Prozesszeitentool anzulegen (Mengen je Jahr danach unter ' + esc(schritt('preise')) + ').' : '') : 'Die Mengen je Jahr gehen an den zugeordneten Preisbaustein; ohne Gegenstück legt die Übernahme ihn an. Eine abweichende Menge der Kalkulation bleibt und erscheint als übersteuert.') + '</p>' +
+      '<div class="tw"><table class="tb"><thead><tr><th>Aus ' + esc(Qt.dem) + '</th><th>In der Kalkulation</th></tr></thead><tbody>' +
+      r.preisbausteine.map(function (b) { return uePbZeile(D, b, pbsK); }).join('') + '</tbody></table></div>' + (pbFest ? '</details>' : '');
+  }
   function zeichneUeDialog() {
     var D = UD, r = D.r, Qt = QUELLEN[D.art], A = ueAenderungen(r), n = function (a) { return A.filter(function (x) { return x.art === a; }).length; };
     var U = D.U, kopf = [esc(D.name)];
@@ -439,23 +461,7 @@
         }).join('') + '</tbody></table></div>' + (pzt ? '<datalist id="ue-lg-liste">' + lgs.map(function (g) { return '<option value="' + esc(g) + '">'; }).join('') + '</datalist>' : '');
     } else if (zRest) h += '<p class="hinweis">' + zRest + ' neue Einträge; in der Kalkulation gibt es keinen passenden bestehenden Eintrag zum Verknüpfen, sie werden neu angelegt.</p>';
 
-    // Preisbausteine des Prozesszeitentools: Ziel der Stunden für den Vorschlag der Verteilung
-    if (pzt && (r.preisbausteine || []).length) {
-      var pbsK = S.P.preise || [];
-      // Alle über ihre Kennung zugeordnet (erneute Übernahme) und nichts gewählt: nur eine Zeile, die Tabelle aufklappbar
-      var pbFest = !Object.keys(D.o.preisbausteine).length && r.preisbausteine.every(function (b) { return b.wie === 'kennung'; });
-      h += (pbFest ? '<details class="rw ue-pb"><summary>Preisbausteine: alle ' + r.preisbausteine.length + ' über ihre Kennung zugeordnet</summary>' : '<h4>Preisbausteine</h4>') +
-        '<p class="hinweis" style="margin-top:' + (pbFest ? '6px' : '0') + '">Die Stunden je Preisbaustein ergeben den Vorschlag für die Verteilung. Ohne Zuordnung bleiben die Stunden dieses Bausteins unverteilt.' +
-        (!pbsK.length ? ' Die Kalkulation hat noch keine Preisbausteine: vorgeschlagen ist, sie aus dem Prozesszeitentool anzulegen (Mengen je Jahr danach unter ' + esc(schritt('preise')) + ').' : '') + '</p>' +
-        '<div class="tw"><table class="tb"><thead><tr><th>Aus dem Prozesszeitentool</th><th>In der Kalkulation</th></tr></thead><tbody>' +
-        r.preisbausteine.map(function (b) {
-          var w = D.o.preisbausteine[b.pzt], wert = w || (b.preis ? b.preis : '-');
-          return '<tr><td class="name">' + esc(b.name) + '</td><td><select data-ue-pb="' + esc(b.pzt) + '" aria-label="Preisbaustein ' + esc(b.name) + '">' +
-            '<option value="-"' + (wert === '-' ? ' selected' : '') + '>nicht zuordnen</option><option value="neu"' + (wert === 'neu' ? ' selected' : '') + '>neu anlegen</option>' +
-            pbsK.map(function (q) { return '<option value="' + esc(q.id) + '"' + (wert === q.id ? ' selected' : '') + '>' + esc(q.name || q.id) + '</option>'; }).join('') + '</select>' +
-            (D.pbVorschlag[b.pzt] || (!w && b.wie === 'name') ? ' <span class="chip pzt" title="' + (b.wie === 'name' ? 'gleicher Name' : 'Kalkulation ohne Preisbausteine') + '">Vorschlag</span>' : !w && b.wie === 'kennung' ? ' <span class="dim">gleiche Kennung</span>' : '') + '</td></tr>';
-        }).join('') + '</tbody></table></div>' + (pbFest ? '</details>' : '');
-    }
+    if ((pzt || D.art === 'leitstand') && (r.preisbausteine || []).length) h += uePreisbausteine(D, r, pzt, Qt);
 
     // Geräte des Prozesszeitentools: Anzahl je Jahr; Beschaffung und Preis gehören der Kalkulation
     if (pzt && (r.geraete || []).length) {

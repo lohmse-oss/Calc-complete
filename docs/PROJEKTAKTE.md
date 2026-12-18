@@ -45,6 +45,14 @@ Stand der Übernahmen aus den Planungswerkzeugen.
 | Feld | Typ | Pflicht | Verweis | Erklärung |
 |---|---|---|---|---|
 | `quellen` | Objekt |  |  | Stand der Übernahmen aus den Planungswerkzeugen |
+| `quellen.leitstand` | Objekt |  |  | Letzte Übernahme aus dem Leitstand |
+| `quellen.leitstand.uebernommen` | Text |  |  | Zeitpunkt der Übernahme |
+| `quellen.leitstand.datei` | Text |  |  | Dateiname |
+| `quellen.leitstand.erstellt` | Text |  |  | Zeitpunkt, zu dem das Werkzeug die Datei erstellt hat |
+| `quellen.leitstand.preisstand` | Text |  |  | Preisstand der Stückliste |
+| `quellen.leitstand.freigabe` | Objekt |  |  | Freigabe in der Projektmappe, aus der die Übernahme stammt |
+| `quellen.leitstand.freigabe.zeit` | Text |  |  | Zeitpunkt der Freigabe |
+| `quellen.leitstand.freigabe.von` | Text |  |  | Kürzel der Person, die freigegeben hat |
 | `quellen.prozesszeitentool` | Objekt |  |  | Letzte Übernahme aus dem Prozesszeitentool |
 | `quellen.prozesszeitentool.uebernommen` | Text |  |  | Zeitpunkt der Übernahme |
 | `quellen.prozesszeitentool.datei` | Text |  |  | Dateiname |
@@ -471,6 +479,10 @@ Preisbausteine (Kostenträger).
 | `preise[].id` | Text | ja |  | Kennung |
 | `preise[].name` | Text |  |  | Bezeichnung |
 | `preise[].pcf` | Text |  |  | Kennung im PCF-Katalog |
+| `preise[].ls` | Text |  |  | Kennung in den Vorgaben des Leitstands (Übernahme) |
+| `preise[].abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
+| `preise[].abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |
+| `preise[].uebersteuert` | je Feld |  |  | Begründung je übersteuertem Feld |
 | `preise[].art` | Auswahl: stueck, stunde, monat, jahr, einmal, aufwand |  |  | Abrechnungsart |
 | `preise[].einheit` | Text |  |  | Einheit |
 | `preise[].mengen` | Zahl je Jahr |  |  | Planmenge je Jahr |

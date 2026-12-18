@@ -1,6 +1,6 @@
   // ───── Projektmappe ─────
   // Gemeinsamer Ordner mit den freigegebenen Ständen der Planungswerkzeuge (Baustein src/pzt/mappe.js, derselbe wie im
-  // Prozesszeitentool und im Lagerplaner). Die Kalkulation liest: Sie zeigt je Übergabe den neuesten Stand der Mappe, ob er neuer ist
+  // Prozesszeitentool, im Lagerplaner und im Leitstand). Die Kalkulation liest: Sie zeigt je Übergabe (auch die Vorgaben des Leitstands) den neuesten Stand der Mappe, ob er neuer ist
   // als die letzte Übernahme, und übernimmt ihn über den bekannten Dialog mit Abgleich. Sie gibt ihr Ergebnis frei (Format
   // kalk-ergebnis, src/ergebnis.js, ENTSCHEIDUNGEN Nr. 56), das der Leitstand anzeigt.
   var MP = window.PZMAPPE, ERG = window.PZKALKERG;
@@ -8,10 +8,11 @@
   var MAPPE_GEMERKT = null;  // gemerkter Ordner, den der Browser erst nach einem Klick wieder öffnet
   var MAPPE_DANACH = null;   // was nach dem Einlesen folgt (Auswahl ohne geöffnete Kalkulation)
 
-  // Neueste Stände der Mappe: Übergabe des Prozesszeitentools, Übergabe des Lagerplaners je Standort
+  // Neueste Stände der Mappe: Vorgaben des Leitstands, Übergabe des Lagerplaners je Standort, Übergabe des Prozesszeitentools
   function mappeStaende() {
     if (!MAPPE) return [];
-    var L = [], pzt = MP.neueste(MAPPE.eintraege, 'pzt-uebergabe'), so = {};
+    var L = [], pzt = MP.neueste(MAPPE.eintraege, 'pzt-uebergabe'), ls = MP.neueste(MAPPE.eintraege, 'ls-vorgaben'), so = {};
+    if (ls) L.push(ls);
     function standort(e) { var p = e.daten.projekt, s = p && typeof p === 'object' ? p.standort : null; return s && typeof s === 'object' ? s : {}; }
     MAPPE.eintraege.forEach(function (e) {
       if (e.format !== 'lp-uebergabe') return;
@@ -43,7 +44,7 @@
   // Ohne geöffnete Kalkulation: aus einem Stand der Mappe eine neue Kalkulation beginnen
   function mappeOhneAkte() {
     var L = mappeStaende();
-    if (!L.length) { frage('Projektmappe „' + MAPPE.name + '“', '<p>In diesem Ordner liegt noch keine Übergabe des Prozesszeitentools oder des Lagerplaners.</p>'); return; }
+    if (!L.length) { frage('Projektmappe „' + MAPPE.name + '“', '<p>In diesem Ordner liegen noch keine Vorgaben des Leitstands und keine Übergabe des Prozesszeitentools oder des Lagerplaners.</p>'); return; }
     frage('Projektmappe „' + MAPPE.name + '“', '<p>Neue Kalkulation aus einem Stand der Mappe beginnen:</p><ul>' + L.map(function (x) { return '<li>' + esc(x.titel) + ' vom ' + esc(MP.wann(x.e.zeit)) + (x.e.von ? ', von ' + esc(x.e.von) : '') + '</li>'; }).join('') + '</ul>',
       L.map(function (x, i) { return { wert: i, text: x.titel, prim: i === 0 }; }).concat([{ wert: null, text: 'Abbrechen' }]))
       .then(function (i) { if (i === null || !L[i]) return; S.neuAusUebergabe = true; uebergabe(L[i].e.daten, L[i].e.name); });
@@ -104,7 +105,7 @@
     if (!MAPPE) {
       return h + (MAPPE_GEMERKT ? '<button type="button" class="btn klein prim" data-act="mappe-gemerkt">Ordner „' + esc(MAPPE_GEMERKT.name) + '“ öffnen</button>' : '') +
         '<button type="button" class="btn klein" data-act="mappe-waehlen">Ordner wählen …</button></div></div>' +
-        '<p class="hinweis tt">Gemeinsamer Ordner des Projekts, zum Beispiel der synchronisierte SharePoint-Ordner. Lagerplaner und Prozesszeitentool legen ihre freigegebenen Stände dort im Unterordner freigaben ab. Die Kalkulation zeigt, welcher Stand neu ist, und übernimmt ihn mit dem Abgleich.</p>' +
+        '<p class="hinweis tt">Gemeinsamer Ordner des Projekts, zum Beispiel der synchronisierte SharePoint-Ordner. Leitstand, Lagerplaner und Prozesszeitentool legen ihre freigegebenen Stände dort im Unterordner freigaben ab. Die Kalkulation zeigt, welcher Stand neu ist, und übernimmt ihn mit dem Abgleich.</p>' +
         '<p class="leer-text">Noch kein Ordner gewählt.</p></div>';
     }
     var L = mappeStaende();
@@ -117,7 +118,7 @@
         return '<tr data-mappe="' + esc(x.e.format) + '"><td class="name">' + esc(x.titel) + '<span class="sub">' + esc(x.e.pfad) + '</span></td><td>' + (x.e.von ? esc(x.e.von) : x.e.freigegeben ? '–' : 'von Hand abgelegt') + '</td><td>' + esc(MP.wann(x.e.zeit)) + '</td><td>' + MAPPE_STAND[x.stand] + '</td>' +
           '<td class="c"><button type="button" class="btn klein' + (x.stand === 'neu' ? ' prim' : '') + '" data-act="mappe-nimm" data-i="' + x.i + '">' + (x.stand === 'uebernommen' ? 'Erneut übernehmen …' : 'Übernehmen …') + '</button></td></tr>';
       }).join('') + ergebnisZeile() + '</tbody></table></div>';
-    if (!L.length) h += '<p class="leer-text">In diesem Ordner liegt noch keine Übergabe des Prozesszeitentools oder des Lagerplaners.</p>';
+    if (!L.length) h += '<p class="leer-text">In diesem Ordner liegen noch keine Vorgaben des Leitstands und keine Übergabe des Prozesszeitentools oder des Lagerplaners.</p>';
     if (MAPPE.fehler.length) h += '<p class="hinweis">Nicht lesbar: ' + MAPPE.fehler.map(esc).join('; ') + '</p>';
     return h + '</div>';
   }

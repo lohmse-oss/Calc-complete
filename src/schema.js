@@ -73,7 +73,7 @@
       name: T('Bezeichnung des Projekts'), kunde: T('Kunde'), standort: T('Standort'), nummer: T('Angebots- oder Projektnummer'),
       bearbeiter: T('Bearbeiter der Kalkulation')
     }),
-    quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { prozesszeitentool: QUELLSTAND('Prozesszeitentool', { mengenVariante: T('Variante des Mengengerüsts im Prozesszeitentool, aus der die Übergabe stammt') }), lagerplaner: QUELLSTAND('Lagerplaner', { nutzung: NUTZUNG, lager: LAGERBASIS,
+    quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { leitstand: QUELLSTAND('Leitstand'), prozesszeitentool: QUELLSTAND('Prozesszeitentool', { mengenVariante: T('Variante des Mengengerüsts im Prozesszeitentool, aus der die Übergabe stammt') }), lagerplaner: QUELLSTAND('Lagerplaner', { nutzung: NUTZUNG, lager: LAGERBASIS,
       standorte: je('Übernahmen je Standort (je Standort eine Planungsdatei); lager ist dann die Summe über die Standorte', { art: 'text', name: 'Standort' },
         QUELLSTAND('Lagerplaner für einen Standort', { name: T('Name des Standorts'), nutzung: NUTZUNG, lager: LAGERBASIS })) }) }),
     zeitraum: objekt('Laufzeit des Angebots', {
@@ -215,7 +215,8 @@
     lose: liste('Lose oder Bereiche als Dimension der Positionen und Preisbausteine; ohne Liste bleibt `los` eine freie Bezeichnung',
       objekt('Los', { id: T('Kennung', { pflicht: true }), name: T('Bezeichnung') }), { raum: 'lose' }),
     preise: liste('Preisbausteine (Kostenträger)', objekt('Preisbaustein', {
-      id: T('Kennung', { pflicht: true }), name: T('Bezeichnung'), pcf: T('Kennung im PCF-Katalog'),
+      id: T('Kennung', { pflicht: true }), name: T('Bezeichnung'), pcf: T('Kennung im PCF-Katalog'), ls: T('Kennung in den Vorgaben des Leitstands (Übernahme)'),
+      abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(),
       art: feld('wahl', 'Abrechnungsart', { werte: K.ARTEN }), einheit: T('Einheit'),
       mengen: feld('jahreswerte', 'Planmenge je Jahr', { min: 0 }), mindestmengen: feld('jahreswerte', 'Mindestmenge je Jahr', { min: 0 }),
       status: feld('wahl', 'Mengenstatus: Plan, Abruf, unverbindlich', { werte: K.STATUS }),
