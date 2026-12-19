@@ -73,7 +73,9 @@
       name: T('Bezeichnung des Projekts'), kunde: T('Kunde'), standort: T('Standort'), nummer: T('Angebots- oder Projektnummer'),
       bearbeiter: T('Bearbeiter der Kalkulation')
     }),
-    quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { leitstand: QUELLSTAND('Leitstand'), prozesszeitentool: QUELLSTAND('Prozesszeitentool', { mengenVariante: T('Variante des Mengengerüsts im Prozesszeitentool, aus der die Übergabe stammt') }), lagerplaner: QUELLSTAND('Lagerplaner', { nutzung: NUTZUNG, lager: LAGERBASIS,
+    quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { leitstand: QUELLSTAND('Leitstand'), prozesszeitentool: QUELLSTAND('Prozesszeitentool', { mengenVariante: T('Variante des Mengengerüsts im Prozesszeitentool, aus der die Übergabe stammt'),
+      pause: objekt('Pausenregelung der Planung im Prozesszeitentool (Übergabe ohne Tarif)', { regel: feld('wahl', 'gemeinsam: alle pausieren zugleich, die Arbeit ruht; versetzt: die Pause wird abgelöst', { werte: ['gemeinsam', 'versetzt'] }),
+        minutenJeSchicht: Z('Pause je Schicht in Minuten', { min: 0 }), schichtzeit: Z('Arbeitszeit je Schicht ohne Pause in Stunden', { min: 0 }) }) }), lagerplaner: QUELLSTAND('Lagerplaner', { nutzung: NUTZUNG, lager: LAGERBASIS,
       standorte: je('Übernahmen je Standort (je Standort eine Planungsdatei); lager ist dann die Summe über die Standorte', { art: 'text', name: 'Standort' },
         QUELLSTAND('Lagerplaner für einen Standort', { name: T('Name des Standorts'), nutzung: NUTZUNG, lager: LAGERBASIS })) }) }),
     zeitraum: objekt('Laufzeit des Angebots', {
@@ -112,7 +114,8 @@
       steigerungOverhead: SATZ('Gehaltssteigerung des Overheads'),
       praemien: SATZ('Prämien vom Lohn'), svAG: SATZ('Sozialversicherung Arbeitgeber'), lohnnebengemeinkosten: SATZ('Lohnnebengemeinkosten'),
       uvAG: SATZ('davon Unfallversicherung: zählt auch auf steuerfreie Zuschläge'),
-      abwesenheitBasis: feld('wahl', 'Basis der bezahlten Abwesenheit: ohne Angabe Grundlohn, Schichtzuschlag und Prämien (Lohnausfallprinzip); grundlohn wie V6.1', { werte: ['voll', 'grundlohn'] })
+      abwesenheitBasis: feld('wahl', 'Basis der bezahlten Abwesenheit: ohne Angabe Grundlohn, Schichtzuschlag und Prämien (Lohnausfallprinzip); grundlohn wie V6.1', { werte: ['voll', 'grundlohn'] }),
+      pause: feld('wahl', 'Bezahlung der Pause für Funktionen, deren Bedarf aus den Personenstunden des Prozesszeitentools rechnet (Nr. 58): ohne Angabe unbezahlt; bezahlt: die Pausenstunden zählen zur bezahlten Zeit, mit Schichtzuschlag; bezahltOhneZuschlag: ebenso, der Schichtzuschlag gilt nur für die Arbeitsstunden', { werte: ['unbezahlt', 'bezahlt', 'bezahltOhneZuschlag'] })
     }),
     zuschlagswerk: objekt('Zuschlagswerk für die Hilfsrechnung Schichtplan (Aufbau wie im Prozesszeitentool); ohne Angabe rechnet die Hilfsrechnung keinen Schichtzuschlag', {
       id: T('Kennung'), name: T('Bezeichnung, z. B. Tarifvertrag'), land: T('Land des Tarifwerks (Kürzel); der steuerfreie Teil nach § 3b EStG nur für DE'),
@@ -157,6 +160,7 @@
       schichtzuschlag: JW('gewichteter Schichtzuschlag je Jahr (sonst aus dem Schichtmodell)'),
       schichtzuschlagSteuerfrei: JW('steuerfreier Teil des Schichtzuschlags je Jahr nach § 3b EStG (sonst aus dem Schichtmodell)', { nur: NUR_EIGEN }),
       stunden: JW('Einsatz- bzw. Abdeckungsstunden je Jahr', { min: 0 }),
+      pausenStunden: JW('Pausenstunden je Jahr aus dem Prozesszeitentool (Übergabe ohne Tarif); sie liegen außerhalb der Einsatzstunden und zählen nur bei bezahlter Pause (`lohn.pause`) zur bezahlten Zeit', { nur: NUR_EIGEN, min: 0 }),
       stundensatz: JW('Stundensatz des Dienstleisters', { nur: NUR_FREMD, min: 0 }),
       steigerung: JW('Steigerung des Stundensatzes', { nur: NUR_FREMD }),
       zuschlag: SATZ('Zuschlag auf den Stundensatz (Steuerung, Overhead des Dienstleisters)', { nur: NUR_FREMD }),

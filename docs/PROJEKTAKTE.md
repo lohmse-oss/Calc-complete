@@ -62,6 +62,10 @@ Stand der Übernahmen aus den Planungswerkzeugen.
 | `quellen.prozesszeitentool.freigabe.zeit` | Text |  |  | Zeitpunkt der Freigabe |
 | `quellen.prozesszeitentool.freigabe.von` | Text |  |  | Kürzel der Person, die freigegeben hat |
 | `quellen.prozesszeitentool.mengenVariante` | Text |  |  | Variante des Mengengerüsts im Prozesszeitentool, aus der die Übergabe stammt |
+| `quellen.prozesszeitentool.pause` | Objekt |  |  | Pausenregelung der Planung im Prozesszeitentool (Übergabe ohne Tarif) |
+| `quellen.prozesszeitentool.pause.regel` | Auswahl: gemeinsam, versetzt |  |  | gemeinsam: alle pausieren zugleich, die Arbeit ruht; versetzt: die Pause wird abgelöst |
+| `quellen.prozesszeitentool.pause.minutenJeSchicht` | Zahl ≥ 0 |  |  | Pause je Schicht in Minuten |
+| `quellen.prozesszeitentool.pause.schichtzeit` | Zahl ≥ 0 |  |  | Arbeitszeit je Schicht ohne Pause in Stunden |
 | `quellen.lagerplaner` | Objekt |  |  | Letzte Übernahme aus dem Lagerplaner |
 | `quellen.lagerplaner.uebernommen` | Text |  |  | Zeitpunkt der Übernahme |
 | `quellen.lagerplaner.datei` | Text |  |  | Dateiname |
@@ -201,6 +205,7 @@ Lohnkette des direkten Personals.
 | `lohn.lohnnebengemeinkosten` | Zahl ≥ 0 |  |  | Lohnnebengemeinkosten |
 | `lohn.uvAG` | Zahl ≥ 0 |  |  | davon Unfallversicherung: zählt auch auf steuerfreie Zuschläge |
 | `lohn.abwesenheitBasis` | Auswahl: voll, grundlohn |  |  | Basis der bezahlten Abwesenheit: ohne Angabe Grundlohn, Schichtzuschlag und Prämien (Lohnausfallprinzip); grundlohn wie V6.1 |
+| `lohn.pause` | Auswahl: unbezahlt, bezahlt, bezahltOhneZuschlag |  |  | Bezahlung der Pause für Funktionen, deren Bedarf aus den Personenstunden des Prozesszeitentools rechnet (Nr. 58): ohne Angabe unbezahlt; bezahlt: die Pausenstunden zählen zur bezahlten Zeit, mit Schichtzuschlag; bezahltOhneZuschlag: ebenso, der Schichtzuschlag gilt nur für die Arbeitsstunden |
 
 ### `zuschlagswerk`
 
@@ -291,6 +296,7 @@ Direktes Personal: Eigenpersonal mit Lohnkette oder Fremdpersonal mit Stundensat
 | `personal[].schichtzuschlag` | Zahl oder Zahl je Jahr |  |  | gewichteter Schichtzuschlag je Jahr (sonst aus dem Schichtmodell) |
 | `personal[].schichtzuschlagSteuerfrei` | Zahl oder Zahl je Jahr |  |  | steuerfreier Teil des Schichtzuschlags je Jahr nach § 3b EStG (sonst aus dem Schichtmodell) (nur bei herkunft eigen) |
 | `personal[].stunden` | Zahl ≥ 0 oder je Jahr |  |  | Einsatz- bzw. Abdeckungsstunden je Jahr |
+| `personal[].pausenStunden` | Zahl ≥ 0 oder je Jahr |  |  | Pausenstunden je Jahr aus dem Prozesszeitentool (Übergabe ohne Tarif); sie liegen außerhalb der Einsatzstunden und zählen nur bei bezahlter Pause (`lohn.pause`) zur bezahlten Zeit (nur bei herkunft eigen) |
 | `personal[].stundensatz` | Zahl ≥ 0 oder je Jahr |  |  | Stundensatz des Dienstleisters (nur bei herkunft fremd) |
 | `personal[].steigerung` | Zahl oder Zahl je Jahr |  |  | Steigerung des Stundensatzes (nur bei herkunft fremd) |
 | `personal[].zuschlag` | Zahl ≥ 0 |  |  | Zuschlag auf den Stundensatz (Steuerung, Overhead des Dienstleisters) (nur bei herkunft fremd) |

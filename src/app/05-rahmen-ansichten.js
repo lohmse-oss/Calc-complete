@@ -40,6 +40,18 @@
     return '<p class="hinweis" id="kalender-gilt">' + (az.length === alle ? 'Alle Funktionen des eigenen Personals' : 'Die Funktionen ' + esc(az.join(', '))) +
       ' rechnen mit Arbeitszeit und Ausfall je Kopf aus dem Prozesszeitentool. Dieser Kalender gilt ' + (az.length === alle ? 'nur noch' : 'für die übrigen Funktionen,') + ' für Overhead und geschätzte Stunden des Fremdpersonals.</p>';
   }
+  // Pause (Nr. 58): Die Pausenstunden kommen aus dem Prozesszeitentool, die Bezahlung regelt die Kalkulation. Die Erklärung hängt als Tooltip
+  // an der Auswahl; sichtbar bleibt, worauf die Wahl wirkt (nur wenn Funktionen Pausenstunden tragen oder die Pause als bezahlt gewählt ist).
+  function pauseHinweis(P) {
+    var mit = (P.personal || []).filter(function (f) { return f.herkunft !== 'fremd' && f.pzt && f.pausenStunden && K.bedarfVon(f) === 'stunden'; });
+    var pz = ((P.quellen || {}).prozesszeitentool || {}).pause, bezahlt = K.PAUSE.indexOf((P.lohn || {}).pause) > 0;
+    var plan = pz && istZahl(pz.minutenJeSchicht) && pz.minutenJeSchicht > 0 ? 'Planung im Prozesszeitentool mit ' + zahl(pz.minutenJeSchicht, 0) + ' Minuten Pause je Schicht' + (pz.regel === 'gemeinsam' ? ', gemeinsam genommen' : pz.regel === 'versetzt' ? ', versetzt genommen' : '') + '. ' : '';
+    var h = '<p class="hinweis tt" data-an="Pause">Das Prozesszeitentool liefert Arbeitsstunden ohne Pause und daneben die Pausenstunden. Ob die Pause bezahlt wird, regelt der Tarif. Bei bezahlter Pause zählen die Pausenstunden zur bezahlten Zeit; die Köpfe folgen weiter den Arbeitsstunden. ' +
+      '„Ohne Zuschlag“: Der Schichtzuschlag gilt nur für die Arbeitsstunden. Steuerfrei (§ 3b EStG) bleibt der Zuschlag nur für geleistete Arbeit. Die Wahl wirkt auf Funktionen, deren Bedarf aus den Personenstunden des Prozesszeitentools rechnet.</p>';
+    if (!mit.length && !bezahlt) return h;
+    return h + '<p class="hinweis" id="pause-hinweis">Pause: ' + esc(plan) + (mit.length ? 'Die Wahl wirkt auf ' + (mit.length === 1 ? esc(mit[0].name || mit[0].id) : mit.length + ' Funktionen') + ' mit Pausenstunden aus dem Prozesszeitentool.'
+      : 'Derzeit trägt keine Funktion Pausenstunden aus dem Prozesszeitentool; die Wahl wirkt erst nach einer Übergabe ohne Tarif mit Pause.') + '</p>';
+  }
   function anlaufKarte(P, R) {
     var A = R && R.anlauf, h = '<div class="card" id="anlauf-karte"><h3>Anlauf</h3>';
     if (!P.anlauf) {
@@ -68,7 +80,7 @@
     var h = ansichtKopf(REG_BY.kalender, 'Abwesenheiten bestimmen die produktiven Stunden und die Soziallöhne.');
     h += '<div class="cards w430"><div class="card"><h3>Kalender</h3><div class="felder eng">' +
       feld('kalender.urlaub', 'Urlaub', 'zahl', { einheit: 'Tage', platzhalter: '30' }) + feld('kalender.freistellung', 'Freistellung', 'zahl', { einheit: 'Tage', platzhalter: '0' }) +
-      feld('kalender.krankheit', 'Krankheit', 'zahl', { einheit: 'Tage', platzhalter: '15', erkl: 'bezahlte Krankheitstage je Mitarbeiter und Jahr. Vorgabe 15 nach deutschen Krankenkassenberichten 2025 (Krankenstand rund 5 %, im Lager höher); je Land prüfen' }) + feld('kalender.stundenTag', 'Stunden je Tag', 'zahl', { einheit: 'h', platzhalter: '8' }) +
+      feld('kalender.krankheit', 'Krankheit', 'zahl', { einheit: 'Tage', platzhalter: '15', erkl: 'bezahlte Krankheitstage je Mitarbeiter und Jahr. Vorgabe 15 nach deutschen Krankenkassenberichten 2025 (Krankenstand rund 5 %, im Lager höher); je Land prüfen' }) + feld('kalender.stundenTag', 'Stunden je Tag', 'zahl', { einheit: 'h', platzhalter: '8', erkl: 'Arbeitszeit je Anwesenheitstag ohne Pause, wie die Arbeitszeit je Schicht im Prozesszeitentool' }) +
       feld('kalender.kundenAT', 'Arbeitstage Kunde', 'zahl', { einheit: 'Tage', platzhalter: '250' }) + feld('kalender.azSchicht', 'Arbeitszeit je Schicht', 'zahl', { einheit: 'h', platzhalter: '8' }) +
       verlauf('kalender.feiertage', 'Feiertage auf Werktagen', 'zahl', { einheit: 'Tage', erkl: 'aus Land und Bundesland; fehlen sie, ist die Anwesenheit zu hoch' }) +
       verlauf('kalender.inflation', 'Inflation', 'pct', { erkl: 'Monatspositionen mit „Inflation“ steigen ab dem zweiten Jahr' }) + '</div>' + kalenderGilt(P, R) + '</div>' + landKarte(P);
@@ -94,7 +106,9 @@
       feld('lohn.steigerungStandard', 'Lohnsteigerung (Standard)', 'pct') + feld('lohn.steigerungOverhead', 'Gehaltssteigerung Overhead', 'pct') +
       feld('lohn.praemien', 'Prämien vom Lohn', 'pct') + feld('lohn.svAG', 'Sozialversicherung AG', 'pct') + feld('lohn.uvAG', 'davon Unfallversicherung', 'pct', { erkl: 'zählt auch auf steuerfreie Zuschläge' }) +
       feld('lohn.lohnnebengemeinkosten', 'Lohnnebengemeinkosten', 'pct') +
-      feld('lohn.abwesenheitBasis', 'Bezahlte Abwesenheit auf', 'wahl', { werte: [['voll', 'Lohn mit Zuschlägen'], ['grundlohn', 'nur Grundlohn (V6.1)']], leer: false }) + '</div>' +
+      feld('lohn.abwesenheitBasis', 'Bezahlte Abwesenheit auf', 'wahl', { werte: [['voll', 'Lohn mit Zuschlägen'], ['grundlohn', 'nur Grundlohn (V6.1)']], leer: false }) +
+      feld('lohn.pause', 'Pause', 'wahl', { werte: [['unbezahlt', 'unbezahlt'], ['bezahlt', 'bezahlt mit Zuschlag'], ['bezahltOhneZuschlag', 'bezahlt ohne Zuschlag']], leer: false }) + '</div>' +
+      pauseHinweis(P) +
       '<p class="hinweis tt" data-an="Bezahlte Abwesenheit auf">Urlaub, Feiertage und Krankheit werden mit dem Lohn bezahlt, der ohne den Ausfall gezahlt worden wäre: mit regelmäßigen Schichtzuschlägen und Prämien (§ 11 BUrlG, §§ 2, 4 EFZG). „Nur Grundlohn“, wenn der Tarifvertrag es so regelt. Auf den steuerfreien Teil der Schichtzuschläge (§ 3b EStG) rechnet der Kern keine Sozialversicherung, bis zu einem Grundlohn von 25 €/h und außer der Unfallversicherung (§ 1 SvEV).</p>' +
       '<h3 style="margin-top:14px">Abwesenheiten des Overheads</h3><div class="felder eng">' +
       ['urlaub', 'freistellung', 'krankheit'].map(function (f) { return feld('kalender.overhead.' + f, { urlaub: 'Urlaub', freistellung: 'Freistellung', krankheit: 'Krankheit' }[f], 'zahl', { einheit: 'Tage', platzhalter: zeigWert(hole(P, 'kalender.' + f), 'zahl') || 'wie direkt' }); }).join('') +

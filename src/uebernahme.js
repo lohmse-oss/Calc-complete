@@ -17,6 +17,9 @@
  *   zeilen ohne fteBrutto bekommen bedarf = 'stunden' (Brutto-FTE = abdeckungsStunden ÷ produktive Stunden je Kopf der Kalkulation); der
  *   Schichtzuschlag entsteht aus zeilen[].einsatz = { Jahr: [{ regime, land, region, bloecke: { Schichtblock: Personenstunden } }] } und
  *   betrieb = { land, region, sop, eop, regime: { Id: Betriebszeiten-Modell } } mit dem Zuschlagswerk der Kalkulation (P.zuschlagswerk).
+ *   Pause (ab Prozesszeitentool 2.18, ENTSCHEIDUNGEN Nr. 58): abdeckungsStunden und einsatz sind Arbeitsstunden ohne Pause. Daneben stehen
+ *   pause = { regel: 'gemeinsam' | 'versetzt', minutenJeSchicht, schichtzeit } und je Zeile pausenStunden und anwesenheitsStunden je Jahr.
+ *   Die Pausenstunden gehen fest in personal[].pausenStunden; ob sie bezahlt werden, entscheidet die Kalkulation (lohn.pause).
  *
  * Eingabe ist das Ergebnis von PZUEB.uebergabe(M, R) im Prozessplaner (src/uebergabe.js), als JSON:
  *   { jahre, pbs: [{ id, name, einheit?, mengen?: { Jahr: Menge } }], zeilen: [{ id, funktionId, funktion, kalkulation, lohngruppe?, schichtmodell, land, bereiche,
@@ -212,7 +215,42 @@
   var JAHR_RE = /^\d{4}$/, DATUM_RE = /^\d{4}-\d{2}-\d{2}$/;
   var PZT_TEXT = ['funktionId', 'funktion', 'kalkulation', 'schichtmodell', 'land', 'lohngruppe'];
   var AZ_FELDER = ['soll', 'anwesenheit', 'stundenTag', 'werktage', 'tageWoche', 'urlaub', 'krank', 'schulung', 'freistellung', 'feiertage', 'pauschal', 'sollZeitraum', 'anwesenheitZeitraum'];
-  var PZT_REIHEN = ['koepfe', 'stunden', 'abdeckungsStunden', 'fteNetto', 'fteBrutto', 'zuschlagAnteil', 'zuschlagSteuerfreiAnteil'];
+  // Pausenregelung der Planung (ab Prozesszeitentool 2.18): Regel, Minuten je Schicht und Arbeitszeit je Schicht ohne Pause. Unlesbare Angaben entfallen.
+  var PAUSENREGELN = ['gemeinsam', 'versetzt'];
+  function bereinigePause(U, merke) {
+    if (U.pause === undefined) return;
+    var p = U.pause, out = {};
+    if (!istObj(p)) { merke('„pause“ ohne Angaben übergangen'); delete U.pause; return; }
+    if (PAUSENREGELN.indexOf(p.regel) >= 0) out.regel = p.regel; else if (p.regel !== undefined && p.regel !== null) merke('pause.regel: unbekannte Pausenregelung übergangen');
+    if (ok(p.minutenJeSchicht) && p.minutenJeSchicht >= 0) out.minutenJeSchicht = p.minutenJeSchicht; else if (p.minutenJeSchicht !== undefined && p.minutenJeSchicht !== null) merke('pause.minutenJeSchicht: keine Zahl ab 0, übergangen');
+    if (ok(p.schichtzeit) && p.schichtzeit > 0) out.schichtzeit = p.schichtzeit; else if (p.schichtzeit !== undefined && p.schichtzeit !== null) merke('pause.schichtzeit: keine Zahl über 0, übergangen');
+    if (Object.keys(out).length) U.pause = out; else delete U.pause;
+  }
+  // Pausenstunden einer Zeile fest aus der Übergabe (wie die Arbeitszeit je Kopf): nur Jahre mit Pause; ohne Pause entfällt das Feld
+  function pauseAus(f, z, jahre) {
+    var r = {}; jahre.forEach(function (y) { var v = (z.pausenStunden || {})[y]; if (ok(v) && v > 0) r[y] = v; });
+    if (Object.keys(r).length) f.pausenStunden = r; else delete f.pausenStunden;
+  }
+  function pauseVermerk(U) { return U.pause ? { pause: copy(U.pause) } : {}; }
+  function stundenText(v) { return String(Math.round(v * 100) / 100).replace('.', ','); }
+  // Hinweise zur Pause nach der Übernahme: Pausenstunden und ihre Behandlung in der Kalkulation; Stunden je Tag gegen die Arbeitszeit je Schicht
+  function pausenHinweise(N, U, hinweise, mitStunden) {
+    var art = (N.lohn || {}).pause, bezahlt = art === 'bezahlt' || art === 'bezahltOhneZuschlag', p = U.pause || {};
+    var mit = (N.personal || []).filter(function (f) { return f.pzt && f.herkunft !== 'fremd' && f.pausenStunden; });
+    if (mit.length) {
+      var jahr = Object.keys(mit[0].pausenStunden).sort()[0], summe = mit.reduce(function (a, f) { return a + (f.pausenStunden[jahr] || 0); }, 0);
+      hinweise.push('Pause: Das Prozesszeitentool plant' + (ok(p.minutenJeSchicht) ? ' ' + stundenText(p.minutenJeSchicht) + ' Minuten Pause je Schicht' : ' mit Pausen') + (p.regel ? ' (' + (p.regel === 'gemeinsam' ? 'gemeinsame Pause, die Arbeit ruht' : 'versetzte Pause, die Arbeit läuft weiter') + ')' : '') +
+        '. Die Personenstunden sind Arbeitsstunden ohne Pause; daneben stehen ' + Math.round(summe).toLocaleString('de-DE') + ' Pausenstunden in ' + jahr + (mit.length === 1 ? ' für ' + mit[0].name : ' für ' + mit.length + ' Funktionen') + '. ' +
+        (bezahlt ? 'Die Pause ist in der Kalkulation bezahlt' + (art === 'bezahltOhneZuschlag' ? ' (ohne Schichtzuschlag)' : ' (mit Schichtzuschlag)') + ': Die Pausenstunden zählen zur bezahlten Zeit, die Köpfe folgen den Arbeitsstunden'
+          : 'Die Pause ist in der Kalkulation unbezahlt: Bezahlt werden die Arbeitsstunden. Regelt der Tarif eine bezahlte Pause, unter Kalender, Lohn & Schicht umstellen'));
+    }
+    // Die Köpfe rechnen aus Arbeitsstunden ÷ produktive Stunden je Kopf: Stunden je Tag der Kalkulation sind Arbeitszeit ohne Pause, wie im Prozesszeitentool
+    var k = N.kalender || {}, tag = ok(k.stundenTag) ? k.stundenTag : 8;
+    if (mitStunden && ok(p.schichtzeit) && Math.abs(tag - p.schichtzeit) > 0.005)
+      hinweise.push('Stunden je Tag: Die Kalkulation rechnet je Anwesenheitstag mit ' + stundenText(tag) + ' h Arbeitszeit, das Prozesszeitentool plant ' + stundenText(p.schichtzeit) + ' h Arbeitszeit je Schicht (jeweils ohne Pause)' +
+        '. Bei abweichenden Werten passen die Brutto-FTE nicht zur Planung; Stunden je Tag unter Kalender, Lohn & Schicht prüfen');
+  }
+  var PZT_REIHEN = ['koepfe', 'stunden', 'abdeckungsStunden', 'fteNetto', 'fteBrutto', 'zuschlagAnteil', 'zuschlagSteuerfreiAnteil', 'pausenStunden', 'anwesenheitsStunden'];
   var LP_LISTEN = { flaechen: { text: ['name'], zahl: ['m2', 'mieteM2Monat', 'nebenkostenM2Monat'] }, investitionen: { text: ['name', 'einheit', 'kategorie'], zahl: ['menge', 'preis'] },
     ffz: { text: ['name', 'typ', 'beschaffung'], zahl: ['anzahl', 'laufzeitMonate', 'preisMonat', 'preis'] } };
   function istObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
@@ -366,6 +404,7 @@
         anteileLesen(g, 'geraete ' + g.id);
       });
       if (U.mengenVariante !== undefined) { var mv = text(U.mengenVariante); if (mv === undefined || !mv) delete U.mengenVariante; else U.mengenVariante = mv.slice(0, 120); }
+      bereinigePause(U, merke);
       // Betrieb (Formatversion 2): Betriebszeiten-Modelle wie im Prozesszeitentool, Land und Region der Feiertage, SOP und EOP
       if (U.betrieb !== undefined) {
         if (!istObj(U.betrieb) || !istObj(U.betrieb.regime)) { merke('„betrieb“ ohne Betriebszeiten-Modelle übergangen'); delete U.betrieb; }
@@ -708,6 +747,7 @@
       }
       abgleichen(f, { fteBrutto: jahresreihe(z.fteBrutto, jahreU) || undefined, fteNetto: jahresreihe(z.fteNetto, jahreU) || undefined,
         stunden: jahresreihe(z.abdeckungsStunden, jahreU) || undefined, schichtzuschlag: szU, schichtzuschlagSteuerfrei: sfU }, o, q);
+      pauseAus(f, z, jahreU);
       if (f.schichtzuschlag && f.schichtmodell) hinweise.push(f.name + ': Schichtzuschlag kommt ' + (ausStruktur ? 'aus der Zeitstruktur des Prozesszeitentools mit dem Zuschlagswerk der Kalkulation' : 'aus dem Prozesszeitentool') + ', das Schichtmodell der Kalkulation gilt nur noch im Excel-Modus');
       zuordnung.push({ zeile: z.id, personal: f.id, name: f.name, neu: neu });
 
@@ -722,6 +762,7 @@
       var kl = String((N.kalender || {}).land || '').toUpperCase(), bl = String((U.betrieb || {}).land || '').toUpperCase(), kr = String((N.kalender || {}).region || ''), br = String((U.betrieb || {}).region || '');
       if (bl && kl && (bl !== kl || (br && kr && br !== kr))) hinweise.push('Feiertage: Das Prozesszeitentool plant mit ' + bl + (br ? '/' + br : '') + ', die Kalkulation mit ' + kl + (kr ? '/' + kr : '') + '. Die Personenstunden folgen dem Prozesszeitentool, die produktiven Stunden je Kopf der Kalkulation');
     }
+    pausenHinweise(N, U, hinweise, ohneBruttoNamen.length > 0);
     if (lgNeu.length) hinweise.push((lgNeu.length === 1 ? 'Lohngruppe ' + lgNeu[0] : 'Lohngruppen ' + lgNeu.join(', ')) + ' im Tarif angelegt: Stundenlohn unter Kalender & Lohn eintragen');
 
     // ───── Geräte (optional): Anzahl je Jahr → Leasingposition oder Investition; Preis und Beschaffung pflegt die Kalkulation ─────
@@ -742,7 +783,7 @@
       return false;
     });
     if (!P.verteilung && !Object.keys(N.verteilung).length) delete N.verteilung;
-    var ex = {}, fgU = freigabeAus(U); if (U.mengenVariante) ex.mengenVariante = U.mengenVariante; if (fgU) ex.freigabe = fgU;
+    var ex = pauseVermerk(U), fgU = freigabeAus(U); if (U.mengenVariante) ex.mengenVariante = U.mengenVariante; if (fgU) ex.freigabe = fgU;
     vermerke(N, QUELLE, o, Object.keys(ex).length ? ex : undefined);
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: zuordnung, konflikte: konflikte, preisbausteine: pbListe, geraete: geraete };
   }

@@ -1,0 +1,621 @@
+{
+ "format": "pzt-uebergabe",
+ "formatVersion": 2,
+ "jahre": [
+  2027,
+  2028,
+  2029
+ ],
+ "pbs": [
+  {
+   "id": "pb-we",
+   "name": "Wareneingang Palette"
+  },
+  {
+   "id": "pb-ko",
+   "name": "Kommission Position"
+  },
+  {
+   "id": "pb-va",
+   "name": "Versand Palette"
+  }
+ ],
+ "zeilen": [
+  {
+   "id": "f2|MO-FR 2",
+   "funktionId": "f2",
+   "funktion": "Kommissionierer",
+   "kalkulation": "Kommissionierer",
+   "schichtmodell": "MO-FR 2",
+   "regime": "Projekt (aus Stammdaten)",
+   "land": "",
+   "bereiche": [
+    "Gesamt"
+   ],
+   "koepfe": {
+    "2027": 4,
+    "2028": 4,
+    "2029": 4
+   },
+   "start": 4,
+   "startJahr": 2027,
+   "feinjustierung": {},
+   "nichtGanz": false,
+   "bloecke": {
+    "2027": {
+     "Schicht 1": 2,
+     "Schicht 2": 2
+    },
+    "2028": {
+     "Schicht 1": 2,
+     "Schicht 2": 2
+    },
+    "2029": {
+     "Schicht 1": 2,
+     "Schicht 2": 2
+    }
+   },
+   "stunden": {
+    "2027": 4200,
+    "2028": 4800,
+    "2029": 5400
+   },
+   "abdeckungsStunden": {
+    "2027": 8096,
+    "2028": 7936,
+    "2029": 7968
+   },
+   "fteNetto": {
+    "2027": 3.8773946360153255,
+    "2028": 3.8153846153846156,
+    "2029": 3.8160919540229883
+   },
+   "anteile": {
+    "2027": {
+     "pb-ko": 0.8,
+     "pb-we": 0.2
+    },
+    "2028": {
+     "pb-ko": 0.8,
+     "pb-we": 0.2
+    },
+    "2029": {
+     "pb-ko": 0.8,
+     "pb-we": 0.2
+    }
+   },
+   "stundenJeNettoFte": {
+    "2027": 2088,
+    "2028": 2080,
+    "2029": 2088
+   },
+   "einsatz": {
+    "2027": [
+     {
+      "regime": "Projekt (aus Stammdaten)",
+      "land": "DE",
+      "region": "BY",
+      "bloecke": {
+       "Schicht 1": 4048,
+       "Schicht 2": 4048
+      }
+     }
+    ],
+    "2028": [
+     {
+      "regime": "Projekt (aus Stammdaten)",
+      "land": "DE",
+      "region": "BY",
+      "bloecke": {
+       "Schicht 1": 3968,
+       "Schicht 2": 3968
+      }
+     }
+    ],
+    "2029": [
+     {
+      "regime": "Projekt (aus Stammdaten)",
+      "land": "DE",
+      "region": "BY",
+      "bloecke": {
+       "Schicht 1": 3984,
+       "Schicht 2": 3984
+      }
+     }
+    ]
+   },
+   "pausenStunden": {
+    "2027": 506,
+    "2028": 496,
+    "2029": 498
+   },
+   "anwesenheitsStunden": {
+    "2027": 8602,
+    "2028": 8432,
+    "2029": 8466
+   }
+  },
+  {
+   "id": "f1|MO-FR 2",
+   "funktionId": "f1",
+   "funktion": "Staplerfahrer",
+   "kalkulation": "Staplerfahrer",
+   "schichtmodell": "MO-FR 2",
+   "regime": "Projekt (aus Stammdaten)",
+   "land": "",
+   "bereiche": [
+    "Wareneingang Halle A",
+    "Wareneingang Halle B"
+   ],
+   "koepfe": {
+    "2027": 4,
+    "2028": 4,
+    "2029": 4
+   },
+   "start": 4,
+   "startJahr": 2027,
+   "feinjustierung": {},
+   "nichtGanz": false,
+   "bloecke": {
+    "2027": {
+     "Schicht 1": 2,
+     "Schicht 2": 2
+    },
+    "2028": {
+     "Schicht 1": 2,
+     "Schicht 2": 2
+    },
+    "2029": {
+     "Schicht 1": 2,
+     "Schicht 2": 2
+    }
+   },
+   "stunden": {
+    "2027": 2000,
+    "2028": 2250,
+    "2029": 2500
+   },
+   "abdeckungsStunden": {
+    "2027": 8096,
+    "2028": 7936,
+    "2029": 7968
+   },
+   "fteNetto": {
+    "2027": 3.8773946360153255,
+    "2028": 3.8153846153846156,
+    "2029": 3.8160919540229883
+   },
+   "anteile": {
+    "2027": {
+     "pb-we": 1
+    },
+    "2028": {
+     "pb-we": 1
+    },
+    "2029": {
+     "pb-we": 1
+    }
+   },
+   "stundenJeNettoFte": {
+    "2027": 2088,
+    "2028": 2080,
+    "2029": 2088
+   },
+   "einsatz": {
+    "2027": [
+     {
+      "regime": "Projekt (aus Stammdaten)",
+      "land": "DE",
+      "region": "BY",
+      "bloecke": {
+       "Schicht 1": 4048,
+       "Schicht 2": 4048
+      }
+     }
+    ],
+    "2028": [
+     {
+      "regime": "Projekt (aus Stammdaten)",
+      "land": "DE",
+      "region": "BY",
+      "bloecke": {
+       "Schicht 1": 3968,
+       "Schicht 2": 3968
+      }
+     }
+    ],
+    "2029": [
+     {
+      "regime": "Projekt (aus Stammdaten)",
+      "land": "DE",
+      "region": "BY",
+      "bloecke": {
+       "Schicht 1": 3984,
+       "Schicht 2": 3984
+      }
+     }
+    ]
+   },
+   "pausenStunden": {
+    "2027": 506,
+    "2028": 496,
+    "2029": 498
+   },
+   "anwesenheitsStunden": {
+    "2027": 8602,
+    "2028": 8432,
+    "2029": 8466
+   }
+  },
+  {
+   "id": "f3|24/7",
+   "funktionId": "f3",
+   "funktion": "Versandmitarbeiter",
+   "kalkulation": "Versandmitarbeiter",
+   "schichtmodell": "24/7",
+   "regime": "24/7",
+   "land": "",
+   "bereiche": [
+    "Versand"
+   ],
+   "koepfe": {
+    "2027": 3,
+    "2028": 3,
+    "2029": 3
+   },
+   "start": 3,
+   "startJahr": 2027,
+   "feinjustierung": {},
+   "nichtGanz": false,
+   "bloecke": {
+    "2027": {
+     "Nacht": 1,
+     "Früh": 1,
+     "Spät": 1
+    },
+    "2028": {
+     "Nacht": 1,
+     "Früh": 1,
+     "Spät": 1
+    },
+    "2029": {
+     "Nacht": 1,
+     "Früh": 1,
+     "Spät": 1
+    }
+   },
+   "stunden": {
+    "2027": 700,
+    "2028": 800,
+    "2029": 900
+   },
+   "abdeckungsStunden": {
+    "2027": 8212.5,
+    "2028": 8235,
+    "2029": 8212.5
+   },
+   "fteNetto": {
+    "2027": 3.9331896551724137,
+    "2028": 3.9591346153846154,
+    "2029": 3.9331896551724137
+   },
+   "anteile": {
+    "2027": {
+     "pb-va": 1
+    },
+    "2028": {
+     "pb-va": 1
+    },
+    "2029": {
+     "pb-va": 1
+    }
+   },
+   "stundenJeNettoFte": {
+    "2027": 2088,
+    "2028": 2080,
+    "2029": 2088
+   },
+   "einsatz": {
+    "2027": [
+     {
+      "regime": "24/7",
+      "land": "DE",
+      "region": "BY",
+      "bloecke": {
+       "Nacht": 2737.5,
+       "Früh": 2737.5,
+       "Spät": 2737.5
+      }
+     }
+    ],
+    "2028": [
+     {
+      "regime": "24/7",
+      "land": "DE",
+      "region": "BY",
+      "bloecke": {
+       "Nacht": 2745,
+       "Früh": 2745,
+       "Spät": 2745
+      }
+     }
+    ],
+    "2029": [
+     {
+      "regime": "24/7",
+      "land": "DE",
+      "region": "BY",
+      "bloecke": {
+       "Nacht": 2737.5,
+       "Früh": 2737.5,
+       "Spät": 2737.5
+      }
+     }
+    ]
+   },
+   "pausenStunden": {
+    "2027": 547.5,
+    "2028": 549,
+    "2029": 547.5
+   },
+   "anwesenheitsStunden": {
+    "2027": 8760,
+    "2028": 8784,
+    "2029": 8760
+   }
+  }
+ ],
+ "schichtmodelle": [
+  {
+   "schichtmodell": "24/7",
+   "regime": "24/7",
+   "land": "DE",
+   "funktionen": [
+    "Versandmitarbeiter"
+   ],
+   "betriebstage": 7,
+   "schichtenTag": 3,
+   "stundenWoche": 56,
+   "betriebsstundenWoche": 168,
+   "stundenJahrPlatz": 2912,
+   "rotation": null,
+   "betriebstageJahr": {
+    "2027": 365,
+    "2028": 366,
+    "2029": 365
+   },
+   "betriebsstundenJahr": {
+    "2027": 8760,
+    "2028": 8784,
+    "2029": 8760
+   }
+  },
+  {
+   "schichtmodell": "MO-FR 2",
+   "regime": "Projekt (aus Stammdaten)",
+   "land": "DE",
+   "funktionen": [
+    "Kommissionierer",
+    "Staplerfahrer"
+   ],
+   "betriebstage": 5,
+   "schichtenTag": 2,
+   "stundenWoche": 40,
+   "betriebsstundenWoche": 85,
+   "stundenJahrPlatz": 2080,
+   "rotation": null,
+   "betriebstageJahr": {
+    "2027": 253,
+    "2028": 248,
+    "2029": 249
+   },
+   "betriebsstundenJahr": {
+    "2027": 4301,
+    "2028": 4216,
+    "2029": 4233
+   }
+  }
+ ],
+ "betrieb": {
+  "land": "DE",
+  "region": "BY",
+  "sop": "2027-01-01",
+  "eop": "2029-12-31",
+  "regime": {
+   "Projekt (aus Stammdaten)": {
+    "id": "Projekt (aus Stammdaten)",
+    "name": "Projekt (aus Stammdaten)",
+    "tage": {
+     "tag": {
+      "name": "2 Schichten",
+      "fenster": [
+       {
+        "von": 6,
+        "bis": 14.5,
+        "block": "Schicht 1"
+       },
+       {
+        "von": 14.5,
+        "bis": 23,
+        "block": "Schicht 2"
+       }
+      ]
+     }
+    },
+    "woche": {
+     "w": {
+      "name": "Standardwoche",
+      "tage": [
+       "tag",
+       "tag",
+       "tag",
+       "tag",
+       "tag",
+       null,
+       null
+      ]
+     }
+    },
+    "jahr": {
+     "woche": "w",
+     "kw": []
+    },
+    "ausnahmen": {
+     "feiertag": "ruhe",
+     "tage": []
+    }
+   },
+   "24/7": {
+    "id": "24/7",
+    "name": "24/7",
+    "tage": {
+     "leer": {
+      "name": "ohne Betrieb",
+      "fenster": []
+     },
+     "frueh": {
+      "name": "Früh",
+      "fenster": [
+       {
+        "von": 6,
+        "bis": 14,
+        "block": "Früh"
+       }
+      ]
+     },
+     "frueh_spaet": {
+      "name": "Früh + Spät",
+      "fenster": [
+       {
+        "von": 6,
+        "bis": 14,
+        "block": "Früh"
+       },
+       {
+        "von": 14,
+        "bis": 22,
+        "block": "Spät"
+       }
+      ]
+     },
+     "drei": {
+      "name": "3 Schichten",
+      "fenster": [
+       {
+        "von": 0,
+        "bis": 6,
+        "block": "Nacht"
+       },
+       {
+        "von": 6,
+        "bis": 14,
+        "block": "Früh"
+       },
+       {
+        "von": 14,
+        "bis": 22,
+        "block": "Spät"
+       },
+       {
+        "von": 22,
+        "bis": 24,
+        "block": "Nacht"
+       }
+      ]
+     },
+     "drei_bis22": {
+      "name": "3 Schichten bis 22 Uhr",
+      "fenster": [
+       {
+        "von": 0,
+        "bis": 6,
+        "block": "Nacht"
+       },
+       {
+        "von": 6,
+        "bis": 14,
+        "block": "Früh"
+       },
+       {
+        "von": 14,
+        "bis": 22,
+        "block": "Spät"
+       }
+      ]
+     },
+     "sa_bis14": {
+      "name": "Samstag bis 14 Uhr",
+      "fenster": [
+       {
+        "von": 0,
+        "bis": 6,
+        "block": "Nacht"
+       },
+       {
+        "von": 6,
+        "bis": 14,
+        "block": "Früh"
+       }
+      ]
+     },
+     "so_ab22": {
+      "name": "Sonntag ab 22 Uhr",
+      "fenster": [
+       {
+        "von": 22,
+        "bis": 24,
+        "block": "Nacht"
+       }
+      ]
+     }
+    },
+    "woche": {
+     "24/7": {
+      "name": "24/7",
+      "tage": [
+       "drei",
+       "drei",
+       "drei",
+       "drei",
+       "drei",
+       "drei",
+       "drei"
+      ]
+     }
+    },
+    "jahr": {
+     "woche": "24/7",
+     "kw": []
+    },
+    "ausnahmen": {
+     "feiertag": "betrieb",
+     "tage": []
+    }
+   }
+  }
+ },
+ "pause": {
+  "regel": "gemeinsam",
+  "minutenJeSchicht": 30,
+  "schichtzeit": 8
+ },
+ "summe": {
+  "2027": 11,
+  "2028": 11,
+  "2029": 11
+ },
+ "kontrolle": {
+  "2027": 11,
+  "2028": 11,
+  "2029": 11
+ },
+ "arbeitstage": {},
+ "hinweise": [],
+ "mitPb": true,
+ "projekt": {
+  "name": "Beispiel Distributionslager",
+  "kunde": "Musterkunde GmbH",
+  "sop": "2027-01-01",
+  "eop": "2029-12-31"
+ }
+}

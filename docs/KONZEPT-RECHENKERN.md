@@ -129,6 +129,10 @@ Zuschläge bleiben beitragspflichtig. Der steuerfreie Teil kommt mit Planung je 
 Schichtmodells, ohne beides keine Beitragsfreiheit (mit Hinweis). Fall A, Lager 2028: steuerfrei 9,5 % vom Grundlohn, beitragsfrei
 1,89 €/h, AG-Lohn 34,78 €/h statt 34,34 €/h (+1,3 %).
 FTE brutto = FTE netto × (1 + Bruttofaktor). **Kosten** = AG-Lohn × produktive Stunden × FTE brutto × Monate / 12.
+*Pause* ([ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md) Nr. 58): Funktionen aus der Übergabe ohne Tarif tragen Arbeitsstunden ohne Pause und
+daneben Pausenstunden. Die Köpfe rechnen aus den Arbeitsstunden. Ist die Pause bezahlt (`lohn.pause`), kommen die Kosten mal
+(1 + Pausenstunden ÷ Arbeitsstunden); ohne Schichtzuschlag in der Pause sinkt der Satz des Zuschlags je bezahlter Stunde auf den
+Anteil der Arbeit. Steuer- und beitragsfrei bleibt der Zuschlag nur für die Arbeitsstunden.
 *Standard* ([ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md) Nr. 16): Die Brutto-FTE kommen aus der Abdeckungsrechnung des Prozesszeitentools
 (Leistung → Abdeckung → Netto-FTE → Ausfall → Brutto-FTE, je Funktion, Bereich und Jahr). Der Kern rechnet daraus nur die Kosten je
 Kopf, mit Arbeitszeit und Ausfall je Kopf aus der Übergabe (produktive Stunden = Anwesenheit, Quote bezahlter Abwesenheit =

@@ -2,7 +2,8 @@
    Aufruf: node tools/pzt-uebergabe/erzeuge.js <Pfad zu Prozessplaner/src> [Zieldatei]
    Das Beispielmodell bekommt Land und Region (für die Zuschläge) und Stunden je Preisbaustein, damit die Übergabe alle Felder
    enthält, die die Kalkulation übernimmt: Brutto-FTE, Abdeckungsstunden, Schichtzuschlag und dessen steuerfreier Teil je Jahr, Stunden-Anteile je Preisbaustein.
-   Daneben entsteht pzt-uebergabe-beispiel-v2.json: dieselbe Planung als Übergabe ohne Tarif (Formatversion 2), und
+   Daneben entsteht pzt-uebergabe-beispiel-v2.json: dieselbe Planung als Übergabe ohne Tarif (Formatversion 2),
+   pzt-uebergabe-beispiel-pause.json: dieselbe Planung mit 30 Minuten gemeinsamer Pause je Schicht, und
    pzt-uebergabe-beispiel-geraete.json: ein kleines Projekt des Prozesszeitentools 3 mit Geräten und Mengenvariante, zusammengestellt
    von dessen Rechenschicht (src/v3/herleitung.js uebergabe), wie „Übergabe speichern“ sie schreibt. */
 const path = require('path');
@@ -29,6 +30,18 @@ if (UEB.ohneTarif) {
   const ziel2 = process.argv[4] || ziel.replace(/\.json$/, '-v2.json');
   require('fs').writeFileSync(ziel2, UEB.json(UEB.ohneTarif(M, R)));
   console.log('geschrieben:', ziel2, '– Formatversion 2 (ohne Tarif)');
+  // Dieselbe Planung mit Pause (ab Prozesszeitentool 2.18): 30 Minuten je Schicht, gemeinsam genommen. Die Personenstunden sind
+  // Arbeitsstunden ohne Pause, daneben stehen Pausen- und Anwesenheitsstunden je Zeile und der Block pause.
+  const MP = MOD.beispielModell();
+  MP.abdeckung.land = M.abdeckung.land; MP.abdeckung.region = M.abdeckung.region; MP.pbs = M.pbs;
+  MP.leistung.forEach((l, i) => { if (M.leistung[i].pb) l.pb = M.leistung[i].pb; });
+  MP.stamm = Object.assign({}, MP.stamm, { pausenregelung: 'gemeinsam', pauseMin: 30 });
+  const UP = UEB.ohneTarif(MP, MOD.rechneModell(MP));
+  if (UP.pause && UP.zeilen.some((z) => z.pausenStunden)) {
+    const ziel4 = process.argv[6] || ziel.replace(/\.json$/, '-pause.json');
+    require('fs').writeFileSync(ziel4, UEB.json(UP));
+    console.log('geschrieben:', ziel4, '– Formatversion 2 mit Pause', JSON.stringify(UP.pause));
+  }
 }
 
 // Prozesszeitentool 3 mit Geräten: drei Preisbausteine, zwei Funktionen, drei Schichten Montag bis Freitag. Der Schubmaststapler

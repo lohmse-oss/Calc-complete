@@ -45,7 +45,7 @@ Die Kalkulation ist der Integrator; sie liest beide Übergaben in *Datei › Üb
 |---|---|---|---|
 | `calc-projekt` | Kalkulation (eigenes Speichern) | Projektakte mit Hülle, `formatVersion`, Migration in `SCH.lies()` | umgesetzt, `src/schema.js` |
 | `pzt-uebergabe` v1 | Prozessplaner → Kalkulation | `jahre`, `pbs`, `zeilen` (Funktion, `fteBrutto`, `fteNetto`, Abdeckungsstunden, Schichtzuschlag + steuerfreier Anteil, `arbeitszeit` je Jahr, `anteile` je Preisbaustein), `schichtmodelle`, `hinweise` | umgesetzt (`src/uebernahme.js` `uebernimm`), Export im Prozessplaner (PR #96, gemergt; `arbeitszeit` seit 17.12.2026) |
-| `pzt-uebergabe` v2 (ohne Tarif) | Prozesszeitentool 3 → Kalkulation | wie v1, aber ohne `fteBrutto`, `arbeitszeit` und Schichtzuschlag; dafür `zeilen[].einsatz` (Personenstunden je Betriebszeiten-Modell und Schichtblock), `zeilen[].stundenJeNettoFte`, `betrieb` (Betriebszeiten-Modelle, Land, Region, SOP, EOP), `schichtmodelle[].betriebstageJahr`, `geraete` (Anzahl und Einsatzstunden je Jahr, Anteile je Preisbaustein), `mengenVariante` | umgesetzt (`uebernimm`, ENTSCHEIDUNGEN Nr. 50), Export im Prozesszeitentool 3 (*Prüfen › Übergabe an die Kalkulation*) |
+| `pzt-uebergabe` v2 (ohne Tarif) | Prozesszeitentool 3 → Kalkulation | wie v1, aber ohne `fteBrutto`, `arbeitszeit` und Schichtzuschlag; dafür `zeilen[].einsatz` (Personenstunden je Betriebszeiten-Modell und Schichtblock), `zeilen[].stundenJeNettoFte`, `betrieb` (Betriebszeiten-Modelle, Land, Region, SOP, EOP), `schichtmodelle[].betriebstageJahr`, `geraete` (Anzahl und Einsatzstunden je Jahr, Anteile je Preisbaustein), `mengenVariante`, `pause` und `zeilen[].pausenStunden`, `anwesenheitsStunden` (ab Prozesszeitentool 2.18) | umgesetzt (`uebernimm`, ENTSCHEIDUNGEN Nr. 50 und 58), Export im Prozesszeitentool 3 (*Prüfen › Übergabe an die Kalkulation*) |
 | `lp-uebergabe` v1 | Lagerplaner → Kalkulation | `flaechen`, `investitionen`, `ffz`, `summeInvestition`, `preisstand`, `hinweise` | umgesetzt (`uebernimmLager`) |
 
 Erkennung: `UE.erkenne(datei)` → `'prozesszeitentool' | 'lagerplaner' | null`. Goldene Beispiele:
@@ -53,7 +53,8 @@ Erkennung: `UE.erkenne(datei)` → `'prozesszeitentool' | 'lagerplaner' | null`.
 `tools/pzt-uebergabe/erzeuge.js` bzw. `tools/lp-uebergabe/erzeuge.js` aus den Beispielmodellen der Quell-Tools).
 Tests: `test/uebernahme-test.js` (56 Prüfungen), `test/lager-test.js` (60 Prüfungen).
 Formatversion 2: `test/daten/pzt-uebergabe-beispiel-v2.json` (dasselbe Beispielmodell, erzeugt vom selben Werkzeug),
-`test/uebernahme-ohne-tarif-test.js` (72 Prüfungen).
+`test/daten/pzt-uebergabe-beispiel-pause.json` (dieselbe Planung mit 30 Minuten gemeinsamer Pause je Schicht),
+`test/uebernahme-ohne-tarif-test.js` (202 Prüfungen).
 
 **Formatversion 2 „ohne Tarif“** (seit 17.12.2026, ENTSCHEIDUNGEN Nr. 50): Das Prozesszeitentool liefert Mengen an Zeit, keine
 Tarifwerte. Die Kalkulation setzt für solche Funktionen `bedarf = 'stunden'` und rechnet Brutto-FTE = `abdeckungsStunden` ÷
@@ -61,6 +62,12 @@ produktive Stunden je Kopf ihres Kalenders. Den Schichtzuschlag rechnet sie aus 
 Zuschlagswerk (`ABD.zuschlagAusEinsatz` im gemeinsamen Rechenbaustein `src/pzt/abdeckung.js`); ohne Zuschlagswerk bleibt er leer.
 `einsatz` je Jahr: Liste aus `{ regime, land, region, bloecke: { Schichtblock: Personenstunden } }`; die Summe ist
 `abdeckungsStunden`. Formatversion 1 bleibt lesbar und unverändert; eine Datei ohne `fteBrutto` gilt als Formatversion 2.
+
+**Pause** (seit 19.12.2026, Prozesszeitentool 2.18, Format bleibt v2, ENTSCHEIDUNGEN Nr. 58): `abdeckungsStunden` und `einsatz`
+sind Arbeitsstunden ohne Pause. `pause` = `{ regel: 'gemeinsam' | 'versetzt', minutenJeSchicht, schichtzeit }` (Arbeitszeit je
+Schicht ohne Pause), je Zeile `pausenStunden` und `anwesenheitsStunden` je Jahr (Arbeit + Pause = Anwesenheit). Die Übergabe
+sagt nicht, ob die Pause bezahlt wird: Das regelt die Kalkulation (`lohn.pause`). Die Köpfe rechnen aus den Arbeitsstunden;
+bei bezahlter Pause zahlt die Kalkulation Arbeit und Pause. Dateien ohne diese Felder bleiben lesbar.
 
 **Block `geraete`** (seit 18.12.2026, Format bleibt v2, ENTSCHEIDUNGEN Nr. 51): je Gerät `id`, `name`, `verfuegbarkeit`, optional
 `ffzTyp` (Fahrzeugtyp des Lagerplaners), `anzahl` und `einsatzstunden` je Jahr, `anteile` je Jahr und Preisbaustein. Keine

@@ -42,6 +42,14 @@
     return h;
   };
   // Saisonspitzen (K2, ENTSCHEIDUNGEN Nr. 32): Abdeckung je Lohngruppe, Spitzen-FTE und Mehrkosten
+  // Pause im Rechenweg (Nr. 58): Pausenstunden der Funktion aus dem Prozesszeitentool und ihre Behandlung in der Kalkulation
+  function pauseText(f, z, j) {
+    var hP = f.pausenStunden && istZahl(f.pausenStunden[j]) ? f.pausenStunden[j] : 0, hA = f.stunden && istZahl(f.stunden[j]) ? f.stunden[j] : 0;
+    if (!(hP > 0)) return '';
+    if (!z.pausenQuote) return '; Pause unbezahlt: ' + zahl(hP, 0) + ' h Pause liegen außerhalb der Einsatzstunden';
+    return '; Pause bezahlt' + ((S.P.lohn || {}).pause === 'bezahltOhneZuschlag' ? ' ohne Schichtzuschlag' : ' mit Schichtzuschlag') + ': ' + zahl(hP, 0) + ' h Pause ÷ ' + zahl(hA, 0) + ' h Arbeit = ' + pct(z.pausenQuote, 2) + ' je Arbeitsstunde';
+  }
+  function pauseKosten(z) { return z.pausenQuote ? ' × <code>(1 + ' + pct(z.pausenQuote, 2) + ')</code> bezahlte Pause' : ''; }
   function spitzenKarte(P, R) {
     var eigen = (P.personal || []).filter(function (f) { return f.herkunft !== 'fremd'; });
     if (!eigen.length) return '';
@@ -106,12 +114,12 @@
           (z.svErsparnis ? glied('SV-frei (§ 3b)', '− ' + euro(z.svErsparnis, 2)) : '') + glied('AG-Lohn', '= ' + euro(z.agLohnStunde, 2), true) + '</div>';
         var bf = r.bedarf === 'pzt' ? 'Brutto-FTE aus dem Prozesszeitentool (Abdeckungsrechnung)' + (z.kalender === 'prozesszeitentool' ? '; produktive Stunden und bezahlte Abwesenheit je Kopf ebenfalls von dort' : '; produktive Stunden aus dem Kalender der Kalkulation (Übergabe ohne Arbeitszeit)')
           : r.bedarf === 'brutto' ? 'Brutto-FTE von Hand' + (z.bruttofaktor !== null ? '; Gegenprobe: ' + zahl(z.fteBrutto, 2) + ' ÷ ' + zahl(z.fteNetto, 2) + ' FTE netto − 1 = Bruttofaktor ' + pct(z.bruttofaktor) + (z.bruttofaktorErwartet !== null ? ', aus Schichtmodell und Kalender ' + pct(z.bruttofaktorErwartet) : '') : '')
-          : r.bedarf === 'stunden' ? 'Brutto-FTE aus Einsatzstunden: Stunden ÷ (produktive Stunden × Monate/12)'
+          : r.bedarf === 'stunden' ? 'Brutto-FTE aus Einsatzstunden: Stunden ÷ (produktive Stunden × Monate/12)' + pauseText(f, z, jv)
           : z.bruttofaktor !== null ? 'Brutto-FTE = FTE netto × (1 + Bruttofaktor ' + zahl(z.bruttofaktor, 3) + '); Bruttofaktor = Leistungsstunden je Platz ' + (f.schichtmodell ? 'aus dem Schichtmodell' : '(Kunden-Arbeitstage × Stunden je Tag)') + ' ÷ produktive Stunden − 1' : '';
         h += '<details class="rw" open><summary>Rechenweg ' + jv + '</summary><div class="rechenweg">' +
           ((S.P.lohn || {}).abwesenheitBasis === 'grundlohn' ? 'Soziallöhne = Grundlohn' : 'Soziallöhne = (Grundlohn + Schichtzuschlag + Prämien)') + ' × Quote bezahlte Abwesenheit ' + pct(z.quoteAbwesenheit) + '<br>' +
           (z.svErsparnis ? 'Keine Sozialversicherung auf den steuerfreien Zuschlag: ' + pct(z.steuerfrei, 2) + ' × ' + (z.grundlohn > K.SV_GRENZE_STUNDE ? 'Grenze ' + euro(K.SV_GRENZE_STUNDE, 2) : 'Grundlohn ' + euro(z.grundlohn, 2)) + ' = <code>' + euro(z.svFrei, 2) + '/h</code> beitragsfrei, spart <code>' + euro(z.svErsparnis, 2) + '/h</code> (SV-Satz ohne Unfallversicherung)<br>' : '') +
-          'Kosten ' + jv + ' = AG-Lohn <code>' + euro(z.agLohnStunde, 2) + '/h</code> × produktive Stunden <code>' + zahl(z.prodStunden, 0) + ' h</code> × Brutto-FTE <code>' + zahl(z.fteBrutto, 2) + '</code> × <code>' + zahl(S.R.monate[jv], 1) + '/12</code> Monate = <b>' + euro(z.kosten) + '</b><br>' +
+          'Kosten ' + jv + ' = AG-Lohn <code>' + euro(z.agLohnStunde, 2) + '/h</code> × produktive Stunden <code>' + zahl(z.prodStunden, 0) + ' h</code> × Brutto-FTE <code>' + zahl(z.fteBrutto, 2) + '</code> × <code>' + zahl(S.R.monate[jv], 1) + '/12</code> Monate' + pauseKosten(z) + ' = <b>' + euro(z.kosten) + '</b><br>' +
           esc(bf) + (z.spitze && z.spitze.kosten ? '<br>Spitze ' + jv + ': <code>' + zahl(z.spitze.fteMonate, 2) + '</code> FTE-Monate über der Besetzung (stärkster Monat +' + pct(z.spitze.quote, 1) + ') = <code>' + zahl(z.spitze.stunden, 0) + ' h</code>, ' +
             esc(TEXTE.spitze[(S.R.spitze.je.filter(function (e) { return e.id === f.id; })[0] || {}).art] || '') + ' = <b>' + euro(z.spitze.kosten) + '</b> (in den Kosten enthalten)' : '') + '</div></details>';
       } else if (fremd && z) {

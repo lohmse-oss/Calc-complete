@@ -1178,6 +1178,46 @@ SharePoint-Ordner (Microsoft 365), der Browser Edge; einen Server gibt es nicht.
 - **Absicherung:** `test/uebernahme-leitstand-test.js` (Beispielfreigabe `test/daten/ls-vorgaben-beispiel.json` aus dem Repository
   Leitstand), `test/mappe-ui-test.js` (Zeile in der Projektmappe, Dialog, Herkunft am Preisbaustein).
 
+## S. Pause: Zeit im Prozesszeitentool, Bezahlung in der Kalkulation (19.12.2026)
+
+Anlass: Das Prozesszeitentool trennt ab Version 2.18 Betriebszeit, Arbeitszeit und Pause. Die Pause liegt außerhalb der
+Arbeitszeit; ob sie bezahlt wird, ist eine Tarifangabe und steht deshalb nicht mehr im Prozesszeitentool (Planung
+länderunabhängig, Nr. 50). Die Übergabe ohne Tarif nennt die Pause als Zeit.
+
+### 58 Pausenstunden aus der Übergabe, Bezahlung der Pause als Einstellung der Kalkulation
+
+- **Übergabe:** `abdeckungsStunden` und `zeilen[].einsatz` sind Arbeitsstunden ohne Pause. Neu sind `pause` (`regel`: gemeinsam
+  oder versetzt, `minutenJeSchicht`, `schichtzeit` = Arbeitszeit je Schicht ohne Pause) und je Zeile `pausenStunden` und
+  `anwesenheitsStunden` je Jahr (Arbeit + Pause = Anwesenheit). Dateien ohne diese Felder bleiben lesbar.
+- **Übernahme:** Die Pausenstunden stehen fest aus der Übergabe an der Funktion (`personal[].pausenStunden`, wie die
+  Arbeitszeit je Kopf der Formatversion 1, ohne Übersteuerung). Die Pausenregelung der Planung ist am Stand der Übernahme
+  vermerkt (`quellen.prozesszeitentool.pause`). Ein Hinweis nennt die Pause der Planung, die Pausenstunden und ihre Behandlung.
+- **Entscheidung:** Unter *Kalender, Lohn & Schicht* steht die Auswahl „Pause“ (`lohn.pause`): unbezahlt (ohne Angabe),
+  bezahlt mit Schichtzuschlag, bezahlt ohne Schichtzuschlag. Sie gilt für alle Funktionen, deren Bedarf aus den
+  Personenstunden des Prozesszeitentools rechnet (Bedarf `stunden` aus der Übergabe ohne Tarif) und die Pausenstunden tragen.
+- **Köpfe:** Brutto-FTE = Arbeitsstunden ÷ produktive Stunden je Kopf, unabhängig von der Bezahlung der Pause. Ob die Pause
+  bezahlt wird, ändert nicht, wie viele Menschen die Arbeit brauchen. „Stunden je Tag“ im Kalender ist deshalb die Arbeitszeit
+  ohne Pause, wie die Arbeitszeit je Schicht im Prozesszeitentool; weichen beide ab, meldet die Übernahme das.
+- **Kosten bei bezahlter Pause:** Kosten = AG-Lohn × produktive Stunden × Brutto-FTE × Monate/12 × (1 + Pausenstunden ÷
+  Arbeitsstunden), also AG-Lohn × (Arbeit + Pause). Die Lohnkette gilt je bezahlter Stunde; der Stundensatz der Funktion je
+  Arbeitsstunde (Preis nach Stundensatz, Spitze über befristete Einstellung und Überstunden) trägt denselben Faktor.
+- **Schichtzuschlag:** Der Satz aus der Zeitstruktur gilt für die Arbeitsstunden. Mit Schichtzuschlag in der Pause bleibt der
+  Satz je bezahlter Stunde; ohne ihn sinkt er auf den Anteil der Arbeit an der bezahlten Zeit, die Summe des Zuschlags bleibt
+  wie bei unbezahlter Pause. Der steuer- und beitragsfreie Teil (§ 3b EStG, Nr. 23) gilt in beiden Fällen nur für die
+  Arbeitsstunden: Begünstigt ist der Zuschlag für tatsächlich geleistete Arbeit. Das ist die vorsichtige Annahme; sie ist je
+  Tarif mit der Lohnabrechnung zu klären.
+- **Nicht betroffen:** Funktionen mit Bedarf von Hand (Brutto, Netto, eigene Einsatzstunden), Funktionen der Formatversion 1
+  (Brutto-FTE und Arbeitszeit kommen dort fertig aus dem Prozesszeitentool), Fremdpersonal (der Stundensatz des Dienstleisters
+  regelt die Pause) und der Excel-Modus.
+- **Verworfen:** Die bezahlte Pause in die Einsatzstunden zu rechnen (Brutto-FTE = Anwesenheit ÷ produktive Stunden). Dann
+  hinge die Zahl der Köpfe an der Bezahlung, und „Stunden je Tag“ müsste je nach Einstellung mit oder ohne Pause gepflegt
+  werden.
+- **Folge:** Neue Felder `lohn.pause`, `personal[].pausenStunden`, `quellen.prozesszeitentool.pause`; Ergebnis je Funktion und
+  Jahr `pausenQuote`. Der Rechenbaustein `src/pzt/abdeckung.js` ist auf dem Stand des Prozesszeitentools 2.18.
+- **Absicherung:** `test/uebernahme-ohne-tarif-test.js` (Beispiel `test/daten/pzt-uebergabe-beispiel-pause.json`: dieselbe
+  Planung mit 30 Minuten gemeinsamer Pause; unbezahlt, bezahlt mit und ohne Zuschlag, beschädigte Angaben),
+  `test/ui-test.js` (Dialog der Übernahme, Auswahl, Rechenweg der Funktion).
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

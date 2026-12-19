@@ -106,5 +106,88 @@ const G0 = copy(U2); delete G0.betrieb;
 const G = UE.uebernimm(PF, G0, { lohngruppen: LG });
 ok(G.projekt.personal.every((f) => f.bedarf === 'stunden' && f.schichtzuschlag === undefined), 'ohne Betriebszeiten: Bedarf aus Personenstunden, kein Schichtzuschlag');
 
+// --- Pause (ab Prozesszeitentool 2.18, Nr. 58): Arbeitsstunden ohne Pause, Pausenstunden daneben; die Bezahlung regelt die Kalkulation ---
+// test/daten/pzt-uebergabe-beispiel-pause.json: dieselbe Planung mit 30 Minuten gemeinsamer Pause je Schicht (tools/pzt-uebergabe/erzeuge.js)
+const UP = require('./daten/pzt-uebergabe-beispiel-pause.json');
+ok(UP.formatVersion === 2 && UP.pause && UP.pause.regel === 'gemeinsam' && UP.pause.minutenJeSchicht === 30 && UP.pause.schichtzeit === 8, 'Beispieldatei mit Pause: Regel, Minuten je Schicht und Arbeitszeit je Schicht');
+ok(!/fteBrutto|arbeitszeit|zuschlag|bruttoFaktor|bezahlt|tarif|lohn/i.test(JSON.stringify(UP)), 'Beispieldatei mit Pause ohne Tarifangaben: ob die Pause bezahlt wird, steht nicht in der Übergabe');
+ok(UP.zeilen.every((z) => J.every((y) => z.pausenStunden[y] > 0 && Math.abs(z.abdeckungsStunden[y] + z.pausenStunden[y] - z.anwesenheitsStunden[y]) < 1e-6)), 'je Zeile und Jahr: Arbeit + Pause = Anwesenheit');
+ok(UP.zeilen.every((z) => J.every((y) => Math.abs(z.einsatz[y].reduce((a, e) => a + Object.keys(e.bloecke).reduce((b, k) => b + e.bloecke[k], 0), 0) - z.abdeckungsStunden[y]) < 1e-6)), 'Zeitstruktur trägt die Arbeitsstunden ohne Pause');
+const projektPause = (art) => { const P = projektPzt(); P.zuschlagswerk = copy(WERK); if (art) P.lohn.pause = art; return P; };
+const H0 = UE.uebernimm(projektPause(), UP, { lohngruppen: LG });
+ok(H0.projekt.personal.length === 3 && H0.projekt.personal.every((f) => { const z = UP.zeilen.find((x) => x.id === f.pzt); return J.every((y) => Math.abs(f.stunden[y] - z.abdeckungsStunden[y]) < 1e-6 && Math.abs(f.pausenStunden[y] - z.pausenStunden[y]) < 1e-9); }),
+  'übernommen: Arbeitsstunden als Einsatzstunden, Pausenstunden daneben');
+ok(H0.projekt.personal.every((f) => !('pausenStunden' in f.abgleich.werte)) && UE.uebersteuerungen(H0.projekt).length === 0, 'Pausenstunden stehen fest aus der Übergabe, ohne Übersteuerung');
+ok(JSON.stringify(H0.projekt.quellen.prozesszeitentool.pause) === JSON.stringify(UP.pause), 'Pausenregelung der Planung ist am Stand der Übernahme vermerkt');
+ok(H0.hinweise.some((h) => /^Pause: Das Prozesszeitentool plant 30 Minuten Pause je Schicht \(gemeinsame Pause, die Arbeit ruht\)\. .*1\.560 Pausenstunden in 2027 für 3 Funktionen\. Die Pause ist in der Kalkulation unbezahlt/.test(h)),
+  'Hinweis: Pause der Planung, Pausenstunden und Behandlung in der Kalkulation ' + JSON.stringify(H0.hinweise.filter((h) => /^Pause/.test(h))));
+ok(!H0.hinweise.some((h) => /^Stunden je Tag/.test(h)), 'Stunden je Tag 8 h wie die Arbeitszeit je Schicht: kein Hinweis');
+ok(SC.pruefe(H0.projekt).fehler.length === 0, 'Projektakte mit Pausenstunden gültig ' + JSON.stringify(SC.pruefe(H0.projekt).fehler).slice(0, 200));
+const RH0 = K.rechne(H0.projekt);
+ok(!RH0.gesperrt, 'Kern rechnet mit Pausenstunden ' + JSON.stringify(RH0.fehler || []).slice(0, 200));
+// unbezahlt (ohne Angabe und ausdrücklich): bezahlt werden die Arbeitsstunden
+const PU = copy(H0.projekt); PU.lohn.pause = 'unbezahlt';
+const RU = K.rechne(PU);
+RH0.personal.forEach((p) => {
+  const f = H0.projekt.personal.find((x) => x.id === p.id), u = RU.personal.find((x) => x.id === p.id);
+  J.forEach((y) => {
+    near(p.jahre[y].fteBrutto, f.stunden[y] / RH0.kalender[y].prodStunden, p.name + ' ' + y + ' unbezahlt: Brutto-FTE = Arbeitsstunden ÷ produktive Stunden je Kopf');
+    near(p.kosten[y], p.jahre[y].agLohnStunde * f.stunden[y], p.name + ' ' + y + ' unbezahlt: Kosten = AG-Lohn × Arbeitsstunden', 1e-6);
+    near(u.kosten[y], p.kosten[y], p.name + ' ' + y + ': „unbezahlt“ rechnet wie ohne Angabe');
+    ok(p.jahre[y].pausenQuote === 0, p.name + ' ' + y + ' unbezahlt: keine bezahlte Pause');
+  });
+});
+// bezahlt mit Schichtzuschlag: Köpfe wie zuvor, bezahlt werden Arbeit und Pause; der Satz des Zuschlags bleibt, steuerfrei nur die Arbeit
+const PB = copy(H0.projekt); PB.lohn.pause = 'bezahlt';
+ok(SC.pruefe(PB).fehler.length === 0, 'Projektakte mit bezahlter Pause gültig');
+const RBz = K.rechne(PB);
+ok(!RBz.gesperrt, 'Kern rechnet mit bezahlter Pause');
+RBz.personal.forEach((p) => {
+  const f = PB.personal.find((x) => x.id === p.id), p0 = RH0.personal.find((x) => x.id === p.id);
+  J.forEach((y) => {
+    const z = p.jahre[y], z0 = p0.jahre[y], q = f.pausenStunden[y] / f.stunden[y];
+    near(z.fteBrutto, z0.fteBrutto, p.name + ' ' + y + ' bezahlt: Brutto-FTE unverändert (die Köpfe folgen den Arbeitsstunden)');
+    near(z.pausenQuote, q, p.name + ' ' + y + ' bezahlt: Pause je Arbeitsstunde');
+    near(p.kosten[y], z.agLohnStunde * (f.stunden[y] + f.pausenStunden[y]), p.name + ' ' + y + ' bezahlt: Kosten = AG-Lohn × (Arbeit + Pause)', 1e-6);
+    near(p.stundensatz[y], z.agLohnStunde * (1 + q), p.name + ' ' + y + ' bezahlt: Stundensatz je Arbeitsstunde trägt die Pause');
+    near(z.schichtzuschlag, z0.schichtzuschlag, p.name + ' ' + y + ' bezahlt: Schichtzuschlag je bezahlter Stunde unverändert');
+    near(z.steuerfrei, z0.steuerfrei / (1 + q), p.name + ' ' + y + ' bezahlt: steuerfrei nur der Zuschlag für geleistete Arbeit');
+  });
+  ok(p.kosten[2027] > p0.kosten[2027] * 1.05 && p.kosten[2027] < p0.kosten[2027] * 1.08, p.name + ': bezahlte Pause von 30 Minuten kostet rund 6 % (' + ((p.kosten[2027] / p0.kosten[2027] - 1) * 100).toFixed(2) + ' %)');
+});
+// bezahlt ohne Schichtzuschlag: der Zuschlag gilt nur für die Arbeitsstunden
+const PO = copy(H0.projekt); PO.lohn.pause = 'bezahltOhneZuschlag';
+const RO = K.rechne(PO), pVo = RO.personal.find((p) => /Versand/.test(p.name)), pVb = RBz.personal.find((p) => /Versand/.test(p.name)), pV0 = RH0.personal.find((p) => /Versand/.test(p.name));
+J.forEach((y) => {
+  const f = PO.personal.find((x) => x.id === pVo.id), q = f.pausenStunden[y] / f.stunden[y];
+  ok(pV0.jahre[y].schichtzuschlag > 0, 'Versand ' + y + ': Kontibetrieb mit Schichtzuschlag');
+  near(pVo.jahre[y].schichtzuschlag, pV0.jahre[y].schichtzuschlag / (1 + q), 'Versand ' + y + ' ohne Zuschlag in der Pause: Satz je bezahlter Stunde sinkt auf den Anteil der Arbeit');
+  near(pVo.jahre[y].steuerfrei, pVb.jahre[y].steuerfrei, 'Versand ' + y + ': steuerfreier Satz in beiden Fällen gleich');
+  near(pVo.jahre[y].schichtzuschlag * (f.stunden[y] + f.pausenStunden[y]), pV0.jahre[y].schichtzuschlag * f.stunden[y], 'Versand ' + y + ': Summe des Schichtzuschlags wie bei unbezahlter Pause', 1e-6);
+  ok(pVo.kosten[y] < pVb.kosten[y] && pVo.kosten[y] > pV0.kosten[y], 'Versand ' + y + ': Kosten zwischen unbezahlter Pause und bezahlter Pause mit Zuschlag');
+});
+// Hinweis nennt die Behandlung; bei abweichender Arbeitszeit je Schicht meldet die Übernahme die Stunden je Tag
+const H1 = UE.uebernimm(projektPause('bezahltOhneZuschlag'), UP, { lohngruppen: LG });
+ok(H1.hinweise.some((h) => /^Pause: .*Die Pause ist in der Kalkulation bezahlt \(ohne Schichtzuschlag\): Die Pausenstunden zählen zur bezahlten Zeit, die Köpfe folgen den Arbeitsstunden/.test(h)), 'Hinweis bei bezahlter Pause');
+const PT = projektPause(); PT.kalender.stundenTag = 7.5;
+ok(UE.uebernimm(PT, UP, { lohngruppen: LG }).hinweise.some((h) => /^Stunden je Tag: Die Kalkulation rechnet je Anwesenheitstag mit 7,5 h Arbeitszeit, das Prozesszeitentool plant 8 h Arbeitszeit je Schicht/.test(h)), 'Hinweis: Stunden je Tag weichen von der Arbeitszeit je Schicht ab');
+// Übergabe ohne Pause nach einer mit Pause: Pausenstunden und Vermerk entfallen
+const H2 = UE.uebernimm(PB, U2, { lohngruppen: LG });
+ok(H2.projekt.personal.every((f) => f.pausenStunden === undefined) && H2.projekt.quellen.prozesszeitentool.pause.minutenJeSchicht === 0 && !H2.hinweise.some((h) => /^Pause/.test(h)), 'Übergabe ohne Pause: keine Pausenstunden, kein Hinweis');
+const RH2 = K.rechne(H2.projekt);
+ok(RH2.personal.every((p) => J.every((y) => p.jahre[y].pausenQuote === 0)) && H2.projekt.lohn.pause === 'bezahlt', 'ohne Pausenstunden wirkt die Einstellung nicht; sie bleibt in der Projektakte');
+// Wirkung nur auf Funktionen aus den Personenstunden des Prozesszeitentools: von Hand gewählter Bedarf und Excel-Modus bleiben
+const PM = copy(PB); PM.personal[0].bedarf = 'netto';
+ok(K.rechne(PM).personal[0].jahre[2027].pausenQuote === 0, 'Bedarf von Hand auf netto gestellt: keine bezahlte Pause aus der Übergabe');
+// Beschädigte Pausenangaben: übergangen und benannt, die Übernahme rechnet weiter
+const X0 = copy(UP); X0.pause = { regel: 'irgendwie', minutenJeSchicht: -5, schichtzeit: 'acht' }; X0.zeilen[0].pausenStunden = 'x'; X0.zeilen[1].pausenStunden = { 2027: -3, 2028: 'x', 2029: 498 };
+const X = UE.uebernimm(projektPause('bezahlt'), X0, { lohngruppen: LG });
+ok(X.hinweise.some((h) => /teilweise unlesbar: pause\./.test(h)) && !((X.projekt.quellen || {}).prozesszeitentool || {}).pause, 'unlesbare Pausenregelung: benannt und nicht vermerkt ' + JSON.stringify(X.hinweise.filter((h) => /unlesbar/.test(h))).slice(0, 300));
+ok(X.projekt.personal[0].pausenStunden === undefined && JSON.stringify(X.projekt.personal[1].pausenStunden) === '{"2029":498}', 'unlesbare Pausenstunden entfallen, lesbare Jahre bleiben');
+const RX = K.rechne(X.projekt);
+ok(!RX.gesperrt && SC.pruefe(X.projekt).fehler.length === 0 && RX.personal.every((p) => J.every((y) => isFinite(p.kosten[y]) && p.kosten[y] > 0)), 'beschädigte Pausenangaben: Projektakte gültig, Kern rechnet');
+const PX = copy(PB); PX.lohn.pause = 'manchmal';
+ok(K.pruefe(PX).fehler.some((t) => /Lohn Pause: „manchmal“ unbekannt/.test(t)) && SC.pruefe(PX).fehler.length > 0, 'unbekannte Angabe zur Pause: Kern und Schema melden sie');
+
 console.log(fails ? fails + ' von ' + n + ' Prüfungen fehlgeschlagen' : 'Übernahme ohne Tarif: ' + n + ' Prüfungen bestanden');
 process.exit(fails ? 1 : 0);

@@ -9,6 +9,7 @@ try { ({ chromium } = require('playwright')); } catch (e) { console.log('Playwri
 const K = require('../src/kalk-kern.js'), S = require('../src/schema.js'), UE = require('../src/uebernahme.js'), { beispiel, baue } = require('../build.js');
 const LPU = require('./daten/lp-uebergabe-beispiel.json'), PZTU = require('./daten/pzt-uebergabe-beispiel.json');
 const PZTG = require('./daten/pzt-uebergabe-beispiel-geraete.json');
+const PZTP = require('./daten/pzt-uebergabe-beispiel-pause.json');
 const json = (name, x) => ({ name: name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(x)) });
 const DATEI = path.join(__dirname, '..', 'dist', 'kalkulationstool.html'), URL = 'file://' + DATEI;
 
@@ -664,6 +665,31 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   ok(await pg.evaluate((id) => !window.KALK_TEST.S.P.positionen.some((e) => e.id === id) && window.KALK_TEST.S.P.capex.some((e) => e.id === id), stId), 'Wechsel der Beschaffung ist rückgängig zu machen');
   const ohneGeraet = await pg.evaluate(() => { const S = window.KALK_TEST.S, x = S.P.positionen.find((e) => !e.pzt && !e.lp && e.block === 'opex'); if (!x) return true; S.sel.opex = x.id; location.hash = '#/opex'; window.dispatchEvent(new PopStateEvent('popstate')); return null; });
   if (ohneGeraet === null) { await pg.waitForTimeout(100); ok(!(await pg.$('#main .detail button[data-act="bs-wechsel"]')), 'Position ohne Gerät: kein Knopf zum Wechsel'); }
+
+  // Pause aus dem Prozesszeitentool (Nr. 58): Pausenstunden kommen mit der Übergabe ohne Tarif, die Bezahlung regelt Kalender, Lohn & Schicht
+  await pg.setInputFiles('#file-open', { name: 'referenzfall-a.calc.json', mimeType: 'application/json', buffer: Buffer.from(datei) }); await pg.waitForTimeout(150);
+  if (await pg.evaluate(() => document.querySelector('#dlg').open)) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(150); }
+  await pg.setInputFiles('#file-ue', json('pause.pzt-uebergabe.json', PZTP)); await pg.waitForTimeout(150);
+  dlg = await pg.textContent('#dlg');
+  ok(/Pause: Das Prozesszeitentool plant 30 Minuten Pause je Schicht \(gemeinsame Pause, die Arbeit ruht\)/.test(dlg) && /Die Pause ist in der Kalkulation unbezahlt/.test(dlg), 'Dialog der Übernahme nennt die Pause der Planung und ihre Behandlung');
+  for (let k = 0; k < (await pg.$$('#dlg input[data-ue-lg]')).length; k++) { await pg.fill('#dlg input[data-ue-lg] >> nth=' + k, '6'); await pg.press('#dlg input[data-ue-lg] >> nth=' + k, 'Tab'); await pg.waitForTimeout(60); }
+  await pg.click('#dlg button[value="ok"]'); await pg.waitForTimeout(200);
+  const pausePers = () => pg.evaluate(() => { const S = window.KALK_TEST.S, f = S.P.personal.find((x) => x.pzt && x.pausenStunden), r = f && S.R.personal.find((x) => x.id === f.id), j = S.R.jahre[0];
+    return f && r ? { id: f.id, n: S.P.personal.filter((x) => x.pzt && x.pausenStunden).length, hP: f.pausenStunden[j], hA: f.stunden[j], kosten: r.kosten[j], brutto: r.jahre[j].fteBrutto, quote: r.jahre[j].pausenQuote, art: (S.P.lohn || {}).pause, gesperrt: !!S.R.gesperrt } : null; });
+  const pp0 = await pausePers();
+  ok(pp0 && pp0.n === 3 && pp0.hP > 0 && pp0.quote === 0 && !pp0.gesperrt, 'übernommen: drei Funktionen mit Pausenstunden, Pause zunächst unbezahlt ' + JSON.stringify(pp0));
+  await geh('kalender');
+  ok(await pg.$eval('#f-lohn-pause', (e) => e.value) === 'unbezahlt' && /Planung im Prozesszeitentool mit 30 Minuten Pause je Schicht, gemeinsam genommen/.test(await pg.textContent('#pause-hinweis')) && /Die Wahl wirkt auf 3 Funktionen/.test(await pg.textContent('#pause-hinweis')),
+    'Kalender, Lohn & Schicht: Auswahl „Pause“ mit Erklärung und Wirkung');
+  await pg.selectOption('#f-lohn-pause', 'bezahlt'); await pg.waitForTimeout(150);
+  const pp1 = await pausePers();
+  ok(pp1.art === 'bezahlt' && Math.abs(pp1.quote - pp0.hP / pp0.hA) < 1e-12 && Math.abs(pp1.brutto - pp0.brutto) < 1e-12 && Math.abs(pp1.kosten / pp0.kosten - (1 + pp1.quote)) < 1e-9,
+    'bezahlte Pause: Kosten steigen um Pause ÷ Arbeit, die Brutto-FTE bleiben (' + (pp1.quote * 100).toFixed(2) + ' %)');
+  await pg.evaluate((id) => { window.KALK_TEST.S.sel.personal = id; location.hash = '#/personal'; window.dispatchEvent(new PopStateEvent('popstate')); }, pp1.id); await pg.waitForTimeout(150);
+  const rwPause = await pg.textContent('#main .detail');
+  ok(/bezahlte Pause/.test(rwPause) && /Pause bezahlt mit Schichtzuschlag: [\d.]+ h Pause ÷ [\d.]+ h Arbeit = 6,25 % je Arbeitsstunde/.test(rwPause), 'Rechenweg der Funktion nennt die bezahlte Pause');
+  await geh('kalender'); await pg.selectOption('#f-lohn-pause', 'unbezahlt'); await pg.waitForTimeout(150);
+  ok(Math.abs((await pausePers()).kosten - pp0.kosten) < 1e-6, 'zurück auf unbezahlt: Kosten wie zuvor');
 
   ok(!fehler.length, 'Keine Fehler in der Konsole: ' + fehler.join(' | '));
   await browser.close();
