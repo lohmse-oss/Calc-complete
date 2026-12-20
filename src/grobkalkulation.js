@@ -17,7 +17,7 @@
   'use strict';
   var K = root.PZKALK || (typeof require !== 'undefined' ? require('./kalk-kern.js') : null);
   var STAND = '15.12.2026', STATUS = 'vorläufig, vom Fachbereich zu bestätigen';
-  var PCF = 'PCF-Katalog (Leadec Logistics Process Framework 2.8a, Stand 03.12.2026)';
+  var PCF = 'PCF-Katalog (Logistics Process Framework 2.8a, Stand 03.12.2026)';
   var FALL_C = 'Fall C (echter Fall, anonymisiert)';
 
   // Häufigkeit eines Schritts je Einheit der Prozessart

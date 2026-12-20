@@ -16,10 +16,9 @@ const BLAU = 'rgb(39, 52, 138)', WEISS = 'rgb(255, 255, 255)', SCHWARZ = 'rgb(0,
   const html = fs.readFileSync(DATEI, 'utf8');
   assert.strictEqual(html, baue(), 'dist/kalkulationstool.html ist nicht aktuell: npm run build');
   // Firmenname: verglichen über den SHA-256 jedes Worts, damit der Name nicht im öffentlichen Quelltext steht.
-  // Einzige Ausnahme: die Quellenangabe des PCF-Katalogs in den Grobkalkulationswerten (Daten, keine Gestaltung).
   const FIRMA = 'fb4655d3aee5b4cc58b4ae2dba995c117de6221812b872adb6efa9bbcaff07ee';
-  const woerter = new Set(html.split(require('../src/grobkalkulation.js').PCF).join('').toLowerCase().split(/[^a-z0-9äöüß]+/));
-  ok(![...woerter].some((w) => crypto.createHash('sha256').update(w).digest('hex') === FIRMA), 'kein Firmenname im HTML außer der Quellenangabe des PCF-Katalogs');
+  const woerter = new Set(html.toLowerCase().split(/[^a-z0-9äöüß]+/));
+  ok(![...woerter].some((w) => crypto.createHash('sha256').update(w).digest('hex') === FIRMA), 'kein Firmenname im HTML');
   ok(!/<img\b|logo/i.test(html), 'kein Logo und kein Bild im HTML');
   // Schriften nur über --ff (Arial, Helvetica, sans-serif) oder geerbt; keine weitere Schrift im Stylesheet
   const schriften = (html.match(/font(?:-family)?:[^;}]*/g) || []).filter((d) => !/var\(--ff\)|:\s*inherit/.test(d));
