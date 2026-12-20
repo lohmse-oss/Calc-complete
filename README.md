@@ -58,8 +58,9 @@ npm run build      # dist/kalkulationstool.html aus den Quellen bauen (nach jede
 npm run verify     # prüfen, ob dist/ zu den Quellen passt
 npm run slop       # Zusatzprüfung des Quellcodes (AI-SLOP Detector): meldet nur Verschlechterungen gegenüber test/slop-basis.json;
                    # braucht slop-detector oder uvx (Python), sonst übersprungen; nicht Teil von npm test
-npm run test:ui    # Oberflächentest im Browser (braucht Playwright mit Chromium), danach der Gestaltungstest
+npm run test:ui    # Oberflächentest im Browser (braucht Playwright mit Chromium), danach Gestaltungs- und Datumstest
 npm run test:gestaltung  # nur Gestaltung: Grundfarbe, keine Marke, Schrift, Tooltip, Statuswörter, Druck
+npm run test:datum # Datumsfelder Taste für Taste (TT.MM.JJJJ): Jahr tippen ohne Rücksprung in den Tag, Übernahme beim Verlassen/Enter
 ```
 
 ```js
