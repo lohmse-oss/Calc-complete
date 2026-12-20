@@ -127,7 +127,7 @@
   function csv(zeilen) { return '﻿' + zeilen.map(function (z) { return z.map(csvZelle).join(';'); }).join('\r\n') + '\r\n'; }
   function brauchtRechnung() {
     if (ok()) return true;
-    frage('Export nicht möglich', '<p>Die Kalkulation ist gesperrt. Erst die roten Prüfungen beheben.</p>', [{ wert: 'p', text: 'Zu den Prüfungen', prim: true }, { wert: null, text: 'Schließen' }])
+    frage('Export nicht möglich', '<p>Die Kalkulation ist gesperrt. Erst die Fehler in den Prüfungen beheben.</p>', [{ wert: 'p', text: 'Zu den Prüfungen', prim: true }, { wert: null, text: 'Schließen' }])
       .then(function (w) { if (w === 'p') geheZu('pruefung'); });
     return false;
   }

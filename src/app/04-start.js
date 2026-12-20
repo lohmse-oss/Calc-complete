@@ -141,10 +141,10 @@
       '<li><b>Preisbausteine</b> aus dem PCF bzw. Mengengerüst mit Planmengen je Jahr anlegen; Abruf und Optionen kennzeichnen (' + schritt('preise') + ').</li>' +
       '<li><b>Ressourcen</b> erfassen: Personal, Overhead, Investitionen, Betrieb, Flächen, Fremdleistungen, Sonderprozesse, Implementierung (Schritte ' + REG_BY.personal.n + '–' + REG_BY.impl.n + ').</li>' +
       '<li><b>Zuschläge</b>: Standardsätze der Gesellschaft übernehmen, Abweichungen je Kostenblock begründen (' + schritt('zuschlaege') + ').</li>' +
-      '<li><b>Verteilen</b>, bis keine Kostenposition mehr rot ist; Fixanteile bewusst setzen (' + schritt('verteilung') + ').</li>' +
+      '<li><b>Verteilen</b>, bis keine Kostenposition mehr als Fehler markiert ist; Fixanteile bewusst setzen (' + schritt('verteilung') + ').</li>' +
       '<li><b>Preisblatt</b> prüfen: Preise, fix/variabel, Preis-Mengen-Kurve; Preise von Hand begründen (' + schritt('preisblatt') + ').</li>' +
       '<li><b>Bewerten</b>: Kipppunkte und Tornado ansehen, Ereignisse erfassen, Simulation rechnen; Varianten und Verhandlungsspielraum klären (' + schritt('risiko') + ', ' + schritt('varianten') + ').</li>' +
-      '<li><b>Prüfungen</b> abarbeiten: Rot sperrt die Freigabe, Gelb ist zu prüfen; Freigabestufe beachten (' + schritt('pruefung') + ').</li>' +
+      '<li><b>Prüfungen</b> abarbeiten: Fehler sperren die Freigabe, „Zu prüfen“ ist anzusehen; Freigabestufe beachten (' + schritt('pruefung') + ').</li>' +
       '<li><b>Management-Summary</b> für die Entscheidungsvorlage prüfen (' + schritt('summary') + ').</li>' +
       '<li><b>Einfrieren und freigeben</b> nach vier Augen: Eine zweite Person mit der nötigen Rolle gibt den Stand frei (' + schritt('staende') + ').</li>' +
       '<li><b>Angebotsunterlage</b> aus dem freigegebenen Stand erzeugen, Kostenausweis im Format des Kunden prüfen (' + schritt('angebot') + '); als Datei speichern.</li>' +
@@ -164,8 +164,8 @@
 
   AKTIONEN.hilfe = function () {
     frage('Hilfe', '<ul>' +
-      '<li><b>Arbeitsschritte</b> links von oben nach unten bearbeiten. Rote Zahlen in der Seitenleiste sind Fehler, orange Hinweise.</li>' +
-      '<li><b>Werte je Jahr</b> (Verlaufszeile): Ein leeres Feld gilt wie das Vorjahr, der grau vorgeschlagene Wert ist der geltende. Abweichungen sind orange.</li>' +
+      '<li><b>Arbeitsschritte</b> links von oben nach unten bearbeiten. Zahlen in der Seitenleiste zählen Fehler (gefüllt) und Hinweise (Umriss).</li>' +
+      '<li><b>Werte je Jahr</b> (Verlaufszeile): Ein leeres Feld gilt wie das Vorjahr, der blass vorgeschlagene Wert ist der geltende. Abweichungen sind fett mit Eckmarke.</li>' +
       '<li><b>Zahlen</b> im deutschen Format eingeben, z. B. <code>1.234,5</code>; Prozentfelder in Prozent (<code>6</code> = 6 %).</li>' +
       '<li><b>Kennzahlen</b> rechts rechnen bei jeder Eingabe neu; ein Klick springt in den zuständigen Schritt.</li>' +
       '<li><b>Tasten</b>: <code>/</code> Suche (eine Zahl springt zum Schritt) · <code>F8</code> nächster Befund (<code>Umschalt+F8</code> voriger) · <code>Alt+↑</code>/<code>Alt+↓</code> vorige/nächste Position im Detail · <code>Strg+Z</code> Rückgängig · <code>Strg+Umschalt+Z</code> Wiederholen · <code>Strg+S</code> Speichern · <code>Alt+N</code> neuer Eintrag in der Ansicht · <code>Strg+R</code> nach rechts ausfüllen · <code>Strg+D</code> von oben übernehmen · <code>Strg+V</code> Bereich aus Excel einfügen · Enter übernimmt eine Eingabe und geht zum nächsten Feld · im Jahresraster Pfeiltasten zwischen Zellen.</li>' +

@@ -39,6 +39,7 @@ Monte-Carlo-Simulation.
 | Angebotsabgabe: FTE und Vollkosten-Stundensatz (OtO), Regiesatz der Flurförderzeuge, Optionszeitraum über das Vertragsende, Freigabe nach vier Augen mit Rolle, Ausgang des Angebots; 64 Prüfungen | `src/kalk-kern.js`, `src/varianten.js`, `test/abgabe-test.js` |
 | Stammdaten je Gesellschaft (Sätze, Lohn, Kalender, Mietnebenkosten, Spannen, Historie): Format, Prüfung, Anwenden mit Abweichungen, Vorlage, Richtwerte; **technisch vorgesehen, in der Oberfläche abgeschaltet**; 37 Prüfungen | `src/stammdaten.js`, `src/app/09e-stammdaten.js`, `test/stammdaten-test.js` |
 | Oberfläche: eine HTML-Datei, offline im Browser; 22 Schritte von Projekt bis Angebotsunterlage, Übernahme mit Dialog, Herkunft und Abgleich, Satzmatrix mit Schnellwahl und Sätzen je Jahr, eigene Zuschläge je Kostenposition, Wasserfall, Verteilung, Preisblatt mit Preis-Mengen-Kurve, Prüfungen mit Ampel, Speichern als `.calc.json`, CSV-Export, Sammelverteilung, Risiko mit Tornado und Simulation, Varianten mit Hebeln, Management-Summary, Stände mit Vier-Augen-Freigabe und Rundenvergleich, Preisanlage mit Vermerk und Kostenausweis; Import von Preisbausteinen mit Dialog; Oberflächentest mit 238 Prüfungen | `dist/kalkulationstool.html` (gebaut aus `src/index.html`, `src/style.css`, `src/app/`, `build.js`), `test/ui-test.js` |
+| Gestaltung: blaue Gestaltung der Werkzeuge ohne Marke (ein Farbschema, Arial, Orange sparsam), Zustände als Form und Wort „Fehler / Zu prüfen / In Ordnung“, Hinweise im weißen Kasten, Druck auf Weiß (Nr. 59) | `src/style.css`, `src/app/02c-titeltipp.js`, `test/gestaltung-test.js` |
 | Grobkalkulation aus Fläche, Mengen und Richtwerten (Nr. 40): Richtwerttabelle mit Quelle je Wert (Leistungswerte aus dem PCF-Katalog, übrige Werte aus Fall C), Kennzeichen „Richtwert“, Vermerk des Kostenanteils; 64 Prüfungen | `src/grobkalkulation.js`, `src/app/09f-grob.js`, `test/grob-test.js`, Abgleich mit dem Katalog `tools/pcf-abgleich.js` |
 | Erzeugung der Sollwerte aus der Excel-Mappe (LibreOffice) | `tools/referenzfall/` |
 | Konzept Rechenkern: Datenmodell, Rechenregeln, Preisbaustein-Modell, Befunde der V6.1, Schnittstellen, Szenarien | `docs/KONZEPT-RECHENKERN.md` |
@@ -57,7 +58,8 @@ npm run build      # dist/kalkulationstool.html aus den Quellen bauen (nach jede
 npm run verify     # prüfen, ob dist/ zu den Quellen passt
 npm run slop       # Zusatzprüfung des Quellcodes (AI-SLOP Detector): meldet nur Verschlechterungen gegenüber test/slop-basis.json;
                    # braucht slop-detector oder uvx (Python), sonst übersprungen; nicht Teil von npm test
-npm run test:ui    # Oberflächentest im Browser (braucht Playwright mit Chromium)
+npm run test:ui    # Oberflächentest im Browser (braucht Playwright mit Chromium), danach der Gestaltungstest
+npm run test:gestaltung  # nur Gestaltung: Grundfarbe, keine Marke, Schrift, Tooltip, Statuswörter, Druck
 ```
 
 ```js

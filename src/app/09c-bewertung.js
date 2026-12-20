@@ -39,8 +39,8 @@
       var a = Math.min(z.ergebnisLo, z.ergebnisHi), e = Math.max(z.ergebnisLo, z.ergebnisHi), loLinks = z.ergebnisLo <= z.ergebnisHi;
       var tip = z.label + '|' + (z.typ === 'ereignis' ? 'bei Eintritt ' + euro(z.ergebnisHi) + ' (Wahrscheinlichkeit ' + pct(z.wahrscheinlichkeit, 0) + ')' : 'untere Grenze ' + rkWert(z.art, z.lo) + ': ' + euro(z.ergebnisLo) + '|obere Grenze ' + rkWert(z.art, z.hi) + ': ' + euro(z.ergebnisHi));
       return '<div class="zr" role="row"><div class="tor-l" role="rowheader">' + esc(z.label) + '</div><div class="tor-b" role="cell"><i class="basis" style="left:' + x(b) + '%"></i>' +
-        '<i class="seg ' + (loLinks ? 's1' : 's2') + '" style="left:' + x(a) + '%;width:' + Math.max(0.4, (Math.min(b, e) - a) / w * 100).toFixed(2) + '%" tabindex="0" data-tip="' + esc(tip) + '"></i>' +
-        (e > b ? '<i class="seg ' + (loLinks ? 's2' : 's1') + '" style="left:' + x(Math.max(a, b)) + '%;width:' + Math.max(0.4, (e - Math.max(a, b)) / w * 100).toFixed(2) + '%" tabindex="0" data-tip="' + esc(tip) + '"></i>' : '') +
+        '<i class="seg ' + (loLinks ? 's1' : 's2') + '" style="left:' + x(a) + '%;width:' + Math.max(0.4, (Math.min(b, e) - a) / w * 100).toFixed(2) + '%" tabindex="0" data-dia="' + esc(tip) + '"></i>' +
+        (e > b ? '<i class="seg ' + (loLinks ? 's2' : 's1') + '" style="left:' + x(Math.max(a, b)) + '%;width:' + Math.max(0.4, (e - Math.max(a, b)) / w * 100).toFixed(2) + '%" tabindex="0" data-dia="' + esc(tip) + '"></i>' : '') +
         '</div><div class="tor-v" role="cell">' + euroK(z.ergebnisLo) + ' / ' + euroK(z.ergebnisHi) + '</div></div>';
     }).join('') + '</div><div class="legende"><span><i class="s1"></i>untere Grenze der Spanne</span><span><i class="s2"></i>obere Grenze (Ereignis: bei Eintritt)</span><span><i class="basis"></i>Ergebnis im Plan ' + euroK(b) + '</span></div>';
   }
@@ -49,7 +49,7 @@
   ANSICHTEN.risiko = function () {
     var P = S.P;
     var h = ansichtKopf(REG_BY.risiko, 'Was passiert bei festem Angebot mit dem Ergebnis, wenn Mengen, Tarif, Personalbedarf oder Sachkosten anders kommen?');
-    if (!ok()) return h + '<div class="card"><p class="leer-text">Die Kalkulation ist gesperrt; erst die roten Prüfungen beheben.</p></div>';
+    if (!ok()) return h + '<div class="card"><p class="leer-text">Die Kalkulation ist gesperrt; erst die Fehler in den Prüfungen beheben.</p></div>';
     var D = rkDaten();
     if (D.pr.fehler.length || D.ev.fehler.length) h += '<div class="card"><h3>Eingaben zum Risiko fehlerhaft</h3><ul>' + D.pr.fehler.concat(D.ev.fehler).map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul></div>';
     if (D.kp) {
@@ -266,7 +266,7 @@
   ANSICHTEN.varianten = function () {
     var P = S.P, H = vrHebel();
     var h = ansichtKopf(REG_BY.varianten, 'Hebel setzen, als Variante sichern und vergleichen; der Arbeitsstand bleibt unverändert, bis eine Variante übernommen wird.');
-    if (!ok()) return h + '<div class="card"><p class="leer-text">Die Kalkulation ist gesperrt; erst die roten Prüfungen beheben.</p></div>';
+    if (!ok()) return h + '<div class="card"><p class="leer-text">Die Kalkulation ist gesperrt; erst die Fehler in den Prüfungen beheben.</p></div>';
     // Verhandlungsspielraum
     var R = S.R, U = R.ueberleitung, L = R.laufzeitumsatz, ziel = P.zielmarge, f = U.freigabe;
     h += '<div class="card"><h3>Verhandlungsspielraum</h3><div class="felder eng">' + anzeige('Angebot (Laufzeitumsatz)', euro(L.angebot), { erkl: 'EBITA ' + pct(U.marge) }) +

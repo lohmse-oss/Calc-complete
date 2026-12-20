@@ -78,7 +78,7 @@
   }
   function ergebnisFreigeben() {
     var d = ergebnisJetzt();
-    if (!d) { melde('Die Kalkulation ist gesperrt; erst die roten Prüfungen beheben.'); return Promise.resolve(null); }
+    if (!d) { melde('Die Kalkulation ist gesperrt; erst die Fehler in den Prüfungen beheben.'); return Promise.resolve(null); }
     return MP.gibFrei(MAPPE && MAPPE.handle ? MAPPE : null, d, { von: MP.kuerzelLesen(), werkzeug: 'Kalkulationstool' }).then(function (r) {
       if (r.ok) { melde('Ergebnis in die Projektmappe „' + MAPPE.name + '“ freigegeben: ' + r.pfad); return mappeLesen(false).then(function () { return r; }); }
       herunterladen(r.name, r.inhalt, 'application/json');
@@ -91,7 +91,7 @@
   // Eigene Zeile der Tabelle: letzte Freigabe des Ergebnisses und Knopf zum Freigeben
   function ergebnisZeile() {
     var st = ergebnisStand(), e = st.e, rechnet = ok();
-    var chip = !rechnet ? '<span class="chip" title="Freigeben lässt sich erst, wenn die Kalkulation rechnet (keine roten Prüfungen).">gesperrt</span>'
+    var chip = !rechnet ? '<span class="chip" title="Freigeben lässt sich erst, wenn die Kalkulation rechnet (keine Fehler in den Prüfungen).">gesperrt</span>'
       : !e ? '<span class="chip">noch nicht freigegeben</span>' : st.gleich ? '<span class="chip ok">entspricht dem Arbeitsstand</span>' : '<span class="chip gelb">weicht vom Arbeitsstand ab</span>';
     return '<tr data-mappe="' + ERG.FORMAT + '"><td class="name">' + esc(MP.FORMATE[ERG.FORMAT]) + '<span class="sub">' + (e ? esc(e.pfad) : 'für den Leitstand: Management-Summary, OtO-Werte, GuV je Jahr, Preise') + '</span></td>' +
       '<td>' + (e && e.von ? esc(e.von) : '–') + '</td><td>' + (e ? esc(MP.wann(e.zeit)) : '–') + '</td><td>' + chip + '</td>' +

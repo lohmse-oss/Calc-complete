@@ -1218,6 +1218,31 @@ länderunabhängig, Nr. 50). Die Übergabe ohne Tarif nennt die Pause als Zeit.
   Planung mit 30 Minuten gemeinsamer Pause; unbezahlt, bezahlt mit und ohne Zuschlag, beschädigte Angaben),
   `test/ui-test.js` (Dialog der Übernahme, Auswahl, Rechenweg der Funktion).
 
+## T. Blaue Gestaltung (20.12.2026)
+
+Anlass: Die Werkzeuge der Kontraktlogistik bekommen eine gemeinsame Gestaltung. Das Kalkulationstool folgt ihr; Rechnung,
+Dateiformate und Übergaben bleiben unverändert.
+
+### 59 Gemeinsame blaue Gestaltung der Werkzeuge, ohne Marke
+
+- **Fläche und Schrift:** blaue Grundfläche `#27348A`, weiße Schrift, Karten etwas heller. Ein Farbschema, auch bei dunklem
+  Systemschema; kein Hell/Dunkel-Umschalter. Schriftfolge `Arial, Helvetica, sans-serif`. Kein Logo, kein Firmenname.
+- **Orange sparsam:** der Speichern-Knopf (höchstens ein oranger Knopf je Bildschirm; im Dialog die Bestätigung), aktive
+  Navigation und Reiter (Strich), Tastaturfokus (2 px), die Warnform „Zu prüfen“ (Raute, Pille) und im Diagramm die
+  Bezugslinie. Abweichungen vom Standard oder Vorjahr sind fett mit Eckmarke, nicht mehr orange.
+- **Zustände ohne Farbwort:** Angezeigt wird „Fehler“, „Zu prüfen“ und „In Ordnung“ statt „Rot“, „Gelb“, „Grün“. Jeder Zustand
+  hat eine eigene Form (Fehler gefüllt mit ×, Zu prüfen Raute mit !, Hinweis Umriss, In Ordnung ✓, offen gestrichelt), nicht nur
+  eine Farbe. Intern bleiben die Werte `rot`, `gelb`, `gruen` in Dateien, Übergaben und Klassen.
+- **Hinweise:** Tooltips im weißen Kasten mit schwarzer Schrift (`src/app/02c-titeltipp.js`); die Texte stehen weiter als
+  `title` im Markup und werden zu `data-tip`.
+- **Diagramme:** Reihenfarben (Cyan, Gelb, Rosa, Grün, Violett) nur in Diagrammen; Zuschlagszonen im Schichtraster als Muster.
+- **Tabellen:** Zellen brechen nicht um. Lange Namen und Texte werden mit … gekürzt (in schmaler Ansicht ab 130 px), der volle
+  Text steht im Hinweis. Spaltenköpfe höchstens zweizeilig an Wortgrenzen, ohne Silbentrennung, sonst ein Kürzel mit Tooltip
+  (z. B. „AfA“, „WE-Tage“).
+- **Druck:** auf weißem Papier mit dunkler Schrift; Kopf, Seitenleiste und Bedienelemente entfallen.
+- **Absicherung:** `test/gestaltung-test.js` (Grundfläche bei hellem und dunklem Systemschema, kein Logo und kein Firmenname,
+  Schriftfolge, Tooltip, Statuswörter, gekürzte Zellen, Druck), Teil von `npm run test:ui`. Kontrast der Schrift mindestens 4,5:1.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

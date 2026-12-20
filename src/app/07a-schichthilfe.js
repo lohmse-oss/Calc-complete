@@ -58,7 +58,7 @@
       }).join('') + '</tbody><tfoot><tr><td colspan="5">Personenstunden je Regelwoche</td><td class="z">' + zahl(sum, 1) + '</td><td></td></tr></tfoot></table></div>' +
       '<div class="felder eng" style="margin-top:8px">' + feld(b.concat('feiertage'), 'An Feiertagen', 'wahl', { werte: SH_FEIERTAGE, leer: false, erkl: 'Feiertage aus Land und Region im Rahmen' }) + '</div>' + vorlagen;
     if (e.fehler.length) return h + '<ul class="sh-meldung fehler">' + e.fehler.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div></details>';
-    h += '<div class="tw"><table class="tb eng" id="sh-ergebnis"><thead><tr><th>Jahr</th><th class="z">Einsatz&shy;stunden</th><th class="z">≈ Brutto-FTE</th><th class="z">Schicht&shy;zuschlag</th><th class="z">davon steuer&shy;frei</th></tr></thead><tbody>' +
+    h += '<div class="tw"><table class="tb eng" id="sh-ergebnis"><thead><tr><th>Jahr</th><th class="z">Einsatzstunden</th><th class="z">≈ Brutto-FTE</th><th class="z">Schichtzuschlag</th><th class="z">davon steuerfrei</th></tr></thead><tbody>' +
       js.map(function (j) {
         var x = e.jahre[j], z = r && r.jahre[j], ps = z && z.prodStunden ? z.prodStunden : ok() && S.R.kalender[j] ? S.R.kalender[j].prodStunden : 0, m = ok() ? S.R.monate[j] : 12;
         var fte = ps > 0 && m > 0 ? x.stunden / (ps * m / 12) : null;
@@ -69,7 +69,7 @@
     h += (e.hinweise.length ? '<ul class="sh-meldung">' + e.hinweise.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
       '<p class="hinweis tt">Einsatzstunden = Köpfe × Schichtstunden an allen Betriebstagen zwischen Start und Ende' + (hr.feiertage === 'betrieb' ? '' : ', ohne Feiertage') +
       '. Brutto-FTE = Einsatzstunden ÷ produktive Stunden je Kopf. Schichtzuschlag = Zuschlagsstunden ÷ Einsatzstunden (nach Köpfen gewichtet), gerechnet wie im Prozesszeitentool.</p>' +
-      (ab.length ? '<p class="hinweis" style="color:var(--warn)" id="sh-abweichung">Schichtplan geändert oder Felder der Funktion von Hand überschrieben: ' + esc(shAbText(ab)) + ' weichen ab. Erneut übernehmen oder Schichtplan anpassen.</p>' : '') +
+      (ab.length ? '<p class="hinweis warn" id="sh-abweichung">Schichtplan geändert oder Felder der Funktion von Hand überschrieben: ' + esc(shAbText(ab)) + ' weichen ab. Erneut übernehmen oder Schichtplan anpassen.</p>' : '') +
       '<div class="aktionen"><button type="button" class="btn' + (!hr.uebernommen || ab.length ? ' prim' : '') + '" data-act="sh-uebernehmen" data-i="' + i + '">In die Funktion übernehmen</button>' +
       '<button type="button" class="btn klein weg" data-act="sh-loeschen" data-i="' + i + '">Hilfsrechnung entfernen</button></div>';
     return h + '</div></details>';

@@ -187,7 +187,7 @@
     var h = ansichtKopf(REG_BY.capex, 'Abschreibung monatlich über die Jahre der Nutzung, dazu Zinsen und Wartung, abzüglich Restwert.', '<button type="button" class="btn" data-act="cx-neu">+ Investition</button>');
     h += '<div class="card"><h3>Kapital</h3><div class="felder eng">' + feld('kapital.zins', 'Kalkulatorischer Zins', 'pct') + feld('kapital.wartung', 'Wartung vom Anschaffungswert je Jahr', 'pct') +
       feld('kapital.gwgGrenze', 'GWG-Grenze (Stückpreis)', 'euro', { platzhalter: '1.000', dez: 0 }) + '</div></div>';
-    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Investition</th><th>Kategorie</th><th class="z">Stückpreis</th><th class="z">Menge</th><th class="z">Wert</th><th>Ab&shy;schrei&shy;bung</th><th class="z">Restwert</th><th class="c">Zinsen</th><th class="z">' + kostenKopf() + '</th><th class="hk">Herkunft</th></tr></thead><tbody>';
+    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Investition</th><th>Kategorie</th><th class="z" title="Stückpreis">Preis</th><th class="z">Menge</th><th class="z">Wert</th><th title="Abschreibung: erstes bis letztes Jahr">AfA</th><th class="z">Restwert</th><th class="c">Zinsen</th><th class="z">' + kostenKopf() + '</th><th class="hk">Herkunft</th></tr></thead><tbody>';
     liste.forEach(function (c) {
       var r = rVon('capex', c.id);
       h += wahlZeile('capex', c.id, sel, '<td class="name">' + esc(c.name || c.id) + satzChip(c) + hkEng(c) + (c.preis <= gwg ? '<span class="sub">GWG</span>' : '') + '</td><td>' + esc(c.kategorie || '–') + '</td><td class="z">' + euro(c.preis) + '</td><td class="z">' + zahl(c.menge === undefined ? 1 : c.menge) + '</td>' +

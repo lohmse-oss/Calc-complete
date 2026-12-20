@@ -493,7 +493,7 @@ function seiteHilfen() {
     m = await hole(vl);
     ok(m && nV > 1 && Math.abs(m[js[1]] - 34.1) < 1e-9 && (nV < 3 || Math.abs(m[js[2]] - 37.51) < 1e-9), 'U6: Fortschreiben mit 10 %/Jahr (' + JSON.stringify(m) + ')');
     if (nV > 1) {
-      const u21 = await pg.evaluate(() => { const v = document.querySelectorAll('#main .verlauf')[0], z = v.querySelectorAll('.vj'); return { vm: document.querySelectorAll('#main .verlauf .vm').length, d0: !!z[0].querySelector('.vd'), d1: !!z[1].querySelector('.vd'), a1: z[1].querySelector('input').getAttribute('aria-label'), t0: z[0].querySelector('input').title }; });
+      const u21 = await pg.evaluate(() => { const v = document.querySelectorAll('#main .verlauf')[0], z = v.querySelectorAll('.vj'); return { vm: document.querySelectorAll('#main .verlauf .vm').length, d0: !!z[0].querySelector('.vd'), d1: !!z[1].querySelector('.vd'), a1: z[1].querySelector('input').getAttribute('aria-label'), t0: z[0].querySelector('input').getAttribute('data-tip') }; });
       ok(!u21.vm && !u21.d0 && u21.d1 && /geändert gegenüber Vorjahr/.test(u21.a1) && /Startwert/.test(u21.t0), 'U21: Δ am geänderten Jahr, keine Statuszeile, Startwert im Tooltip (' + JSON.stringify(u21) + ')');
     }
     const el0 = (await pg.$$('#main .verlauf input'))[0]; await el0.focus();
@@ -1167,7 +1167,7 @@ function seiteHilfen() {
     ok(await up.evaluate(() => !document.querySelector('#main .geaendert')), 'Y3: frisch geöffnet ist kein Feld markiert');
     const z0 = await entwurfZeit();
     await up.fill('#main .card.detail input[data-p="personal.0.los"]', 'Halle 2'); await up.keyboard.press('Enter'); await up.waitForTimeout(80);
-    const y3 = await up.evaluate(() => [...document.querySelectorAll('#main .geaendert')].map((e) => [e.getAttribute('data-p'), e.title]));
+    const y3 = await up.evaluate(() => [...document.querySelectorAll('#main .geaendert')].map((e) => [e.getAttribute('data-p'), e.getAttribute('data-tip')]));
     ok(y3.length === 1 && y3[0][0] === 'personal.0.los' && /vorher: leer/.test(y3[0][1]), 'Y3: genau das geänderte Feld markiert, mit altem Wert ' + JSON.stringify(y3));
     ok(await entwurfZeit() === z0, 'E2: Entwurf nicht je Eingabe gesichert');
     await up.waitForTimeout(950);

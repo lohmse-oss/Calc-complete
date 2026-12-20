@@ -1,6 +1,6 @@
   // ───── Jahresraster (ENTSCHEIDUNGEN Nr. 41) ─────
   // Umschalter „Liste | Jahre“ in Listen mit Jahreswerten: alle Einträge als Zeilen, alle Jahre als Spalten, direkt bearbeitbar.
-  // Zellen sind Jahresfelder („leer = wie Vorjahr“, grau der geltende Wert); Pfeiltasten wechseln die Zelle, Strg+V fügt einen Bereich
+  // Zellen sind Jahresfelder („leer = wie Vorjahr“, blass der geltende Wert); Pfeiltasten wechseln die Zelle, Strg+V fügt einen Bereich
   // ein, Strg+R füllt nach rechts, Strg+D übernimmt den Wert der Zelle darüber. Jede Eingabe und jedes Einfügen ist ein Rückgängig-Schritt.
   var RASTER = {
     personal: { liste: 'personal', werte: [['fteNetto', 'FTE netto je Tag', 'zahl', 2], ['fteBrutto', 'Brutto-FTE (Abdeckungsrechnung)', 'zahl', 2]] },
@@ -49,7 +49,7 @@
     });
     if (!zeilen.length) h += '<tr><td colspan="' + (js.length + 1) + '" class="leer-text">Noch kein Eintrag.</td></tr>';
     h += '</tbody>' + (zeilen.length > 1 ? '<tfoot><tr><td>Summe</td>' + js.map(function (j) { return '<td class="z">' + (summen[j] !== undefined ? zahl(summen[j], w[3]) : '–') + '</td>'; }).join('') + '</tr></tfoot>' : '') + '</table></div>';
-    return h + '<p class="hinweis tt">Leer heißt wie Vorjahr (grau der geltende Wert); hervorgehoben sind Jahre mit neuem Wert. Pfeiltasten wechseln die Zelle, Strg+V fügt einen Bereich aus Excel ein (Einträge × Jahre), Strg+R füllt nach rechts, Strg+D übernimmt den Wert darüber. Der Name öffnet das Detail.</p></div>';
+    return h + '<p class="hinweis tt">Leer heißt wie Vorjahr (blass der geltende Wert); hervorgehoben sind Jahre mit neuem Wert. Pfeiltasten wechseln die Zelle, Strg+V fügt einen Bereich aus Excel ein (Einträge × Jahre), Strg+R füllt nach rechts, Strg+D übernimmt den Wert darüber. Der Name öffnet das Detail.</p></div>';
   }
 
   AKTIONEN['vl-alle'] = function (t) {

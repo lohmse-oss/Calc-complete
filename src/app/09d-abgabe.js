@@ -9,7 +9,7 @@
   ANSICHTEN.summary = function () {
     var P = S.P, k = P.kopf || {};
     var h = ansichtKopf(REG_BY.summary, 'Die Werte für die Entscheidungsvorlage (OtO) auf einer Seite.', '<button type="button" class="btn" data-act="mappe-ergebnis" title="Legt die Werte dieser Seite als Ergebnis der Kalkulation in die Projektmappe (ohne Ordner als Datei zum Herunterladen). Der Leitstand zeigt sie an."' + (ok() ? '' : ' disabled') + '>In die Projektmappe freigeben</button><button type="button" class="btn" data-act="drucken">Drucken …</button>');
-    if (!ok()) return h + '<div class="card"><p class="leer-text">Die Kalkulation ist gesperrt; erst die roten Prüfungen beheben.</p></div>';
+    if (!ok()) return h + '<div class="card"><p class="leer-text">Die Kalkulation ist gesperrt; erst die Fehler in den Prüfungen beheben.</p></div>';
     var R = S.R, O = R.oto, U = R.ueberleitung, f = U.freigabe, js = R.jahre;
     h += '<div class="card"><h3>' + esc(titel() || 'Kalkulation') + '</h3><div class="felder eng">' + anzeige('Kunde', esc(k.kunde || '–')) + anzeige('Standort', esc(k.standort || '–')) +
       anzeige('Laufzeit', datumDe(P.zeitraum.sop) + ' bis ' + datumDe(P.zeitraum.eop), { erkl: zahl(R.laufzeitMonate, 1) + ' Monate' }) + anzeige('Preisregel', esc(TEXTE.regel[P.preisregel || 'festpreis'])) +

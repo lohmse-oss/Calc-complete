@@ -84,7 +84,7 @@
       feld('kalender.kundenAT', 'Arbeitstage Kunde', 'zahl', { einheit: 'Tage', platzhalter: '250' }) + feld('kalender.azSchicht', 'Arbeitszeit je Schicht', 'zahl', { einheit: 'h', platzhalter: '8' }) +
       verlauf('kalender.feiertage', 'Feiertage auf Werktagen', 'zahl', { einheit: 'Tage', erkl: 'aus Land und Bundesland; fehlen sie, ist die Anwesenheit zu hoch' }) +
       verlauf('kalender.inflation', 'Inflation', 'pct', { erkl: 'Monatspositionen mit „Inflation“ steigen ab dem zweiten Jahr' }) + '</div>' + kalenderGilt(P, R) + '</div>' + landKarte(P);
-    h += '<div class="card"><h3>Produktive Stunden je Jahr</h3>' + (R ? '<div class="tw"><table class="tb eng"><thead><tr><th>Jahr</th><th class="z">Tage</th><th class="z">Wochen&shy;ende</th><th class="z">Feier&shy;tage</th><th class="z">Anwesen&shy;heit</th><th class="z">Prod. Stun&shy;den</th><th class="z">Bez. Abwe&shy;sen&shy;heit</th></tr></thead><tbody>' +
+    h += '<div class="card"><h3>Produktive Stunden je Jahr</h3>' + (R ? '<div class="tw"><table class="tb eng"><thead><tr><th>Jahr</th><th class="z">Tage</th><th class="z" title="Wochenendtage">WE-Tage</th><th class="z">Feiertage</th><th class="z" title="Anwesenheitstage">Anw.-Tage</th><th class="z" title="Produktive Stunden">Prod. Stunden</th><th class="z" title="Quote der bezahlten Abwesenheit">Bez. Abw.</th></tr></thead><tbody>' +
       js.map(function (j) { var c = R.kalender[j]; return '<tr><td>' + j + '</td><td class="z">' + c.tage + '</td><td class="z">' + c.wochenende + '</td><td class="z">' + zahl(c.feiertage, 1) + '</td><td class="z">' + zahl(c.anwesenheit, 1) + '</td><td class="z">' + zahl(c.prodStunden, 0) + '</td><td class="z">' + pct(c.quoteBezahlteAbwesenheit) + '</td></tr>'; }).join('') +
       '</tbody></table></div><p class="hinweis tt" data-an="Anwesenheit">Anwesenheit = Tage − Wochenende − Feiertage − Urlaub − Freistellung − Krankheit; Quote der bezahlten Abwesenheit = (Feiertage + Urlaub + Freistellung + Krankheit) ÷ Anwesenheit → Soziallöhne.</p>' : '<p class="leer-text">Rechnung gesperrt, siehe Prüfungen.</p>') + '</div></div>';
     // Tarif je Lohngruppe
@@ -130,11 +130,12 @@
 
   // ───── Schichtmodelle ─────
   var TAGE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-  var ZONEN_FARBEN = ['#f1f2f7', '#fdf0d5', '#e3ecfb', '#e7f3e2', '#f9e4ec', '#efe6fa', '#e2f4f2'];
+  // Zuschlagszonen als Muster (Klassen zone-1 … zone-6 im Stylesheet, zone-0 ohne Muster); Name und Zone stehen im Tooltip
+  var ZONEN_MUSTER = 7;
   function zonenFarben() {
     var z = (S.P.schichtzonen || {}).zonen, namen = [], f = {};
     if (z) z.forEach(function (r) { r.forEach(function (x) { if (x && namen.indexOf(x) < 0) namen.push(x); }); });
-    namen.forEach(function (n, i) { f[n] = ZONEN_FARBEN[(i + 1) % ZONEN_FARBEN.length]; });
+    namen.forEach(function (n, i) { f[n] = 'zone-' + ((i + 1) % ZONEN_MUSTER); });
     return { namen: namen, farbe: f };
   }
   ANSICHTEN.schicht = function () {
@@ -151,7 +152,7 @@
         for (var s = 0; s < 24; s++) {
           var v = m.belegung && m.belegung[d] ? +m.belegung[d][s] || 0 : 0, z = zonen && zonen[d] ? zonen[d][s] : null;
           var rf = S.rasterFokus && S.rasterFokus.i === i ? S.rasterFokus : { d: 0, s: 0 }, txt = TAGE[d] + ' ' + s + '–' + (s + 1) + ' Uhr' + (z ? ' · Zone ' + esc(z) : '');
-          raster += '<span class="rc' + (v >= 1 ? ' an' : v > 0 ? ' teil' : '') + '" id="rc-' + i + '-' + d + '-' + s + '" role="checkbox" aria-checked="' + (v >= 1 ? 'true' : v > 0 ? 'mixed' : 'false') + '" aria-label="' + txt + '" tabindex="' + (rf.d === d && rf.s === s ? 0 : -1) + '" data-d="' + d + '" data-s="' + s + '" style="--zone:' + (z ? zf.farbe[z] : '#f1f2f7') + '" title="' + txt + (v ? ' · belegt' + (v < 1 ? ' ' + zahl(v * 100, 0) + ' %' : '') : '') + '"></span>';
+          raster += '<span class="rc ' + (z ? zf.farbe[z] : 'zone-0') + (v >= 1 ? ' an' : v > 0 ? ' teil' : '') + '" id="rc-' + i + '-' + d + '-' + s + '" role="checkbox" aria-checked="' + (v >= 1 ? 'true' : v > 0 ? 'mixed' : 'false') + '" aria-label="' + txt + '" tabindex="' + (rf.d === d && rf.s === s ? 0 : -1) + '" data-d="' + d + '" data-s="' + s + '" title="' + txt + (v ? ' · belegt' + (v < 1 ? ' ' + zahl(v * 100, 0) + ' %' : '') : '') + '"></span>';
         }
       }
       raster += '</div>';
@@ -163,13 +164,13 @@
           kachel('Stunden je Woche', zahl(k.stundenWoche, 1)) + kachel('Schichten je Woche', zahl(k.schichtenWoche, 0), 'je Tag ' + k.schichtenTag) +
           kachel('Arbeitswochen', zahl(k.wochen, 1), m.wochenKorrektur ? 'von Hand' : 'aus Kalender', !!k.warnung) + kachel('Leistungsstunden', zahl(k.leistungsstunden, 0), 'je Jahr') +
           kachel('Schichtzuschlag', pct(k.zuschlag, 2), 'gewichtet; steuerfrei ' + pct(k.steuerfrei, 2)) + kachel('Betriebstage', k.aktiveTage, 'je Woche') + '</div>' +
-          (k.warnung ? '<p class="hinweis" style="color:var(--warn)">' + esc(k.warnung) + '</p>' : '') : '') + '</div></div></div>';
+          (k.warnung ? '<p class="hinweis warn">' + esc(k.warnung) + '</p>' : '') : '') + '</div></div></div>';
     });
     if (zf.namen.length) {
       h += '<div class="card"><h3>Zuschlagszonen</h3><div class="zonen">' + zf.namen.map(function (n) {
-        return '<label><i class="zf" style="background:' + zf.farbe[n] + '"></i>' + esc(n) + ' ' + eingabe(['schichtzonen', 'zuschlaege', n], 'pct', { label: 'Zuschlag Zone ' + n }) +
+        return '<label><i class="zf ' + zf.farbe[n] + '"></i>' + esc(n) + ' ' + eingabe(['schichtzonen', 'zuschlaege', n], 'pct', { label: 'Zuschlag Zone ' + n }) +
           ' <span class="dim">steuerfrei</span> ' + eingabe(['schichtzonen', 'steuerfrei', n], 'pct', { label: 'steuerfreier Satz Zone ' + n, platzhalter: '§3b' }) + '</label>';
-      }).join('') + '</div><p class="hinweis tt">Die Zonen (Nacht, Sonntag, Feiertag …) liegen farbig unter dem Raster; der Zuschlag je Zone gewichtet sich mit den belegten Stunden. ' +
+      }).join('') + '</div><p class="hinweis tt">Die Zonen (Nacht, Sonntag, Feiertag …) liegen als Muster unter dem Raster; der Zuschlag je Zone gewichtet sich mit den belegten Stunden. ' +
         'Steuerfrei leer: je Stunde der kleinere Wert aus Zuschlag und Höchstsatz nach § 3b EStG (Nacht 20–6 Uhr 25 %, 0–4 Uhr 40 % bei Beginn vor 0 Uhr, Sonntag 50 %, Samstag 0 %); ein Wert übersteuert die Zone, z. B. wenn der Tarifvertrag die Nachtzeit anders legt.</p></div>';
     }
     return h;

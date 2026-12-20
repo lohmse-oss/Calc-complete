@@ -94,7 +94,7 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   await tippe('[data-p="' + vtPfad + '"]', '90');
   s = await st();
   ok(s.pruef.some((t) => /^rot verteilung Verteilung Lager ergibt/.test(t)), 'Verteilung über 100 % ist rot');
-  ok((await pg.textContent('#fs-amp')).includes('Rot'), 'Qualitätsstatus Rot');
+  ok((await pg.textContent('#fs-amp')).includes('Fehler'), 'Qualitätsstatus Fehler');
   await tippe('[data-p="' + vtPfad + '"]', vtAlt);
   ok(!(await st()).pruef.some((t) => /^rot /.test(t)), 'Zurückgesetzt: keine roten Prüfungen');
 
@@ -657,7 +657,7 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   // Beschaffung in der Kalkulation wechseln (Nr. 55): Kauf → Leasing, Verknüpfungen bleiben, Rückgängig
   const stId = await pg.evaluate(() => { const S = window.KALK_TEST.S, x = S.P.capex.find((e) => e.lp === 'ffz-schubmast'); S.sel.capex = x.id; location.hash = '#/capex'; window.dispatchEvent(new PopStateEvent('popstate')); return x.id; });
   await pg.waitForTimeout(120);
-  ok(/Leasing statt Kauf/.test(await pg.textContent('#main .detail button[data-act="bs-wechsel"]')) && !!(await pg.getAttribute('#main .detail button[data-act="bs-wechsel"]', 'title')), 'Detail der Investition: Knopf „Leasing statt Kauf“ mit Tooltip');
+  ok(/Leasing statt Kauf/.test(await pg.textContent('#main .detail button[data-act="bs-wechsel"]')) && !!(await pg.getAttribute('#main .detail button[data-act="bs-wechsel"]', 'data-tip')), 'Detail der Investition: Knopf „Leasing statt Kauf“ mit Tooltip');
   await pg.click('#main .detail button[data-act="bs-wechsel"]'); await pg.waitForTimeout(150);
   ger = await pg.evaluate((id) => { const S = window.KALK_TEST.S, c = S.P.positionen.find((e) => e.id === id); return { view: S.view, c: c && [c.menge, c.lp, c.pzt, c.art, c.preisMonat], cx: (S.P.capex || []).some((e) => e.id === id), knopf: (document.querySelector('#main .detail button[data-act="bs-wechsel"]') || {}).textContent }; }, stId);
   ok(ger.view === 'opex' && JSON.stringify(ger.c) === '[8,"ffz-schubmast","eq-stapler","leasing",null]' && !ger.cx && /Kauf statt Leasing/.test(ger.knopf), 'Leasing statt Kauf: Leasingposition, Verknüpfungen bleiben, Ansicht folgt (' + JSON.stringify(ger) + ')');

@@ -195,7 +195,7 @@
             '<td>' + esc(FELD_TEXT[u.feld] || u.feld) + '</td><td class="z">' + esc(feldWert(u.feld, u.wert)) + '</td><td class="z">' + esc(feldWert(u.feld, u.geliefert)) + '</td>' +
             '<td>' + eingabe(up.pfad.concat(['uebersteuert', u.feld]), 'text', { klasse: 'zelle' + (u.begruendung ? '' : ' fehl-leer'), label: 'Begründung ' + u.name + ' ' + (FELD_TEXT[u.feld] || u.feld), platzhalter: 'Begründung (Pflicht)' }) + '</td>' +
             '<td class="c"><button type="button" class="btn klein" data-act="ue-zurueck" data-l="' + u.liste + '" data-i="' + i + '" data-f="' + u.feld + '">Wert des Werkzeugs</button></td></tr>';
-        }).join('') + '</tbody></table></div><p class="hinweis tt">Ein übersteuerter Wert bleibt bei jeder neuen Übernahme. Ohne Begründung ist er in den Prüfungen gelb.</p></div>';
+        }).join('') + '</tbody></table></div><p class="hinweis tt">Ein übersteuerter Wert bleibt bei jeder neuen Übernahme. Ohne Begründung steht er in den Prüfungen unter „Zu prüfen“.</p></div>';
     }
 
     h += '<div class="card"><h3>Verknüpfte Einträge</h3>';

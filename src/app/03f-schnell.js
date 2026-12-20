@@ -50,7 +50,8 @@
       if (gleichWert(jetzt, v.wert)) return;
       el.classList.add('geaendert');
       var txt = v.neu ? 'Neu seit dem Speichern' : 'Seit dem Speichern geändert, vorher: ' + vorherText(el, v.wert);
-      el.title = el.title ? el.title + '\n' + txt : txt;
+      var alt = titelVon(el);
+      el.title = alt ? alt + '\n' + txt : txt;
     });
   }
 
@@ -97,7 +98,7 @@
   }
   function naechsterBefund(r) {
     var bs = befunde();
-    if (!bs.length) { melde('Keine offenen Befunde: alle Prüfungen grün'); return; }
+    if (!bs.length) { melde('Keine offenen Befunde: alle Prüfungen in Ordnung'); return; }
     var i = typeof S.befundI === 'number' ? S.befundI + r : (r > 0 ? 0 : bs.length - 1);
     i = (i % bs.length + bs.length) % bs.length; S.befundI = i;
     var c = bs[i];

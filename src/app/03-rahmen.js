@@ -24,12 +24,12 @@
     { id: 'fremd', g: 'ressourcen', teil: 'sachkosten', titel: 'Fremdleistungen', kurz: 'Reinigung, Wachdienst, Dienstleister', hilfe: 'Leistungen Dritter als Monatsposition. Fremdpersonal mit Stundensatz steht unter Personal direkt (Herkunft Fremdpersonal).' },
     { id: 'sopro', g: 'ressourcen', teil: 'sachkosten', titel: 'Sonderprozesse', kurz: 'zusätzliche Prozesse je Monat', hilfe: 'Sonderprozesse als Monatsposition mit eigenem Kostenblock und eigenen Sätzen.' },
     { id: 'impl', g: 'ressourcen', titel: 'Implementierung', kurz: 'Projektierungsphase, Teams, Verrechnung', hilfe: 'Miete und Betrieb laufen in der Projektierungsphase vor SOP an, dazu Implementierungsteams. Standard ist ein Einmalpreis; eine Umlage auf die Preise oder keine Verrechnung braucht eine Begründung.' },
-    { id: 'zuschlaege', g: 'preisbildung', titel: 'Zuschläge', kurz: 'Satzmatrix und Wasserfall', hilfe: 'Zuschläge im Hundert: Umsatz = Kosten ÷ (1 − Gewinn − Risiko − Umlagen). Leere Felder gelten wie der Standard der Gesellschaft (COCKPIT der Mappe); die Schnellwahl setzt eine ganze Zeile. Abweichungen sind orange markiert und brauchen eine Begründung.' },
-    { id: 'verteilung', g: 'preisbildung', titel: 'Verteilung', kurz: 'Kostenpositionen auf Preisbausteine', hilfe: 'Je Kostenposition die Anteile auf die Preisbausteine (Zeilensumme 100 %) und den Fixanteil. Gewichte statt Anteile (Treiber) verteilen nach Gewicht × Menge. Rot: nicht oder nicht ganz verteilt – dieser Umsatz fehlt in den Preisen.' },
+    { id: 'zuschlaege', g: 'preisbildung', titel: 'Zuschläge', kurz: 'Satzmatrix und Wasserfall', hilfe: 'Zuschläge im Hundert: Umsatz = Kosten ÷ (1 − Gewinn − Risiko − Umlagen). Leere Felder gelten wie der Standard der Gesellschaft (COCKPIT der Mappe); die Schnellwahl setzt eine ganze Zeile. Abweichungen sind fett mit Eckmarke markiert und brauchen eine Begründung.' },
+    { id: 'verteilung', g: 'preisbildung', titel: 'Verteilung', kurz: 'Kostenpositionen auf Preisbausteine', hilfe: 'Je Kostenposition die Anteile auf die Preisbausteine (Zeilensumme 100 %) und den Fixanteil. Gewichte statt Anteile (Treiber) verteilen nach Gewicht × Menge. Fehlerzeile: nicht oder nicht ganz verteilt – dieser Umsatz fehlt in den Preisen.' },
     { id: 'preisblatt', g: 'preisbildung', titel: 'Preisblatt', kurz: 'Preise, fix/variabel, Preis-Mengen-Kurve', hilfe: 'Preise je Baustein aus Kosten, Zuschlägen und Verteilung, gerundet (unter 10 € auf vier Stellen, sonst auf Cent). Fix und variabel zeigen, welcher Teil bei anderer Menge bleibt; die Kurve zeigt, wie sich der kalkulierte Preis dann ändert.' },
     { id: 'risiko', g: 'bewertung', titel: 'Risiko & Szenarien', kurz: 'Kipppunkte, Tornado, Spannen, Ereignisse, Monte-Carlo', hilfe: 'Kipppunkte zeigen, ab welchem Wert eines Parameters die Zielmarge bzw. das Ergebnis kippt. Der Tornado ordnet die Parameter nach Wirkung. Spannen und Ereignisse lassen sich je Projekt setzen; die Simulation prüft, ob der Risikosatz reicht. Ein Urteil gibt es erst mit Spannen aus der Nachkalkulation.' },
     { id: 'varianten', g: 'bewertung', titel: 'Varianten & Verhandlung', kurz: 'Hebel, Vergleich, Verhandlungsspielraum', hilfe: 'Eine Variante ist eine Änderung gegenüber dem Arbeitsstand (Mengen, Tarif, Inflation, Sätze, Personal, Miete). Die Tabelle stellt sie nebeneinander. Der Verhandlungsspielraum reicht vom Angebot bis zum Walkaway; darunter beginnt die Freigabe durch Vertriebsleitung oder Geschäftsführung.' },
-    { id: 'pruefung', g: 'abgabe', titel: 'Prüfungen & Überleitung', kurz: 'Ampel, Überleitung, Freigabestufe', hilfe: 'Rote Punkte sperren die Freigabe. Die Überleitung erklärt jeden Euro zwischen kalkuliertem Umsatz und Laufzeitumsatz (Preis × Menge).' },
+    { id: 'pruefung', g: 'abgabe', titel: 'Prüfungen & Überleitung', kurz: 'Ampel, Überleitung, Freigabestufe', hilfe: 'Fehler sperren die Freigabe. Die Überleitung erklärt jeden Euro zwischen kalkuliertem Umsatz und Laufzeitumsatz (Preis × Menge).' },
     { id: 'summary', g: 'abgabe', titel: 'Management-Summary', kurz: 'OtO-Werte, GuV je Jahr, FTE, Vollkosten-Stundensatz, Option', hilfe: 'Die Werte für die Entscheidungsvorlage (OtO): Umsatz und EBITA p. a., Investitionen, Leasing, FTE, Vollkosten-Stundensatz, Regiesätze und der Optionszeitraum. Druckbar.' },
     { id: 'staende', g: 'abgabe', titel: 'Stände & Freigabe', kurz: 'Einfrieren, vier Augen, Angebotsrunden, Ausgang', hilfe: 'Abgegeben wird ein eingefrorener Stand, nie der Arbeitsstand. Einfrieren hält Eingaben, Kennzahlen und Freigabestufe mit Prüfsumme fest. Freigeben kann nur eine zweite Person mit der Rolle, die die Freigabestufe verlangt. Stände lassen sich vergleichen (Angebotsrunden). Nach der Entscheidung des Kunden den Ausgang festhalten.' },
     { id: 'angebot', g: 'abgabe', titel: 'Angebotsunterlage', kurz: 'Preisanlage, Kostenausweis, Druck', hilfe: 'Preisanlage aus einem freigegebenen Stand (mit Vermerk) oder als Entwurf aus dem Arbeitsstand. Der Kostenausweis im Format des Kunden (Open Book) ordnet die Kosten seinen Kategorien zu.' }
@@ -244,11 +244,14 @@
     return '<span class="d" data-vz="' + (d > 0 ? '+' : '-') + '">' + (d > 0 ? '▲ +' : '▼ ') + t + '</span>';
   }
   var FREIGABE = { regulaer: 'regulär', vertriebsleitung: 'Vertriebsleitung', geschaeftsfuehrung: 'Geschäftsführung', gesperrt: 'gesperrt' };
+  // Der Zustand der Marge steht auch als Wort im Tooltip, nicht nur in der Markierung
+  function margeZustandWort(farbe) { return { red: ' – negativ', amber: ' – unter der Zielmarge', green: ' – Zielmarge erreicht' }[farbe] || ''; }
   // Kennzahlenstreifen über dem Arbeitsbereich bei eingeklappter Spalte (U17)
   function streifenHtml(k, D, farbeM, B, bk, anz) {
+    var margeWort = margeZustandWort(farbeM);
     return '<div class="ks-streifen" role="region" aria-label="Kennzahlen">' +
       '<button type="button" class="kst" data-go="preisblatt" title="Laufzeitumsatz: Preise × Planmengen ' + esc(euro(k.angebot)) + '"><span class="l">Angebot</span><b>' + euroK(k.angebot) + '</b>' + D('angebot') + '</button>' +
-      '<button type="button" class="kst" data-go="zuschlaege" title="EBITA vom Laufzeitumsatz' + (istZahl(k.ziel) ? ', Zielmarge ' + esc(pct(k.ziel)) : '') + '"><span class="l">EBITA</span><b class="' + farbeM + '">' + pct(k.marge) + '</b>' + D('marge', 'pp') + '</button>' +
+      '<button type="button" class="kst" data-go="zuschlaege" title="EBITA vom Laufzeitumsatz' + (istZahl(k.ziel) ? ', Zielmarge ' + esc(pct(k.ziel)) : '') + margeWort + '"><span class="l">EBITA</span><b class="' + farbeM + '">' + pct(k.marge) + '</b>' + D('marge', 'pp') + '</button>' +
       '<button type="button" class="kst" data-go="pruefung" title="' + esc(k.freigabe.grund || '') + '"><span class="l">Freigabe</span><b class="' + (k.freigabe.stufe === 'gesperrt' ? 'red' : (k.freigabe.stufe === 'regulaer' ? 'green' : 'amber')) + '">' + esc(FREIGABE[k.freigabe.stufe] || k.freigabe.stufe) + '</b></button>' +
       (k.luecke > 0.5 ? '<button type="button" class="kst" data-go="verteilung"><span class="l">Nicht in Preisen</span><b class="red">' + euroK(k.luecke) + '</b></button>' : '') +
       (B ? '<button type="button" class="kst vgl" data-act="vgl-zeigen"' + (B.fehlt || !bk ? ' disabled' : '') + ' title="' + esc(B.fehlt || 'Abweichung zu ' + B.titel) + '"><span class="l">Abweichung</span><b>' + (B.fehlt ? '–' : !bk ? 'nicht rechenbar' : anz ? anz + ' geändert' : 'unverändert') + '</b></button>' : '') +
@@ -266,6 +269,7 @@
       a.innerHTML = h; S.streifen = ''; return;
     }
     var farbeM = k.marge === null ? '' : (k.marge < 0 ? 'red' : (istZahl(k.ziel) ? (k.marge >= k.ziel ? 'green' : 'amber') : ''));
+    var margeWort = margeZustandWort(farbeM);
     var B = vergleichsBasis(), bk = B && !B.fehlt ? basisKennzahlen(B).k : null, D = function (f, art) { return bk && (f !== 'kostenSicht' || bk.jahrDa) && !(art === 'jahr' && (!bk.jahrDa || !k.jahrDa)) ? dlt(k[f], bk[f], art === 'jahr' ? undefined : art) : ''; };
     var Dj = function (f, art) { return bk && bk.jahrDa && k.jahrDa ? dlt(k[f], bk[f], art) : ''; };
     h += '<div class="st-body">';
@@ -277,7 +281,7 @@
     S.streifen = zu ? streifenHtml(k, D, farbeM, B, bk, anz) : '';
     h += '<h3 class="ks-group">Angebot</h3>' + paar(zelle('Angebot', euroK(k.angebot), { go: 'preisblatt', s: 'Laufzeit · ' + euroK(k.pa) + ' p. a.', titel: 'Laufzeitumsatz: Preise × Planmengen ' + euro(k.angebot), d: D('angebot') }),
       zelle('Walkaway', euroK(k.walkaway), { go: 'zuschlaege', s: 'Spanne ' + euroK(k.spanne), titel: 'Umsatz ohne Verhandlungsaufschlag ' + euro(k.walkaway), d: D('walkaway') }));
-    h += '<h3 class="ks-group">Marge</h3>' + paar(zelle('EBITA', pct(k.marge), { farbe: farbeM, go: 'zuschlaege', s: euroK(k.ebita), titel: 'EBITA vom Laufzeitumsatz (mit Verhandlungsaufschlag)', d: D('marge', 'pp') }),
+    h += '<h3 class="ks-group">Marge</h3>' + paar(zelle('EBITA', pct(k.marge), { farbe: farbeM, go: 'zuschlaege', s: euroK(k.ebita), titel: 'EBITA vom Laufzeitumsatz (mit Verhandlungsaufschlag)' + margeWort, d: D('marge', 'pp') }),
       zelle('Walkaway', pct(k.margeW), { go: 'zuschlaege', s: 'EBITA ohne Verhandlung', d: D('margeW', 'pp') }));
     var fgAlt = bk && bk.freigabe.stufe !== k.freigabe.stufe ? '<span class="d">vorher ' + esc(FREIGABE[bk.freigabe.stufe] || bk.freigabe.stufe) + '</span>' : '';
     h += paar(zelle('Zielmarge', istZahl(k.ziel) ? pct(k.ziel) : '–', { farbe: istZahl(k.ziel) ? '' : 'amber', go: 'projekt', s: istZahl(k.ziel) ? (k.marge >= k.ziel ? 'gehalten' : 'unterschritten um ' + pct(k.ziel - k.marge)) : 'nicht gesetzt' }),
@@ -285,7 +289,7 @@
     h += '<h3 class="ks-group">Kosten · ' + (S.jahr === 'lz' ? 'Laufzeit' : S.jahr) + '</h3>' + paar(zelle('Selbstkosten', euroK(k.kostenSicht), { go: 'zuschlaege', d: D('kostenSicht') }),
       zelle('FTE brutto', zahl(k.fteB, 2), { go: 'personal', s: k.jahrFte + ' · netto ' + zahl(k.fteN, 2), d: Dj('fteB', 'fte') }));
     h += paar(zelle('AG-Lohn Ø', k.ag === null ? '–' : euro(k.ag, 2) + '/h', { go: 'personal', s: 'direktes Personal ' + k.jahrFte + ', nach FTE gewichtet', d: Dj('ag', 'h') }),
-      zelle('Nicht in Preisen', k.luecke > 0.5 ? euroK(k.luecke) : '0 €', { farbe: k.luecke > 0.5 ? 'red' : '', go: 'verteilung', s: k.rot ? k.rot + ' rote Zeile' + (k.rot === 1 ? '' : 'n') : 'alles verteilt', titel: 'Umsatz, der in keinem Preis steckt (rote Zeilen der Überleitung)', d: D('luecke') }));
+      zelle('Nicht in Preisen', k.luecke > 0.5 ? euroK(k.luecke) : '0 €', { farbe: k.luecke > 0.5 ? 'red' : '', go: 'verteilung', s: k.rot ? k.rot + ' Fehlerzeile' + (k.rot === 1 ? '' : 'n') : 'alles verteilt', titel: 'Umsatz, der in keinem Preis steckt (Fehlerzeilen der Überleitung)', d: D('luecke') }));
     h += '</div>';
     a.innerHTML = h;
   }

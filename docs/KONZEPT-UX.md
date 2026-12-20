@@ -52,7 +52,7 @@ Kennzahlen ›“. Jede Zahl führt zu ihrem Schritt. Die Wahl offen/zu bleibt i
 
 **Jahresfelder** (U20, U21). Beim Fokus erscheint links im Feld das Zeichen ⋯; Klick oder Alt+↓ öffnet die Werkzeugleiste
 (Ausfüllen, Fortschreiben, Einfügen), Esc führt ins Feld zurück. Unter den Feldern steht keine Statuszeile mehr: Ein gegenüber dem
-Vorjahr geänderter Wert trägt Δ an der Jahreszahl und die Farbe; der Tooltip nennt Startwert, Standard, „wie Vorjahr“ oder „geändert“.
+Vorjahr geänderter Wert trägt Δ an der Jahreszahl und ist fett mit Eckmarke; der Tooltip nennt Startwert, Standard, „wie Vorjahr“ oder „geändert“.
 
 Stufe 2 und Teile von 3 sind Fenster in die Planungswerkzeuge: Sie zeigen die übernommenen Ergebnisse und springen zur Pflege.
 Ohne Planungsdatei lassen sich dieselben Werte direkt erfassen. Die Grobkalkulation im Schnellstart legt sie aus Fläche, Mengen und
@@ -198,7 +198,7 @@ Schritt ist die Prüfung mit zwei, drei Kalkulatoren an einem eigenen Projekt mi
 (`src/schema.js`), Oberfläche (`src/index.html`, `src/style.css`, `src/app/01–10-*.js`) und Referenzfall A als Beispiel.
 `npm run build` baut sie, `npm run verify` prüft, dass die eingecheckte Datei zu den Quellen passt. Der Rahmen folgt dem
 gemeinsamen Rahmen der Werkzeuge (`docs/OBERFLAECHE.md` im Prozessplaner): Kopfzeile mit Speichern als einziger Primäraktion,
-Navigation links, Kennzahlenleiste rechts (einklappbar), Fußzeile mit Qualitätsstatus. Kein Dunkelmodus.
+Navigation links, Kennzahlenleiste rechts (einklappbar), Fußzeile mit Qualitätsstatus. Ein Farbschema: blaue Gestaltung der Werkzeuge (ENTSCHEIDUNGEN Nr. 59).
 
 **Arbeitsablauf in 17 Schritten** (seit Stufe 3 mit *2 Übernahme & Abgleich*), links nummeriert und in fünf Gruppen:
 
@@ -214,7 +214,7 @@ Verweise auf Schritte im Text („siehe Schritt 15“) folgen der Reihenfolge de
 damit ein neuer Schritt keine Nummern im Text verschiebt.
 
 **Bedienung.** Jede Eingabe schreibt sofort in die Projektakte, der Kern rechnet neu (unter 1 ms), Kennzahlen und Prüfungen
-folgen. Leere Jahre gelten wie das Vorjahr (Platzhalter zeigt den geltenden Wert), Abweichungen sind orange markiert.
+folgen. Leere Jahre gelten wie das Vorjahr (Platzhalter zeigt den geltenden Wert), Abweichungen sind fett mit Eckmarke markiert.
 Rückgängig und Wiederholen (Strg+Z, Strg+Umschalt+Z oder Strg+Y) über alle Änderungen; beide springen an den Ort der
 Änderung (Rückgängig dorthin, wo sie begann, Wiederholen dorthin, wo ihr Ergebnis zu sehen war). Der Verlauf in der Kopfzeile
 listet die letzten Schritte mit Feld, altem und neuem Wert („Gewinn Personal: 6 % (Vorgabe) → 7 %“), Ansicht und Uhrzeit;
@@ -238,7 +238,7 @@ füllt „Rest“ eine Zeile mit festen Anteilen auf 100 % auf (U15).
 Ziehen auf das Fenster; ungültige Dateien melden den Grund. Bis zum Speichern hält der Browser einen Entwurf, der das
 Neuladen übersteht. Export: Preisblatt und Kostenausweis (CBD) als CSV für Excel, Drucken der aktuellen Ansicht.
 
-**Prüfungen statt Checkliste.** Rot sperrt (Schemafehler, Kernfehler, rote Zeilen der Überleitung, Verteilung über 100 %),
+**Prüfungen statt Checkliste.** Angezeigt als „Fehler“, „Zu prüfen“ und „In Ordnung“ (Nr. 59; intern rot, gelb, grün). Rot sperrt (Schemafehler, Kernfehler, rote Zeilen der Überleitung, Verteilung über 100 %),
 Gelb ist zu prüfen (Hinweise des Schemas und Kerns, Satzabweichung ohne Begründung, fehlende Zielmarge oder Standardsätze,
 Freigabe durch Vertriebsleitung oder Geschäftsführung), „Zur Kenntnis“ sammelt Hinweise ohne Handlungsbedarf. Jede Prüfung
 springt zum Schritt, in dem sie behoben wird.

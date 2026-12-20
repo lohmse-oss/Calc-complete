@@ -200,7 +200,7 @@
   // Zeile einer Prüfung mit „Gehe zu“ (Fokus auf das Feld) und „Beheben“
   function pruefZeile(c, kurz) {
     var r = REG_BY[c.reg], i = S.pruef.indexOf(c), geh = r && r.n && c.reg !== 'pruefung', sicht = geh ? (c.feld ? 'Gehe zu' : (kurz ? 'Schritt ' : 'Zu Schritt ') + r.n) : '';
-    return '<div class="pz"><span class="dot ' + c.ampel + '"></span><div class="tx">' + esc(c.text) + '<small>' + esc(c.quelle) + (r && r.n ? ' · Schritt ' + r.n + ' ' + r.titel : '') + '</small></div>' +
+    return '<div class="pz ' + c.ampel + '"><span class="dot ' + c.ampel + '"></span><div class="tx">' + esc(c.text) + '<small>' + esc(c.quelle) + (r && r.n ? ' · Schritt ' + r.n + ' ' + r.titel : '') + '</small></div>' +
       '<div class="pz-akt">' + (c.fix ? '<button type="button" class="btn klein prim" data-act="pf-fix" data-i="' + i + '">' + esc(c.fix.text) + '</button>' : '') +
       (geh ? '<button type="button" class="btn klein" data-go="' + c.reg + '"' + (c.sel !== undefined ? ' data-sel="' + esc(c.sel) + '"' : '') + (c.feld ? ' data-feld="' + esc(c.feld) + '"' : '') +
         ' aria-label="' + esc(sicht + ': ' + kuerze(c.text, 80)) + '">' + sicht + '</button>' : '') + '</div></div>';
@@ -209,18 +209,18 @@
     if (!S.P || !hatEingaben()) return { stufe: 'neutral', text: 'Noch keine Eingaben', grund: 'Preisbausteine und Kosten erfassen', anzahl: '' };
     var rot = S.pruef.filter(function (c) { return c.ampel === 'rot'; }), gelb = S.pruef.filter(function (c) { return c.ampel === 'gelb'; });
     var anzahl = [rot.length ? rot.length + ' Fehler' : '', gelb.length ? gelb.length + ' zu prüfen' : ''].filter(Boolean).join(', ');
-    if (rot.length) return { stufe: 'rot', text: 'Rot', grund: rot[0].text + (rot.length > 1 ? ' (+' + (rot.length - 1) + ' weitere)' : ''), reg: rot[0].reg, anzahl: anzahl };
-    if (gelb.length) return { stufe: 'gelb', text: 'Gelb', grund: gelb[0].text + (gelb.length > 1 ? ' (+' + (gelb.length - 1) + ' weitere)' : ''), reg: gelb[0].reg, anzahl: anzahl };
-    return { stufe: 'gruen', text: 'Grün', grund: 'plausibel; Freigabe ' + (ok() ? FREIGABE[S.R.ueberleitung.freigabe.stufe] : ''), reg: 'pruefung', anzahl: '' };
+    if (rot.length) return { stufe: 'rot', text: 'Fehler', grund: rot[0].text + (rot.length > 1 ? ' (+' + (rot.length - 1) + ' weitere)' : ''), reg: rot[0].reg, anzahl: anzahl };
+    if (gelb.length) return { stufe: 'gelb', text: 'Zu prüfen', grund: gelb[0].text + (gelb.length > 1 ? ' (+' + (gelb.length - 1) + ' weitere)' : ''), reg: gelb[0].reg, anzahl: anzahl };
+    return { stufe: 'gruen', text: 'In Ordnung', grund: 'plausibel; Freigabe ' + (ok() ? FREIGABE[S.R.ueberleitung.freigabe.stufe] : ''), reg: 'pruefung', anzahl: '' };
   }
 
   ANSICHTEN.pruefung = function () {
     var R = ok() ? S.R : null, q = qualitaet();
-    var h = ansichtKopf(REG_BY.pruefung, 'Automatische Prüfungen statt Checkliste: Rot sperrt die Freigabe, Gelb ist zu prüfen.');
+    var h = ansichtKopf(REG_BY.pruefung, 'Automatische Prüfungen statt Checkliste: Fehler sperren die Freigabe, „Zu prüfen“ ist anzusehen.');
     if (R) {
       var f = R.ueberleitung.freigabe;
       h += '<div class="card"><div class="freigabe"><span class="dot ' + (f.stufe === 'gesperrt' ? 'rot' : f.stufe === 'regulaer' ? 'gruen' : 'gelb') + '" style="width:14px;height:14px"></span><div><div class="stufe">Freigabe: ' + esc(FREIGABE[f.stufe] || f.stufe) + '</div><div class="dim">' + esc(f.grund) + '</div></div></div>' +
-        '<p class="hinweis">Regulär: keine Preise unter der Kalkulation. Vertriebsleitung: Preise unter der Kalkulation bei gehaltener Zielmarge. Geschäftsführung: Zielmarge unterschritten oder nicht gesetzt. Gesperrt: rote Zeilen in der Überleitung.</p></div>';
+        '<p class="hinweis">Regulär: keine Preise unter der Kalkulation. Vertriebsleitung: Preise unter der Kalkulation bei gehaltener Zielmarge. Geschäftsführung: Zielmarge unterschritten oder nicht gesetzt. Gesperrt: Fehlerzeilen in der Überleitung.</p></div>';
     }
     var gruppen = [['rot', 'Fehler'], ['gelb', 'Zu prüfen'], ['info', 'Zur Kenntnis']];
     h += '<div class="card"><div class="card-kopf"><h3>Prüfungen</h3><div class="aktionen"><span class="chip ' + (q.stufe === 'rot' ? 'rot' : q.stufe === 'gelb' ? 'gelb' : q.stufe === 'gruen' ? 'ok' : '') + '">' + esc(q.text) + '</span></div></div>';
