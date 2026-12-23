@@ -22,6 +22,7 @@
   'use strict';
   var eigen = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   var K = root.PZKALK || (typeof require !== 'undefined' ? require('./kalk-kern.js') : null);
+  var AN = root.PZKALKAN || (typeof require !== 'undefined' ? require('./annahmen.js') : null);
   var VERWALTUNG = ['varianten', 'staende', 'ergebnis', 'pruefvermerke'];
 
   var KENNZAHLEN = [
@@ -197,7 +198,17 @@
   var ROLLE_LABEL = { kalkulation: 'Kalkulation', vertriebsleitung: 'Vertriebsleitung', geschaeftsfuehrung: 'Geschäftsführung' };
   var MINDESTROLLE = { regulaer: 'kalkulation', vertriebsleitung: 'vertriebsleitung', geschaeftsfuehrung: 'geschaeftsfuehrung' };
   function person(x) { return String(x || '').trim().toLowerCase().replace(/\s+/g, ' '); }
-  // f = { durch, rolle, datum (JJJJ-MM-TT, Vorgabe heute), kommentar }
+  // f = { durch, rolle, datum (JJJJ-MM-TT, Vorgabe heute), kommentar, annahmen (Entscheidung zu nicht bestätigten Startwerten, Nr. 69) }
+  function rollePruefen(stand, stufe, rolle, fehler) {
+    if (ROLLEN.indexOf(rolle) < 0) fehler.push('Rolle „' + (rolle || '') + '“ unbekannt (' + ROLLEN.join(', ') + ')');
+    else if (MINDESTROLLE[stufe] && ROLLEN.indexOf(rolle) < ROLLEN.indexOf(MINDESTROLLE[stufe])) fehler.push('Stufe ' + stufe + ' braucht mindestens die ' + ROLLE_LABEL[MINDESTROLLE[stufe]] + ' (' + (stand.grund || '') + ')');
+  }
+  function annahmenEntscheid(stand, text, fehler) {
+    var an = offeneAnnahmen(stand), t = String(text || '').trim();
+    if (an.length && !t) fehler.push('Nicht bestätigte Planungsannahmen (' + an.map(function (a) { return a.label; }).join(', ') + '): Entscheidung dazu angeben');
+    return an.length ? t : '';
+  }
+  function offeneAnnahmen(stand) { return stand.excel ? [] : AN.offene(stand.eingaben); }
   function freigeben(stand, f) {
     f = f || {}; var fehler = [];
     if (!stand || !stand.eingaben || !stand.pruefsumme) return { ok: false, fehler: ['Kein eingefrorener Stand: freigegeben wird nur ein Stand, nicht der Arbeitsstand'] };
@@ -209,11 +220,12 @@
     if (!person(f.durch)) fehler.push('Wer freigibt, fehlt');
     else if (!person(stand.bearbeiter)) fehler.push('Der Stand nennt keinen Bearbeiter; ohne ihn ist das Vier-Augen-Prinzip nicht prüfbar');
     else if (person(f.durch) === person(stand.bearbeiter)) fehler.push('Vier Augen: ' + String(f.durch).trim().replace(/\s+/g, ' ') + ' hat den Stand bearbeitet und kann ihn nicht selbst freigeben');
-    if (ROLLEN.indexOf(f.rolle) < 0) fehler.push('Rolle „' + (f.rolle || '') + '“ unbekannt (' + ROLLEN.join(', ') + ')');
-    else if (MINDESTROLLE[stufe] && ROLLEN.indexOf(f.rolle) < ROLLEN.indexOf(MINDESTROLLE[stufe])) fehler.push('Stufe ' + stufe + ' braucht mindestens die ' + ROLLE_LABEL[MINDESTROLLE[stufe]] + ' (' + (stand.grund || '') + ')');
+    rollePruefen(stand, stufe, f.rolle, fehler);
+    var entscheid = annahmenEntscheid(stand, f.annahmen, fehler);
     if (fehler.length) return { ok: false, fehler: fehler, stufe: stufe };
     var neu = copy(stand);
     neu.freigabe = { durch: String(f.durch).trim(), rolle: f.rolle, datum: f.datum || new Date().toISOString().slice(0, 10), stufe: stufe, pruefsumme: stand.pruefsumme, kommentar: f.kommentar || '' };
+    if (entscheid) neu.freigabe.annahmen = entscheid;
     return { ok: true, fehler: [], stufe: stufe, stand: neu };
   }
   function freigabeGueltig(stand) {
@@ -274,6 +286,6 @@
 
   var API = { diff: diff, anwenden: anwenden, unterschiede: unterschiede, kennzahlen: kennzahlen, abweichung: abweichung, variante: variante, projektDerVariante: projektDerVariante,
     vergleiche: vergleiche, pruefsumme: pruefsumme, friere: friere, pruefeStand: pruefeStand, vergleicheStaende: vergleicheStaende, exportDaten: exportDaten,
-    richtwerte: richtwerte, freigeben: freigeben, freigabeGueltig: freigabeGueltig, KENNZAHLEN: KENNZAHLEN, RICHTWERTE: RICHTWERTE, ROLLEN: ROLLEN, ROLLE_LABEL: ROLLE_LABEL, MINDESTROLLE: MINDESTROLLE };
+    richtwerte: richtwerte, freigeben: freigeben, offeneAnnahmen: offeneAnnahmen, freigabeGueltig: freigabeGueltig, KENNZAHLEN: KENNZAHLEN, RICHTWERTE: RICHTWERTE, ROLLEN: ROLLEN, ROLLE_LABEL: ROLLE_LABEL, MINDESTROLLE: MINDESTROLLE };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKV = API;
 })(typeof window !== 'undefined' ? window : this);

@@ -126,6 +126,8 @@
     var h = '<div class="card" id="land-karte"><h3>Land, Feiertage und Zuschlagswerk</h3><div class="felder eng">' +
       feld('kalender.land', 'Land', 'text', { platzhalter: 'z. B. DE', erkl: 'Länderkürzel. Feiertage hinterlegt für ' + bekannt + '; für andere Länder die Feiertage von Hand eintragen' }) +
       (rk.length ? feld('kalender.region', 'Region', 'wahl', { werte: rk.map(function (x) { return [x, reg[x]]; }), leer: 'ohne (nur landesweite Feiertage)' }) : '') + '</div>';
+    var vor = feiertagVorschlag(P);
+    if (vor) h += '<div class="aktionen" style="margin-top:8px"><button type="button" class="btn klein prim" data-act="kal-pzt" title="Setzt Land, Region und die Feiertage je Jahr wie in der Planung">' + esc(vor.text) + ' aus dem Prozesszeitentool übernehmen</button></div>';
     if (land && SH.hatFeiertage(land) && jahre().length) {
       var js = jahre(), n = js.map(function (j) { return SH.feiertageWerktage(land, k.region, j); });
       h += '<div class="aktionen" style="margin-top:8px"><button type="button" class="btn klein" data-act="kal-feiertage">Feiertage aus Land und Region übernehmen</button><span class="dim">' +

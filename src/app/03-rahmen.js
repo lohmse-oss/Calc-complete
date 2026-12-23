@@ -17,6 +17,7 @@
     { id: 'preise', g: 'rahmen', titel: 'Preisbausteine & Mengen', kurz: 'Abrechnungsart, Mengen je Jahr, Status', hilfe: 'Jeder Preisbaustein ist ein Kostenträger. Planmengen je Jahr eintragen; leere Jahre gelten wie das Vorjahr. Abruf, unverbindliche Mengen und Optionen stehen nicht im Laufzeitumsatz.' },
     { id: 'personal', g: 'ressourcen', titel: 'Personal & Overhead', tab: 'Personal direkt', kurz: 'Funktionen, FTE, Lohnkette', hilfe: 'Eine Zeile je Funktion. FTE netto je Tag im Verlauf pflegen; Brutto-FTE kommen mit Planung aus dem Prozesszeitentool, sonst rechnet der Kern den Bruttofaktor aus dem Schichtmodell.' },
     { id: 'overhead', g: 'ressourcen', teil: 'personal', titel: 'Overhead', kurz: 'Standortteam mit Jahresgehalt', hilfe: 'Indirektes Personal mit Jahresgehalt, Zuschlag und FTE je Jahr. Die Gehaltssteigerung steht unter Kalender & Lohn.' },
+    { id: 'lohnkosten', g: 'ressourcen', teil: 'personal', titel: 'Lohnkosten', kurz: 'Kette vom Tariflohn bis zum Verkaufssatz', hilfe: 'Was eine Stunde je Funktion kostet und zu welchem Satz sie verkauft wird, je Jahr oder im Mittel der Laufzeit. Reine Ansicht; geändert wird unter Kalender & Lohn und Zuschläge.' },
     { id: 'sachkosten', g: 'ressourcen', titel: 'Sachkosten & Investitionen', tab: 'Übersicht', kurz: 'Investitionen, Betrieb, Flächen, Fremdleistungen, Sonderprozesse', hilfe: 'Alle Sachkosten in einer Ansicht: die Übersicht zeigt jede Position mit Kostenblock und Kosten, die Reiter filtern nach Block. Ein Klick auf eine Zeile öffnet sie im Reiter ihres Blocks.' },
     { id: 'capex', g: 'ressourcen', teil: 'sachkosten', titel: 'Investitionen', kurz: 'Abschreibung, Zinsen, Wartung, Restwert', hilfe: 'Investitionen werden über die Jahre der Abschreibung monatlich umgelegt. Zinsen und Wartung kommen dazu, der Restwert wird abgezogen. Stückpreise bis zur GWG-Grenze gelten als GWG.' },
     { id: 'opex', g: 'ressourcen', teil: 'sachkosten', titel: 'Betrieb & Leasing', kurz: 'Leasing und Verbräuche je Monat', hilfe: 'Monatspositionen für Leasing und Verbräuche. Leasing zählt in den OtO-Wert „Leasing p. a.“. Vorlauf: Monate vor SOP in der Projektierungsphase.' },
@@ -26,7 +27,8 @@
     { id: 'impl', g: 'ressourcen', titel: 'Implementierung', kurz: 'Projektierungsphase, Teams, Verrechnung', hilfe: 'Miete und Betrieb laufen in der Projektierungsphase vor SOP an, dazu Implementierungsteams. Standard ist ein Einmalpreis; eine Umlage auf die Preise oder keine Verrechnung braucht eine Begründung.' },
     { id: 'zuschlaege', g: 'preisbildung', titel: 'Zuschläge', kurz: 'Satzmatrix und Wasserfall', hilfe: 'Zuschläge im Hundert: Umsatz = Kosten ÷ (1 − Gewinn − Risiko − Umlagen). Leere Felder gelten wie der Standard der Gesellschaft (COCKPIT der Mappe); die Schnellwahl setzt eine ganze Zeile. Abweichungen sind fett mit Eckmarke markiert und brauchen eine Begründung.' },
     { id: 'verteilung', g: 'preisbildung', titel: 'Verteilung', kurz: 'Kostenpositionen auf Preisbausteine', hilfe: 'Je Kostenposition die Anteile auf die Preisbausteine (Zeilensumme 100 %) und den Fixanteil. Gewichte statt Anteile (Treiber) verteilen nach Gewicht × Menge. Fehlerzeile: nicht oder nicht ganz verteilt – dieser Umsatz fehlt in den Preisen.' },
-    { id: 'preisblatt', g: 'preisbildung', titel: 'Preisblatt', kurz: 'Preise, fix/variabel, Preis-Mengen-Kurve', hilfe: 'Preise je Baustein aus Kosten, Zuschlägen und Verteilung, gerundet (unter 10 € auf vier Stellen, sonst auf Cent). Fix und variabel zeigen, welcher Teil bei anderer Menge bleibt; die Kurve zeigt, wie sich der kalkulierte Preis dann ändert.' },
+    { id: 'preisblatt', g: 'preisbildung', titel: 'Preisblatt', tab: 'Preise', kurz: 'Preise, fix/variabel, Preis-Mengen-Kurve', hilfe: 'Preise je Baustein aus Kosten, Zuschlägen und Verteilung, gerundet (unter 10 € auf vier Stellen, sonst auf Cent). Fix und variabel zeigen, welcher Teil bei anderer Menge bleibt; die Kurve zeigt, wie sich der kalkulierte Preis dann ändert.' },
+    { id: 'ziele', g: 'preisbildung', teil: 'preisblatt', titel: 'Zielvorgaben', kurz: 'Budget, Obergrenzen und Einzelpreise des Kunden', hilfe: 'Vorgaben des Kunden erfassen und zurückrechnen: Lücke in Umsatz, Gross Profit und EBITA, Zielpreise und Kostenziel. Der Angebotspreis ändert sich dadurch nicht.' },
     { id: 'risiko', g: 'bewertung', titel: 'Risiko & Szenarien', kurz: 'Kipppunkte, Tornado, Spannen, Ereignisse, Monte-Carlo', hilfe: 'Kipppunkte zeigen, ab welchem Wert eines Parameters die Zielmarge bzw. das Ergebnis kippt. Der Tornado ordnet die Parameter nach Wirkung. Spannen und Ereignisse lassen sich je Projekt setzen; die Simulation prüft, ob der Risikosatz reicht. Ein Urteil gibt es erst mit Spannen aus der Nachkalkulation.' },
     { id: 'varianten', g: 'bewertung', titel: 'Varianten & Verhandlung', kurz: 'Hebel, Vergleich, Verhandlungsspielraum', hilfe: 'Eine Variante ist eine Änderung gegenüber dem Arbeitsstand (Mengen, Tarif, Inflation, Sätze, Personal, Miete). Die Tabelle stellt sie nebeneinander. Der Verhandlungsspielraum reicht vom Angebot bis zum Walkaway; darunter beginnt die Freigabe durch Vertriebsleitung oder Geschäftsführung.' },
     { id: 'pruefung', g: 'abgabe', titel: 'Prüfungen & Überleitung', kurz: 'Ampel, Überleitung, Freigabestufe', hilfe: 'Fehler sperren die Freigabe. Die Überleitung erklärt jeden Euro zwischen kalkuliertem Umsatz und Laufzeitumsatz (Preis × Menge).' },
@@ -77,7 +79,7 @@
     main.innerHTML = (S.P && S.streifen ? S.streifen : '') + html;
     main.setAttribute('data-view', S.view);
     main.scrollTop = gleich ? scroll : 0;
-    begriffeMachen(main);
+    begriffeMachen(main); feldLegende(main);
     if (NACH_ZEICHNEN[S.view]) NACH_ZEICHNEN[S.view]();
     scrollTabellenErreichbar();
     uePopNachZeichnen(main);   // schwebender Abgleich (09b-uebernahme.js)
@@ -106,6 +108,7 @@
       var el = main.querySelector('[data-p="' + teile.slice(0, n).join('.').replace(/"/g, '\\"') + '"]:not([disabled])');
       if (el) return el;
     }
+    var knopf = document.getElementById(p); if (knopf) return knopf;
     var d = main.querySelector('.card.detail');
     if (d) { d.tabIndex = -1; return d; }
     return null;

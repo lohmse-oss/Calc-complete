@@ -492,7 +492,8 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   await pg.keyboard.press('Escape'); await pg.waitForTimeout(80);
   ok(!(await pg.evaluate(() => window.KALK_TEST.S.P.staende[0].freigabe)), 'Keine Freigabe gespeichert');
   await pg.click('#main [data-act="st-freigeben"]'); await pg.waitForTimeout(100);
-  await pg.fill('#fg-durch', 'Bernd Prüf'); await pg.click('#dlg button.prim'); await pg.waitForTimeout(150);
+  ok(/Nicht bestätigt: .*Urlaub/.test(await pg.textContent('#dlg')), 'Freigabe nennt offene Planungsannahmen');
+  await pg.fill('#fg-durch', 'Bernd Prüf'); await pg.fill('#fg-annahmen', 'gelten bis zur Vergabe'); await pg.click('#dlg button.prim'); await pg.waitForTimeout(150);
   stv = await pg.evaluate(() => window.KALK_TEST.S.P.staende);
   ok(stv[0].freigabe && stv[0].freigabe.durch === 'Bernd Prüf', 'Zweite Person gibt frei');
   ok((await pg.textContent('#main')).includes('freigegeben'), 'Stand als freigegeben angezeigt');

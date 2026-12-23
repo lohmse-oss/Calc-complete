@@ -18,6 +18,7 @@
     // Prüfhinweis am Feld (U4): Rand in der Ampelfarbe; im Feld mit Beschriftung zeigt feld() den Text darunter, in Tabellen der Tooltip
     var pf = pruefAm(p), titel = o.titel || (pf && !o.beschr ? pf.text : '');
     if (pf) kl += ' pf-' + pf.ampel;
+    kl += feldArtKlasse(p, v);
     var a = ' data-p="' + pAttr(p) + '" data-t="' + typ + '"' + (o.dez !== undefined ? ' data-dez="' + o.dez + '"' : '') + (o.label ? ' aria-label="' + esc(o.label) + '"' : '') +
       (o.id ? ' id="' + esc(o.id) + '"' : '') + (o.ro ? ' disabled' : '') + (titel ? ' title="' + esc(titel) + '"' : '') + (o.nach ? ' data-nach="' + esc(o.nach) + '"' : '') +
       (pf && pf.ampel === 'rot' ? ' aria-invalid="true"' : '') + (o.beschr ? ' aria-describedby="' + esc(o.beschr) + '"' : '');
@@ -87,7 +88,7 @@
       : eingabe(p, typ, oo);
     var kopf = typ === 'bool' ? '<span class="lbl">' + esc(label) + '</span>' : '<label for="' + id + '">' + esc(label) + '</label>';
     return '<div class="feld' + (o.breit ? ' breit' : '') + (pf ? ' pf-feld' : '') + '">' + (tid ? '<div class="lk">' + kopf + tipp(tid, o.erkl, label) + '</div>' : kopf) +
-      inner + (pf ? '<span class="pf-hint ' + pf.ampel + '" id="' + hid + '">' + esc(pf.text) + '</span>' : '') + '</div>';
+      inner + annahmeChip(p) + (pf ? '<span class="pf-hint ' + pf.ampel + '" id="' + hid + '">' + esc(pf.text) + '</span>' : '') + '</div>';
   }
   function pruefAm(p) { return S.pruefFeld ? S.pruefFeld[Array.isArray(p) ? p.join('.') : p] || null : null; }
   function mitO(a, b) { var o = {}; Object.keys(a || {}).forEach(function (k) { o[k] = a[k]; }); Object.keys(b || {}).forEach(function (k) { o[k] = b[k]; }); return o; }
@@ -126,7 +127,7 @@
       ? '<button type="button" class="vl-knopf" data-act="vl-alle" data-vlp="' + vk + '" title="Alle ' + js.length + ' Jahre zeigen; leere Jahre gelten wie das Vorjahr" aria-label="' + esc(label) + ': alle ' + js.length + ' Jahre zeigen">⋯ alle Jahre' + (verborgen ? ' <span class="dim">(' + verborgen + ' wie Vorjahr)</span>' : '') + '</button>'
       : '<button type="button" class="vl-knopf" data-act="vl-kurz" data-vlp="' + vk + '" aria-label="' + esc(label) + ': nur Startjahr und Änderungen zeigen">nur Änderungen</button>';
     return '<div class="feld' + (o.breit !== false ? ' breit' : '') + '">' + (tid ? '<div class="lk">' + kopf + tipp(tid, o.erkl, label) + '</div>' : kopf) +
-      '<div class="verlauf' + (kurz ? ' kurz' : '') + '" style="--vj:' + Math.min(kurz ? js.length - verborgen : js.length, 10) + '">' + zellen + '</div>' + knopf + '</div>';
+      '<div class="verlauf' + (kurz ? ' kurz' : '') + feldArtKlasse(p, m) + '" style="--vj:' + Math.min(kurz ? js.length - verborgen : js.length, 10) + '">' + zellen + '</div>' + annahmeChip(p) + knopf + '</div>';
   }
   // Ein Jahr einer Verlaufszeile als Tabellenzelle („leer = wie Vorjahr“, Platzhalter zeigt den geltenden Wert); Reihe = Tabellenzeile,
   // damit Strg+R, Fortschreiben und ein Excel-Bereich über Zeilen und Jahre wirken (Abnahme: Mengengerüst aus Excel)
@@ -156,7 +157,7 @@
     status: { plan: 'Planmenge', abruf: 'Abruf', unverbindlich: 'unverbindlich' },
     spitze: { fremd: 'Fremdpersonal', ueberstunden: 'Überstunden', befristet: 'befristet einstellen' },
     regel: { festpreis: 'Festpreis über die Laufzeit', jahr: 'Preis je Jahr', gleitklausel: 'Gleitklausel', kunde: 'Kundenformel' },
-    verrechnung: { einmalpreis: 'Einmalpreis', umlage: 'Umlage auf die laufenden Preise', keine: 'keine Verrechnung (mit Begründung)' },
+    verrechnung: { einmalpreis: 'Einmalpreis', umlage: 'Umlage auf die laufenden Preise', kombination: 'Einmalpreis und Umlage', keine: 'keine Verrechnung (mit Begründung)' },
     verwertung: { weiter: 'Weiterverwendung', verkauf: 'Verkauf oder Rücknahme', keine: 'keine Weiterverwendung' },
     bezug: { monat: 'je Monat', jahr: 'je Jahr', einmalig: 'einmalig' },
     umlage: { jahr1: 'im ersten Jahr', laufzeit: 'anteilig über die Laufzeit' },
@@ -176,7 +177,7 @@
   function neueId(praefix, listen) {
     var vergeben = {};
     (listen || ['personal', 'overhead', 'capex', 'positionen']).forEach(function (l) { (S.P[l] || []).forEach(function (x) { vergeben[x.id] = true; }); });
-    vergeben.implementierung = true;
+    vergeben.implementierung = vergeben.abschluss = vergeben.umlaufvermoegen = true;
     for (var i = 1; ; i++) if (!vergeben[praefix + i]) return praefix + i;
   }
   // Kostenposition löschen: Verteilung mitnehmen; Preisbaustein löschen: Verweise in der Verteilung und in Bezügen entfernen

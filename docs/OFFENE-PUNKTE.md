@@ -39,6 +39,8 @@ Offen ist außerdem, **wer die Stammdaten pflegt und wie sie verteilt werden** (
 
 | Punkt | Wer | Stand im Tool |
 |---|---|---|
+| Einzelregeln der Kapitalbindung (K03-E02 des Entwurfs): Rechnungsrhythmus, Umsatzsteuer, Einbezug in den Preis | Controlling | Annahmen nach Nr. 73: Rechnung am Monatsende, ohne Umsatzsteuer, Zinsen nur auf Wunsch im Preis |
+| Schwelle für „gleich verteilt“ (5 % der Selbstkosten, Nr. 68) | Kalkulation | Vorschlag des Werkzeugs |
 | Regel für den Kostenausweis im Kundenformat: Selbstkosten oder Sätze des Kunden (Nr. 10) | Controlling und Recht | beide Regeln gerechnet, Wahl je Angebot, Differenz bleibt in der Überleitung |
 | Preise im Optionszeitraum: Fortschreibung des letzten Vertragsjahres mit dem Index der Gleitklausel, Mengen wie im letzten Vertragsjahr (Nr. 27) | Vertrieb | so umgesetzt; abweichende Mengen je Optionsjahr lassen sich angeben |
 | Rollen der Freigabe und Mindestrolle je Stufe (Nr. 28) | Geschäftsführung | regulär: Kalkulation, unter Kalkulation: Vertriebsleitung bzw. Geschäftsführung |

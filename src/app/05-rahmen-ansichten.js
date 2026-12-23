@@ -9,7 +9,7 @@
     }
     if (v) h += '<div class="aktionen"><span class="chip">' + (frei ? 'vom Leitstand gelöst' : 'vom Leitstand') + '</span><button type="button" class="btn klein" data-act="' + (frei ? 'kopf-sperren' : 'kopf-loesen') + '" title="' +
       (frei ? 'Setzt Projekt, Kunde, Standort und Nummer der übernommenen Vorgaben wieder ein.' : 'Projekt, Kunde, Standort und Nummer hier ändern. Der Leitstand meldet dann die Abweichung.') + '">' + (frei ? 'Wieder vom Leitstand' : 'Lösen') + '</button></div>';
-    return h + '</div><div class="felder">' + f('name', 'Projekt', { breit: true }) + f('kunde', 'Kunde') + f('standort', 'Standort') + f('nummer', 'Angebotsnummer') + feld('kopf.bearbeiter', 'Bearbeiter', 'text') + '</div></div>';
+    return h + '</div><div class="felder">' + f('name', 'Projekt', { breit: true }) + f('kunde', 'Kunde') + f('standort', 'Standort') + feld('kopf.bearbeiter', 'Bearbeiter', 'text') + '</div>' + infoFelder('kopf', f('nummer', 'Angebotsnummer')) + '</div>';
   }
   AKTIONEN['kopf-loesen'] = function () { aendere(function (P) { P.kopf.frei = true; }, 'Kopfdaten vom Leitstand gelöst'); };
   AKTIONEN['kopf-sperren'] = function () {
@@ -23,11 +23,10 @@
     h += kopfKarte();
     var jahrText = R ? R.jahre.map(function (j) { return '<span class="chip">' + j + ' · ' + zahl(R.monate[j], 1) + ' Mon.</span>'; }).join(' ') : '<span class="dim">–</span>';
     h += '<div class="card"><h3>Laufzeit</h3><div class="felder">' + feld('zeitraum.sop', 'Start (SOP)', 'datum') + feld('zeitraum.eop', 'Ende', 'datum') +
-      feld('zeitraum.vergabe', 'Vergabe (Information)', 'datum') +
       (zeige('option') ? feld('zeitraum.optionBis', 'Option bis (über das Ende hinaus)', 'datum', { erkl: 'Verlängerung, die der Kunde ziehen kann: getrennt bewertet, nicht im Laufzeitumsatz (Management-Summary)' }) + lightMarke('option') : '') + '</div>' +
       '<div class="feld breit" style="margin-top:10px"><span class="lbl">Projektjahre' + (R ? ' · ' + zahl(R.laufzeitMonate, 1) + ' Monate' : '') + '</span><div style="display:flex;gap:6px;flex-wrap:wrap">' + jahrText + '</div>' +
-      '<span class="erkl">Erstes Jahr auf eine Nachkommastelle abgerundet, letztes aufgerundet (wie die Mappe).</span></div></div>';
-    h += grobKarte();
+      '<span class="erkl">Erstes Jahr auf eine Nachkommastelle abgerundet, letztes aufgerundet (wie die Mappe).</span></div>' + infoFelder('zeit', feld('zeitraum.vergabe', 'Vergabe', 'datum')) + '</div>';
+    h += annahmenKarte(P) + grobKarte();
     h += anlaufKarte(P, R);
     h += '<div class="card"><h3>Preisregel</h3><div class="felder">' + feld('preisregel', 'Preisregel des Angebots', 'wahl', { werte: werteVon(TEXTE.regel, K.REGELN), leer: 'Festpreis (Standard)' }) +
       feld('nachkommastellen', 'Nachkommastellen der Preise', 'ganz', { platzhalter: 'automatisch', erkl: 'leer: unter ' + K.STELLEN_GRENZE + ' € vier Stellen, sonst zwei; je Preisbaustein übersteuerbar' });
@@ -42,8 +41,7 @@
     h += '<div class="card"><h3>Freigabe und Währung</h3><div class="felder">' +
       feld('zielmarge', 'Zielmarge (EBITA vom Umsatz)', 'pct', { erkl: 'Wert der Gesellschaft, nach Risikozuschlag und vor kalkulatorischen Zinsen; verglichen wird mit Zielmarge + Risikoanteil. Preise unter der Kalkulation gibt die Vertriebsleitung frei, solange sie gehalten wird' }) +
       feld('gpMindest', 'Mindest-GP-Marge im Walkaway', 'pct', { platzhalter: 'Gesellschaft', erkl: 'Gross Profit = EBITA + HV + BU, vom Umsatz ohne Verhandlung; darunter gibt die Geschäftsführung frei' }) +
-      feld('stammdatenStand', 'Stand der Stammdaten', 'text', { platzhalter: 'z. B. 2026-12' }) +
-      feld('angebot.waehrung', 'Angebotswährung', 'text', { platzhalter: 'EUR' }) + feld('angebot.kurs', 'Kurs (Einheiten je €)', 'zahl', { platzhalter: '1' }) + '</div></div>';
+      feld('angebot.waehrung', 'Angebotswährung', 'text', { platzhalter: 'EUR' }) + feld('angebot.kurs', 'Kurs (Einheiten je €)', 'zahl', { platzhalter: '1' }) + '</div>' + infoFelder('stand', feld('stammdatenStand', 'Stand der Stammdaten', 'text', { platzhalter: 'z. B. 2026-12' })) + '</div>';
     h += '</div>';
     return h;
   };

@@ -4,16 +4,17 @@
     if (m && S.P.positionen && S.P.positionen[+m[1]]) return S.P.positionen[+m[1]].block;
     if (mp) { var x = (S.P.positionen || []).filter(function (p) { return (p.name || p.id) === mp[1]; })[0]; if (x) return x.block; }
     var regeln = [
-      [/^(zeitraum|kopf|preisregel|preisformel|angebot|anlauf|zielmarge|risikoschwelle|stammdatenStand)\b|^(Zeitraum|Angebot|Preisregel|Anlauf)|Angebotswährung|^Optionszeitraum/, 'projekt'],
+      [/^(zeitraum|kopf|annahmen|preisregel|preisformel|angebot|anlauf|zielmarge|risikoschwelle|stammdatenStand)\b|^(Zeitraum|Angebot|Preisregel|Anlauf)|Angebotswährung|^Optionszeitraum/, 'projekt'],
+      [/^(zielvorgaben)\b/, 'ziele'],
       [/^(risiko)\b|^Risiko|^Spanne/, 'risiko'],
       [/^(varianten)\b/, 'varianten'],
       [/^(staende|ergebnis)\b|^Stand /, 'staende'],
       [/^(kundenformat)\b|^Kostenausweis/, 'angebot'],
       [/^(kalender|lohn)\b|Feiertage/, 'kalender'],
       [/^(schichtmodelle|schichtzonen)\b|^Schichtmodell/, 'schicht'],
-      [/^(saetze)\b|^Sätze/, 'zuschlaege'],
+      [/^(saetze|nlVorschlag)\b|^Sätze/, 'zuschlaege'],
       [/^(verteilung)\b|^Verteilung|^Fixanteil|keinem Preisbaustein zugeordnet/, 'verteilung'],
-      [/^(implementierung)\b|^Implementierung/, 'impl'],
+      [/^(implementierung)\b|^Implementierung|^Vertragsende/, 'impl'],
       [/^(personal)\b|^Personal|Brutto-FTE|Einsatzstunden/, 'personal'],
       [/^(overhead)\b|^Overhead/, 'overhead'],
       [/^(capex|kapital)\b|^Investition|ROCE/, 'capex'],
@@ -67,7 +68,7 @@
     });
     return m;
   }
-  var INFO_HINWEISE = [/wie Vorjahr übernommen$/, /^Anlauf wirkt nicht auf Funktionen aus dem Prozesszeitentool/, /^Fixanteil von Hand gesetzt/, /^Überleitung: /, /^Einsatzstunden des Fremdpersonals aus FTE geschätzt/];
+  var INFO_HINWEISE = [/wie Vorjahr übernommen$/, /^Anlauf wirkt nicht auf Funktionen aus dem Prozesszeitentool/, /^Fixanteil von Hand gesetzt/, /^Überleitung: /];
   function gpPruefung(P, add) {
     if (typeof P.gpMindest !== 'number') add('info', 'Mindest-GP-Marge fehlt: Der Walkaway wird nicht geprüft; Wert der Gesellschaft unter Projekt & Zeitraum eintragen', 'projekt', 'Regel', { feld: 'gpMindest' });
   }
@@ -104,6 +105,8 @@
     if (!(P.preise || []).length) add('gelb', 'Noch kein Preisbaustein: Ohne Preise gibt es keinen Laufzeitumsatz', 'preise', 'Regel');
     if (typeof P.zielmarge !== 'number') add('gelb', 'Zielmarge der Gesellschaft fehlt: Die Freigabe kann Preise unter der Kalkulation nicht einstufen', 'projekt', 'Regel', { feld: 'zielmarge' });
     gpPruefung(P, add);
+    [annahmenPruefung, planungPruefungen].forEach(function (f) { f(P, add); });
+    [zielPruefungen, einmaligPruefungen, guvPruefung].forEach(function (f) { f(P, R, add); });
     var st = (P.saetze || {}).standard || {};
     if (!K.SATZ_FELDER.some(function (f) { return st[f]; })) add('gelb', 'Standardsätze der Gesellschaft fehlen: Gewinn, Risiko und Umlagen sind 0', 'zuschlaege', 'Regel', { feld: 'saetze.standard.gewinn' });
     // Sozialversicherung des Arbeitgebers: ohne Satz rechnet der Kern mit 0 %. Bewusst keine Vorbelegung, weil die Sätze je Land
@@ -186,7 +189,7 @@
   }
   function ortUeberleitung(z) {
     if (z.art === 'tarif') return ortTarif(z.lg);
-    if (z.art === 'nicht-verrechnet') return { feld: 'implementierung.begruendung' };
+    if (z.art === 'nicht-verrechnet') return { feld: 'implementierung.' + (/^abschluss/.test(z.id || '') ? 'abschluss.' : '') + 'begruendung' };
     if (z.art !== 'nicht-verteilt' || !z.id) return {};
     var v = (S.P.verteilung || {})[z.id], pbs = S.P.preise || [], ids = v && v.anteile ? Object.keys(v.anteile).filter(function (k) { return v.anteile[k] > 0; }) : [];
     var o = { feld: 'verteilung.' + z.id + '.anteile.' + (ids[0] || (pbs[0] && pbs[0].id)) };

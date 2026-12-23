@@ -26,9 +26,7 @@
     h += '<div class="card"><h3>Personal und Stundensätze</h3><div class="felder eng">' + anzeige('FTE gesamt', zahl(O.fte.gesamt, 2), { erkl: 'direkt ' + zahl(O.fte.direkt, 2) + ' · indirekt ' + zahl(O.fte.indirekt, 2) + ' (Mittel der Laufzeit)' }) +
       anzeige('Netto-Stunden je FTE', zahl(O.nettoStunden, 1), { erkl: 'produktive Stunden je Jahr' }) + anzeige('Vollkosten-Stundensatz', euro(O.vollkostenStundensatz, 2), { erkl: 'Umsatz p. a. ÷ (FTE × Netto-Stunden)' }) +
       anzeige('Umsatz je FTE und Jahr', euro(O.umsatzJeFte)) + '</div>' + (R.regiesaetze.length ? '<h3 style="margin-top:12px">Regiesätze der Geräte</h3>' + regieTabelle(R.regiesaetze) : '') + '</div>';
-    h += '<div class="card"><h3>Gewinn und Verlust je Jahr</h3><div class="tw"><table class="tb"><thead><tr><th>Jahr</th><th class="z">Monate</th><th class="z">Umsatz</th><th class="z">Selbstkosten</th><th class="z" title="HV, BU und NL vom angebotenen Umsatz">Umlagen</th><th class="z">EBITA</th><th class="z">Marge</th><th class="z" title="Gross Profit = EBITA + HV + BU">GP</th><th class="z">GP-Marge</th><th class="z" title="Zuschlag im Preis, kein Aufwand">Risiko im Preis</th></tr></thead><tbody>' +
-      js.map(function (j) { var m = U.margeJahr[j]; return '<tr><td>' + j + '</td><td class="z">' + zahl(R.monate[j], 1) + '</td><td class="z">' + euro(m.umsatz) + '</td><td class="z">' + euro(m.selbstkosten) + '</td><td class="z">' + euro(m.umlagen) + '</td><td class="z' + (m.ebita < 0 ? ' neg' : '') + '">' + euro(m.ebita) + '</td><td class="z">' + pct(m.marge) + '</td><td class="z">' + euro(m.grossProfit) + '</td><td class="z">' + pct(m.gpMarge) + '</td><td class="z">' + euro(m.risiko) + '</td></tr>'; }).join('') +
-      '</tbody><tfoot><tr><td>Laufzeit</td><td class="z">' + zahl(R.laufzeitMonate, 1) + '</td><td class="z">' + euro(U.laufzeitumsatz) + '</td><td class="z">' + euro(U.selbstkosten) + '</td><td class="z">' + euro(U.umlagen) + '</td><td class="z">' + euro(U.ebita) + '</td><td class="z">' + pct(U.marge) + '</td><td class="z">' + euro(U.grossProfit) + '</td><td class="z">' + pct(U.gpMarge) + '</td><td class="z">' + euro(U.risiko) + '</td></tr></tfoot></table></div>' + (U.zinsen ? '<p class="hinweis tt" data-an="EBITA">Selbstkosten ohne kalkulatorische Zinsen (' + euro(U.zinsen) + '): EBITA vor Zinsen (Nr. 25). Die Kennzahl Selbstkosten am Rand enthält sie.</p>' : '') + '</div>';
+    h += guvKarte(P, R);
     var Op = R.option;
     if (Op && !Op.fehler) {
       h += '<div class="card"><h3>Optionszeitraum bis ' + datumDe(Op.bis) + '</h3><div class="felder eng">' + anzeige('Umsatz der Option', euro(Op.umsatz)) + anzeige('EBITA der Option', euro(Op.ebita), { erkl: pct(Op.marge) }) + '</div>' +
@@ -62,7 +60,7 @@
           var pr = standPruefung(s), gueltig = V.freigabeGueltig(s), fg = s.freigabe;
           return '<tr><td class="name" style="white-space:nowrap">' + esc(s.titel || s.id) + '<span class="sub">' + datumDe(s.datum) + (s.stammdaten ? ' · Stammdaten ' + esc(s.stammdaten) : '') + '</span></td><td>' + esc(s.bearbeiter || '–') + '</td>' +
             '<td class="z">' + euro(s.kennzahlen.laufzeitumsatz) + '</td><td class="z">' + pct(s.kennzahlen.marge) + '</td>' +
-            '<td>' + (gueltig ? '<span class="chip ok">freigegeben</span><span class="sub">' + esc(fg.durch) + ' (' + esc(ROLLEN_TEXT[fg.rolle]) + '), ' + datumDe(fg.datum) + '</span>' : (fg ? '<span class="chip rot">ungültig</span>' : '<span class="chip">offen</span>') + '<span class="sub">Stufe ' + esc(FREIGABE[s.stufe] || s.stufe || '–') + '</span>') + '</td>' +
+            '<td>' + (gueltig ? '<span class="chip ok">freigegeben</span><span class="sub">' + esc(fg.durch) + ' (' + esc(ROLLEN_TEXT[fg.rolle]) + '), ' + datumDe(fg.datum) + '</span>' + (fg.annahmen ? '<span class="sub" title="' + esc(fg.annahmen) + '">Entscheidung zu Annahmen</span>' : '') : (fg ? '<span class="chip rot">ungültig</span>' : '<span class="chip">offen</span>') + '<span class="sub">Stufe ' + esc(FREIGABE[s.stufe] || s.stufe || '–') + '</span>') + '</td>' +
             '<td style="white-space:nowrap">' + (pr.unveraendert && pr.gleichesErgebnis ? '<span class="dot gruen"></span> unverändert' : '<span class="dot rot"></span> ' + esc(pr.unveraendert ? 'Kern rechnet anders' : 'verändert')) + '</td>' +
             '<td class="st-akt">' + (!gueltig && s.stufe !== 'gesperrt' ? '<button type="button" class="btn klein prim" data-act="st-freigeben" data-k="' + i + '">Freigeben</button>' : '') +
             '<button type="button" class="btn klein" data-go="angebot" data-sel="' + esc(s.id) + '">Anlage</button><button type="button" class="ib weg" data-act="st-weg" data-k="' + i + '" aria-label="Stand ' + esc(s.titel || s.id) + ' löschen">✕</button></td></tr>';
@@ -116,15 +114,16 @@
       });
     },
     'st-freigeben': function (t) {
-      var k = +t.getAttribute('data-k'), s = S.P.staende[k], noetig = V.MINDESTROLLE[s.stufe];
+      var k = +t.getAttribute('data-k'), s = S.P.staende[k], noetig = V.MINDESTROLLE[s.stufe], an = V.offeneAnnahmen(s);
       var html = '<p>Stand „' + esc(s.titel || s.id) + '“ vom ' + datumDe(s.datum) + ', bearbeitet von ' + esc(s.bearbeiter || '–') + '. Stufe: <b>' + esc(FREIGABE[s.stufe] || s.stufe) + '</b>' + (s.grund ? ' – ' + esc(s.grund) : '') + '.</p>' +
         '<div class="felder eng"><div class="feld"><label for="fg-durch">Freigegeben durch</label><input type="text" id="fg-durch" autocomplete="off"></div>' +
         '<div class="feld"><label for="fg-rolle">Rolle</label><select id="fg-rolle">' + V.ROLLEN.map(function (r) { return '<option value="' + r + '"' + (r === noetig ? ' selected' : '') + '>' + ROLLEN_TEXT[r] + '</option>'; }).join('') + '</select></div>' +
-        '<div class="feld breit"><label for="fg-kommentar">Kommentar</label><input type="text" id="fg-kommentar" autocomplete="off"></div></div>' +
+        '<div class="feld breit"><label for="fg-kommentar">Kommentar</label><input type="text" id="fg-kommentar" autocomplete="off"></div>' +
+        (an.length ? '<div class="feld breit"><label for="fg-annahmen">Entscheidung zu den Planungsannahmen (Pflicht)</label><input type="text" id="fg-annahmen" autocomplete="off"><span class="erkl">Nicht bestätigt: ' + esc(annahmenText(an)) + '</span></div>' : '') + '</div>' +
         '<p class="hinweis">Vier Augen: Wer den Stand bearbeitet hat, kann ihn nicht freigeben. Nötig ist mindestens: ' + esc(ROLLEN_TEXT[noetig] || '–') + '.</p>';
       frage('Stand freigeben', html, [{ wert: true, text: 'Freigeben', prim: true }, { wert: null, text: 'Abbrechen' }]).then(function (w) {
         if (!w) return;
-        var r = V.freigeben(s, { durch: $('#fg-durch').value, rolle: $('#fg-rolle').value, kommentar: $('#fg-kommentar').value.trim() });
+        var r = V.freigeben(s, { durch: $('#fg-durch').value, rolle: $('#fg-rolle').value, kommentar: $('#fg-kommentar').value.trim(), annahmen: ($('#fg-annahmen') || {}).value });
         if (!r.ok) { frage('Freigabe nicht möglich', '<ul>' + r.fehler.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>'); return; }
         aendere(function (P) { P.staende[k] = r.stand; }, 'Stand „' + (s.titel || s.id) + '“ freigegeben');
         melde('Freigegeben durch ' + r.stand.freigabe.durch);

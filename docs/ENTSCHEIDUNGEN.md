@@ -14,7 +14,7 @@ vorgelegt und entschieden wurden.
 | Nr. | Thema | Entscheidung |
 |---|---|---|
 | E1 | ROCE | entfällt |
-| E2 | Methode | Kostenträger-Stückkostenrechnung von unten nach oben (bottom-up); Target Costing entfällt (Nr. 7) |
+| E2 | Methode | Kostenträger-Stückkostenrechnung von unten nach oben (bottom-up); Zielvorgaben des Kunden werden nur zurückgerechnet (Nr. 70) |
 | E3 | Laufzeitumsatz | wird geführt; Abweichungen zur Kalkulation sind erlaubt, wenn sie in der Überleitung begründet sind |
 | E4 | Ausgabe | kein Muster je Kunde; die Schnittstelle ist die CBD-Tabelle |
 | E5 | Lohnkette | die Lohnkette der V6.1 ist validiert und wird übernommen, B9 eingeschlossen; ergänzt durch Nr. 23 |
@@ -27,7 +27,7 @@ vorgelegt und entschieden wurden.
 | 4 | Staffelpreise | je Band neu gerechnet |
 | 5 | Preis über die Jahre | Standard ist der Festpreis über die Laufzeit |
 | 6 | Zuschläge, EBITA, Risiko | im Hundert je Kostenträger; EBITA = Gewinn + Verhandlung, vor kalkulatorischen Zinsen (Nr. 25); Risikosatz pauschal, die Simulation prüft ihn, mit Urteil erst bei Spannen aus der Nachkalkulation |
-| 7 | Target Costing | entfällt, weil Zielpreise der Kunden nie vorliegen |
+| 7 | Target Costing | entfiel im Dezember 2026; seit 23.12.2026 ersetzt durch Nr. 70 (Rückrechnung von Zielvorgaben). Gerechnet wird weiter von unten nach oben |
 | 8 | Abruf- und Stundenpositionen | Stundensatz mit Gemeinkosten des Standorts (Nr. 24) und vollen Zuschlägen; Abruf je geleisteter Stunde, Planbetrieb je Stunde laut Schichtplan |
 | 9 | Alternativen, Optionsjahr | eigene Zeilen, je Gruppe eine Position aktiv |
 | 10 | Open Book | Selbstkosten und ausgewiesene Kosten nebeneinander, Differenz intern |
@@ -1345,6 +1345,62 @@ Aus der Mängelliste: Die Übergabe nannte die Stunden nur je Schichtblock; Nach
 - **Schichtzuschlag** rechnet unverändert aus `einsatz` mit der Nachtzeit und den Sätzen des Zuschlagswerks der Kalkulation. Weicht
   dessen Nachtzeit von 22 bis 6 Uhr ab, zeigt der Rechenweg andere Nachtstunden als die Rechnung.
 - **Absicherung:** `test/uebernahme-ohne-tarif-test.js`.
+
+### 68 Angaben der Planung und gleich verteilte Kosten
+
+- **Land und Region:** Die Übernahme merkt sich `quellen.prozesszeitentool.betrieb`. Weicht der Kalender ab, steht das unter
+  „Zu prüfen“; ein Klick setzt Land, Region und die Feiertage je Jahr. Ohne Klick ändert sich nichts.
+- **Stunden je Tag:** Weicht `kalender.stundenTag` von der Arbeitszeit je Schicht der Planung ab und rechnet eine Funktion ihre
+  Köpfe aus den übernommenen Stunden, steht auch das unter „Zu prüfen“.
+- **Gleiche Verteilung:** gemeldet ab 5 % der Selbstkosten, wenn eine Position von Hand zu gleichen Teilen auf mindestens zwei
+  Preisbausteine geht. Der Vorschlag „Preisbaustein Lagerung“ steht zusätzlich als Prüfung.
+
+### 69 Vorläufige Planungsannahmen und Feldarten
+
+- **Annahme** ist ein Startwert des Werkzeugs, den niemand bestätigt hat (`src/annahmen.js`): Krankheit, Urlaub, Inflation, Anlauf,
+  Überstundenzuschlag und -grenze, Auslastung und Betriebskosten im Regiesatz. Nur wirksame Werte zählen.
+- **Bestätigung** in `annahmen` mit Wert, Person, Herkunft und Datum; sie gilt nur für diesen Wert. Ein abweichender Wert ist eine
+  Eingabe und braucht keine Bestätigung. Rechentoleranzen und Konstanten sind keine Annahmen.
+- **Freigabe:** Offene Annahmen sperren nicht, verlangen aber eine Entscheidung als Text (`freigabe.annahmen`).
+- **Feldarten:** Pflicht (Kante links, orange solange leer), Kann, „nur Information“ (gestrichelt, eingeklappt). Die Zuordnung steht
+  in `src/app/02b-feldart.js` und ändert keine Prüfung.
+
+### 70 Zielvorgaben des Kunden (ersetzt Nr. 7)
+
+- Budget, Preisobergrenze oder Einzelpreis mit Herkunft (`zielvorgaben`). Die Rückrechnung hält Mengen und Kosten fest und lässt die
+  Umlagen dem Umsatz folgen; sie zeigt die Lücke in Umsatz, Gross Profit und EBITA, Zielpreise und Kostenziel.
+- Mehrere Vorgaben: zuerst Einzelpreise und Obergrenzen, das engste Budget senkt die übrigen Preise anteilig.
+- Der Angebotspreis bleibt getrennt. Wer den Zielpreis anbietet, trägt ihn als Preis von Hand mit Begründung ein; die Freigabestufe folgt.
+
+### 71 Einmalige Kosten: Aufteilung und Vertragsende
+
+- `verrechnung: 'kombination'` teilt in Einmalpreis (`einmalAnteil`) und Umlage; beide ergeben immer 100 %.
+- Kosten am Vertragsende (`implementierung.abschluss`) fallen im letzten Projektjahr an und haben dieselben Verrechnungen.
+- Die Unterdeckung bei 90, 80 und 70 % der Menge und bei der Mindestmenge steht unter *Implementierung*. Sie zählt nur den
+  umgelegten Betrag, nicht die übrigen Fixkosten; diese zeigt weiter die Preis-Mengen-Kurve.
+
+### 72 Vorschlag der NL-Umlage
+
+(Managementkosten der Niederlassung − direkt kalkulierter Overhead) ÷ geplanter Umsatz der Niederlassung, mindestens 0. Vorgabe für
+den Abzug ist der ganze Overhead dieser Kalkulation im Jahresmittel. Der Satz gilt erst nach einem Klick.
+
+### 73 Kapitalbindung aus Zahlungszielen
+
+- Je Monat: offene Forderungen minus offene Verbindlichkeiten (Material, Miete, Fremdleistung), mal Zins ÷ 12. Beträge ohne Umsatzsteuer,
+  Rechnung am Monatsende, Löhne sofort. Projektierung und Anlauf werden nicht zusätzlich vorfinanziert (E6).
+- Zinsen stehen nur auf Wunsch im Preis (`imPreis`), ohne Gewinn und Risiko darauf; sonst meldet die Prüfung den Betrag.
+- **Annahme:** Die Einzelregeln aus K03-E02 liegen nicht vor; die Rechnung ist danach abzugleichen (OFFENE-PUNKTE.md).
+
+### 74 Lohnkostenmonitor
+
+Eigene Ansicht unter *Direktes Personal*: Kette vom Tariflohn bis zum Verkaufssatz, alle Funktionen nebeneinander oder eine Funktion
+über die Jahre, in €/h, €/Monat, €/Jahr und %. Alle Werte sind Summen des Kerns, geteilt durch Einsatzstunden, FTE und Monate; das
+Laufzeitmittel ist damit gewichtet. Mehrkosten der Saisonspitze stehen als eigene Zeile. `src/plan-guv.js`.
+
+### 75 Plan-GuV je Vertragsjahr
+
+Umsatz, Kosten nach Kostenart, Gross Profit nach der NL-Umlage, EBITA nach HV und BU, je Jahr und Laufzeit. Zinsen und Risikozuschlag
+sind nachrichtlich. Dazu die Überleitung vom kalkulierten Gewinn und vier Kontrollen; eine Abweichung ist ein Fehler.
 
 ## Noch offen (Werte, keine Grundsatzfragen)
 

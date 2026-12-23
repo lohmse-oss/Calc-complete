@@ -21,7 +21,7 @@ const BERICHT = process.argv.includes('--bericht');
 let n = 0;
 const befunde = [], hinweise = [];
 function ok(cond, text) { n++; if (!cond) befunde.push(text); }
-const VIEWS = ['projekt', 'kalender', 'schicht', 'preise', 'personal', 'overhead', 'capex', 'opex', 'miete', 'fremd', 'sopro', 'sachkosten', 'impl',
+const VIEWS = ['projekt', 'kalender', 'schicht', 'preise', 'personal', 'overhead', 'capex', 'opex', 'miete', 'fremd', 'sopro', 'sachkosten', 'lohnkosten', 'ziele', 'impl',
   'zuschlaege', 'verteilung', 'preisblatt', 'risiko', 'varianten', 'pruefung', 'summary', 'staende', 'angebot', 'uebernahme', 'start'];
 
 // Im Browser: Hilfen für den Feld-Durchlauf (synchron, echte Ereignisse)
@@ -1166,7 +1166,7 @@ function seiteHilfen() {
     await geh('personal'); await up.click('#main tr.wahl >> nth=0'); await up.waitForTimeout(80);
     ok(await up.evaluate(() => !document.querySelector('#main .geaendert')), 'Y3: frisch geöffnet ist kein Feld markiert');
     const z0 = await entwurfZeit();
-    await up.fill('#main .card.detail input[data-p="personal.0.los"]', 'Halle 2'); await up.keyboard.press('Enter'); await up.waitForTimeout(80);
+    await up.click('#main .card.detail [data-info="personal"] > summary'); await up.waitForTimeout(60); await up.fill('#main .card.detail input[data-p="personal.0.los"]', 'Halle 2'); await up.keyboard.press('Enter'); await up.waitForTimeout(80);
     const y3 = await up.evaluate(() => [...document.querySelectorAll('#main .geaendert')].map((e) => [e.getAttribute('data-p'), e.getAttribute('data-tip')]));
     ok(y3.length === 1 && y3[0][0] === 'personal.0.los' && /vorher: leer/.test(y3[0][1]), 'Y3: genau das geänderte Feld markiert, mit altem Wert ' + JSON.stringify(y3));
     ok(await entwurfZeit() === z0, 'E2: Entwurf nicht je Eingabe gesichert');
@@ -1191,7 +1191,7 @@ function seiteHilfen() {
     await up.evaluate(() => document.activeElement.blur());
     const bs = await up.evaluate(() => window.KALK_TEST.S.pruef.filter((c) => c.ampel === 'rot' || c.ampel === 'gelb').length);
     await up.keyboard.press('F8'); await up.waitForTimeout(120);
-    const x3 = await up.evaluate(() => ({ t: document.querySelector('#toast').textContent, v: window.KALK_TEST.S.view, f: document.activeElement.getAttribute('data-p') }));
+    const x3 = await up.evaluate(() => ({ t: document.querySelector('#toast').textContent, v: window.KALK_TEST.S.view, f: document.activeElement.getAttribute('data-p') || document.activeElement.id }));
     ok(bs ? /^Befund 1 von \d+/.test(x3.t) && x3.v !== 'verteilung' && !!x3.f : /Keine offenen Befunde/.test(x3.t), 'X3: F8 springt zum ersten Befund und setzt den Fokus ins Feld ' + JSON.stringify(x3));
     await up.keyboard.press('Shift+F8'); await up.waitForTimeout(120);
     ok(!bs || /^Befund \d+ von/.test(await up.evaluate(() => document.querySelector('#toast').textContent)), 'X3: Umschalt+F8 zurück');

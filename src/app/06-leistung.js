@@ -38,7 +38,7 @@
     var P = S.P, p = P.preise[i], b = ['preise', i], kt = ktVon(p.id), andere = P.preise.filter(function (x) { return x.id !== p.id; });
     var h = '<div class="card detail"><div class="card-kopf"><h3>' + esc(p.name || p.id) + ' · Detail</h3><div class="aktionen"><span class="dim">Kennung ' + esc(p.id) + '</span>' +
       '<button type="button" class="btn klein weg" data-act="pb-weg" data-i="' + i + '">Löschen</button><button type="button" class="ib" data-act="zu" aria-label="Detail schließen">✕</button></div></div>';
-    h += '<div class="felder">' + feld(b.concat('name'), 'Bezeichnung', 'text') + feld(b.concat('pcf'), 'Kennung im PCF-Katalog', 'text') +
+    h += '<div class="felder">' + feld(b.concat('name'), 'Bezeichnung', 'text') +
       feld(b.concat('art'), 'Abrechnungsart', 'wahl', { werte: werteVon(TEXTE.art, K.ARTEN), leer: 'je Stück (Standard)' }) + feld(b.concat('einheit'), 'Einheit', 'text', { platzhalter: 'z. B. Palette' }) +
       feld(b.concat('status'), 'Mengenstatus', 'wahl', { werte: werteVon(TEXTE.status, K.STATUS), leer: 'Planmenge (Standard)' }) +
       feld(b.concat('preisregel'), 'Preisregel', 'wahl', { werte: werteVon(TEXTE.regel, K.REGELN), leer: 'wie das Angebot' }) +
@@ -54,7 +54,7 @@
         feld(b.concat('geraet'), 'Gerät für den Regiesatz', 'wahl', { werte: (P.positionen || []).filter(function (x) { return x.block === 'opex'; }).concat(P.capex || []).map(function (x) { return [x.id, x.name || x.id]; }), leer: 'keins', erkl: 'statt einer Funktion: Abruf eines Geräts (z. B. Stapler) mit dem Regiesatz zu Vollkosten' }) : '') +
       '</div><h3 style="margin-top:14px">Alternativen, Optionen, Lose</h3><div class="felder eng">' +
       feld(b.concat('gruppe'), 'Alternativgruppe', 'text') + feld(b.concat('aktiv'), 'Aktiv in der Gruppe', 'bool', { text: 'aktive Alternative' }) +
-      feld(b.concat('option'), 'Option', 'bool', { text: 'nicht im Laufzeitumsatz' }) + (zeige('lose') ? feld(b.concat('los'), 'Los oder Bereich', 'text') : '') + '</div>';
+      feld(b.concat('option'), 'Option', 'bool', { text: 'nicht im Laufzeitumsatz' }) + infoFelder('preis', feld(b.concat('pcf'), 'Kennung im PCF-Katalog', 'text') + losFeld(b)) + '</div>';
     if (zeige('saison')) h += saisonBox(P, p, i);
     if (zeige('baender')) {
       // Mengenbänder

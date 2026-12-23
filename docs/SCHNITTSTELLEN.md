@@ -102,6 +102,9 @@ Abgleich-Semantik (gilt für beide Übergaben, siehe Header `src/uebernahme.js`)
 Werkzeug, abweichende bleiben übersteuert; Jahreswerte gleichen sich je Jahr ab; Optionen
 `o.uebersteuerung = 'uebernehmen'` bzw. `o.uebernehmen = ['Kennung.Feld', …]`.
 
+Die Kalkulation merkt sich `pause` und aus `betrieb` Land und Region unter `quellen.prozesszeitentool`. Weichen Feiertage oder
+Stunden je Tag ab, zeigt sie das unter „Zu prüfen“ und bietet die Übernahme an (Nr. 68); von selbst ändert sie nichts.
+
 ## 5 `lp-layout` (Lagerplaner → Prozesszeitentool 3), umgesetzt am 18.12.2026
 
 Zweck: Orte, Wege und Flurförderzeuge aus dem Layout, damit das Prozesszeitentool Fahrzeiten aus Wegestrecken rechnet. Die

@@ -73,6 +73,9 @@ Stand der Übernahmen aus den Planungswerkzeugen.
 | `quellen.prozesszeitentool.pause.regel` | Auswahl: gemeinsam, versetzt |  |  | gemeinsam: alle pausieren zugleich, die Arbeit ruht; versetzt: die Pause wird abgelöst |
 | `quellen.prozesszeitentool.pause.minutenJeSchicht` | Zahl ≥ 0 |  |  | Pause je Schicht in Minuten |
 | `quellen.prozesszeitentool.pause.schichtzeit` | Zahl ≥ 0 |  |  | Arbeitszeit je Schicht ohne Pause in Stunden |
+| `quellen.prozesszeitentool.betrieb` | Objekt |  |  | Land und Region der Feiertage in der Planung, Vorschlag für den Kalender (Nr. 68) |
+| `quellen.prozesszeitentool.betrieb.land` | Text |  |  | Land (Kürzel) |
+| `quellen.prozesszeitentool.betrieb.region` | Text |  |  | Region bzw. Bundesland (Kürzel) |
 | `quellen.lagerplaner` | Objekt |  |  | Letzte Übernahme aus dem Lagerplaner |
 | `quellen.lagerplaner.uebernommen` | Text |  |  | Zeitpunkt der Übernahme |
 | `quellen.lagerplaner.datei` | Text |  |  | Dateiname |
@@ -407,6 +410,10 @@ Kapitalkosten.
 | `kapital.wartung` | Zahl ≥ 0 |  |  | Wartung vom Anschaffungswert je Jahr |
 | `kapital.roce` | Zahl ≥ 0 |  |  | ROCE (nur Excel-Modus; entfällt nach Befund B10) |
 | `kapital.gwgGrenze` | Zahl ≥ 0 |  |  | Stückpreis bis zu dem eine Investition GWG ist, Standard 1.000 € |
+| `kapital.umlauf` | Objekt |  |  | Kapitalbindung des Umlaufvermögens aus Zahlungszielen, monatlich gerechnet (Nr. 73); ohne Angabe keine |
+| `kapital.umlauf.zahlungsziel` | Zahl ≥ 0 |  |  | Zahlungsziel des Kunden in Tagen ab Rechnung am Monatsende |
+| `kapital.umlauf.lieferantenziel` | Zahl ≥ 0 |  |  | Zahlungsziel der Lieferanten in Tagen; Löhne ohne Ziel |
+| `kapital.umlauf.imPreis` | ja/nein |  |  | Zinsen in die Preise rechnen; ohne Angabe nur zeigen |
 
 ### `capex`
 
@@ -508,8 +515,16 @@ Projektierungsphase und Implementierung.
 | `implementierung.monateBlock.opex` | Zahl ≥ 0 |  |  | Monate für OPEX |
 | `implementierung.monateBlock.miete` | Zahl ≥ 0 |  |  | Monate für Miete |
 | `implementierung.umlage` | Auswahl: jahr1, laufzeit |  |  | Umlage der Kosten: erstes Jahr oder anteilig über die Laufzeit |
-| `implementierung.verrechnung` | Auswahl: einmalpreis, umlage, keine |  |  | Verrechnung: Einmalpreis, Umlage auf die Preise oder keine (mit Begründung) |
+| `implementierung.verrechnung` | Auswahl: einmalpreis, umlage, kombination, keine |  |  | Verrechnung: Einmalpreis, Umlage auf die Preise, Kombination aus beidem oder keine (mit Begründung) |
+| `implementierung.einmalAnteil` | Zahl 0–1 |  |  | Anteil als Einmalpreis bei Verrechnung `kombination` (Nr. 71); der Rest wird auf die laufenden Preise umgelegt, zusammen 100 % |
 | `implementierung.begruendung` | Text |  |  | Begründung, wenn nicht verrechnet wird |
+| `implementierung.abschluss` | Objekt |  |  | Einmalige Kosten am Vertragsende (Nr. 71), fallen im letzten Projektjahr an |
+| `implementierung.abschluss.posten` | Liste |  |  | Kosten am Vertragsende |
+| `implementierung.abschluss.posten[].name` | Text |  |  | Bezeichnung, z. B. Rückbau |
+| `implementierung.abschluss.posten[].kosten` | Zahl ≥ 0 |  |  | Kosten in € |
+| `implementierung.abschluss.verrechnung` | Auswahl: einmalpreis, umlage, kombination, keine |  |  | Verrechnung wie bei der Implementierung, ohne Angabe Einmalpreis im letzten Jahr |
+| `implementierung.abschluss.einmalAnteil` | Zahl 0–1 |  |  | Anteil als Einmalpreis bei Verrechnung `kombination` |
+| `implementierung.abschluss.begruendung` | Text |  |  | Begründung, wenn nicht verrechnet wird |
 | `implementierung.zinsen` | ja/nein |  |  | entfallen seit 23.12.2026 (keine Vorfinanzierungszinsen, Nr. 20); ältere Dateien, ohne Wirkung |
 | `implementierung.team` | Liste |  |  | Implementierungsteams |
 | `implementierung.team[].name` | Text |  |  | Bezeichnung |
@@ -569,11 +584,11 @@ Preisbausteine (Kostenträger).
 
 ### `verteilung`
 
-Verteilung je Kostenposition (Kennung) auf die Preisbausteine; `implementierung` für die Implementierung.
+Verteilung je Kostenposition (Kennung) auf die Preisbausteine; `implementierung` für die Implementierung, `abschluss` für die Kosten am Vertragsende.
 
 | Feld | Typ | Pflicht | Verweis | Erklärung |
 |---|---|---|---|---|
-| `verteilung` | je Kostenposition |  | `kostenposition` | Verteilung je Kostenposition (Kennung) auf die Preisbausteine; `implementierung` für die Implementierung |
+| `verteilung` | je Kostenposition |  | `kostenposition` | Verteilung je Kostenposition (Kennung) auf die Preisbausteine; `implementierung` für die Implementierung, `abschluss` für die Kosten am Vertragsende |
 | `verteilung.*.anteile` | je Preisbaustein |  | `preise` | feste Anteile je Preisbaustein |
 | `verteilung.*.treiber` | je Preisbaustein |  | `preise` | Gewicht je Preisbaustein (z. B. Stunden je Einheit) |
 | `verteilung.*.korrektur` | je Preisbaustein |  | `preise` | Korrektur von Hand je Preisbaustein |
@@ -617,6 +632,45 @@ Kostenausweis im Format des Kunden (CBD, Open Book).
 | `kundenformat.saetze` | je Kategorie |  |  | Sätze des Kunden je Kategorie |
 | `kundenformat.begruendungen` | je Kategorie |  |  | Begründung der Differenz je Kategorie |
 | `kundenformat.ohneZuordnung` | Text |  |  | Kategorie für Kosten ohne Zuordnung |
+
+### `zielvorgaben`
+
+Zielvorgaben des Kunden für die Rückrechnung (Target Pricing, Nr. 70); sie ändern keinen Preis.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `zielvorgaben` | Liste |  |  | Zielvorgaben des Kunden für die Rückrechnung (Target Pricing, Nr. 70); sie ändern keinen Preis |
+| `zielvorgaben[].id` | Text | ja |  | Kennung |
+| `zielvorgaben[].art` | Auswahl: budget, obergrenze, einzelpreis | ja |  | Gesamtbudget, Preisobergrenze oder vorgegebener Einzelpreis |
+| `zielvorgaben[].preisbaustein` | Text |  | `preise` | Preisbaustein bei Obergrenze und Einzelpreis |
+| `zielvorgaben[].wert` | Zahl ≥ 0 |  |  | Budget bzw. Preis je Einheit in € |
+| `zielvorgaben[].zeitraum` | Auswahl: laufzeit, jahr |  |  | Bezug des Budgets, ohne Angabe Laufzeit |
+| `zielvorgaben[].herkunft` | Auswahl: ausschreibung, kunde, annahme |  |  | Herkunft: Ausschreibung, Aussage des Kunden oder Annahme |
+| `zielvorgaben[].quelle` | Text |  |  | Fundstelle, Gesprächspartner oder Begründung der Annahme |
+
+### `nlVorschlag`
+
+Umlage der Niederlassung als Vorschlag (Nr. 72): (lokale Managementkosten − direkt kalkulierter Overhead) ÷ geplanter Umsatz.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `nlVorschlag` | Objekt |  |  | Umlage der Niederlassung als Vorschlag (Nr. 72): (lokale Managementkosten − direkt kalkulierter Overhead) ÷ geplanter Umsatz |
+| `nlVorschlag.managementkosten` | Zahl ≥ 0 |  |  | lokale Managementkosten der Niederlassung je Jahr |
+| `nlVorschlag.umsatz` | Zahl ≥ 0 |  |  | geplanter Umsatz der Niederlassung je Jahr |
+| `nlVorschlag.overhead` | Zahl ≥ 0 |  |  | davon in dieser Kalkulation direkt kalkulierter Overhead je Jahr; ohne Angabe der ganze Overhead der Kalkulation |
+| `nlVorschlag.quelle` | Text |  |  | Quelle und Stand der Zahlen |
+
+### `annahmen`
+
+Bestätigte Startwerte (Nr. 69); ein Startwert ohne Bestätigung ist eine vorläufige Planungsannahme.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `annahmen` | je Startwert |  |  | Bestätigte Startwerte (Nr. 69); ein Startwert ohne Bestätigung ist eine vorläufige Planungsannahme |
+| `annahmen.*.wert` | Zahl |  |  | bestätigter Wert |
+| `annahmen.*.von` | Text | ja |  | bestätigende Stelle oder Person |
+| `annahmen.*.herkunft` | Text |  |  | Herkunft des Werts |
+| `annahmen.*.datum` | Datum JJJJ-MM-TT |  |  | Datum der Bestätigung |
 
 ### `angebot`
 
@@ -757,6 +811,7 @@ Eingefrorene Stände (src/varianten.js).
 | `staende[].freigabe.stufe` | Text |  |  | Stufe zum Zeitpunkt der Freigabe |
 | `staende[].freigabe.pruefsumme` | Text | ja |  | Prüfsumme des freigegebenen Stands |
 | `staende[].freigabe.kommentar` | Text |  |  | Kommentar |
+| `staende[].freigabe.annahmen` | Text |  |  | Entscheidung zu den Startwerten, die bei der Freigabe nicht bestätigt waren (Nr. 69) |
 
 ### `ergebnis`
 

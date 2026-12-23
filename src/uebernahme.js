@@ -280,7 +280,12 @@
     var r = {}; jahre.forEach(function (y) { if (z.zeitarten && z.zeitarten[y]) r[y] = copy(z.zeitarten[y]); });
     if (Object.keys(r).length) f.zeitarten = r; else delete f.zeitarten;
   }
-  function pauseVermerk(U) { return U.pause ? { pause: copy(U.pause) } : {}; }
+  function pauseVermerk(U) {
+    var o = U.pause ? { pause: copy(U.pause) } : {}, b = U.betrieb || {};
+    // Land und Region der Feiertage in der Planung: Vorschlag für den Kalender der Kalkulation (Nr. 68)
+    if (b.land) { o.betrieb = { land: b.land }; if (b.region) o.betrieb.region = b.region; }
+    return o;
+  }
   function stundenText(v) { return String(Math.round(v * 100) / 100).replace('.', ','); }
   // Hinweise zur Pause nach der Übernahme: Pausenstunden und ihre Behandlung in der Kalkulation; Stunden je Tag gegen die Arbeitszeit je Schicht
   function pausenHinweise(N, U, hinweise, mitStunden) {

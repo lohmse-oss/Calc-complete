@@ -109,7 +109,7 @@ function mitRegie(o) {
   ok(sv.stufe === 'vertriebsleitung', 'Preis unter der Kalkulation bei gehaltener Zielmarge: Stufe Vertriebsleitung');
   const fk = V.freigeben(sv, { durch: 'B. Prüfer', rolle: 'kalkulation' });
   ok(!fk.ok && fk.fehler.some((f) => /Vertriebsleitung/.test(f)), 'Kalkulation reicht nicht für die Stufe Vertriebsleitung');
-  const fv = V.freigeben(sv, { durch: 'C. Vertriebsleitung', rolle: 'vertriebsleitung', datum: '2026-12-12', kommentar: 'ok' });
+  const fv = V.freigeben(sv, { durch: 'C. Vertriebsleitung', rolle: 'vertriebsleitung', datum: '2026-12-12', kommentar: 'ok', annahmen: 'Urlaub und Inflation gelten bis zur Vergabe' });
   ok(fv.ok && fv.stand.freigabe.durch === 'C. Vertriebsleitung' && fv.stand.freigabe.pruefsumme === sv.pruefsumme && fv.stand.freigabe.stufe === 'vertriebsleitung', 'Vertriebsleitung gibt frei');
   ok(!sv.freigabe, 'Freigabe gibt einen neuen Stand zurück, der alte bleibt');
   ok(V.freigabeGueltig(fv.stand) && !V.freigeben(fv.stand, { durch: 'D. GF', rolle: 'geschaeftsfuehrung' }).ok, 'bereits freigegeben');
@@ -122,7 +122,11 @@ function mitRegie(o) {
   const Pg = projekt(); Pg.preise[0].preisVonHand = 1;
   const sg = V.friere(Pg, { datum: '2026-12-11', bearbeiter: 'A. Kalkulator' });
   ok(sg.stufe === 'gesperrt' && !V.freigeben(sg, { durch: 'D. GF', rolle: 'geschaeftsfuehrung' }).ok, 'gesperrt gibt niemand frei, auch nicht die Geschäftsführung');
-  const fr = V.freigeben(st, { durch: 'B. Prüfer', rolle: 'kalkulation', datum: '2026-12-11' });
+  // Nicht bestätigte Startwerte verlangen eine dokumentierte Entscheidung (Nr. 69)
+  const oE = V.freigeben(st, { durch: 'B. Prüfer', rolle: 'kalkulation' });
+  ok(!oE.ok && oE.fehler.length === 1 && /^Nicht bestätigte Planungsannahmen \(.*Urlaub.*Inflation/.test(oE.fehler[0]), 'offene Planungsannahmen: ohne Entscheidung keine Freigabe (' + oE.fehler + ')');
+  const fr = V.freigeben(st, { durch: 'B. Prüfer', rolle: 'kalkulation', datum: '2026-12-11', annahmen: 'gelten bis zur Vergabe' });
+  ok(fr.stand && fr.stand.freigabe.annahmen === 'gelten bis zur Vergabe', 'die Entscheidung steht in der Freigabe');
   ok(fr.ok && st.stufe === 'regulaer', 'regulär genügt eine zweite Person aus der Kalkulation');
   const Pa = projekt(); Pa.staende = [fr.stand];
   ok(SC.pruefe(Pa).fehler.length === 0 && !SC.pruefe(Pa).hinweise.some((h) => /unbekannt/.test(h)), 'freigegebener Stand schemakonform');

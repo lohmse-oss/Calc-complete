@@ -81,7 +81,8 @@
     }),
     quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { leitstand: QUELLSTAND('Leitstand', { kopf: objekt('Projektkopf laut Vorgaben des Leitstands', { name: T('Projekt'), kunde: T('Kunde'), standort: T('Standort'), nummer: T('Nummer') }) }), prozesszeitentool: QUELLSTAND('Prozesszeitentool', { mengenVariante: T('Variante des Mengengerüsts im Prozesszeitentool, aus der die Übergabe stammt'),
       pause: objekt('Pausenregelung der Planung im Prozesszeitentool (Übergabe ohne Tarif)', { regel: feld('wahl', 'gemeinsam: alle pausieren zugleich, die Arbeit ruht; versetzt: die Pause wird abgelöst', { werte: ['gemeinsam', 'versetzt'] }),
-        minutenJeSchicht: Z('Pause je Schicht in Minuten', { min: 0 }), schichtzeit: Z('Arbeitszeit je Schicht ohne Pause in Stunden', { min: 0 }) }) }), lagerplaner: QUELLSTAND('Lagerplaner', { nutzung: NUTZUNG, lager: LAGERBASIS, machbarkeit: LAGERSTAND.machbarkeit, hinweise: LAGERSTAND.hinweise,
+        minutenJeSchicht: Z('Pause je Schicht in Minuten', { min: 0 }), schichtzeit: Z('Arbeitszeit je Schicht ohne Pause in Stunden', { min: 0 }) }),
+      betrieb: objekt('Land und Region der Feiertage in der Planung, Vorschlag für den Kalender (Nr. 68)', { land: T('Land (Kürzel)'), region: T('Region bzw. Bundesland (Kürzel)') }) }), lagerplaner: QUELLSTAND('Lagerplaner', { nutzung: NUTZUNG, lager: LAGERBASIS, machbarkeit: LAGERSTAND.machbarkeit, hinweise: LAGERSTAND.hinweise,
       standorte: je('Übernahmen je Standort (je Standort eine Planungsdatei); lager ist dann die Summe über die Standorte', { art: 'text', name: 'Standort' },
         QUELLSTAND('Lagerplaner für einen Standort', { name: T('Name des Standorts'), nutzung: NUTZUNG, lager: LAGERBASIS, machbarkeit: LAGERSTAND.machbarkeit, hinweise: LAGERSTAND.hinweise })) }) }),
     zeitraum: objekt('Laufzeit des Angebots', {
@@ -188,7 +189,11 @@
     }), { raum: 'kostenposition' }),
     kapital: objekt('Kapitalkosten', {
       zins: SATZ('kalkulatorischer Zins'), wartung: SATZ('Wartung vom Anschaffungswert je Jahr'),
-      roce: SATZ('ROCE (nur Excel-Modus; entfällt nach Befund B10)'), gwgGrenze: SATZ('Stückpreis bis zu dem eine Investition GWG ist, Standard 1.000 €')
+      roce: SATZ('ROCE (nur Excel-Modus; entfällt nach Befund B10)'), gwgGrenze: SATZ('Stückpreis bis zu dem eine Investition GWG ist, Standard 1.000 €'),
+      umlauf: objekt('Kapitalbindung des Umlaufvermögens aus Zahlungszielen, monatlich gerechnet (Nr. 73); ohne Angabe keine', {
+        zahlungsziel: SATZ('Zahlungsziel des Kunden in Tagen ab Rechnung am Monatsende'), lieferantenziel: SATZ('Zahlungsziel der Lieferanten in Tagen; Löhne ohne Ziel'),
+        imPreis: feld('bool', 'Zinsen in die Preise rechnen; ohne Angabe nur zeigen')
+      })
     }),
     capex: liste('Investitionen', objekt('Investition', {
       id: T('Kennung (Namensraum der Kostenpositionen)', { pflicht: true }), name: T('Bezeichnung'), kategorie: T('Kategorie'),
@@ -220,8 +225,14 @@
       monate: SATZ('Projektierungsmonate vor SOP'),
       monateBlock: objekt('Monate je Block, ohne Angabe die Projektierungsmonate', { opex: SATZ('Monate für OPEX'), miete: SATZ('Monate für Miete') }),
       umlage: feld('wahl', 'Umlage der Kosten: erstes Jahr oder anteilig über die Laufzeit', { werte: UMLAGEN }),
-      verrechnung: feld('wahl', 'Verrechnung: Einmalpreis, Umlage auf die Preise oder keine (mit Begründung)', { werte: K.VERRECHNUNG }),
+      verrechnung: feld('wahl', 'Verrechnung: Einmalpreis, Umlage auf die Preise, Kombination aus beidem oder keine (mit Begründung)', { werte: K.VERRECHNUNG }),
+      einmalAnteil: ANTEIL('Anteil als Einmalpreis bei Verrechnung `kombination` (Nr. 71); der Rest wird auf die laufenden Preise umgelegt, zusammen 100 %'),
       begruendung: T('Begründung, wenn nicht verrechnet wird'),
+      abschluss: objekt('Einmalige Kosten am Vertragsende (Nr. 71), fallen im letzten Projektjahr an', {
+        posten: liste('Kosten am Vertragsende', objekt('Posten', { name: T('Bezeichnung, z. B. Rückbau'), kosten: SATZ('Kosten in €') })),
+        verrechnung: feld('wahl', 'Verrechnung wie bei der Implementierung, ohne Angabe Einmalpreis im letzten Jahr', { werte: K.VERRECHNUNG }),
+        einmalAnteil: ANTEIL('Anteil als Einmalpreis bei Verrechnung `kombination`'), begruendung: T('Begründung, wenn nicht verrechnet wird')
+      }),
       zinsen: feld('bool', 'entfallen seit 23.12.2026 (keine Vorfinanzierungszinsen, Nr. 20); ältere Dateien, ohne Wirkung'),
       team: liste('Implementierungsteams', objekt('Teammitglied', {
         name: T('Bezeichnung'), team: feld('wahl', 'Standortteam oder Anlaufteam', { werte: TEAMS }),
@@ -250,7 +261,7 @@
       saison: liste('Saisonprofil: 12 Monatsfaktoren Januar bis Dezember, relativ (ENTSCHEIDUNGEN Nr. 32); ohne Angabe gleichmäßig', SATZ('Monatsfaktor')),
       baender: liste('Mengenbänder als Anteil der Planmenge', objekt('Band', { von: SATZ('Untergrenze', { pflicht: true }), bis: SATZ('Obergrenze', { pflicht: true }) }))
     }), { raum: 'preise' }),
-    verteilung: je('Verteilung je Kostenposition (Kennung) auf die Preisbausteine; `implementierung` für die Implementierung',
+    verteilung: je('Verteilung je Kostenposition (Kennung) auf die Preisbausteine; `implementierung` für die Implementierung, `abschluss` für die Kosten am Vertragsende',
       { art: 'text', name: 'Kostenposition', verweis: 'kostenposition', stufe: 'hinweis' }, objekt('Verteilung einer Kostenposition', {
         anteile: je('feste Anteile je Preisbaustein', { art: 'text', name: 'Preisbaustein', verweis: 'preise' }, SATZ('Anteil')),
         treiber: je('Gewicht je Preisbaustein (z. B. Stunden je Einheit)', { art: 'text', name: 'Preisbaustein', verweis: 'preise' }, SATZ('Gewicht')),
@@ -272,6 +283,19 @@
       begruendungen: je('Begründung der Differenz je Kategorie', { art: 'text', name: 'Kategorie' }, T('Begründung')),
       ohneZuordnung: T('Kategorie für Kosten ohne Zuordnung')
     }),
+    zielvorgaben: liste('Zielvorgaben des Kunden für die Rückrechnung (Target Pricing, Nr. 70); sie ändern keinen Preis', objekt('Zielvorgabe', {
+      id: T('Kennung', { pflicht: true }), art: feld('wahl', 'Gesamtbudget, Preisobergrenze oder vorgegebener Einzelpreis', { werte: ['budget', 'obergrenze', 'einzelpreis'], pflicht: true }),
+      preisbaustein: T('Preisbaustein bei Obergrenze und Einzelpreis', { verweis: 'preise' }), wert: SATZ('Budget bzw. Preis je Einheit in €'),
+      zeitraum: feld('wahl', 'Bezug des Budgets, ohne Angabe Laufzeit', { werte: ['laufzeit', 'jahr'] }),
+      herkunft: feld('wahl', 'Herkunft: Ausschreibung, Aussage des Kunden oder Annahme', { werte: ['ausschreibung', 'kunde', 'annahme'] }), quelle: T('Fundstelle, Gesprächspartner oder Begründung der Annahme')
+    })),
+    nlVorschlag: objekt('Umlage der Niederlassung als Vorschlag (Nr. 72): (lokale Managementkosten − direkt kalkulierter Overhead) ÷ geplanter Umsatz', {
+      managementkosten: SATZ('lokale Managementkosten der Niederlassung je Jahr'), umsatz: SATZ('geplanter Umsatz der Niederlassung je Jahr'),
+      overhead: SATZ('davon in dieser Kalkulation direkt kalkulierter Overhead je Jahr; ohne Angabe der ganze Overhead der Kalkulation'), quelle: T('Quelle und Stand der Zahlen')
+    }),
+    annahmen: je('Bestätigte Startwerte (Nr. 69); ein Startwert ohne Bestätigung ist eine vorläufige Planungsannahme', { art: 'text', name: 'Startwert' }, objekt('Bestätigung', {
+      wert: Z('bestätigter Wert'), von: T('bestätigende Stelle oder Person', { pflicht: true }), herkunft: T('Herkunft des Werts'), datum: feld('datum', 'Datum der Bestätigung')
+    })),
     angebot: objekt('Angebotswährung für die OtO-Werte', {
       waehrung: T('Währung (ISO-Code, z. B. USD)'), kurs: Z('Wechselkurs, Einheiten der Währung je €', { groesser: 0 })
     }),
@@ -353,7 +377,8 @@
         durch: T('freigebende Person (nicht der Bearbeiter)', { pflicht: true }),
         rolle: feld('wahl', 'Rolle der freigebenden Person', { werte: ['kalkulation', 'vertriebsleitung', 'geschaeftsfuehrung'], pflicht: true }),
         datum: feld('datum', 'Datum der Freigabe'), stufe: T('Stufe zum Zeitpunkt der Freigabe'),
-        pruefsumme: T('Prüfsumme des freigegebenen Stands', { pflicht: true }), kommentar: T('Kommentar')
+        pruefsumme: T('Prüfsumme des freigegebenen Stands', { pflicht: true }), kommentar: T('Kommentar'),
+        annahmen: T('Entscheidung zu den Startwerten, die bei der Freigabe nicht bestätigt waren (Nr. 69)')
       })
     }), { raum: 'staende' }),
     ergebnis: objekt('Ausgang des Angebots für Richtwerte und Nachkalkulation (Nr. 29)', {

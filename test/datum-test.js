@@ -46,6 +46,7 @@ async function tippe(pg, sel, ziffern) {
   ok((await Z()).sop === '2035-06-15' && await pg.$eval('#f-zeitraum-sop', (e) => e.value) === '2035-06-15', 'beim Verlassen übernommen, das Feld zeigt den Wert nach dem Neuzeichnen');
 
   if (await pg.$('#f-zeitraum-vergabe')) {
+    await pg.click('[data-info="zeit"] > summary');
     w = await tippe(pg, '#f-zeitraum-vergabe', '01032027');
     await pg.mouse.click(700, 15); await pg.waitForTimeout(400);
     ok(await pg.$eval('#f-zeitraum-vergabe', (e) => e.value) === '2027-03-01', 'leeres Feld (Vergabe): 01.03.2027 getippt und übernommen (' + w.join(' | ') + ')');

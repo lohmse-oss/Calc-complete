@@ -135,6 +135,7 @@
     h += '</tbody></table></div><p class="hinweis tt">HV, BU, NL = Umlagen Hauptverwaltung, Business Unit, Niederlassung. Umsatz = Kosten ÷ (1 − Gewinn − Risiko − Umlagen); Verhandlung = Umsatz ÷ (1 − Verhandlung) − Umsatz.</p>' +
       '<p class="hinweis tt" data-an="Schnellwahl">Schnellwahl: <b>ohne Marge</b> setzt Gewinn, Risiko und Verhandlung auf 0, die Umlagen bleiben (Durchlaufposten). <b>ohne Zuschläge</b> setzt auch die Umlagen auf 0; das ist nur richtig, wenn die Gesellschaft auf diesen Umsatz keine Umlage erhebt. ' +
       '<b>Kosten + Handling</b>: Preis = Kosten × (1 + Handling); daraus werden die Umlagen gedeckt, der Rest ist Gewinn (vorbelegt so, dass der Gewinn 0 ist). ⋯ öffnet die Sätze je Jahr. Verh. = Verhandlungsaufschlag; Summe = Gewinn + Risiko + Umlagen. Wirkung: EBITA mit der Zeile gegenüber dem Standard. Die Zielmarge gilt für das ganze Angebot.</p></div>';
+    h += nlKarte(P, R);
     // Eigene Sätze je Kostenposition
     var AP = R ? R.saetzeAbweichungen.filter(function (a) { return a.ebene === 'position'; }) : [];
     h += '<div class="card"><h3>Eigene Sätze je Kostenposition</h3>' + (AP.length ? '<div class="tw"><table class="tb"><thead><tr><th>Kostenposition</th><th>Kostenblock</th><th>Sätze</th><th class="z">Wirkung EBITA</th><th>Begründung</th></tr></thead><tbody>' +
@@ -273,9 +274,10 @@
     return { text: 'wie ' + (z ? z.name : v.wie), erkl: 'dieselben Anteile wie ' + (z ? z.name : v.wie) };
   }
   function vtSonder(id) {
-    var I = S.P.implementierung || {}, auto = ok() ? S.R.kostentraeger.filter(function (p) { return p.auto; })[0] : null;
-    if (id !== 'implementierung') return '';
-    return auto ? 'Einmalpreis (automatisch, eigener Preisbaustein)' : (I.verrechnung === 'keine' ? 'nicht verrechnet' + (I.begruendung ? ': ' + I.begruendung : ' (Begründung fehlt)') : '');
+    // einmalige Kosten (Nr. 71): der Einmalpreis läuft von selbst, die Umlage wird wie jede Kostenposition verteilt
+    var I = K.einmaligVon(S.P, id), t = I && (I.verrechnung || 'einmalpreis');
+    if (!I || t === 'umlage' || (t === 'kombination' && !/-einmal$/.test(id))) return '';
+    return t !== 'keine' && !(S.P.verteilung || {})[id] ? 'Einmalpreis (automatisch, eigener Preisbaustein)' : (I.verrechnung === 'keine' ? 'nicht verrechnet' + (I.begruendung ? ': ' + I.begruendung : ' (Begründung fehlt)') : '');
   }
   function vtIstOffen(id) {
     if (vtSonder(id)) return false;
@@ -292,7 +294,7 @@
     var offen = kp.filter(function (x) { return vtIstOffen(x.id); });
     if (!offen.length) return '';
     var gruppen = VT_GRUPPEN.map(function (g) { return [g[0], g[1], offen.filter(function (x) { return x.block === g[0]; }).length]; }).filter(function (g) { return g[2]; });
-    var vorbilder = kp.filter(function (x) { return !vtIstOffen(x.id) && !vtSonder(x.id) && (S.P.verteilung || {})[x.id] && x.id !== 'implementierung'; });
+    var vorbilder = kp.filter(function (x) { return !vtIstOffen(x.id) && !vtSonder(x.id) && (S.P.verteilung || {})[x.id] && !K.einmaligVon(S.P, x.id); });
     var hatPersonal = kp.some(function (x) { return (x.block === 'personal' || x.block === 'fremdpersonal') && !vtIstOffen(x.id); });
     return '<div class="vt-sammel"><b>Offene verteilen</b>' +
       '<select id="vt-s-bereich" aria-label="Welche offenen Kostenpositionen"><option value="alle">alle offenen (' + offen.length + ')</option>' +
