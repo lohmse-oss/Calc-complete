@@ -71,7 +71,7 @@
     }).join('') + '</tbody></table></div>';
     return h + '<div class="tw" style="margin-top:10px"><table class="tb"><thead><tr><th>Wert</th><th class="z">gilt</th><th>Quelle</th><th>geprüft</th><th>gültig bis</th><th>Stand</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' + L.map(function (x) {
       var e = x.nachweis || {}, s = WERT_STAND[x.zustand];
-      return '<tr><td>' + esc(x.label) + '</td><td class="z">' + registerWert(x) + '</td><td class="kurz-t" title="' + esc(e.quelle || '') + '">' + esc(e.quelle || '–') + '</td><td>' + (e.von ? esc(e.von) + ', ' + datumDe(e.datum) : '–') + '</td><td>' + (e.gueltigBis ? datumDe(e.gueltigBis) : '–') + '</td><td><span class="chip ' + s[0] + '">' + s[1] + '</span></td><td class="c"><button type="button" class="btn klein" data-act="wr-nachweis" data-pfad="' + x.pfad + '">Nachweis …</button></td></tr>';
+      return '<tr><td>' + esc(x.label) + '</td><td class="z">' + registerWert(x) + '</td><td class="kurz-t" title="' + esc(e.quelle || '') + '">' + esc(e.quelle || '–') + '</td><td' + (e.von ? ' title="geprüft durch ' + esc(e.von) + '">' + datumDe(e.datum) : '>–') + '</td><td>' + (e.gueltigBis ? datumDe(e.gueltigBis) : '–') + '</td><td><span class="chip ' + s[0] + '">' + s[1] + '</span></td><td class="c"><button type="button" class="btn klein" data-act="wr-nachweis" data-pfad="' + x.pfad + '">Nachweis …</button></td></tr>';
     }).join('') + '</tbody></table></div></div>';
   }
   AKTIONEN['wr-nachweis'] = function (t) {
