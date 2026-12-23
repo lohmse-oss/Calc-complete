@@ -76,7 +76,14 @@
     var e = MAPPE ? MP.neueste(MAPPE.eintraege, ERG.FORMAT) : null, d = e && ergebnisJetzt();
     return { e: e, gleich: !!(e && d && ERG.vergleichbar(e.daten) === ERG.vergleichbar(d)) };
   }
+  // Ohne Stundenlohn ist das Personal kostenlos gerechnet: Ein solches Ergebnis verlässt das Werkzeug nicht
+  function ergebnisSperre() {
+    if (!ok()) return 'Die Kalkulation ist gesperrt; erst die Fehler in den Prüfungen beheben.';
+    var z = S.R.ueberleitung.zeilen.filter(function (x) { return x.art === 'tarif'; })[0];
+    return z ? z.text + '. Erst den Stundenlohn eintragen.' : '';
+  }
   function ergebnisFreigeben() {
+    var sperre = ergebnisSperre(); if (sperre) { melde(sperre); return Promise.resolve(null); }
     var d = ergebnisJetzt();
     if (!d) { melde('Die Kalkulation ist gesperrt; erst die Fehler in den Prüfungen beheben.'); return Promise.resolve(null); }
     return MP.gibFrei(MAPPE && MAPPE.handle ? MAPPE : null, d, { von: MP.kuerzelLesen(), werkzeug: 'Kalkulationstool' }).then(function (r) {
@@ -90,8 +97,8 @@
   document.addEventListener('change', function (ev) { if (ev.target && ev.target.id === 'mappe-kuerzel') ev.target.value = MP.kuerzelSetzen(ev.target.value); });
   // Eigene Zeile der Tabelle: letzte Freigabe des Ergebnisses und Knopf zum Freigeben
   function ergebnisZeile() {
-    var st = ergebnisStand(), e = st.e, rechnet = ok();
-    var chip = !rechnet ? '<span class="chip" title="Freigeben lässt sich erst, wenn die Kalkulation rechnet (keine Fehler in den Prüfungen).">gesperrt</span>'
+    var st = ergebnisStand(), e = st.e, sperre = ergebnisSperre(), rechnet = !sperre;
+    var chip = !rechnet ? '<span class="chip" title="' + esc(sperre) + '">gesperrt</span>'
       : !e ? '<span class="chip">noch nicht freigegeben</span>' : st.gleich ? '<span class="chip ok">entspricht dem Arbeitsstand</span>' : '<span class="chip gelb">weicht vom Arbeitsstand ab</span>';
     return '<tr data-mappe="' + ERG.FORMAT + '"><td class="name">' + esc(MP.FORMATE[ERG.FORMAT]) + '<span class="sub">' + (e ? esc(e.pfad) : 'für den Leitstand: Management-Summary, OtO-Werte, GuV je Jahr, Preise') + '</span></td>' +
       '<td>' + (e && e.von ? esc(e.von) : '–') + '</td><td>' + (e ? esc(MP.wann(e.zeit)) : '–') + '</td><td>' + chip + '</td>' +

@@ -88,7 +88,7 @@
       var t = function (id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
       var hin = [], zahlVon = function (id, name) {
         var s = t(id); if (!s) return undefined;
-        var x = liesZahl(s); if (istZahl(x) && x >= 0) return x;
+        var x = liesZahl(s, { menge: /^gk-m-/.test(id) }); if (istZahl(x) && x >= 0) return x;
         hin.push(name + ' „' + s + '“ nicht übernommen'); return undefined;
       };
       var e = { name: v.name, kunde: v.kunde, sop: v.sop, eop: v.eop, zielmarge: v.zielmarge, schichten: +t('gk-schichten') || 2, mengen: {},

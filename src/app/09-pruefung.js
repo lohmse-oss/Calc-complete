@@ -85,10 +85,10 @@
       add(INFO_HINWEISE.some(function (r) { return r.test(t); }) ? 'info' : 'gelb', t, null, 'Rechenkern');
     });
     if (R && !R.gesperrt) {
-      var REG_ART = { 'nicht-verteilt': 'verteilung', hand: 'preise', getrennt: 'verteilung', 'nicht-verrechnet': 'impl', menge: 'preise', offen: 'pruefung', zinsen: 'capex', bezug: 'preise', abruf: 'zuschlaege' };
+      var REG_ART = { 'nicht-verteilt': 'verteilung', hand: 'preise', getrennt: 'verteilung', 'nicht-verrechnet': 'impl', menge: 'preise', offen: 'pruefung', zinsen: 'capex', bezug: 'preise', abruf: 'zuschlaege', tarif: 'kalender' };
       R.ueberleitung.zeilen.forEach(function (z) {
         if (z.ampel === 'gruen') return;
-        add(z.ampel, z.text + (z.art === 'abruf' ? '' : ': ' + euro(z.betrag)) + (z.begruendung && z.begruendung !== 'automatisch' ? ' – „' + z.begruendung + '“' : ''), REG_ART[z.art] || 'pruefung', 'Überleitung', ortUeberleitung(z));
+        add(z.ampel, z.text + (OHNE_BETRAG[z.art] ? '' : ': ' + euro(z.betrag)) + (z.begruendung && z.begruendung !== 'automatisch' ? ' – „' + z.begruendung + '“' : ''), REG_ART[z.art] || 'pruefung', 'Überleitung', ortUeberleitung(z));
       });
       var f = R.ueberleitung.freigabe;
       if (f.stufe === 'vertriebsleitung' || f.stufe === 'geschaeftsfuehrung') add('gelb', 'Freigabe durch die ' + FREIGABE[f.stufe] + ': ' + f.grund, 'pruefung', 'Freigabe');
@@ -175,7 +175,13 @@
     return {};
   }
   // Überleitung: nicht verteilte Kosten springen in die Zeile der Verteilung; teilweise verteilte lassen sich anteilig auf 100 % ergänzen
+  var OHNE_BETRAG = { abruf: 1, tarif: 1 };
+  function ortTarif(lg) {
+    var t = ((S.P.lohn || {}).tarif || {})[lg], R = S.R, j0 = R && R.jahre && R.jahre[0];
+    return { feld: 'lohn.tarif.' + lg + (t && typeof t === 'object' && j0 ? '.' + j0 : '') };
+  }
   function ortUeberleitung(z) {
+    if (z.art === 'tarif') return ortTarif(z.lg);
     if (z.art === 'nicht-verrechnet') return { feld: 'implementierung.begruendung' };
     if (z.art !== 'nicht-verteilt' || !z.id) return {};
     var v = (S.P.verteilung || {})[z.id], pbs = S.P.preise || [], ids = v && v.anteile ? Object.keys(v.anteile).filter(function (k) { return v.anteile[k] > 0; }) : [];
@@ -237,7 +243,7 @@
       var U = R.ueberleitung;
       h += '<div class="card"><h3>Überleitung</h3><div class="tw"><table class="tb"><thead><tr><th><span class="sr-only">Status</span></th><th>Position</th><th class="z">Betrag</th><th>Begründung</th></tr></thead><tbody>' +
         '<tr><td></td><td class="name">Kalkulierter Umsatz (alle Kosten mit Zuschlägen)</td><td class="z">' + euro(U.kalkuliert) + '</td><td></td></tr>' +
-        U.zeilen.map(function (z) { return '<tr><td class="c"><span class="dot ' + z.ampel + '"></span></td><td>' + esc(z.text) + '</td><td class="z' + (z.betrag < 0 ? ' neg' : '') + '">' + (z.art === 'abruf' ? '–' : (z.betrag > 0 ? '+ ' : '') + euro(z.betrag)) + '</td><td>' + esc(z.begruendung === 'automatisch' ? '' : z.begruendung || '') + '</td></tr>'; }).join('') +
+        U.zeilen.map(function (z) { return '<tr><td class="c"><span class="dot ' + z.ampel + '"></span></td><td>' + esc(z.text) + '</td><td class="z' + (z.betrag < 0 ? ' neg' : '') + '">' + (OHNE_BETRAG[z.art] ? '–' : (z.betrag > 0 ? '+ ' : '') + euro(z.betrag)) + '</td><td>' + esc(z.begruendung === 'automatisch' ? '' : z.begruendung || '') + '</td></tr>'; }).join('') +
         '</tbody><tfoot><tr><td></td><td>Laufzeitumsatz (Preis × Planmenge)</td><td class="z">' + euro(U.laufzeitumsatz) + '</td><td></td></tr>' +
         '<tr><td></td><td>EBITA (Laufzeitumsatz − Selbstkosten ohne kalkulatorische Zinsen − Risiko − Umlagen)</td><td class="z">' + euro(U.ebita) + '</td><td>' + pct(U.marge) + ' · ohne Verhandlung ' + pct(U.margeWalkaway) + '</td></tr></tfoot></table></div>' +
         '<h3 style="margin-top:14px">EBITA je Jahr</h3><div class="tw"><table class="tb"><thead><tr><th>Jahr</th><th class="z">Umsatz</th><th class="z" title="ohne kalkulatorische Zinsen">Selbstkosten</th><th class="z">Risiko</th><th class="z">Umlagen</th><th class="z">EBITA</th><th class="z">Marge</th></tr></thead><tbody>' +

@@ -54,6 +54,23 @@
   function num(v, d) { return typeof v === 'number' && isFinite(v) ? v : (d === undefined ? 0 : d); }
   function sum(a) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i]; return s; }
   function jahresWert(m, j, d) { if (m === null || m === undefined) return d; if (typeof m === 'number') return m; return m[j] !== undefined ? m[j] : d; }
+  // Genutzte Lohngruppen ohne Stundenlohn (0 €/h im Startjahr oder ein späterer Jahrestarif 0): Das Personal wäre kostenlos gerechnet
+  function lohnFehlt(P, jahre) {
+    var T = (P.lohn || {}).tarif || {}, je = {}, aus = [];
+    (P.personal || []).forEach(function (f) { if (f.herkunft !== 'fremd' && f.lg !== undefined && f.lg !== null) (je[f.lg] = je[f.lg] || []).push(f.name || f.id); });
+    Object.keys(je).forEach(function (lg) {
+      var ab = jahre.filter(function (j, i) { return i === 0 ? !(jahresWert(T[lg], j, 0) > 0) : !!T[lg] && typeof T[lg] === 'object' && T[lg][j] === 0; });
+      if (ab.length) aus.push({ lg: lg, text: 'Lohngruppe ' + lg + ' ohne Stundenlohn (0 €/h, ' + ab.join(', ') + '): ' + je[lg].join(', ') });
+    });
+    return aus;
+  }
+  // Rote Zeilen der Überleitung ohne Betrag: sperren die Freigabe, die Rechnung läuft weiter
+  function lohnZeilen(P, jahre, ctx) {
+    return ctx.excel ? [] : lohnFehlt(P, jahre).map(function (t) { return { text: t.text, betrag: 0, ebita: 0, ampel: 'rot', art: 'tarif', lg: t.lg, begruendung: '' }; });
+  }
+  function sperrGrund(rot) {
+    return rot.every(function (z) { return z.art === 'tarif'; }) ? rot[0].text : rot.length + (rot.length === 1 ? ' rote Zeile' : ' rote Zeilen') + ' in der Überleitung';
+  }
   function istSchaltjahr(j) { return (j % 4 === 0 && j % 100 !== 0) || j % 400 === 0; }
   function tageImJahr(j) { return istSchaltjahr(j) ? 366 : 365; }
   function datum(s) { var p = String(s).slice(0, 10).split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
@@ -1305,6 +1322,7 @@
     if (!ctx.excel && typeof AB.gemeinkosten === 'number' && AB.gemeinkosten < gkKalk - 1e-9 && liste.some(function (p) { return p.quelle === 'stundensatz'; }))
       zeilen.push({ text: 'Abrufstunden mit Gemeinkostenzuschlag ' + pct(AB.gemeinkosten) + ' statt ' + pct(gkKalk) + ' (unter Vollkosten)', betrag: 0, ebita: 0,
         ampel: AB.begruendung ? 'gelb' : 'rot', art: 'abruf', begruendung: AB.begruendung || '' });
+    zeilen.push.apply(zeilen, lohnZeilen(P, jahre, ctx));
     zeile('Nicht erklärte Abweichung', lzu.angebot - kalk - sum(zeilen.map(function (z) { return z.betrag; })), 'rot', 'offen');
 
     // EBITA je Jahr und gesamt auf Basis des Laufzeitumsatzes (EBITA = Umsatz − Selbstkosten − Risiko − Umlagen, Nr. 6). Standard:
@@ -1322,7 +1340,7 @@
 
     // Freigabe (Nr. 11): rot sperrt; Preise unter der Kalkulation gibt die Vertriebsleitung frei, solange die Zielmarge gehalten wird
     var rot = zeilen.filter(function (z) { return z.ampel === 'rot'; }), unter = zeilen.filter(function (z) { return z.art === 'hand' && z.betrag < 0; }), ziel = P.zielmarge, freigabe;
-    if (rot.length) freigabe = { stufe: 'gesperrt', grund: rot.length + (rot.length === 1 ? ' rote Zeile' : ' rote Zeilen') + ' in der Überleitung' };
+    if (rot.length) freigabe = { stufe: 'gesperrt', grund: sperrGrund(rot) };
     else if (unter.length) {
       if (typeof ziel !== 'number') freigabe = { stufe: 'geschaeftsfuehrung', grund: 'Preise unter der Kalkulation; die Zielmarge der Gesellschaft fehlt' };
       else if (marge !== null && marge >= ziel) freigabe = { stufe: 'vertriebsleitung', grund: 'Preise unter der Kalkulation; Zielmarge ' + pct(ziel) + ' gehalten (' + pct(marge) + ')' };

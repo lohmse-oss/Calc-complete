@@ -344,6 +344,18 @@
   }
 
   // ───── Ereignisse ─────
+  // Zahlenfeld lesen und rechnen: „+10 %“ und „*2“ beziehen sich auf den geltenden Wert; in Mengen ist ein Punkt immer ein Tausenderpunkt
+  function geltenderWert(el) {
+    var v = hole(S.P, el.getAttribute('data-p')), vl = el.getAttribute('data-vl');
+    if (v === undefined && vl) v = hole(S.P, vl);
+    return !istZahl(v) ? null : el.getAttribute('data-t') === 'pct' ? v * 100 : v;
+  }
+  function liesZahlFeld(el, t, roh) {
+    var r = ZF.feld(roh, geltenderWert(el), { prozent: t === 'pct', relativ: t !== 'pct', menge: t === 'ganz' || /^preise\.\d+\.(mengen|mindestmengen)\b/.test(el.getAttribute('data-p') || '') });
+    if (r.fehler || r.leer) return { fehler: r.fehler };
+    return { wert: t === 'pct' ? Math.round(r.wert * 1e8) / 1e10 : t === 'ganz' ? Math.round(r.wert) : r.wert };
+  }
+  ZF.anzeige(window, 'input[inputmode="decimal"]');
   function liesEingabe(el, text) {
     var t = el.getAttribute('data-t'), roh = text !== undefined ? text : (el.type === 'checkbox' ? el.checked : el.value), v;
     if (t === 'bool') v = el.hasAttribute('data-std-ja') ? (roh ? undefined : false) : (roh ? true : undefined);
@@ -351,11 +363,8 @@
     else if (t === 'wahl') v = roh === '' ? undefined : roh;
     else if (t === 'textzahl') { var n = liesZahl(roh); v = String(roh).trim() === '' ? undefined : (istZahl(n) && /^\s*\d+\s*$/.test(roh) ? n : String(roh).trim()); }
     else {
-      v = liesZahl(roh);
-      if (v === null) v = undefined;
-      else if (!istZahl(v)) return { fehler: '„' + roh + '“ ist keine Zahl' };
-      else if (t === 'pct') v = Math.round(v * 1e8) / 1e10;
-      else if (t === 'ganz') v = Math.round(v);
+      var z = liesZahlFeld(el, t, roh); if (z.fehler) return z;
+      v = z.wert;
       // Wertebereich aus dem Schema der Projektakte: falsche Werte gar nicht erst annehmen
       var d = istZahl(v) && SC.feldAn ? SC.feldAn(el.getAttribute('data-p')) : null, zeig = function (x) { return t === 'pct' ? zahl(x * 100, 2) + ' %' : zahl(x, 2); };
       if (d && d.min !== undefined && v < d.min) return { fehler: zeig(v) + ' ist zu klein (mindestens ' + zeig(d.min) + ')' };

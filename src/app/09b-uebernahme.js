@@ -154,12 +154,43 @@
   AKTIONEN['ue-laden'] = function () { $('#file-ue').click(); };
 
   // Prüfungen zur Übernahme (aus pruefungen() in 09-pruefung.js)
+  // Übernommene Geräte, Regale und Flächen ohne Preis: Das Werkzeug liefert die Menge, den Preis pflegt die Kalkulation
+  function preisPruefungen(add) {
+    [['capex', 'preis', 'Investition ', 'Stückpreis fehlt'], ['positionen', 'preisMonat', 'Position ', 'Preis je Monat fehlt']].forEach(function (l) {
+      (S.P[l[0]] || []).forEach(function (x, i) {
+        var q = quelleVon(x); if (!q || x[l[1]] > 0) return;
+        add('gelb', l[2] + (x.name || x.id) + ': ' + l[3] + ' (aus ' + QUELLEN[q].dem + ' ohne Preis)', l[0] === 'capex' ? 'capex' : x.block, 'Abgleich', { feld: l[0] + '.' + i + '.' + l[1], sel: x.id });
+      });
+    });
+  }
+  // Stände des Lagerplaners: je Standort einer, sonst der eine
+  function lagerStaende() {
+    var q = (S.P.quellen || {}).lagerplaner; if (!q) return [];
+    var so = q.standorte || {}, ks = Object.keys(so);
+    return ks.length ? ks.map(function (k) { return { name: so[k].name || k, st: so[k] }; }) : [{ name: '', st: q }];
+  }
+  function lagerPruefungen(add) {
+    lagerStaende().forEach(function (o) {
+      var wo = o.name ? ' ' + o.name : '', m = o.st.machbarkeit, h = o.st.hinweise || [];
+      if (m && m.machbar === false) add('gelb', 'Lagerplanung' + wo + ' nicht machbar, alle Werte vorläufig: ' + UE.machbarkeitText(m), 'uebernahme', 'Abgleich', {});
+      if (h.length) add('gelb', 'Hinweise des Lagerplaners' + wo + ': ' + h.join('; '), 'uebernahme', 'Abgleich', {});
+    });
+  }
+  function lagerAnzeige() {
+    var L = lagerStaende(), chip = function (kl, text, titel) { return '<span class="chip ' + kl + '"' + (titel ? ' title="' + esc(titel) + '"' : '') + '>' + esc(text) + '</span>'; };
+    var m = L.map(function (o) {
+      var x = o.st.machbarkeit, wo = o.name && L.length > 1 ? o.name + ': ' : '';
+      return !x ? '' : x.machbar ? chip('ok', wo + 'machbar') : chip('gelb', wo + 'nicht machbar', UE.machbarkeitText(x));
+    }).filter(Boolean).join(' ');
+    var h = []; L.forEach(function (o) { (o.st.hinweise || []).forEach(function (t) { h.push((o.name && L.length > 1 ? o.name + ': ' : '') + t); }); });
+    return anzeige('Machbarkeit', m || '–') + anzeige('Hinweise', h.length ? chip('gelb', anz(h.length, 'Hinweis', 'Hinweise'), h.join('; ')) : '–');
+  }
   function ueberPruefungen(add) {
     (S.ueber || []).forEach(function (u) {
       if (!u.begruendung) add('gelb', 'Übersteuert ohne Begründung: ' + u.name + ', ' + (FELD_TEXT[u.feld] || u.feld) + ' ' + feldWert(u.feld, u.wert) + ' statt ' + feldWert(u.feld, u.geliefert) + ' aus ' + QUELLEN[u.quelle].dem, ueberPfad(u).reg, 'Abgleich');
     });
-    (S.P.capex || []).forEach(function (c) { if (c.lp && !istZahl(c.preis)) add('gelb', 'Investition ' + (c.name || c.id) + ': Stückpreis fehlt (aus dem Lagerplaner ohne Preis)', 'capex', 'Abgleich'); });
-    (S.P.positionen || []).forEach(function (p) { if (p.lp && !istZahl(p.preisMonat)) add('gelb', 'Position ' + (p.name || p.id) + ': Preis je Monat fehlt (aus dem Lagerplaner ohne Preis)', p.block, 'Abgleich'); });
+    preisPruefungen(add);
+    lagerPruefungen(add);
     var Q = S.P.quellen || {};
     Object.keys(QUELLEN).forEach(function (q) {
       if (Q[q] && Q[q].uebernommen) add('info', 'Übernahme aus ' + QUELLEN[q].dem + ' vom ' + datumZeit(Q[q].uebernommen) + (Q[q].datei ? ' (' + Q[q].datei + ')' : '') + (Q[q].preisstand ? ', Preisstand ' + Q[q].preisstand : ''), 'uebernahme', 'Abgleich');
@@ -180,7 +211,7 @@
       return '<div class="card quelle"><div class="card-kopf"><h3>' + esc(QUELLEN[q].titel) + '</h3><div class="aktionen">' + (st || n ? '<span class="chip ok">übernommen</span>' : '<span class="chip">noch nicht übernommen</span>') + '</div></div>' +
         '<p class="hinweis tt">' + esc(QUELLEN[q].liefert) + '</p><div class="felder eng" style="margin-top:10px">' +
         anzeige('Übernommen', st && st.uebernommen ? esc(datumZeit(st.uebernommen)) : '–') + anzeige('Datei', st && st.datei ? esc(st.datei) : '–') +
-        (q === 'lagerplaner' ? anzeige('Erstellt im Lagerplaner', st && st.erstellt ? esc(datumZeit(st.erstellt)) : '–') + anzeige('Preisstand', st && st.preisstand ? esc(st.preisstand) : '–') +
+        (q === 'lagerplaner' ? lagerAnzeige() + anzeige('Erstellt im Lagerplaner', st && st.erstellt ? esc(datumZeit(st.erstellt)) : '–') + anzeige('Preisstand', st && st.preisstand ? esc(st.preisstand) : '–') +
           anzeige('Nutzungsszenario', st && st.nutzung ? esc(st.nutzung.name || st.nutzung.id) + (st.nutzung.abweichungen ? ' <span class="chip gelb" title="' + esc(st.nutzung.abweichungen.join('; ')) + '">' + anz(st.nutzung.abweichungen.length, 'Abweichung', 'Abweichungen') + '</span>' : '') : '–') : '') +
         anzeige('Verknüpfte Einträge', String(n)) + anzeige('Übersteuert', nu ? '<span class="amber">' + nu + '</span>' : '0') + '</div>' +
         '<p class="hinweis tt">Die Kalkulation pflegt: ' + esc(QUELLEN[q].pflegt) + '.</p></div>';

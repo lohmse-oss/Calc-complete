@@ -962,6 +962,23 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
   function num(v, d) { return typeof v === 'number' && isFinite(v) ? v : (d === undefined ? 0 : d); }
   function sum(a) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i]; return s; }
   function jahresWert(m, j, d) { if (m === null || m === undefined) return d; if (typeof m === 'number') return m; return m[j] !== undefined ? m[j] : d; }
+  // Genutzte Lohngruppen ohne Stundenlohn (0 €/h im Startjahr oder ein späterer Jahrestarif 0): Das Personal wäre kostenlos gerechnet
+  function lohnFehlt(P, jahre) {
+    var T = (P.lohn || {}).tarif || {}, je = {}, aus = [];
+    (P.personal || []).forEach(function (f) { if (f.herkunft !== 'fremd' && f.lg !== undefined && f.lg !== null) (je[f.lg] = je[f.lg] || []).push(f.name || f.id); });
+    Object.keys(je).forEach(function (lg) {
+      var ab = jahre.filter(function (j, i) { return i === 0 ? !(jahresWert(T[lg], j, 0) > 0) : !!T[lg] && typeof T[lg] === 'object' && T[lg][j] === 0; });
+      if (ab.length) aus.push({ lg: lg, text: 'Lohngruppe ' + lg + ' ohne Stundenlohn (0 €/h, ' + ab.join(', ') + '): ' + je[lg].join(', ') });
+    });
+    return aus;
+  }
+  // Rote Zeilen der Überleitung ohne Betrag: sperren die Freigabe, die Rechnung läuft weiter
+  function lohnZeilen(P, jahre, ctx) {
+    return ctx.excel ? [] : lohnFehlt(P, jahre).map(function (t) { return { text: t.text, betrag: 0, ebita: 0, ampel: 'rot', art: 'tarif', lg: t.lg, begruendung: '' }; });
+  }
+  function sperrGrund(rot) {
+    return rot.every(function (z) { return z.art === 'tarif'; }) ? rot[0].text : rot.length + (rot.length === 1 ? ' rote Zeile' : ' rote Zeilen') + ' in der Überleitung';
+  }
   function istSchaltjahr(j) { return (j % 4 === 0 && j % 100 !== 0) || j % 400 === 0; }
   function tageImJahr(j) { return istSchaltjahr(j) ? 366 : 365; }
   function datum(s) { var p = String(s).slice(0, 10).split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
@@ -2213,6 +2230,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
     if (!ctx.excel && typeof AB.gemeinkosten === 'number' && AB.gemeinkosten < gkKalk - 1e-9 && liste.some(function (p) { return p.quelle === 'stundensatz'; }))
       zeilen.push({ text: 'Abrufstunden mit Gemeinkostenzuschlag ' + pct(AB.gemeinkosten) + ' statt ' + pct(gkKalk) + ' (unter Vollkosten)', betrag: 0, ebita: 0,
         ampel: AB.begruendung ? 'gelb' : 'rot', art: 'abruf', begruendung: AB.begruendung || '' });
+    zeilen.push.apply(zeilen, lohnZeilen(P, jahre, ctx));
     zeile('Nicht erklärte Abweichung', lzu.angebot - kalk - sum(zeilen.map(function (z) { return z.betrag; })), 'rot', 'offen');
 
     // EBITA je Jahr und gesamt auf Basis des Laufzeitumsatzes (EBITA = Umsatz − Selbstkosten − Risiko − Umlagen, Nr. 6). Standard:
@@ -2230,7 +2248,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
 
     // Freigabe (Nr. 11): rot sperrt; Preise unter der Kalkulation gibt die Vertriebsleitung frei, solange die Zielmarge gehalten wird
     var rot = zeilen.filter(function (z) { return z.ampel === 'rot'; }), unter = zeilen.filter(function (z) { return z.art === 'hand' && z.betrag < 0; }), ziel = P.zielmarge, freigabe;
-    if (rot.length) freigabe = { stufe: 'gesperrt', grund: rot.length + (rot.length === 1 ? ' rote Zeile' : ' rote Zeilen') + ' in der Überleitung' };
+    if (rot.length) freigabe = { stufe: 'gesperrt', grund: sperrGrund(rot) };
     else if (unter.length) {
       if (typeof ziel !== 'number') freigabe = { stufe: 'geschaeftsfuehrung', grund: 'Preise unter der Kalkulation; die Zielmarge der Gesellschaft fehlt' };
       else if (marge !== null && marge >= ziel) freigabe = { stufe: 'vertriebsleitung', grund: 'Preise unter der Kalkulation; Zielmarge ' + pct(ziel) + ' gehalten (' + pct(marge) + ')' };
@@ -2708,6 +2726,11 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
 
   // Palettenplätze und mittlerer Bestand des Lagerplaners: Basis des Preisbausteins Lagerung (Palettenplatz × Monat)
   var LAGERBASIS = objekt('Lagerbasis der Lagerplanung', { stellplaetze: feld('zahl', 'Palettenplätze (Kapazität)', { min: 0 }), bestand: feld('zahl', 'Mittlerer Bestand in Paletten', { min: 0 }) });
+  // Machbarkeit und Hinweise der Übergabe: nur vermerkt und angezeigt (Prüfungen, Übernahme & Abgleich)
+  var PLATZBEDARF = function (t) { return objekt(t, { benoetigt: feld('zahl', 'benötigte Plätze'), vorhanden: feld('zahl', 'vorhandene Plätze'), fehlend: feld('zahl', 'fehlende Plätze') }); };
+  var LAGERSTAND = { machbarkeit: objekt('Ergebnis der Machbarkeitsprüfung im Lagerplaner', { machbar: feld('bool', 'Planung im Modell machbar'),
+    gruende: liste('harte Konflikte', T('Grund')), plaetze: objekt('Plätze je Lagerart', { regal: PLATZBEDARF('Regal'), block: PLATZBEDARF('Block') }) }),
+    hinweise: liste('Hinweise des Lagerplaners aus der Übergabe', T('Hinweis')) };
   var SATZBLOCK = mit({}, SATZFELDER); SATZBLOCK.handling = HANDLING; SATZBLOCK.begruendung = T('Begründung der Abweichung vom Standard (Satzmatrix)');
 
   var SCHEMA = objekt('Projektakte der Kalkulation', {
@@ -2717,9 +2740,9 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
     }),
     quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { leitstand: QUELLSTAND('Leitstand'), prozesszeitentool: QUELLSTAND('Prozesszeitentool', { mengenVariante: T('Variante des Mengengerüsts im Prozesszeitentool, aus der die Übergabe stammt'),
       pause: objekt('Pausenregelung der Planung im Prozesszeitentool (Übergabe ohne Tarif)', { regel: feld('wahl', 'gemeinsam: alle pausieren zugleich, die Arbeit ruht; versetzt: die Pause wird abgelöst', { werte: ['gemeinsam', 'versetzt'] }),
-        minutenJeSchicht: Z('Pause je Schicht in Minuten', { min: 0 }), schichtzeit: Z('Arbeitszeit je Schicht ohne Pause in Stunden', { min: 0 }) }) }), lagerplaner: QUELLSTAND('Lagerplaner', { nutzung: NUTZUNG, lager: LAGERBASIS,
+        minutenJeSchicht: Z('Pause je Schicht in Minuten', { min: 0 }), schichtzeit: Z('Arbeitszeit je Schicht ohne Pause in Stunden', { min: 0 }) }) }), lagerplaner: QUELLSTAND('Lagerplaner', { nutzung: NUTZUNG, lager: LAGERBASIS, machbarkeit: LAGERSTAND.machbarkeit, hinweise: LAGERSTAND.hinweise,
       standorte: je('Übernahmen je Standort (je Standort eine Planungsdatei); lager ist dann die Summe über die Standorte', { art: 'text', name: 'Standort' },
-        QUELLSTAND('Lagerplaner für einen Standort', { name: T('Name des Standorts'), nutzung: NUTZUNG, lager: LAGERBASIS })) }) }),
+        QUELLSTAND('Lagerplaner für einen Standort', { name: T('Name des Standorts'), nutzung: NUTZUNG, lager: LAGERBASIS, machbarkeit: LAGERSTAND.machbarkeit, hinweise: LAGERSTAND.hinweise })) }) }),
     zeitraum: objekt('Laufzeit des Angebots', {
       sop: feld('datum', 'Start der Produktion (Start of Production)', { pflicht: true }),
       eop: feld('datum', 'Ende der Laufzeit (End of Production)', { pflicht: true }),
@@ -3691,6 +3714,34 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
     if (ab.length) out.abweichungen = ab;
     return out;
   }
+  // Machbarkeit der Lagerplanung (optional): fehlt sie (ältere Datei), ist sie unbekannt; Gründe als Text, Plätze als Zahlen
+  function plaetzeAus(p) {
+    if (!istObj(p)) return undefined;
+    var o = {}; ['benoetigt', 'vorhanden', 'fehlend'].forEach(function (f) { if (ok(p[f]) && p[f] >= 0) o[f] = p[f]; });
+    return Object.keys(o).length ? o : undefined;
+  }
+  function machbarkeitAus(U) {
+    var m = U && U.machbarkeit; if (!istObj(m) || typeof m.machbar !== 'boolean') return undefined;
+    var o = { machbar: m.machbar }, p = istObj(m.plaetze) ? { regal: plaetzeAus(m.plaetze.regal), block: plaetzeAus(m.plaetze.block) } : {};
+    var g = (Array.isArray(m.gruende) ? m.gruende : []).map(function (x) { return istObj(x) ? x.text : x; }).filter(function (t) { return typeof t === 'string' && t; }).slice(0, 20);
+    if (g.length) o.gruende = g;
+    Object.keys(p).forEach(function (k) { if (p[k] === undefined) delete p[k]; });
+    if (Object.keys(p).length) o.plaetze = p;
+    return o;
+  }
+  // „nicht machbar“ in einem Satz: fehlende Plätze, dann die Gründe
+  function machbarkeitText(m) {
+    if (!m || m.machbar) return '';
+    var p = m.plaetze || {}, t = [['regal', 'Regal'], ['block', 'Block']].filter(function (x) { return p[x[0]] && p[x[0]].fehlend > 0; })
+      .map(function (x) { var q = p[x[0]]; return x[1] + ': ' + q.fehlend + ' von ' + q.benoetigt + ' Plätzen fehlen'; });
+    return t.concat(m.gruende || []).join('; ') || 'ohne Angabe von Gründen';
+  }
+  function lagerHinweise(U, hinweise) {
+    var m = machbarkeitAus(U), h = (U.hinweise || []).slice(0, 50);
+    if (m && !m.machbar) hinweise.push('Lagerplanung nicht machbar, alle Werte vorläufig: ' + machbarkeitText(m));
+    h.forEach(function (t) { hinweise.push('Lagerplaner: ' + t); });
+    return { machbarkeit: m, hinweise: h.length ? h : undefined };
+  }
   function erkenne(x) {
     if (!x || typeof x !== 'object') return null;
     if (x.format === 'pzt-uebergabe' || (!x.format && Array.isArray(x.zeilen) && Array.isArray(x.jahre))) return QUELLE;
@@ -4323,7 +4374,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
     (U._lesehinweise || []).forEach(function (t) { hinweise.push(t); });
     N.capex = N.capex || []; N.positionen = N.positionen || [];
     version(U, 'des Lagerplaners', hinweise);
-    (U.hinweise || []).forEach(function (h) { hinweise.push('Lagerplaner: ' + h); });
+    var mh = lagerHinweise(U, hinweise);
     var Z = N.zeitraum || {}, ach = Z.sop && Z.eop ? K.zeitachse(Z.sop, Z.eop) : null, jahre = ach ? ach.jahre : [];
     var laufzeit = ach ? ach.jahre.reduce(function (s, j) { return s + ach.monate[j]; }, 0) : 0;
     if (U.projekt && Z.sop && U.projekt.sop && (U.projekt.sop !== Z.sop || U.projekt.eop !== Z.eop))
@@ -4434,7 +4485,8 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
     if (nu && vorNu && vorNu.id && vorNu.id !== nu.id) hinweise.push('Nutzungsszenario im Lagerplaner geändert: ' + (vorNu.name || vorNu.id) + ' → ' + nu.name);
     if (nu && nu.abweichungen) hinweise.push('Nutzungsszenario „' + nu.name + '“: ' + nu.abweichungen.length + ' Eingabe' + (nu.abweichungen.length > 1 ? 'n weichen' : ' weicht') + ' von den Prämissen ab (' + nu.abweichungen.join('; ') + ')');
     var lager = U.lager && (zahlOk(U.lager.stellplaetze) || zahlOk(U.lager.bestand)) ? { stellplaetze: U.lager.stellplaetze, bestand: U.lager.bestand } : undefined;
-    var stand = { erstellt: U.erstellt, preisstand: U.preisstand && U.preisstand.datum, nutzung: nu || undefined, lager: lager, freigabe: freigabeAus(U) };
+    var stand = { erstellt: U.erstellt, preisstand: U.preisstand && U.preisstand.datum, nutzung: nu || undefined, lager: lager, freigabe: freigabeAus(U),
+      machbarkeit: mh.machbarkeit, hinweise: mh.hinweise };
     if (st) {   // je Standort vermerken; die Lagerbasis ist die Summe über alle Standorte
       var alle = {}; Object.keys(vorSt).forEach(function (k) { alle[k] = copy(vorSt[k]); });
       var eigen = { name: st.name }; if (o.zeit) eigen.uebernommen = o.zeit; if (o.datei) eigen.datei = o.datei;
@@ -4526,7 +4578,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: [], konflikte: konflikte, preisbausteine: liste };
   }
 
-  var API = { bereinige: bereinige, wechsleBeschaffung: wechsleBeschaffung, uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebernimmLeitstand: uebernimmLeitstand, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, standZu: standZu, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, LS: LS, PZT_VERSION: PZT_VERSION, FORMAT_VERSION: FORMAT_VERSION };
+  var API = { bereinige: bereinige, wechsleBeschaffung: wechsleBeschaffung, uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebernimmLeitstand: uebernimmLeitstand, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, standZu: standZu, machbarkeitText: machbarkeitText, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, LS: LS, PZT_VERSION: PZT_VERSION, FORMAT_VERSION: FORMAT_VERSION };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKUE = API;
 })(typeof window !== 'undefined' ? window : this);
 </script>
@@ -6133,6 +6185,20 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
     return r;
   }
 
+  // ---------- Kalender-Zwischenspeicher (ab PZT 3 „Eine Personalzahl“) ----------
+  // mitKalender(cache, fn): Während fn laufen betrieb(), anwesenheit(), kategorieStunden(), zuschlagSteuerfrei() (Aufrufe über die Fassungen …K und die Schnittstelle) und die Tagesgruppierung des Wochenrasters
+  // über cache (ein einfaches Objekt des Aufrufers). Schlüssel ist der Inhalt der Eingaben (Regime bzw. Tarif, Jahr, Optionen), die Ergebnisse sind eingefroren.
+  // Ohne mitKalender rechnet alles wie bisher. Viele Rechnungen mit demselben Kalender (Kapazität, Sensitivität) sparen so die Schleifen über die Tage des Jahres.
+  var KAL = null;
+  function frieren(o) { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.keys(o).forEach(function (k) { frieren(o[k]); }); Object.freeze(o); } return o; }
+  function gemerkt(art, args, fn) {
+    if (!KAL) return fn();
+    var k = art + '|' + JSON.stringify(args), v = KAL[k];
+    if (v === undefined) { v = frieren(fn()); KAL[k] = v; }
+    return v;
+  }
+  function mitKalender(cache, fn) { var alt = KAL; KAL = cache && typeof cache === 'object' ? cache : null; try { return fn(); } finally { KAL = alt; } }
+  function betriebK(regime, jahr, o) { return KAL ? gemerkt('b', [regime, jahr, o || null], function () { return betrieb(regime, jahr, o); }) : betrieb(regime, jahr, o); }
   function betrieb(regime, jahr, o) {
     o = o || {}; var r = bereich(jahr, o), feier = feiertageMap(o, jahr), res = { jahr: jahr, stunden: 0, bloecke: {}, perWochentag: [0, 0, 0, 0, 0, 0, 0], perKw: {}, betriebstage: 0, kalendertage: 0, feiertageBetrieb: 0, feiertageRuhe: 0, wochen: null };
     if (o.wochen !== undefined && o.wochen !== null) {
@@ -6181,6 +6247,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
     return nv > nb ? ue(von, bis, 0, nb) + ue(von, bis, nv, 24) : ue(von, bis, nv, nb);
   }
   // Stunden je Block, Tagesart und Tag/Nacht eines Jahres: { Block: { 'sonntag|nacht': h, … } }
+  function kategorieStundenK(regime, jahr, o, regel) { return KAL ? gemerkt('k', [regime, jahr, o || null, regel], function () { return kategorieStunden(regime, jahr, o, regel); }) : kategorieStunden(regime, jahr, o, regel); }
   function kategorieStunden(regime, jahr, o, regel) {
     o = o || {}; var r = bereich(jahr, o), feier = feiertageMap(o, jahr), out = {}, nv = zeit(regel.nachtVon), nb = zeit(regel.nachtBis), sonder = {};
     if (nv === null || nb === null) { nv = 22; nb = 6; }
@@ -6223,6 +6290,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
     if (h < 4 && weiter && vortag) t = Math.max(t, tagSatz3b(vortag.md, vortag.wt, vortag.feiertag, 23));
     return t + (h >= 20 || h < 6 ? (h < 4 && weiter ? 0.40 : 0.25) : 0);
   }
+  function zuschlagSteuerfreiK(regime, jahr, o, regel, gew) { return KAL ? gemerkt('s', [regime, jahr, o || null, regel, gew || null], function () { return zuschlagSteuerfrei(regime, jahr, o, regel, gew); }) : zuschlagSteuerfrei(regime, jahr, o, regel, gew); }
   function zuschlagSteuerfrei(regime, jahr, o, regel, gew) {
     o = o || {}; if (String(regel.land || o.land || '').toUpperCase() !== 'DE') return null;
     var r = bereich(jahr, o), feier = feiertageMap(o, jahr), nv = zeit(regel.nachtVon), nb = zeit(regel.nachtBis), sonder = {}, aeq = 0;
@@ -6258,10 +6326,10 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
     (einsatz || []).forEach(function (e) {
       var rg = betrieb.regime[e.regime]; if (!rg || !e.bloecke) return;
       var o = { land: e.land || betrieb.land || undefined, region: e.land ? (e.region || undefined) : (betrieb.region || undefined), von: sop && +sop.slice(0, 4) === +jahr ? sop : null, bis: eop && +eop.slice(0, 4) === +jahr ? eop : null };
-      var kat = kategorieStunden(rg, +jahr, o, regel), gew = {};
+      var kat = kategorieStundenK(rg, +jahr, o, regel), gew = {};
       Object.keys(kat).forEach(function (b) { var bh = Object.keys(kat[b]).reduce(function (a, k) { return a + kat[b][k]; }, 0), ph = num(e.bloecke[b]) || 0; gew[b] = bh > 0 && ph > 0 ? ph / bh : 0; });
       var z = zuschlagBerechnen(kat, regel, gew); aeq += z.aequivalent; hz += z.stunden;
-      var s = zuschlagSteuerfrei(rg, +jahr, o, regel, gew); if (s === null) sfOk = false; else sf += s;
+      var s = zuschlagSteuerfreiK(rg, +jahr, o, regel, gew); if (s === null) sfOk = false; else sf += s;
     });
     return hz > 0 ? { anteil: aeq / hz, steuerfreiAnteil: sfOk ? sf / hz : null, stunden: hz, aequivalent: aeq } : null;
   }
@@ -6270,6 +6338,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
 
   // ---------- Tarif: Soll- und Anwesenheitsstunden je Kopf ----------
   // Soll = Werktage × Stunden je Tag (oder die vorgegebenen Jahresstunden). Anwesenheit = Soll − (Urlaub + Krankheit + Schulung + Freistellung + Feiertage auf Werktagen) × Stunden je Tag.
+  function anwesenheitK(tarif, jahr, o) { return KAL ? gemerkt('a', [tarif, jahr, o || null], function () { return anwesenheit(tarif, jahr, o); }) : anwesenheit(tarif, jahr, o); }
   function anwesenheit(tarif, jahr, o) {
     o = o || {}; var r = bereich(jahr, o), tw = Math.min(7, Math.max(1, num(tarif.tageWoche) || 5)), feier = o.feiertage || (o.land ? FT.feiertage(o.land, o.region, jahr, o) : []), wJahr = 0, wBer = 0, fBer = 0, d;
     for (d = utc(jahr, 0, 1); d.getUTCFullYear() === jahr; d = utc(jahr, d.getUTCMonth(), d.getUTCDate() + 1)) if (wochentag(d) <= tw) { wJahr++; if (d >= r.von && d <= r.bis) wBer++; }
@@ -6367,9 +6436,9 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
   // Fenster mit fort: true sind der Rest am Folgetag; sie stehen im Tagprofil für alle Auswertungen nach Uhrzeit (Betriebsstunden, Zuschläge) und zählen hier nicht noch einmal.
   // Fällt der Beginntag aus (Feiertag mit Betriebsruhe), entfällt die ganze Schicht. Je Schicht wird einzeln aufgerundet, mindestens die Mindestbesetzung des Blocks
   // (z.mindest[Block] als Zahl oder als sieben Zahlen je Wochentag des Schichtbeginns). mindest[Wochentag][Block] und mindestStunden nennen, wo und wie viel sie über den Mengenbedarf hinaus bindet.
-  function tagesJahrSchicht(regime, jahr, o, z, hAnw, einheit) {
-    var sg = z.schichtGewichte; if (!Array.isArray(sg) || sg.length !== 7) return null;
-    var rg = bereich(jahr, o), feier = feiertageMap(o, jahr), gr = {}, n = [0, 0, 0, 0, 0, 0, 0], d, mind = z.mindest || {};
+  // Tage des Jahres nach Wochentag und Tagprofil gruppiert (Schichten, die dort beginnen, und ihre Anzahl); unabhängig von den Stunden der Zeile
+  function schichtTage(regime, jahr, o) {
+    var rg = bereich(jahr, o), feier = feiertageMap(o, jahr), gr = {}, n = [0, 0, 0, 0, 0, 0, 0], d;
     function beginne(key) {
       return (((regime.tage || {})[key] || {}).fenster || []).map(function (w) { var v = zeit(w.von), b = zeit(w.bis); return w.fort || v === null || b === null || !(b > v) ? null : { block: w.block || '', dauer: b - v + Math.max(0, num(w.nach) || 0) }; }).filter(Boolean);
     }
@@ -6378,6 +6447,11 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
       var wt = wochentag(d) - 1, gk = wt + '|' + key; if (!gr[gk]) { var f = beginne(key); if (!f.length) continue; gr[gk] = { wt: wt, fen: f, c: 0 }; }
       gr[gk].c++; n[wt]++;
     }
+    return { gr: gr, n: n };
+  }
+  function tagesJahrSchicht(regime, jahr, o, z, hAnw, einheit) {
+    var sg = z.schichtGewichte; if (!Array.isArray(sg) || sg.length !== 7) return null;
+    var tg = gemerkt('g', [regime, jahr, o || null], function () { return schichtTage(regime, jahr, o); }), gr = tg.gr, n = tg.n, mind = z.mindest || {};
     function gew(g, w) { return Math.max(0, num((sg[g.wt] || {})[w.block]) || 0); }
     var zs = 0; Object.keys(gr).forEach(function (k) { var g = gr[k]; g.fen.forEach(function (w) { zs += gew(g, w) * g.c; }); });
     if (!(zs > 0)) return null;
@@ -6392,7 +6466,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
         abd += pos * w.dauer * g.c; std += w.dauer * g.c; tab[g.wt][b] = Math.max(tab[g.wt][b] || 0, pos); bed[g.wt][b] = Math.max(bed[g.wt][b] || 0, be);
       });
     });
-    return { abd: abd, bloecke: bl, tabelle: tab, bedarf: bed, mindest: mit, mindestStunden: mStd, betriebstage: n, tage: n.reduce(function (a, x) { return a + x; }, 0), stunden: std };
+    return { abd: abd, bloecke: bl, tabelle: tab, bedarf: bed, mindest: mit, mindestStunden: mStd, betriebstage: n.slice(), tage: n.reduce(function (a, x) { return a + x; }, 0), stunden: std };
   }
 
   // ---------- Pausenregelung (ab 2.17; ab 2.18 ohne „bezahlt“: das entscheidet die Kalkulation) ----------
@@ -6491,9 +6565,9 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
   function zeile(z, regime, tarif, jahr, o) {
     var pj = null;
     if (z.profil) { pj = profilJahr(regime, jahr, o, z.profil, z.mindest); z = Object.assign({}, z, { stunden: pj.stunden, nettoFaktor: 1, anteile: pj.bloecke }); }   // Besetzungsprofil: Die Stunden sind Anwesenheit, kein Netto-Faktor
-    var bo = betrieb(regime, jahr, o), an = anwesenheit(tarif, jahr, o), nf = num(z.nettoFaktor) > 0 ? num(z.nettoFaktor) : 1;
+    var bo = betriebK(regime, jahr, o), an = anwesenheitK(tarif, jahr, o), nf = num(z.nettoFaktor) > 0 ? num(z.nettoFaktor) : 1;
     // Ganzjahreswerte je Kopf (ohne Begrenzung auf SOP/EOP) für die Übergabe an die Kalkulation: Arbeitszeit und Ausfall gelten dort als Kosten je Kopf
-    var anJ = o.von || o.bis ? anwesenheit(tarif, jahr, Object.assign({}, o, { von: null, bis: null })) : an;
+    var anJ = o.von || o.bis ? anwesenheitK(tarif, jahr, Object.assign({}, o, { von: null, bis: null })) : an;
     var h = z.stunden && typeof z.stunden === 'object' ? num(z.stunden[jahr]) || 0 : num(z.stunden) || 0, hAnw = h / nf, einheit = z.einheit === undefined || z.einheit === null || z.einheit === '' ? 1 : num(z.einheit) || 0;
     var PW = pj ? null : pausenWirkung(regime, bo, an, o, z, jahr, hAnw), hT = PW ? PW.hEff : hAnw;   // Pausenregelung: Tagesverteilungen rechnen mit dem Mittel der Blöcke
     var gm = gewichtsMatrix(z);
@@ -6502,7 +6576,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
       : (!pj && gm && !istGleichverteilung(gm) && gm.some(function (r) { return r.some(function (x) { return x > 0; }); })) ? tagesJahrMatrix(regime, jahr, o, z, hT, einheit, gm) : null;
     var bloecke = blockFaktoren(PW, td ? tagesBloecke(td, z) : standardBloecke(bo, z, hAnw, einheit, PW));
     var abdF = pj ? pj.abdeckung : td ? td.abd : bloecke.reduce(function (a, b) { return a + b.positionen * b.stunden; }, 0), abd = arbeitsStunden(PW, bloecke, abdF), spitze = bloecke.reduce(function (a, b) { return Math.max(a, b.positionen); }, 0), zu = null;
-    if (z.zuschlagRegel && (o.wochen === undefined || o.wochen === null)) { var gew = {}; bloecke.forEach(function (b) { gew[b.name] = td ? b.mittel : b.positionen; }); zu = zuschlagBerechnen(kategorieStunden(regime, jahr, o, z.zuschlagRegel), z.zuschlagRegel, gew); var sfr = zuschlagSteuerfrei(regime, jahr, o, z.zuschlagRegel, gew); zu.steuerfrei = sfr; zu.steuerfreiAnteil = sfr === null ? null : (zu.stunden ? sfr / zu.stunden : 0); }
+    if (z.zuschlagRegel && (o.wochen === undefined || o.wochen === null)) { var gew = {}; bloecke.forEach(function (b) { gew[b.name] = td ? b.mittel : b.positionen; }); zu = zuschlagBerechnen(kategorieStundenK(regime, jahr, o, z.zuschlagRegel), z.zuschlagRegel, gew); var sfr = zuschlagSteuerfreiK(regime, jahr, o, z.zuschlagRegel, gew); zu.steuerfrei = sfr; zu.steuerfreiAnteil = sfr === null ? null : (zu.stunden ? sfr / zu.stunden : 0); }
     return {
       id: z.id, funktionId: z.funktionId, funktion: z.funktion, bereichId: z.bereichId, bereich: z.bereich, regime: z.regime, tarif: z.tarif, land: o.land || '', region: o.region || '', jahr: jahr, zuschlag: zu,
       leistung: { stunden: h, anwesenheitsStunden: hAnw, plaetze: bo.stunden ? hAnw / bo.stunden : 0, fte: an.soll ? hAnw / an.soll : 0 },
@@ -6607,7 +6681,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
         z.positionen.spitze = z.positionen.bloecke.reduce(function (a, b) { return Math.max(a, b.positionen); }, 0);
         var kx = kontext[z.id];
         if (kx && kx.regel && (kx.o.wochen === undefined || kx.o.wochen === null)) {
-          var zuL = zuschlagBerechnen(kategorieStunden(kx.rg, jahr, kx.o, kx.regel), kx.regel, gewL), sfL = zuschlagSteuerfrei(kx.rg, jahr, kx.o, kx.regel, gewL);
+          var zuL = zuschlagBerechnen(kategorieStundenK(kx.rg, jahr, kx.o, kx.regel), kx.regel, gewL), sfL = zuschlagSteuerfreiK(kx.rg, jahr, kx.o, kx.regel, gewL);
           zuL.steuerfrei = sfL; zuL.steuerfreiAnteil = sfL === null ? null : (zuL.stunden ? sfL / zuL.stunden : 0); z.zuschlag = zuL;
         }
       }
@@ -6643,7 +6717,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
     var rg = (e.regime || {})[zs[0].regime], tf = (e.tarife || {})[zs[0].tarif]; if (!rg || !tf) return null;
     var mi = {}; zs.forEach(function (z) { Object.keys(z.mindest || {}).forEach(function (b) { mi[b] = mindVereint(mi[b], z.mindest[b]); }); });
     var z0 = zs[0], h = 0, pr = 0; zs.forEach(function (z) { var nf = num(z.nettoFaktor) > 0 ? num(z.nettoFaktor) : 1, hh = z.stunden && typeof z.stunden === 'object' ? num(z.stunden[jahr]) || 0 : num(z.stunden) || 0; h += hh / nf; pr += praesenzJahr(z, jahr); });
-    var z1 = zeile({ funktion: z0.funktion, stunden: h, praesenz: pr, nettoFaktor: 1, mindest: mi, anteile: z0.anteile, einheit: z0.einheit, profil: z0.profil, tagesanteile: z0.tagesanteile, gewichte: z0.gewichte, schichtGewichte: z0.schichtGewichte }, rg, tf, jahr, o), an = anwesenheit(tf, jahr, o);
+    var z1 = zeile({ funktion: z0.funktion, stunden: h, praesenz: pr, nettoFaktor: 1, mindest: mi, anteile: z0.anteile, einheit: z0.einheit, profil: z0.profil, tagesanteile: z0.tagesanteile, gewichte: z0.gewichte, schichtGewichte: z0.schichtGewichte }, rg, tf, jahr, o), an = anwesenheitK(tf, jahr, o);
     var diff = pool.abdeckungsStunden - z1.abdeckung.stunden; return { stunden: diff, fte: an.anwesenheit ? diff / an.anwesenheit : 0, zusammengelegt: z1.abdeckung.stunden };
   }
 
@@ -6796,7 +6870,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
     return out;
   }
 
-  var api = { mindVereint: mindVereint, zeitText: zeitText, profilBedarf: profilBedarf, profilJahr: profilJahr, profilSummen: profilSummen, profilRaster: profilRaster, betrieb: betrieb, anwesenheit: anwesenheit, rechne: rechne, vorlage: vorlage, pruefe: pruefe, vorlagenRegime: vorlagenRegime, isoWoche: isoWoche, kwImJahr: kwImJahr, tagInfo: tagInfo, zeit: zeit, regelwoche: regelwoche, feiertageVorhanden: function (land) { return !!land && FT.landKey(land) !== null; }, zuschlagsregelFuer: zuschlagsregelFuer, pauseVon: pauseVon, blockLaengen: blockLaengen, pausenFaktor: pausenFaktor, zuschlagRegime: zuschlagRegime, kategorieStunden: kategorieStunden, zuschlagBerechnen: zuschlagBerechnen, zuschlagSteuerfrei: zuschlagSteuerfrei, zuschlagAusEinsatz: zuschlagAusEinsatz, hoechstsatz3b: hoechstsatz3b, satzFuer: satzFuer, ZUSCHLAGSWERKE: ZUSCHLAGSWERKE, rasterAusRegime: rasterAusRegime, regimeAusRaster: regimeAusRaster, tagesJahrMatrix: tagesJahrMatrix, gewichtsMatrix: gewichtsMatrix, istGleichverteilung: istGleichverteilung, deckungWoche: deckungWoche, kwJahr: kwJahr, TAGNAMEN: TAGNAMEN };
+  var api = { mindVereint: mindVereint, zeitText: zeitText, profilBedarf: profilBedarf, profilJahr: profilJahr, profilSummen: profilSummen, profilRaster: profilRaster, betrieb: betriebK, anwesenheit: anwesenheitK, mitKalender: mitKalender, rechne: rechne, vorlage: vorlage, pruefe: pruefe, vorlagenRegime: vorlagenRegime, isoWoche: isoWoche, kwImJahr: kwImJahr, tagInfo: tagInfo, zeit: zeit, regelwoche: regelwoche, feiertageVorhanden: function (land) { return !!land && FT.landKey(land) !== null; }, zuschlagsregelFuer: zuschlagsregelFuer, pauseVon: pauseVon, blockLaengen: blockLaengen, pausenFaktor: pausenFaktor, zuschlagRegime: zuschlagRegime, kategorieStunden: kategorieStundenK, zuschlagBerechnen: zuschlagBerechnen, zuschlagSteuerfrei: zuschlagSteuerfreiK, zuschlagAusEinsatz: zuschlagAusEinsatz, hoechstsatz3b: hoechstsatz3b, satzFuer: satzFuer, ZUSCHLAGSWERKE: ZUSCHLAGSWERKE, rasterAusRegime: rasterAusRegime, regimeAusRaster: regimeAusRaster, tagesJahrMatrix: tagesJahrMatrix, gewichtsMatrix: gewichtsMatrix, istGleichverteilung: istGleichverteilung, deckungWoche: deckungWoche, kwJahr: kwJahr, TAGNAMEN: TAGNAMEN };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PZABD = api;
 })(typeof window !== 'undefined' ? window : this);
 </script>
@@ -6965,6 +7039,155 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
   root.PZMAPPE = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
+<script id="js-pzzahl">/* Zahlenfelder: eine Leseregel und ein Rechner für alle Werkzeuge (deutsche Schreibweise).
+ *
+ * Lesen
+ * - Das Komma trennt Dezimalstellen, Punkte trennen Tausender: „1.234,5“ = 1234,5; „30.000“ = 30000.
+ * - Ohne Komma gilt ein einzelner Punkt außerhalb einer Dreiergruppe als Dezimalpunkt („1.5“, „0.500“), damit eingefügte Werte lesbar bleiben.
+ * - In Mengenfeldern (menge) ist das nie so gemeint: „30.0000“ (30.000 mit angehängter 0) ist 300000. Bleibt offen, was gemeint ist
+ *   („1.5“, „30.00“), nennt das Feld den Fehler, statt still einen falschen Wert zu nehmen.
+ * Rechnen
+ * - „12*250“, „12:4“, „(3+4)*2“, auch mit × · ÷ / und führendem „=“.
+ * - „+10 %“, „-5 %“, „*1,1“, „/2“, „:2“ beziehen sich auf den bisherigen Wert. „-5“ bleibt eine negative Zahl.
+ * - „=“ mit Namen darin ist eine Formel des Prozesszeitentools und keine Rechnung (Ergebnis null).
+ * Anzeige
+ * - Im Feld mit der Schreibmarke stehen keine Tausenderpunkte (anzeige): Anhängen und Löschen von Ziffern verschiebt sonst die Gruppen.
+ *
+ * Dieselbe Datei liegt in mehreren Repositorys und bleibt gleich: Prozessplaner src/zahl.js (Vorlage), Calc-complete src/pzt/zahl.js,
+ * Leitstand src/js/02-zahl.js, vorgesehen für Lagerplaner src/js/.
+ *
+ * lesen(text, { menge })                       Zahl | null (leer oder keine Zahl)
+ * rechnen(text, alt, { menge, prozent, relativ })  { wert, bezug? } | { fehler } | null (keine Rechnung)
+ *                                              prozent: Feld in Prozent, „%“ in der Rechnung ist nur die Einheit
+ *                                              relativ: false = „+10 %“ gilt nicht als Bezug auf den bisherigen Wert
+ * feld(text, alt, opt)                         { leer } | { wert, gerechnet? } | { fehler }   Lesen und Rechnen in einem Schritt
+ * anzeige(fenster, auswahl)                    Tausenderpunkte beim Betreten des Felds ausblenden, beim Verlassen wieder zeigen
+ */
+(function (root) {
+  'use strict';
+  var GRUPPEN = /^[-+]?[1-9]\d{0,2}(\.\d{3})+$/, GRUPPIERT = /^-?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/, ZAHL = /^[-+]?(\d+\.?\d*|\.\d+)$/;
+
+  function sauber(t) { return String(t === null || t === undefined ? '' : t).replace(/[\s\u00a0\u202f€]/g, '').replace(/[−–]/g, '-'); }
+  // Ein Punkt in einem Mengenfeld ohne Komma: 'tausender' | 'dezimal' | 'offen'
+  function punktInMenge(s) {
+    var t = s.replace(/^[-+]/, '').split('.'), ende = t[t.length - 1].length;
+    if (t.length === 2 && (/^0*$/.test(t[0]) || t[0].length > 3)) return 'dezimal';   // „0.5“, „1250000.5“
+    return ende >= 3 ? 'tausender' : 'offen';
+  }
+  function ohnePunkte(s, menge) {
+    if (s.indexOf(',') >= 0) return s.lastIndexOf('.') > s.indexOf(',') ? null : s.replace(/\./g, '').replace(',', '.');
+    if (s.indexOf('.') < 0) return s;
+    if (GRUPPEN.test(s)) return s.replace(/\./g, '');
+    if (!menge) return s;
+    var art = punktInMenge(s);
+    return art === 'offen' ? null : art === 'tausender' ? s.replace(/\./g, '') : s;
+  }
+  function lesen(text, o) {
+    var s = ohnePunkte(sauber(text).replace(/%/g, ''), !!(o && o.menge));
+    if (s === null || !ZAHL.test(s)) return null;
+    var n = Number(s);
+    return isFinite(n) ? n : null;
+  }
+
+  // ---------- Rechnen
+  function rund(v) { return Math.round(v * 1e6) / 1e6; }
+  var NULL = 'Teilen durch null geht nicht.';
+  // Kleiner Zerteiler für + − * / und Klammern; z = { t: Text, i: Stelle, fehler, o }
+  // In Prozentfeldern steht „%“ für die Einheit des Felds: „6 %+2 %“ = 8, „50 %*20 %“ = 10 (z.p: das letzte Glied trug ein %).
+  function prozentNach(z, v) { z.p = z.t.charAt(z.i) === '%'; if (!z.p) return v; z.i++; return z.o.prozent ? v : v / 100; }
+  function klammer(z) {
+    z.i++; var v = summe(z);
+    if (z.t.charAt(z.i) !== ')') { z.fehler = z.fehler || true; return 0; }
+    z.i++; return prozentNach(z, v);
+  }
+  function glied(z) {
+    var c = z.t.charAt(z.i);
+    if (c === '(') return klammer(z);
+    if (c === '-') { z.i++; return -glied(z); }
+    if (c === '+') { z.i++; return glied(z); }
+    var m = /^[\d.,]+/.exec(z.t.slice(z.i)), n = m ? lesen(m[0], z.o) : null;
+    if (n === null) { z.fehler = z.fehler || true; return 0; }
+    z.i += m[0].length; return prozentNach(z, n);
+  }
+  function produkt(z) {
+    var v = glied(z), p = z.p, c, f;
+    while (!z.fehler && ((c = z.t.charAt(z.i)) === '*' || c === '/')) {
+      z.i++; var w = glied(z);
+      if (c === '/' && !w && !z.fehler) z.fehler = NULL;
+      f = z.o.prozent && p && z.p ? 100 : 1; p = p || z.p;
+      v = c === '*' ? v * w / f : v / w * f;
+    }
+    return v;
+  }
+  function summe(z) {
+    var v = produkt(z), c;
+    while (!z.fehler && ((c = z.t.charAt(z.i)) === '+' || c === '-')) { z.i++; var w = produkt(z); v = c === '+' ? v + w : v - w; }
+    return v;
+  }
+  function ausdruck(t, o) {
+    var z = { t: t, i: 0, fehler: null, o: o }, v = summe(z);
+    if (z.fehler || z.i < t.length || !isFinite(v)) return { fehler: z.fehler === NULL ? NULL : null };
+    return { wert: v };
+  }
+  // „+10 %“ und „*1,1“: Bezug auf den bisherigen Wert; null, wenn der Text kein Bezug ist
+  function bezogen(t, a, o, texte) {
+    var m = o.relativ === false ? null : /^([+-])([\d.,]+)%$/.exec(t), r, faktor;
+    if (m) { var p = lesen(m[2]); if (p === null) return { fehler: texte.keine }; faktor = 1 + (m[1] === '-' ? -p : p) / 100; }
+    else if (/^[*/]/.test(t)) {
+      r = ausdruck(t.slice(1), { prozent: false }); if (r.fehler !== undefined) return { fehler: r.fehler || texte.keine };
+      if (t.charAt(0) === '/' && r.wert === 0) return { fehler: NULL };
+      faktor = t.charAt(0) === '*' ? r.wert : 1 / r.wert;
+    } else return null;
+    return a === null ? { fehler: texte.ohne } : { wert: rund(a * faktor), bezug: true };
+  }
+  function rechnen(text, alt, o) {
+    o = o || {};
+    var roh = String(text === null || text === undefined ? '' : text).trim(), t = sauber(roh).replace(/[×·]/g, '*').replace(/[÷:]/g, '/'), gleich = t.charAt(0) === '=';
+    if (gleich) { t = t.slice(1); if (!/^[\d.,+\-*/()%]+$/.test(t) || !/\d/.test(t)) return null; }
+    if (!t) return null;
+    var texte = { keine: '„' + roh + '“ lässt sich nicht rechnen.', ohne: 'Hier steht noch kein Wert, auf den sich „' + roh + '“ beziehen kann.' };
+    var b = gleich ? null : bezogen(t, typeof alt === 'number' && isFinite(alt) ? alt : null, o, texte);
+    if (b) return b;
+    if (!gleich && !/[\d)%][+\-*/]|[()]/.test(t)) return null;
+    var r = ausdruck(t, o);
+    return r.fehler !== undefined ? { fehler: r.fehler || texte.keine } : { wert: rund(r.wert) };
+  }
+  function feld(text, alt, o) {
+    var roh = String(text === null || text === undefined ? '' : text).trim(), r, n;
+    if (!roh) return { leer: true };
+    r = rechnen(roh, alt, o);
+    if (r) return r.fehler ? r : { wert: r.wert, gerechnet: true };
+    n = lesen(roh, o);
+    if (n !== null) return { wert: n };
+    if (o && o.menge && lesen(roh) !== null) return { fehler: '„' + roh + '“ ist nicht eindeutig: Dezimalstellen mit Komma, Punkte nur für Tausender (1.500).' };
+    return { fehler: '„' + roh + '“ ist keine Zahl.' };
+  }
+
+  // ---------- Anzeige im Browser
+  // Der Wert wechselt nur die Schreibweise: ohne Änderung steht beim Verlassen wieder derselbe Text, ein change-Ereignis entsteht nicht.
+  function anzeige(fenster, auswahl) {
+    fenster.addEventListener('focusin', function (e) {
+      var el = e.target; if (!el || !el.matches || !el.matches(auswahl) || el.readOnly) return;
+      el._zahlText = null;
+      if (!GRUPPIERT.test(el.value)) return;
+      var roh = el.value.replace(/\./g, '');
+      el._zahlText = el.value; el._zahlRoh = roh;
+      if (el.defaultValue === el.value) el.defaultValue = roh;   // Werkzeuge erkennen „unverändert“ am Vorgabewert
+      el.value = roh;
+    }, true);
+    fenster.addEventListener('focusout', function (e) {
+      var el = e.target; if (!el || !el._zahlText) return;
+      if (el.defaultValue === el._zahlRoh) el.defaultValue = el._zahlText;
+      if (el.value === el._zahlRoh) el.value = el._zahlText;
+      el._zahlText = null;
+    }, true);
+  }
+
+  var api = { lesen: lesen, rechnen: rechnen, feld: feld, anzeige: anzeige };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.PZZAHL = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
 <script id="js-schichthilfe">/* Hilfsrechnung Schichtplan: Einsatzstunden und gewichteter Schichtzuschlag einer Funktion aus Schichten (von, bis, Tage, Köpfe).
  * Rechnet mit dem Rechenbaustein des Prozesszeitentools (src/pzt/abdeckung.js, src/pzt/feiertage.js, unveränderte Kopien): Dieselbe
  * Besetzung ergibt denselben Zuschlag wie dort. Das Wochenraster mit halben Stunden gehört ins Prozesszeitentool; hier genügt eine Liste
@@ -7082,7 +7305,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
   /* Grundlagen der Oberfläche: Zustand, Formate, Eingaben lesen, Ändern mit Rückgängig, Entwurf im Browser.
    * Die Teildateien src/app/NN-*.js teilen sich diesen Gültigkeitsbereich (build.js fügt sie zusammen).
    * Rechnen: window.PZKALK (src/kalk-kern.js), Prüfen und Datei: window.PZKALKSCHEMA (src/schema.js). */
-  var K = window.PZKALK, SC = window.PZKALKSCHEMA, V = window.PZKALKV, RS = window.PZKALKRISIKO, MC = window.PZKALKMC, SD = window.PZKALKSTAMM, GR = window.PZKALKGROB;
+  var K = window.PZKALK, SC = window.PZKALKSCHEMA, V = window.PZKALKV, RS = window.PZKALKRISIKO, MC = window.PZKALKMC, SD = window.PZKALKSTAMM, GR = window.PZKALKGROB, ZF = window.PZZAHL;
   // Schalter: Stammdaten je Gesellschaft sind technisch vorgesehen (src/stammdaten.js), aber noch nicht zur Nutzung freigegeben
   // (docs/OFFENE-PUNKTE.md). Nur der Oberflächentest schaltet sie über window.KALK_TEST.stammdaten ein.
   var FUNKTIONEN = { stammdaten: !!(window.KALK_TEST && window.KALK_TEST.stammdaten) };
@@ -7111,15 +7334,10 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
     if (a >= 1e4) return zahl(v / 1e3, 0) + ' T€';
     return euro(v, 0);
   }
-  // Eingabe lesen: „1.234,5“, „1234,5“, „6 %“, „1.200“ (Tausenderpunkt), „0.5“ (Dezimalpunkt) → Zahl; leer → null; sonst NaN
-  function liesZahl(s) {
-    s = String(s === undefined || s === null ? '' : s).replace(/[\s €%]/g, '').replace(/−/g, '-');
-    if (s === '') return null;
-    if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
-    // Tausenderpunkt nur mit führender Ziffer 1–9 (R4): „0.500“ ist 0,5 (Punkt als Dezimalzeichen), „1.500“ ist 1500
-    else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
-    var v = Number(s);
-    return isFinite(v) ? v : NaN;
+  // Eingabe lesen und rechnen (src/pzt/zahl.js, in allen Werkzeugen gleich): „1.234,5“, „6 %“, „12*250“ → Zahl; leer → null; sonst NaN
+  function liesZahl(s, o) {
+    var r = ZF.feld(s, null, Object.assign({ prozent: true, relativ: false }, o));
+    return r.leer ? null : r.fehler ? NaN : r.wert;
   }
   function slug(s) { return String(s || 'kalkulation').toLowerCase().replace(/[äöüß]/g, function (c) { return { 'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'ß': 'ss' }[c]; }).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'kalkulation'; }
   function summe(a) { var s = 0; a.forEach(function (x) { s += istZahl(x) ? x : 0; }); return s; }
@@ -7979,6 +8197,18 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
   }
 
   // ───── Ereignisse ─────
+  // Zahlenfeld lesen und rechnen: „+10 %“ und „*2“ beziehen sich auf den geltenden Wert; in Mengen ist ein Punkt immer ein Tausenderpunkt
+  function geltenderWert(el) {
+    var v = hole(S.P, el.getAttribute('data-p')), vl = el.getAttribute('data-vl');
+    if (v === undefined && vl) v = hole(S.P, vl);
+    return !istZahl(v) ? null : el.getAttribute('data-t') === 'pct' ? v * 100 : v;
+  }
+  function liesZahlFeld(el, t, roh) {
+    var r = ZF.feld(roh, geltenderWert(el), { prozent: t === 'pct', relativ: t !== 'pct', menge: t === 'ganz' || /^preise\.\d+\.(mengen|mindestmengen)\b/.test(el.getAttribute('data-p') || '') });
+    if (r.fehler || r.leer) return { fehler: r.fehler };
+    return { wert: t === 'pct' ? Math.round(r.wert * 1e8) / 1e10 : t === 'ganz' ? Math.round(r.wert) : r.wert };
+  }
+  ZF.anzeige(window, 'input[inputmode="decimal"]');
   function liesEingabe(el, text) {
     var t = el.getAttribute('data-t'), roh = text !== undefined ? text : (el.type === 'checkbox' ? el.checked : el.value), v;
     if (t === 'bool') v = el.hasAttribute('data-std-ja') ? (roh ? undefined : false) : (roh ? true : undefined);
@@ -7986,11 +8216,8 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     else if (t === 'wahl') v = roh === '' ? undefined : roh;
     else if (t === 'textzahl') { var n = liesZahl(roh); v = String(roh).trim() === '' ? undefined : (istZahl(n) && /^\s*\d+\s*$/.test(roh) ? n : String(roh).trim()); }
     else {
-      v = liesZahl(roh);
-      if (v === null) v = undefined;
-      else if (!istZahl(v)) return { fehler: '„' + roh + '“ ist keine Zahl' };
-      else if (t === 'pct') v = Math.round(v * 1e8) / 1e10;
-      else if (t === 'ganz') v = Math.round(v);
+      var z = liesZahlFeld(el, t, roh); if (z.fehler) return z;
+      v = z.wert;
       // Wertebereich aus dem Schema der Projektakte: falsche Werte gar nicht erst annehmen
       var d = istZahl(v) && SC.feldAn ? SC.feldAn(el.getAttribute('data-p')) : null, zeig = function (x) { return t === 'pct' ? zahl(x * 100, 2) + ' %' : zahl(x, 2); };
       if (d && d.min !== undefined && v < d.min) return { fehler: zeig(v) + ' ist zu klein (mindestens ' + zeig(d.min) + ')' };
@@ -10407,10 +10634,10 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
       add(INFO_HINWEISE.some(function (r) { return r.test(t); }) ? 'info' : 'gelb', t, null, 'Rechenkern');
     });
     if (R && !R.gesperrt) {
-      var REG_ART = { 'nicht-verteilt': 'verteilung', hand: 'preise', getrennt: 'verteilung', 'nicht-verrechnet': 'impl', menge: 'preise', offen: 'pruefung', zinsen: 'capex', bezug: 'preise', abruf: 'zuschlaege' };
+      var REG_ART = { 'nicht-verteilt': 'verteilung', hand: 'preise', getrennt: 'verteilung', 'nicht-verrechnet': 'impl', menge: 'preise', offen: 'pruefung', zinsen: 'capex', bezug: 'preise', abruf: 'zuschlaege', tarif: 'kalender' };
       R.ueberleitung.zeilen.forEach(function (z) {
         if (z.ampel === 'gruen') return;
-        add(z.ampel, z.text + (z.art === 'abruf' ? '' : ': ' + euro(z.betrag)) + (z.begruendung && z.begruendung !== 'automatisch' ? ' – „' + z.begruendung + '“' : ''), REG_ART[z.art] || 'pruefung', 'Überleitung', ortUeberleitung(z));
+        add(z.ampel, z.text + (OHNE_BETRAG[z.art] ? '' : ': ' + euro(z.betrag)) + (z.begruendung && z.begruendung !== 'automatisch' ? ' – „' + z.begruendung + '“' : ''), REG_ART[z.art] || 'pruefung', 'Überleitung', ortUeberleitung(z));
       });
       var f = R.ueberleitung.freigabe;
       if (f.stufe === 'vertriebsleitung' || f.stufe === 'geschaeftsfuehrung') add('gelb', 'Freigabe durch die ' + FREIGABE[f.stufe] + ': ' + f.grund, 'pruefung', 'Freigabe');
@@ -10497,7 +10724,13 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     return {};
   }
   // Überleitung: nicht verteilte Kosten springen in die Zeile der Verteilung; teilweise verteilte lassen sich anteilig auf 100 % ergänzen
+  var OHNE_BETRAG = { abruf: 1, tarif: 1 };
+  function ortTarif(lg) {
+    var t = ((S.P.lohn || {}).tarif || {})[lg], R = S.R, j0 = R && R.jahre && R.jahre[0];
+    return { feld: 'lohn.tarif.' + lg + (t && typeof t === 'object' && j0 ? '.' + j0 : '') };
+  }
   function ortUeberleitung(z) {
+    if (z.art === 'tarif') return ortTarif(z.lg);
     if (z.art === 'nicht-verrechnet') return { feld: 'implementierung.begruendung' };
     if (z.art !== 'nicht-verteilt' || !z.id) return {};
     var v = (S.P.verteilung || {})[z.id], pbs = S.P.preise || [], ids = v && v.anteile ? Object.keys(v.anteile).filter(function (k) { return v.anteile[k] > 0; }) : [];
@@ -10559,7 +10792,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
       var U = R.ueberleitung;
       h += '<div class="card"><h3>Überleitung</h3><div class="tw"><table class="tb"><thead><tr><th><span class="sr-only">Status</span></th><th>Position</th><th class="z">Betrag</th><th>Begründung</th></tr></thead><tbody>' +
         '<tr><td></td><td class="name">Kalkulierter Umsatz (alle Kosten mit Zuschlägen)</td><td class="z">' + euro(U.kalkuliert) + '</td><td></td></tr>' +
-        U.zeilen.map(function (z) { return '<tr><td class="c"><span class="dot ' + z.ampel + '"></span></td><td>' + esc(z.text) + '</td><td class="z' + (z.betrag < 0 ? ' neg' : '') + '">' + (z.art === 'abruf' ? '–' : (z.betrag > 0 ? '+ ' : '') + euro(z.betrag)) + '</td><td>' + esc(z.begruendung === 'automatisch' ? '' : z.begruendung || '') + '</td></tr>'; }).join('') +
+        U.zeilen.map(function (z) { return '<tr><td class="c"><span class="dot ' + z.ampel + '"></span></td><td>' + esc(z.text) + '</td><td class="z' + (z.betrag < 0 ? ' neg' : '') + '">' + (OHNE_BETRAG[z.art] ? '–' : (z.betrag > 0 ? '+ ' : '') + euro(z.betrag)) + '</td><td>' + esc(z.begruendung === 'automatisch' ? '' : z.begruendung || '') + '</td></tr>'; }).join('') +
         '</tbody><tfoot><tr><td></td><td>Laufzeitumsatz (Preis × Planmenge)</td><td class="z">' + euro(U.laufzeitumsatz) + '</td><td></td></tr>' +
         '<tr><td></td><td>EBITA (Laufzeitumsatz − Selbstkosten ohne kalkulatorische Zinsen − Risiko − Umlagen)</td><td class="z">' + euro(U.ebita) + '</td><td>' + pct(U.marge) + ' · ohne Verhandlung ' + pct(U.margeWalkaway) + '</td></tr></tfoot></table></div>' +
         '<h3 style="margin-top:14px">EBITA je Jahr</h3><div class="tw"><table class="tb"><thead><tr><th>Jahr</th><th class="z">Umsatz</th><th class="z" title="ohne kalkulatorische Zinsen">Selbstkosten</th><th class="z">Risiko</th><th class="z">Umlagen</th><th class="z">EBITA</th><th class="z">Marge</th></tr></thead><tbody>' +
@@ -10725,12 +10958,43 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
   AKTIONEN['ue-laden'] = function () { $('#file-ue').click(); };
 
   // Prüfungen zur Übernahme (aus pruefungen() in 09-pruefung.js)
+  // Übernommene Geräte, Regale und Flächen ohne Preis: Das Werkzeug liefert die Menge, den Preis pflegt die Kalkulation
+  function preisPruefungen(add) {
+    [['capex', 'preis', 'Investition ', 'Stückpreis fehlt'], ['positionen', 'preisMonat', 'Position ', 'Preis je Monat fehlt']].forEach(function (l) {
+      (S.P[l[0]] || []).forEach(function (x, i) {
+        var q = quelleVon(x); if (!q || x[l[1]] > 0) return;
+        add('gelb', l[2] + (x.name || x.id) + ': ' + l[3] + ' (aus ' + QUELLEN[q].dem + ' ohne Preis)', l[0] === 'capex' ? 'capex' : x.block, 'Abgleich', { feld: l[0] + '.' + i + '.' + l[1], sel: x.id });
+      });
+    });
+  }
+  // Stände des Lagerplaners: je Standort einer, sonst der eine
+  function lagerStaende() {
+    var q = (S.P.quellen || {}).lagerplaner; if (!q) return [];
+    var so = q.standorte || {}, ks = Object.keys(so);
+    return ks.length ? ks.map(function (k) { return { name: so[k].name || k, st: so[k] }; }) : [{ name: '', st: q }];
+  }
+  function lagerPruefungen(add) {
+    lagerStaende().forEach(function (o) {
+      var wo = o.name ? ' ' + o.name : '', m = o.st.machbarkeit, h = o.st.hinweise || [];
+      if (m && m.machbar === false) add('gelb', 'Lagerplanung' + wo + ' nicht machbar, alle Werte vorläufig: ' + UE.machbarkeitText(m), 'uebernahme', 'Abgleich', {});
+      if (h.length) add('gelb', 'Hinweise des Lagerplaners' + wo + ': ' + h.join('; '), 'uebernahme', 'Abgleich', {});
+    });
+  }
+  function lagerAnzeige() {
+    var L = lagerStaende(), chip = function (kl, text, titel) { return '<span class="chip ' + kl + '"' + (titel ? ' title="' + esc(titel) + '"' : '') + '>' + esc(text) + '</span>'; };
+    var m = L.map(function (o) {
+      var x = o.st.machbarkeit, wo = o.name && L.length > 1 ? o.name + ': ' : '';
+      return !x ? '' : x.machbar ? chip('ok', wo + 'machbar') : chip('gelb', wo + 'nicht machbar', UE.machbarkeitText(x));
+    }).filter(Boolean).join(' ');
+    var h = []; L.forEach(function (o) { (o.st.hinweise || []).forEach(function (t) { h.push((o.name && L.length > 1 ? o.name + ': ' : '') + t); }); });
+    return anzeige('Machbarkeit', m || '–') + anzeige('Hinweise', h.length ? chip('gelb', anz(h.length, 'Hinweis', 'Hinweise'), h.join('; ')) : '–');
+  }
   function ueberPruefungen(add) {
     (S.ueber || []).forEach(function (u) {
       if (!u.begruendung) add('gelb', 'Übersteuert ohne Begründung: ' + u.name + ', ' + (FELD_TEXT[u.feld] || u.feld) + ' ' + feldWert(u.feld, u.wert) + ' statt ' + feldWert(u.feld, u.geliefert) + ' aus ' + QUELLEN[u.quelle].dem, ueberPfad(u).reg, 'Abgleich');
     });
-    (S.P.capex || []).forEach(function (c) { if (c.lp && !istZahl(c.preis)) add('gelb', 'Investition ' + (c.name || c.id) + ': Stückpreis fehlt (aus dem Lagerplaner ohne Preis)', 'capex', 'Abgleich'); });
-    (S.P.positionen || []).forEach(function (p) { if (p.lp && !istZahl(p.preisMonat)) add('gelb', 'Position ' + (p.name || p.id) + ': Preis je Monat fehlt (aus dem Lagerplaner ohne Preis)', p.block, 'Abgleich'); });
+    preisPruefungen(add);
+    lagerPruefungen(add);
     var Q = S.P.quellen || {};
     Object.keys(QUELLEN).forEach(function (q) {
       if (Q[q] && Q[q].uebernommen) add('info', 'Übernahme aus ' + QUELLEN[q].dem + ' vom ' + datumZeit(Q[q].uebernommen) + (Q[q].datei ? ' (' + Q[q].datei + ')' : '') + (Q[q].preisstand ? ', Preisstand ' + Q[q].preisstand : ''), 'uebernahme', 'Abgleich');
@@ -10751,7 +11015,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
       return '<div class="card quelle"><div class="card-kopf"><h3>' + esc(QUELLEN[q].titel) + '</h3><div class="aktionen">' + (st || n ? '<span class="chip ok">übernommen</span>' : '<span class="chip">noch nicht übernommen</span>') + '</div></div>' +
         '<p class="hinweis tt">' + esc(QUELLEN[q].liefert) + '</p><div class="felder eng" style="margin-top:10px">' +
         anzeige('Übernommen', st && st.uebernommen ? esc(datumZeit(st.uebernommen)) : '–') + anzeige('Datei', st && st.datei ? esc(st.datei) : '–') +
-        (q === 'lagerplaner' ? anzeige('Erstellt im Lagerplaner', st && st.erstellt ? esc(datumZeit(st.erstellt)) : '–') + anzeige('Preisstand', st && st.preisstand ? esc(st.preisstand) : '–') +
+        (q === 'lagerplaner' ? lagerAnzeige() + anzeige('Erstellt im Lagerplaner', st && st.erstellt ? esc(datumZeit(st.erstellt)) : '–') + anzeige('Preisstand', st && st.preisstand ? esc(st.preisstand) : '–') +
           anzeige('Nutzungsszenario', st && st.nutzung ? esc(st.nutzung.name || st.nutzung.id) + (st.nutzung.abweichungen ? ' <span class="chip gelb" title="' + esc(st.nutzung.abweichungen.join('; ')) + '">' + anz(st.nutzung.abweichungen.length, 'Abweichung', 'Abweichungen') + '</span>' : '') : '–') : '') +
         anzeige('Verknüpfte Einträge', String(n)) + anzeige('Übersteuert', nu ? '<span class="amber">' + nu + '</span>' : '0') + '</div>' +
         '<p class="hinweis tt">Die Kalkulation pflegt: ' + esc(QUELLEN[q].pflegt) + '.</p></div>';
@@ -11781,7 +12045,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
       var t = function (id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
       var hin = [], zahlVon = function (id, name) {
         var s = t(id); if (!s) return undefined;
-        var x = liesZahl(s); if (istZahl(x) && x >= 0) return x;
+        var x = liesZahl(s, { menge: /^gk-m-/.test(id) }); if (istZahl(x) && x >= 0) return x;
         hin.push(name + ' „' + s + '“ nicht übernommen'); return undefined;
       };
       var e = { name: v.name, kunde: v.kunde, sop: v.sop, eop: v.eop, zielmarge: v.zielmarge, schichten: +t('gk-schichten') || 2, mengen: {},
@@ -11872,7 +12136,14 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     var e = MAPPE ? MP.neueste(MAPPE.eintraege, ERG.FORMAT) : null, d = e && ergebnisJetzt();
     return { e: e, gleich: !!(e && d && ERG.vergleichbar(e.daten) === ERG.vergleichbar(d)) };
   }
+  // Ohne Stundenlohn ist das Personal kostenlos gerechnet: Ein solches Ergebnis verlässt das Werkzeug nicht
+  function ergebnisSperre() {
+    if (!ok()) return 'Die Kalkulation ist gesperrt; erst die Fehler in den Prüfungen beheben.';
+    var z = S.R.ueberleitung.zeilen.filter(function (x) { return x.art === 'tarif'; })[0];
+    return z ? z.text + '. Erst den Stundenlohn eintragen.' : '';
+  }
   function ergebnisFreigeben() {
+    var sperre = ergebnisSperre(); if (sperre) { melde(sperre); return Promise.resolve(null); }
     var d = ergebnisJetzt();
     if (!d) { melde('Die Kalkulation ist gesperrt; erst die Fehler in den Prüfungen beheben.'); return Promise.resolve(null); }
     return MP.gibFrei(MAPPE && MAPPE.handle ? MAPPE : null, d, { von: MP.kuerzelLesen(), werkzeug: 'Kalkulationstool' }).then(function (r) {
@@ -11886,8 +12157,8 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
   document.addEventListener('change', function (ev) { if (ev.target && ev.target.id === 'mappe-kuerzel') ev.target.value = MP.kuerzelSetzen(ev.target.value); });
   // Eigene Zeile der Tabelle: letzte Freigabe des Ergebnisses und Knopf zum Freigeben
   function ergebnisZeile() {
-    var st = ergebnisStand(), e = st.e, rechnet = ok();
-    var chip = !rechnet ? '<span class="chip" title="Freigeben lässt sich erst, wenn die Kalkulation rechnet (keine Fehler in den Prüfungen).">gesperrt</span>'
+    var st = ergebnisStand(), e = st.e, sperre = ergebnisSperre(), rechnet = !sperre;
+    var chip = !rechnet ? '<span class="chip" title="' + esc(sperre) + '">gesperrt</span>'
       : !e ? '<span class="chip">noch nicht freigegeben</span>' : st.gleich ? '<span class="chip ok">entspricht dem Arbeitsstand</span>' : '<span class="chip gelb">weicht vom Arbeitsstand ab</span>';
     return '<tr data-mappe="' + ERG.FORMAT + '"><td class="name">' + esc(MP.FORMATE[ERG.FORMAT]) + '<span class="sub">' + (e ? esc(e.pfad) : 'für den Leitstand: Management-Summary, OtO-Werte, GuV je Jahr, Preise') + '</span></td>' +
       '<td>' + (e && e.von ? esc(e.von) : '–') + '</td><td>' + (e ? esc(MP.wann(e.zeit)) : '–') + '</td><td>' + chip + '</td>' +

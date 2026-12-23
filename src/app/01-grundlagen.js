@@ -3,7 +3,7 @@
   /* Grundlagen der Oberfläche: Zustand, Formate, Eingaben lesen, Ändern mit Rückgängig, Entwurf im Browser.
    * Die Teildateien src/app/NN-*.js teilen sich diesen Gültigkeitsbereich (build.js fügt sie zusammen).
    * Rechnen: window.PZKALK (src/kalk-kern.js), Prüfen und Datei: window.PZKALKSCHEMA (src/schema.js). */
-  var K = window.PZKALK, SC = window.PZKALKSCHEMA, V = window.PZKALKV, RS = window.PZKALKRISIKO, MC = window.PZKALKMC, SD = window.PZKALKSTAMM, GR = window.PZKALKGROB;
+  var K = window.PZKALK, SC = window.PZKALKSCHEMA, V = window.PZKALKV, RS = window.PZKALKRISIKO, MC = window.PZKALKMC, SD = window.PZKALKSTAMM, GR = window.PZKALKGROB, ZF = window.PZZAHL;
   // Schalter: Stammdaten je Gesellschaft sind technisch vorgesehen (src/stammdaten.js), aber noch nicht zur Nutzung freigegeben
   // (docs/OFFENE-PUNKTE.md). Nur der Oberflächentest schaltet sie über window.KALK_TEST.stammdaten ein.
   var FUNKTIONEN = { stammdaten: !!(window.KALK_TEST && window.KALK_TEST.stammdaten) };
@@ -32,15 +32,10 @@
     if (a >= 1e4) return zahl(v / 1e3, 0) + ' T€';
     return euro(v, 0);
   }
-  // Eingabe lesen: „1.234,5“, „1234,5“, „6 %“, „1.200“ (Tausenderpunkt), „0.5“ (Dezimalpunkt) → Zahl; leer → null; sonst NaN
-  function liesZahl(s) {
-    s = String(s === undefined || s === null ? '' : s).replace(/[\s €%]/g, '').replace(/−/g, '-');
-    if (s === '') return null;
-    if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
-    // Tausenderpunkt nur mit führender Ziffer 1–9 (R4): „0.500“ ist 0,5 (Punkt als Dezimalzeichen), „1.500“ ist 1500
-    else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
-    var v = Number(s);
-    return isFinite(v) ? v : NaN;
+  // Eingabe lesen und rechnen (src/pzt/zahl.js, in allen Werkzeugen gleich): „1.234,5“, „6 %“, „12*250“ → Zahl; leer → null; sonst NaN
+  function liesZahl(s, o) {
+    var r = ZF.feld(s, null, Object.assign({ prozent: true, relativ: false }, o));
+    return r.leer ? null : r.fehler ? NaN : r.wert;
   }
   function slug(s) { return String(s || 'kalkulation').toLowerCase().replace(/[äöüß]/g, function (c) { return { 'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'ß': 'ss' }[c]; }).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'kalkulation'; }
   function summe(a) { var s = 0; a.forEach(function (x) { s += istZahl(x) ? x : 0; }); return s; }

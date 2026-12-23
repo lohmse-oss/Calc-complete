@@ -94,6 +94,20 @@
     return r;
   }
 
+  // ---------- Kalender-Zwischenspeicher (ab PZT 3 „Eine Personalzahl“) ----------
+  // mitKalender(cache, fn): Während fn laufen betrieb(), anwesenheit(), kategorieStunden(), zuschlagSteuerfrei() (Aufrufe über die Fassungen …K und die Schnittstelle) und die Tagesgruppierung des Wochenrasters
+  // über cache (ein einfaches Objekt des Aufrufers). Schlüssel ist der Inhalt der Eingaben (Regime bzw. Tarif, Jahr, Optionen), die Ergebnisse sind eingefroren.
+  // Ohne mitKalender rechnet alles wie bisher. Viele Rechnungen mit demselben Kalender (Kapazität, Sensitivität) sparen so die Schleifen über die Tage des Jahres.
+  var KAL = null;
+  function frieren(o) { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.keys(o).forEach(function (k) { frieren(o[k]); }); Object.freeze(o); } return o; }
+  function gemerkt(art, args, fn) {
+    if (!KAL) return fn();
+    var k = art + '|' + JSON.stringify(args), v = KAL[k];
+    if (v === undefined) { v = frieren(fn()); KAL[k] = v; }
+    return v;
+  }
+  function mitKalender(cache, fn) { var alt = KAL; KAL = cache && typeof cache === 'object' ? cache : null; try { return fn(); } finally { KAL = alt; } }
+  function betriebK(regime, jahr, o) { return KAL ? gemerkt('b', [regime, jahr, o || null], function () { return betrieb(regime, jahr, o); }) : betrieb(regime, jahr, o); }
   function betrieb(regime, jahr, o) {
     o = o || {}; var r = bereich(jahr, o), feier = feiertageMap(o, jahr), res = { jahr: jahr, stunden: 0, bloecke: {}, perWochentag: [0, 0, 0, 0, 0, 0, 0], perKw: {}, betriebstage: 0, kalendertage: 0, feiertageBetrieb: 0, feiertageRuhe: 0, wochen: null };
     if (o.wochen !== undefined && o.wochen !== null) {
@@ -142,6 +156,7 @@
     return nv > nb ? ue(von, bis, 0, nb) + ue(von, bis, nv, 24) : ue(von, bis, nv, nb);
   }
   // Stunden je Block, Tagesart und Tag/Nacht eines Jahres: { Block: { 'sonntag|nacht': h, … } }
+  function kategorieStundenK(regime, jahr, o, regel) { return KAL ? gemerkt('k', [regime, jahr, o || null, regel], function () { return kategorieStunden(regime, jahr, o, regel); }) : kategorieStunden(regime, jahr, o, regel); }
   function kategorieStunden(regime, jahr, o, regel) {
     o = o || {}; var r = bereich(jahr, o), feier = feiertageMap(o, jahr), out = {}, nv = zeit(regel.nachtVon), nb = zeit(regel.nachtBis), sonder = {};
     if (nv === null || nb === null) { nv = 22; nb = 6; }
@@ -184,6 +199,7 @@
     if (h < 4 && weiter && vortag) t = Math.max(t, tagSatz3b(vortag.md, vortag.wt, vortag.feiertag, 23));
     return t + (h >= 20 || h < 6 ? (h < 4 && weiter ? 0.40 : 0.25) : 0);
   }
+  function zuschlagSteuerfreiK(regime, jahr, o, regel, gew) { return KAL ? gemerkt('s', [regime, jahr, o || null, regel, gew || null], function () { return zuschlagSteuerfrei(regime, jahr, o, regel, gew); }) : zuschlagSteuerfrei(regime, jahr, o, regel, gew); }
   function zuschlagSteuerfrei(regime, jahr, o, regel, gew) {
     o = o || {}; if (String(regel.land || o.land || '').toUpperCase() !== 'DE') return null;
     var r = bereich(jahr, o), feier = feiertageMap(o, jahr), nv = zeit(regel.nachtVon), nb = zeit(regel.nachtBis), sonder = {}, aeq = 0;
@@ -219,10 +235,10 @@
     (einsatz || []).forEach(function (e) {
       var rg = betrieb.regime[e.regime]; if (!rg || !e.bloecke) return;
       var o = { land: e.land || betrieb.land || undefined, region: e.land ? (e.region || undefined) : (betrieb.region || undefined), von: sop && +sop.slice(0, 4) === +jahr ? sop : null, bis: eop && +eop.slice(0, 4) === +jahr ? eop : null };
-      var kat = kategorieStunden(rg, +jahr, o, regel), gew = {};
+      var kat = kategorieStundenK(rg, +jahr, o, regel), gew = {};
       Object.keys(kat).forEach(function (b) { var bh = Object.keys(kat[b]).reduce(function (a, k) { return a + kat[b][k]; }, 0), ph = num(e.bloecke[b]) || 0; gew[b] = bh > 0 && ph > 0 ? ph / bh : 0; });
       var z = zuschlagBerechnen(kat, regel, gew); aeq += z.aequivalent; hz += z.stunden;
-      var s = zuschlagSteuerfrei(rg, +jahr, o, regel, gew); if (s === null) sfOk = false; else sf += s;
+      var s = zuschlagSteuerfreiK(rg, +jahr, o, regel, gew); if (s === null) sfOk = false; else sf += s;
     });
     return hz > 0 ? { anteil: aeq / hz, steuerfreiAnteil: sfOk ? sf / hz : null, stunden: hz, aequivalent: aeq } : null;
   }
@@ -231,6 +247,7 @@
 
   // ---------- Tarif: Soll- und Anwesenheitsstunden je Kopf ----------
   // Soll = Werktage × Stunden je Tag (oder die vorgegebenen Jahresstunden). Anwesenheit = Soll − (Urlaub + Krankheit + Schulung + Freistellung + Feiertage auf Werktagen) × Stunden je Tag.
+  function anwesenheitK(tarif, jahr, o) { return KAL ? gemerkt('a', [tarif, jahr, o || null], function () { return anwesenheit(tarif, jahr, o); }) : anwesenheit(tarif, jahr, o); }
   function anwesenheit(tarif, jahr, o) {
     o = o || {}; var r = bereich(jahr, o), tw = Math.min(7, Math.max(1, num(tarif.tageWoche) || 5)), feier = o.feiertage || (o.land ? FT.feiertage(o.land, o.region, jahr, o) : []), wJahr = 0, wBer = 0, fBer = 0, d;
     for (d = utc(jahr, 0, 1); d.getUTCFullYear() === jahr; d = utc(jahr, d.getUTCMonth(), d.getUTCDate() + 1)) if (wochentag(d) <= tw) { wJahr++; if (d >= r.von && d <= r.bis) wBer++; }
@@ -328,9 +345,9 @@
   // Fenster mit fort: true sind der Rest am Folgetag; sie stehen im Tagprofil für alle Auswertungen nach Uhrzeit (Betriebsstunden, Zuschläge) und zählen hier nicht noch einmal.
   // Fällt der Beginntag aus (Feiertag mit Betriebsruhe), entfällt die ganze Schicht. Je Schicht wird einzeln aufgerundet, mindestens die Mindestbesetzung des Blocks
   // (z.mindest[Block] als Zahl oder als sieben Zahlen je Wochentag des Schichtbeginns). mindest[Wochentag][Block] und mindestStunden nennen, wo und wie viel sie über den Mengenbedarf hinaus bindet.
-  function tagesJahrSchicht(regime, jahr, o, z, hAnw, einheit) {
-    var sg = z.schichtGewichte; if (!Array.isArray(sg) || sg.length !== 7) return null;
-    var rg = bereich(jahr, o), feier = feiertageMap(o, jahr), gr = {}, n = [0, 0, 0, 0, 0, 0, 0], d, mind = z.mindest || {};
+  // Tage des Jahres nach Wochentag und Tagprofil gruppiert (Schichten, die dort beginnen, und ihre Anzahl); unabhängig von den Stunden der Zeile
+  function schichtTage(regime, jahr, o) {
+    var rg = bereich(jahr, o), feier = feiertageMap(o, jahr), gr = {}, n = [0, 0, 0, 0, 0, 0, 0], d;
     function beginne(key) {
       return (((regime.tage || {})[key] || {}).fenster || []).map(function (w) { var v = zeit(w.von), b = zeit(w.bis); return w.fort || v === null || b === null || !(b > v) ? null : { block: w.block || '', dauer: b - v + Math.max(0, num(w.nach) || 0) }; }).filter(Boolean);
     }
@@ -339,6 +356,11 @@
       var wt = wochentag(d) - 1, gk = wt + '|' + key; if (!gr[gk]) { var f = beginne(key); if (!f.length) continue; gr[gk] = { wt: wt, fen: f, c: 0 }; }
       gr[gk].c++; n[wt]++;
     }
+    return { gr: gr, n: n };
+  }
+  function tagesJahrSchicht(regime, jahr, o, z, hAnw, einheit) {
+    var sg = z.schichtGewichte; if (!Array.isArray(sg) || sg.length !== 7) return null;
+    var tg = gemerkt('g', [regime, jahr, o || null], function () { return schichtTage(regime, jahr, o); }), gr = tg.gr, n = tg.n, mind = z.mindest || {};
     function gew(g, w) { return Math.max(0, num((sg[g.wt] || {})[w.block]) || 0); }
     var zs = 0; Object.keys(gr).forEach(function (k) { var g = gr[k]; g.fen.forEach(function (w) { zs += gew(g, w) * g.c; }); });
     if (!(zs > 0)) return null;
@@ -353,7 +375,7 @@
         abd += pos * w.dauer * g.c; std += w.dauer * g.c; tab[g.wt][b] = Math.max(tab[g.wt][b] || 0, pos); bed[g.wt][b] = Math.max(bed[g.wt][b] || 0, be);
       });
     });
-    return { abd: abd, bloecke: bl, tabelle: tab, bedarf: bed, mindest: mit, mindestStunden: mStd, betriebstage: n, tage: n.reduce(function (a, x) { return a + x; }, 0), stunden: std };
+    return { abd: abd, bloecke: bl, tabelle: tab, bedarf: bed, mindest: mit, mindestStunden: mStd, betriebstage: n.slice(), tage: n.reduce(function (a, x) { return a + x; }, 0), stunden: std };
   }
 
   // ---------- Pausenregelung (ab 2.17; ab 2.18 ohne „bezahlt“: das entscheidet die Kalkulation) ----------
@@ -452,9 +474,9 @@
   function zeile(z, regime, tarif, jahr, o) {
     var pj = null;
     if (z.profil) { pj = profilJahr(regime, jahr, o, z.profil, z.mindest); z = Object.assign({}, z, { stunden: pj.stunden, nettoFaktor: 1, anteile: pj.bloecke }); }   // Besetzungsprofil: Die Stunden sind Anwesenheit, kein Netto-Faktor
-    var bo = betrieb(regime, jahr, o), an = anwesenheit(tarif, jahr, o), nf = num(z.nettoFaktor) > 0 ? num(z.nettoFaktor) : 1;
+    var bo = betriebK(regime, jahr, o), an = anwesenheitK(tarif, jahr, o), nf = num(z.nettoFaktor) > 0 ? num(z.nettoFaktor) : 1;
     // Ganzjahreswerte je Kopf (ohne Begrenzung auf SOP/EOP) für die Übergabe an die Kalkulation: Arbeitszeit und Ausfall gelten dort als Kosten je Kopf
-    var anJ = o.von || o.bis ? anwesenheit(tarif, jahr, Object.assign({}, o, { von: null, bis: null })) : an;
+    var anJ = o.von || o.bis ? anwesenheitK(tarif, jahr, Object.assign({}, o, { von: null, bis: null })) : an;
     var h = z.stunden && typeof z.stunden === 'object' ? num(z.stunden[jahr]) || 0 : num(z.stunden) || 0, hAnw = h / nf, einheit = z.einheit === undefined || z.einheit === null || z.einheit === '' ? 1 : num(z.einheit) || 0;
     var PW = pj ? null : pausenWirkung(regime, bo, an, o, z, jahr, hAnw), hT = PW ? PW.hEff : hAnw;   // Pausenregelung: Tagesverteilungen rechnen mit dem Mittel der Blöcke
     var gm = gewichtsMatrix(z);
@@ -463,7 +485,7 @@
       : (!pj && gm && !istGleichverteilung(gm) && gm.some(function (r) { return r.some(function (x) { return x > 0; }); })) ? tagesJahrMatrix(regime, jahr, o, z, hT, einheit, gm) : null;
     var bloecke = blockFaktoren(PW, td ? tagesBloecke(td, z) : standardBloecke(bo, z, hAnw, einheit, PW));
     var abdF = pj ? pj.abdeckung : td ? td.abd : bloecke.reduce(function (a, b) { return a + b.positionen * b.stunden; }, 0), abd = arbeitsStunden(PW, bloecke, abdF), spitze = bloecke.reduce(function (a, b) { return Math.max(a, b.positionen); }, 0), zu = null;
-    if (z.zuschlagRegel && (o.wochen === undefined || o.wochen === null)) { var gew = {}; bloecke.forEach(function (b) { gew[b.name] = td ? b.mittel : b.positionen; }); zu = zuschlagBerechnen(kategorieStunden(regime, jahr, o, z.zuschlagRegel), z.zuschlagRegel, gew); var sfr = zuschlagSteuerfrei(regime, jahr, o, z.zuschlagRegel, gew); zu.steuerfrei = sfr; zu.steuerfreiAnteil = sfr === null ? null : (zu.stunden ? sfr / zu.stunden : 0); }
+    if (z.zuschlagRegel && (o.wochen === undefined || o.wochen === null)) { var gew = {}; bloecke.forEach(function (b) { gew[b.name] = td ? b.mittel : b.positionen; }); zu = zuschlagBerechnen(kategorieStundenK(regime, jahr, o, z.zuschlagRegel), z.zuschlagRegel, gew); var sfr = zuschlagSteuerfreiK(regime, jahr, o, z.zuschlagRegel, gew); zu.steuerfrei = sfr; zu.steuerfreiAnteil = sfr === null ? null : (zu.stunden ? sfr / zu.stunden : 0); }
     return {
       id: z.id, funktionId: z.funktionId, funktion: z.funktion, bereichId: z.bereichId, bereich: z.bereich, regime: z.regime, tarif: z.tarif, land: o.land || '', region: o.region || '', jahr: jahr, zuschlag: zu,
       leistung: { stunden: h, anwesenheitsStunden: hAnw, plaetze: bo.stunden ? hAnw / bo.stunden : 0, fte: an.soll ? hAnw / an.soll : 0 },
@@ -568,7 +590,7 @@
         z.positionen.spitze = z.positionen.bloecke.reduce(function (a, b) { return Math.max(a, b.positionen); }, 0);
         var kx = kontext[z.id];
         if (kx && kx.regel && (kx.o.wochen === undefined || kx.o.wochen === null)) {
-          var zuL = zuschlagBerechnen(kategorieStunden(kx.rg, jahr, kx.o, kx.regel), kx.regel, gewL), sfL = zuschlagSteuerfrei(kx.rg, jahr, kx.o, kx.regel, gewL);
+          var zuL = zuschlagBerechnen(kategorieStundenK(kx.rg, jahr, kx.o, kx.regel), kx.regel, gewL), sfL = zuschlagSteuerfreiK(kx.rg, jahr, kx.o, kx.regel, gewL);
           zuL.steuerfrei = sfL; zuL.steuerfreiAnteil = sfL === null ? null : (zuL.stunden ? sfL / zuL.stunden : 0); z.zuschlag = zuL;
         }
       }
@@ -604,7 +626,7 @@
     var rg = (e.regime || {})[zs[0].regime], tf = (e.tarife || {})[zs[0].tarif]; if (!rg || !tf) return null;
     var mi = {}; zs.forEach(function (z) { Object.keys(z.mindest || {}).forEach(function (b) { mi[b] = mindVereint(mi[b], z.mindest[b]); }); });
     var z0 = zs[0], h = 0, pr = 0; zs.forEach(function (z) { var nf = num(z.nettoFaktor) > 0 ? num(z.nettoFaktor) : 1, hh = z.stunden && typeof z.stunden === 'object' ? num(z.stunden[jahr]) || 0 : num(z.stunden) || 0; h += hh / nf; pr += praesenzJahr(z, jahr); });
-    var z1 = zeile({ funktion: z0.funktion, stunden: h, praesenz: pr, nettoFaktor: 1, mindest: mi, anteile: z0.anteile, einheit: z0.einheit, profil: z0.profil, tagesanteile: z0.tagesanteile, gewichte: z0.gewichte, schichtGewichte: z0.schichtGewichte }, rg, tf, jahr, o), an = anwesenheit(tf, jahr, o);
+    var z1 = zeile({ funktion: z0.funktion, stunden: h, praesenz: pr, nettoFaktor: 1, mindest: mi, anteile: z0.anteile, einheit: z0.einheit, profil: z0.profil, tagesanteile: z0.tagesanteile, gewichte: z0.gewichte, schichtGewichte: z0.schichtGewichte }, rg, tf, jahr, o), an = anwesenheitK(tf, jahr, o);
     var diff = pool.abdeckungsStunden - z1.abdeckung.stunden; return { stunden: diff, fte: an.anwesenheit ? diff / an.anwesenheit : 0, zusammengelegt: z1.abdeckung.stunden };
   }
 
@@ -757,6 +779,6 @@
     return out;
   }
 
-  var api = { mindVereint: mindVereint, zeitText: zeitText, profilBedarf: profilBedarf, profilJahr: profilJahr, profilSummen: profilSummen, profilRaster: profilRaster, betrieb: betrieb, anwesenheit: anwesenheit, rechne: rechne, vorlage: vorlage, pruefe: pruefe, vorlagenRegime: vorlagenRegime, isoWoche: isoWoche, kwImJahr: kwImJahr, tagInfo: tagInfo, zeit: zeit, regelwoche: regelwoche, feiertageVorhanden: function (land) { return !!land && FT.landKey(land) !== null; }, zuschlagsregelFuer: zuschlagsregelFuer, pauseVon: pauseVon, blockLaengen: blockLaengen, pausenFaktor: pausenFaktor, zuschlagRegime: zuschlagRegime, kategorieStunden: kategorieStunden, zuschlagBerechnen: zuschlagBerechnen, zuschlagSteuerfrei: zuschlagSteuerfrei, zuschlagAusEinsatz: zuschlagAusEinsatz, hoechstsatz3b: hoechstsatz3b, satzFuer: satzFuer, ZUSCHLAGSWERKE: ZUSCHLAGSWERKE, rasterAusRegime: rasterAusRegime, regimeAusRaster: regimeAusRaster, tagesJahrMatrix: tagesJahrMatrix, gewichtsMatrix: gewichtsMatrix, istGleichverteilung: istGleichverteilung, deckungWoche: deckungWoche, kwJahr: kwJahr, TAGNAMEN: TAGNAMEN };
+  var api = { mindVereint: mindVereint, zeitText: zeitText, profilBedarf: profilBedarf, profilJahr: profilJahr, profilSummen: profilSummen, profilRaster: profilRaster, betrieb: betriebK, anwesenheit: anwesenheitK, mitKalender: mitKalender, rechne: rechne, vorlage: vorlage, pruefe: pruefe, vorlagenRegime: vorlagenRegime, isoWoche: isoWoche, kwImJahr: kwImJahr, tagInfo: tagInfo, zeit: zeit, regelwoche: regelwoche, feiertageVorhanden: function (land) { return !!land && FT.landKey(land) !== null; }, zuschlagsregelFuer: zuschlagsregelFuer, pauseVon: pauseVon, blockLaengen: blockLaengen, pausenFaktor: pausenFaktor, zuschlagRegime: zuschlagRegime, kategorieStunden: kategorieStundenK, zuschlagBerechnen: zuschlagBerechnen, zuschlagSteuerfrei: zuschlagSteuerfreiK, zuschlagAusEinsatz: zuschlagAusEinsatz, hoechstsatz3b: hoechstsatz3b, satzFuer: satzFuer, ZUSCHLAGSWERKE: ZUSCHLAGSWERKE, rasterAusRegime: rasterAusRegime, regimeAusRaster: regimeAusRaster, tagesJahrMatrix: tagesJahrMatrix, gewichtsMatrix: gewichtsMatrix, istGleichverteilung: istGleichverteilung, deckungWoche: deckungWoche, kwJahr: kwJahr, TAGNAMEN: TAGNAMEN };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PZABD = api;
 })(typeof window !== 'undefined' ? window : this);

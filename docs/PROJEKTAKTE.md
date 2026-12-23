@@ -81,6 +81,19 @@ Stand der Übernahmen aus den Planungswerkzeugen.
 | `quellen.lagerplaner.lager` | Objekt |  |  | Lagerbasis der Lagerplanung |
 | `quellen.lagerplaner.lager.stellplaetze` | Zahl ≥ 0 |  |  | Palettenplätze (Kapazität) |
 | `quellen.lagerplaner.lager.bestand` | Zahl ≥ 0 |  |  | Mittlerer Bestand in Paletten |
+| `quellen.lagerplaner.machbarkeit` | Objekt |  |  | Ergebnis der Machbarkeitsprüfung im Lagerplaner |
+| `quellen.lagerplaner.machbarkeit.machbar` | ja/nein |  |  | Planung im Modell machbar |
+| `quellen.lagerplaner.machbarkeit.gruende` | Liste |  |  | harte Konflikte |
+| `quellen.lagerplaner.machbarkeit.plaetze` | Objekt |  |  | Plätze je Lagerart |
+| `quellen.lagerplaner.machbarkeit.plaetze.regal` | Objekt |  |  | Regal |
+| `quellen.lagerplaner.machbarkeit.plaetze.regal.benoetigt` | Zahl |  |  | benötigte Plätze |
+| `quellen.lagerplaner.machbarkeit.plaetze.regal.vorhanden` | Zahl |  |  | vorhandene Plätze |
+| `quellen.lagerplaner.machbarkeit.plaetze.regal.fehlend` | Zahl |  |  | fehlende Plätze |
+| `quellen.lagerplaner.machbarkeit.plaetze.block` | Objekt |  |  | Block |
+| `quellen.lagerplaner.machbarkeit.plaetze.block.benoetigt` | Zahl |  |  | benötigte Plätze |
+| `quellen.lagerplaner.machbarkeit.plaetze.block.vorhanden` | Zahl |  |  | vorhandene Plätze |
+| `quellen.lagerplaner.machbarkeit.plaetze.block.fehlend` | Zahl |  |  | fehlende Plätze |
+| `quellen.lagerplaner.hinweise` | Liste |  |  | Hinweise des Lagerplaners aus der Übergabe |
 | `quellen.lagerplaner.standorte` | je Standort |  |  | Übernahmen je Standort (je Standort eine Planungsdatei); lager ist dann die Summe über die Standorte |
 | `quellen.lagerplaner.standorte.*.uebernommen` | Text |  |  | Zeitpunkt der Übernahme |
 | `quellen.lagerplaner.standorte.*.datei` | Text |  |  | Dateiname |
@@ -97,6 +110,19 @@ Stand der Übernahmen aus den Planungswerkzeugen.
 | `quellen.lagerplaner.standorte.*.lager` | Objekt |  |  | Lagerbasis der Lagerplanung |
 | `quellen.lagerplaner.standorte.*.lager.stellplaetze` | Zahl ≥ 0 |  |  | Palettenplätze (Kapazität) |
 | `quellen.lagerplaner.standorte.*.lager.bestand` | Zahl ≥ 0 |  |  | Mittlerer Bestand in Paletten |
+| `quellen.lagerplaner.standorte.*.machbarkeit` | Objekt |  |  | Ergebnis der Machbarkeitsprüfung im Lagerplaner |
+| `quellen.lagerplaner.standorte.*.machbarkeit.machbar` | ja/nein |  |  | Planung im Modell machbar |
+| `quellen.lagerplaner.standorte.*.machbarkeit.gruende` | Liste |  |  | harte Konflikte |
+| `quellen.lagerplaner.standorte.*.machbarkeit.plaetze` | Objekt |  |  | Plätze je Lagerart |
+| `quellen.lagerplaner.standorte.*.machbarkeit.plaetze.regal` | Objekt |  |  | Regal |
+| `quellen.lagerplaner.standorte.*.machbarkeit.plaetze.regal.benoetigt` | Zahl |  |  | benötigte Plätze |
+| `quellen.lagerplaner.standorte.*.machbarkeit.plaetze.regal.vorhanden` | Zahl |  |  | vorhandene Plätze |
+| `quellen.lagerplaner.standorte.*.machbarkeit.plaetze.regal.fehlend` | Zahl |  |  | fehlende Plätze |
+| `quellen.lagerplaner.standorte.*.machbarkeit.plaetze.block` | Objekt |  |  | Block |
+| `quellen.lagerplaner.standorte.*.machbarkeit.plaetze.block.benoetigt` | Zahl |  |  | benötigte Plätze |
+| `quellen.lagerplaner.standorte.*.machbarkeit.plaetze.block.vorhanden` | Zahl |  |  | vorhandene Plätze |
+| `quellen.lagerplaner.standorte.*.machbarkeit.plaetze.block.fehlend` | Zahl |  |  | fehlende Plätze |
+| `quellen.lagerplaner.standorte.*.hinweise` | Liste |  |  | Hinweise des Lagerplaners aus der Übergabe |
 
 ### `zeitraum`
 

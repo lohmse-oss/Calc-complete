@@ -51,6 +51,7 @@ function baue() {
     '/*__PZFT__*/': safe(rd('src/pzt/feiertage.js')),
     '/*__PZABD__*/': safe(rd('src/pzt/abdeckung.js')),
     '/*__PZMAPPE__*/': safe(rd('src/pzt/mappe.js')),
+    '/*__PZZAHL__*/': safe(rd('src/pzt/zahl.js')),
     '/*__SCHICHTHILFE__*/': safe(rd('src/schichthilfe.js')),
     '/*__BEISPIEL__*/': safe(JSON.stringify(beispiel())),
     '/*__APP__*/': safe(appTeile().map((f) => rd('src/app/' + f)).join('\n'))

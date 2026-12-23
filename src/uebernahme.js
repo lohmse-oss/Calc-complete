@@ -201,6 +201,34 @@
     if (ab.length) out.abweichungen = ab;
     return out;
   }
+  // Machbarkeit der Lagerplanung (optional): fehlt sie (ältere Datei), ist sie unbekannt; Gründe als Text, Plätze als Zahlen
+  function plaetzeAus(p) {
+    if (!istObj(p)) return undefined;
+    var o = {}; ['benoetigt', 'vorhanden', 'fehlend'].forEach(function (f) { if (ok(p[f]) && p[f] >= 0) o[f] = p[f]; });
+    return Object.keys(o).length ? o : undefined;
+  }
+  function machbarkeitAus(U) {
+    var m = U && U.machbarkeit; if (!istObj(m) || typeof m.machbar !== 'boolean') return undefined;
+    var o = { machbar: m.machbar }, p = istObj(m.plaetze) ? { regal: plaetzeAus(m.plaetze.regal), block: plaetzeAus(m.plaetze.block) } : {};
+    var g = (Array.isArray(m.gruende) ? m.gruende : []).map(function (x) { return istObj(x) ? x.text : x; }).filter(function (t) { return typeof t === 'string' && t; }).slice(0, 20);
+    if (g.length) o.gruende = g;
+    Object.keys(p).forEach(function (k) { if (p[k] === undefined) delete p[k]; });
+    if (Object.keys(p).length) o.plaetze = p;
+    return o;
+  }
+  // „nicht machbar“ in einem Satz: fehlende Plätze, dann die Gründe
+  function machbarkeitText(m) {
+    if (!m || m.machbar) return '';
+    var p = m.plaetze || {}, t = [['regal', 'Regal'], ['block', 'Block']].filter(function (x) { return p[x[0]] && p[x[0]].fehlend > 0; })
+      .map(function (x) { var q = p[x[0]]; return x[1] + ': ' + q.fehlend + ' von ' + q.benoetigt + ' Plätzen fehlen'; });
+    return t.concat(m.gruende || []).join('; ') || 'ohne Angabe von Gründen';
+  }
+  function lagerHinweise(U, hinweise) {
+    var m = machbarkeitAus(U), h = (U.hinweise || []).slice(0, 50);
+    if (m && !m.machbar) hinweise.push('Lagerplanung nicht machbar, alle Werte vorläufig: ' + machbarkeitText(m));
+    h.forEach(function (t) { hinweise.push('Lagerplaner: ' + t); });
+    return { machbarkeit: m, hinweise: h.length ? h : undefined };
+  }
   function erkenne(x) {
     if (!x || typeof x !== 'object') return null;
     if (x.format === 'pzt-uebergabe' || (!x.format && Array.isArray(x.zeilen) && Array.isArray(x.jahre))) return QUELLE;
@@ -833,7 +861,7 @@
     (U._lesehinweise || []).forEach(function (t) { hinweise.push(t); });
     N.capex = N.capex || []; N.positionen = N.positionen || [];
     version(U, 'des Lagerplaners', hinweise);
-    (U.hinweise || []).forEach(function (h) { hinweise.push('Lagerplaner: ' + h); });
+    var mh = lagerHinweise(U, hinweise);
     var Z = N.zeitraum || {}, ach = Z.sop && Z.eop ? K.zeitachse(Z.sop, Z.eop) : null, jahre = ach ? ach.jahre : [];
     var laufzeit = ach ? ach.jahre.reduce(function (s, j) { return s + ach.monate[j]; }, 0) : 0;
     if (U.projekt && Z.sop && U.projekt.sop && (U.projekt.sop !== Z.sop || U.projekt.eop !== Z.eop))
@@ -944,7 +972,8 @@
     if (nu && vorNu && vorNu.id && vorNu.id !== nu.id) hinweise.push('Nutzungsszenario im Lagerplaner geändert: ' + (vorNu.name || vorNu.id) + ' → ' + nu.name);
     if (nu && nu.abweichungen) hinweise.push('Nutzungsszenario „' + nu.name + '“: ' + nu.abweichungen.length + ' Eingabe' + (nu.abweichungen.length > 1 ? 'n weichen' : ' weicht') + ' von den Prämissen ab (' + nu.abweichungen.join('; ') + ')');
     var lager = U.lager && (zahlOk(U.lager.stellplaetze) || zahlOk(U.lager.bestand)) ? { stellplaetze: U.lager.stellplaetze, bestand: U.lager.bestand } : undefined;
-    var stand = { erstellt: U.erstellt, preisstand: U.preisstand && U.preisstand.datum, nutzung: nu || undefined, lager: lager, freigabe: freigabeAus(U) };
+    var stand = { erstellt: U.erstellt, preisstand: U.preisstand && U.preisstand.datum, nutzung: nu || undefined, lager: lager, freigabe: freigabeAus(U),
+      machbarkeit: mh.machbarkeit, hinweise: mh.hinweise };
     if (st) {   // je Standort vermerken; die Lagerbasis ist die Summe über alle Standorte
       var alle = {}; Object.keys(vorSt).forEach(function (k) { alle[k] = copy(vorSt[k]); });
       var eigen = { name: st.name }; if (o.zeit) eigen.uebernommen = o.zeit; if (o.datei) eigen.datei = o.datei;
@@ -1036,6 +1065,6 @@
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: [], konflikte: konflikte, preisbausteine: liste };
   }
 
-  var API = { bereinige: bereinige, wechsleBeschaffung: wechsleBeschaffung, uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebernimmLeitstand: uebernimmLeitstand, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, standZu: standZu, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, LS: LS, PZT_VERSION: PZT_VERSION, FORMAT_VERSION: FORMAT_VERSION };
+  var API = { bereinige: bereinige, wechsleBeschaffung: wechsleBeschaffung, uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebernimmLeitstand: uebernimmLeitstand, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, standZu: standZu, machbarkeitText: machbarkeitText, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, LS: LS, PZT_VERSION: PZT_VERSION, FORMAT_VERSION: FORMAT_VERSION };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKUE = API;
 })(typeof window !== 'undefined' ? window : this);
