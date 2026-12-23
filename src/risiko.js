@@ -232,6 +232,8 @@
     for (var i = 0; i < baender.length; i++) if (f >= baender[i].von - 1e-9 && f <= baender[i].bis + 1e-9) return baender[i];
     return null;
   }
+  // Abgerechnete Menge je Jahr: mindestens die vertragliche Mindestmenge
+  function abgerechnet(p, mengen, jahre) { var m = {}; jahre.forEach(function (j) { m[j] = Math.max(num(mengen[j]), p.mindest ? num(p.mindest[j]) : 0); }); return m; }
   // ebita, marge: nach Risikozuschlag. Die Simulation rechnet das eingetretene Risiko als Kosten; ihr Plan ist das Ergebnis, wenn der
   // Zuschlag ganz verbraucht wird. Damit gilt hier die Zielmarge der Gesellschaft unverändert (Nr. 6)
   function basis(P) {
@@ -244,7 +246,7 @@
       var sM = 0, sU = 0, bd = Array.isArray(p.baender) && p.baender.length ? p.baender : null;
       jahre.forEach(function (j) { if (ok(p.preise[j])) { sM += num(p.mengen[j]); sU += p.preise[j] * num(p.mengen[j]); } });
       var pBand = bd ? band(bd, 1) : null;
-      return { id: p.id, name: p.name, preise: p.preise, mengen: p.mengen, mindest: p.mindestmengen, baender: bd,
+      return { id: p.id, name: p.name, preise: p.preise, mengen: p.mengen, mindest: p.mindestmengen, baender: bd, staffel: p.staffel, saison: p.saison, nachkommastellen: p.stellen,
         bezugspreis: pBand && ok(pBand.preis) ? pBand.preis : (sM ? sU / sM : null), regel: p.preisregel, personalanteil: p.personalanteil, festanteil: p.festanteil,
         I0: p.preisregel === 'gleitklausel' || p.preisregel === 'kunde' ? K.preisIndex(P, p.preisregel, p.personalanteil, p.festanteil) : null };
     });
@@ -265,6 +267,7 @@
     var sz = R.szenario, ums = 0, bJ = 0, bAus = 0;
     B.pb.forEach(function (p) {
       var I1 = p.I0 ? K.preisIndex(c, p.regel, p.personalanteil, p.festanteil) : null;
+      if (p.staffel) { ums += K.staffelUmsatz(c, p, abgerechnet(p, sz.mengen[p.id], B.jahre), I1).summe; return; }
       B.jahre.forEach(function (j) {
         var pr = p.preise[j]; if (!ok(pr)) return;
         var q = num(sz.mengen[p.id][j]), pl = num(p.mengen[j]);

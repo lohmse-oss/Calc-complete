@@ -967,6 +967,115 @@ table.guv td, table.guv th { white-space: nowrap; }
 <div id="tipp-kasten" class="tipp-kasten" role="tooltip" hidden></div>
 <!-- Rechenkern (src/kalk-kern.js), Schema der Projektakte (src/schema.js), Varianten (src/varianten.js), Übernahme und Abgleich (src/uebernahme.js),
      Risiko und Monte-Carlo (src/risiko.js, src/monte-carlo.js), Stammdaten (src/stammdaten.js, in der Oberfläche abgeschaltet) -->
+<script id="js-staffel">/* Staffelpreise eines Preisbausteins (KALK-22, ENTSCHEIDUNGEN Nr. 77). Reine Funktionen; Browser: window.PZKALKST (lädt vor dem Kern), Node: require.
+ *
+ *   Staffel: { art, periode, grundpreis, stufen: [{ ab, preis }] }
+ *   art      gesamt      Die erreichte Stufe bestimmt den Preis für die ganze Menge der Bezugsperiode
+ *            intervall   Jede Teilmenge kostet den Preis ihrer Stufe
+ *            grundpreis  fester Betrag je Bezugsperiode, dazu die ganze Menge zum Preis der erreichten Stufe
+ *   periode  jahr (ohne Angabe), monat oder laufzeit. Die Grenzen gelten je voller Periode; ein angebrochenes Jahr oder ein angebrochener
+ *            Monat zählt anteilig, mit ihm Grenzen und Grundpreis
+ *   ab       Untergrenze der Stufe; die Menge „ab“ gehört schon zur Stufe. Die Stufe endet, wo die nächste beginnt: Lücken und
+ *            Überschneidungen gibt es damit nicht
+ *
+ *   pruefe(S)               Fehlertexte; leer, wenn die Staffel rechnen darf
+ *   betrag(S, menge, o)     { betrag, stufe } einer Bezugsperiode; o.anteil = Anteil der Periode, o.preis(p) = Fortschreibung eines Preises
+ *   umsatz(S, mengen, Z)    { je: { Jahr: { umsatz, stufe } }, summe } aus Mengen je Jahr
+ *   grenzfaelle(S)          je Grenze die Rechnung knapp darunter, genau darauf und knapp darüber
+ */
+(function (root) {
+  'use strict';
+  var ARTEN = ['gesamt', 'intervall', 'grundpreis'], PERIODEN = ['jahr', 'monat', 'laufzeit'], EPS = 1e-9;
+  function num(v) { return typeof v === 'number' && isFinite(v) ? v : 0; }
+  function zahl(v) { return typeof v === 'number' && isFinite(v); }
+
+  function pruefeStufen(L) {
+    var f = [];
+    if (!Array.isArray(L) || !L.length) return ['mindestens eine Stufe nötig'];
+    L.forEach(function (s, i) {
+      if (!s || !zahl(s.ab) || s.ab < 0) f.push('Stufe ' + (i + 1) + ' ohne gültige Grenze');
+      else if (i === 0 && s.ab !== 0) f.push('die erste Stufe beginnt bei 0, sonst ist die Menge darunter ohne Preis');
+      else if (i > 0 && L[i - 1] && !(s.ab > num(L[i - 1].ab))) f.push('Stufe ' + (i + 1) + ' beginnt nicht über der Stufe davor');
+      if (!s || !zahl(s.preis) || s.preis < 0) f.push('Stufe ' + (i + 1) + ' ohne gültigen Preis');
+    });
+    return f;
+  }
+  function pruefe(S) {
+    if (!S || typeof S !== 'object') return ['keine Staffel'];
+    var f = [];
+    if (ARTEN.indexOf(S.art) < 0) f.push('Art „' + S.art + '“ unbekannt (' + ARTEN.join(', ') + ')');
+    if (S.periode !== undefined && PERIODEN.indexOf(S.periode) < 0) f.push('Bezugsperiode „' + S.periode + '“ unbekannt (' + PERIODEN.join(', ') + ')');
+    if (S.art === 'grundpreis' && !(zahl(S.grundpreis) && S.grundpreis >= 0)) f.push('Grundpreis fehlt');
+    return f.concat(pruefeStufen(S.stufen));
+  }
+
+  function stufeVon(S, menge, anteil) {
+    var k = 0;
+    S.stufen.forEach(function (s, i) { if (menge >= num(s.ab) * anteil * (1 - EPS)) k = i; });
+    return k;
+  }
+  function intervallBetrag(S, menge, anteil, preis) {
+    return S.stufen.reduce(function (summe, s, i) {
+      var von = num(s.ab) * anteil, n = S.stufen[i + 1], bis = n ? num(n.ab) * anteil : Infinity;
+      return summe + Math.max(0, Math.min(menge, bis) - von) * preis(num(s.preis));
+    }, 0);
+  }
+  function gleich(p) { return p; }
+  function betrag(S, menge, o) {
+    var a = o && o.anteil !== undefined ? o.anteil : 1, preis = o && o.preis || gleich, k = stufeVon(S, menge, a);
+    if (S.art === 'intervall') return { betrag: intervallBetrag(S, menge, a, preis), stufe: k };
+    return { betrag: menge * preis(num(S.stufen[k].preis)) + (S.art === 'grundpreis' ? preis(num(S.grundpreis)) * a : 0), stufe: k };
+  }
+
+  function monatsUmsatz(S, menge, gewichte, profil, preis) {
+    var w = gewichte.map(function (g, m) { return g * (profil ? num(profil[m]) : 1); }), s = w.reduce(function (a, b) { return a + b; }, 0), u = 0, stufe = 0;
+    w.forEach(function (x, m) {
+      if (!(gewichte[m] > 0)) return;
+      var b = betrag(S, s > 0 ? menge * x / s : 0, { anteil: gewichte[m], preis: preis });
+      u += b.betrag; stufe = Math.max(stufe, b.stufe);
+    });
+    return { umsatz: u, stufe: stufe };
+  }
+  // Über die Laufzeit: Bei Gesamtmenge und Grundpreis gilt die am Ende erreichte Stufe für alle Jahre, beim Intervall wächst die Menge an
+  function laufzeitUmsatz(S, mengen, Z, preis) {
+    var je = {}, gesamt = Z.jahre.reduce(function (s, j) { return s + num(mengen[j]); }, 0), k = stufeVon(S, gesamt, 1), bisher = 0;
+    var monate = Z.jahre.reduce(function (s, j) { return s + num(Z.monate[j]); }, 0);
+    Z.jahre.forEach(function (j) {
+      var p = preis(j), m = num(mengen[j]);
+      if (S.art === 'intervall') {
+        je[j] = { umsatz: intervallBetrag(S, bisher + m, 1, p) - intervallBetrag(S, bisher, 1, p), stufe: stufeVon(S, bisher + m, 1) };
+        bisher += m;
+      } else je[j] = { umsatz: m * p(num(S.stufen[k].preis)) + (S.art === 'grundpreis' && monate ? p(num(S.grundpreis)) * num(Z.monate[j]) / monate : 0), stufe: k };
+    });
+    return je;
+  }
+  // Z = { jahre, monate: { Jahr: Monate }, gewichte: { Jahr: 12 Anteile der Monate im Vertrag }, saison: 12 Faktoren oder null, preis(p, Jahr) }
+  function umsatz(S, mengen, Z) {
+    var preis = function (j) { return Z.preis ? function (p) { return Z.preis(p, j); } : gleich; }, je = {}, summe = 0;
+    if (S.periode === 'laufzeit') je = laufzeitUmsatz(S, mengen, Z, preis);
+    else Z.jahre.forEach(function (j) {
+      if (S.periode === 'monat') { je[j] = monatsUmsatz(S, num(mengen[j]), Z.gewichte[j], Z.saison, preis(j)); return; }
+      var b = betrag(S, num(mengen[j]), { anteil: num(Z.monate[j]) / 12, preis: preis(j) });
+      je[j] = { umsatz: b.betrag, stufe: b.stufe };
+    });
+    Z.jahre.forEach(function (j) { summe += je[j].umsatz; });
+    return { je: je, summe: summe };
+  }
+
+  function grenzfaelle(S) {
+    if (pruefe(S).length) return [];
+    return S.stufen.slice(1).map(function (s) {
+      var d = s.ab >= 10 ? 1 : s.ab / 10, f = function (m) { var b = betrag(S, m); return { menge: m, betrag: b.betrag, stufe: b.stufe, jeEinheit: m ? b.betrag / m : null }; };
+      var u = f(s.ab - d), a = f(s.ab), o = f(s.ab + d);
+      // Gesamtmenge: Der niedrigere Preis gilt auch für die Menge darunter, die Rechnung fällt an der Grenze
+      return { ab: s.ab, unter: u, auf: a, ueber: o, sprung: a.betrag < u.betrag - 0.005 ? a.betrag - u.betrag : 0 };
+    });
+  }
+
+  var API = { ARTEN: ARTEN, PERIODEN: PERIODEN, pruefe: pruefe, betrag: betrag, umsatz: umsatz, grenzfaelle: grenzfaelle };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKST = API;
+})(typeof window !== 'undefined' ? window : this);
+</script>
 <script id="js-kern">/* Rechenkern der Kalkulation. Reine Funktionen ohne Oberfläche; Browser: window.PZKALK, Node: require.
  * Standard ist die Kostenträger-Stückkostenrechnung nach docs/ENTSCHEIDUNGEN.md (09.12.2026). Der Excel-Modus bildet die
  * Vorlage LOG_KALKULATIONSTOOL V6.1 nach und dient nur der Abnahme.
@@ -989,6 +1098,7 @@ table.guv td, table.guv th { white-space: nowrap; }
  */
 (function (root) {
   'use strict';
+  var ST = root.PZKALKST || (typeof require !== 'undefined' ? require('./staffel.js') : null);
 
   var BLOECKE = ['personal', 'fremdpersonal', 'capex', 'opex', 'fremd', 'miete', 'sopro', 'implementierung'];
   var SATZ_FELDER = ['gewinn', 'risiko', 'hv', 'bu', 'nl', 'verhandlung'];
@@ -1048,6 +1158,13 @@ table.guv td, table.guv th { white-space: nowrap; }
   function rundeAb(v, d) { var f = Math.pow(10, d); return Math.floor(v * f + 1e-9) / f; }
   function rundeAuf(v, d) { var f = Math.pow(10, d); return Math.ceil(v * f - 1e-9) / f; }
   function rundeStellen(v, d) { var f = Math.pow(10, d); return (v < 0 ? -1 : 1) * Math.round(Math.abs(v) * f + 1e-7) / f; }
+  // Rundung eines Preises (KALK-34): kaufmännisch, auf Wunsch immer auf oder immer ab
+  var RUNDUNG = ['auf', 'ab'];
+  function rundePreis(v, d, art) {
+    if (RUNDUNG.indexOf(art) < 0) return rundeStellen(v, d);
+    var f = Math.pow(10, d), x = v * f;
+    return (art === 'auf' ? Math.ceil(x - 1e-7) : Math.floor(x + 1e-7)) / f;
+  }
   function pct(v) { return (v * 100).toFixed(1).replace('.', ',') + ' %'; }
   function byId(l, id) { for (var i = 0; i < (l || []).length; i++) if (l[i].id === id) return l[i]; return null; }
   function erster(m) { var k = Object.keys(m); for (var i = 0; i < k.length; i++) if (m[k[i]] !== null) return m[k[i]]; return null; }
@@ -1778,6 +1895,12 @@ table.guv td, table.guv th { white-space: nowrap; }
     if (bezugVon(p) !== 'einmalig' || typeof p.jahr !== 'number' || !Z.sop || !Z.eop) return;
     if (p.jahr < +String(Z.sop).slice(0, 4) || p.jahr > +String(Z.eop).slice(0, 4)) fehler.push(n + ': Jahr ' + p.jahr + ' der einmaligen Kosten liegt außerhalb der Laufzeit');
   }
+  function pruefeStaffel(p, n, fehler) {
+    if (p.rundung !== undefined && RUNDUNG.indexOf(p.rundung) < 0) fehler.push(n + ': Rundung „' + p.rundung + '“ unbekannt (' + RUNDUNG.join(', ') + ')');
+    if (!p.staffel) return;
+    ST.pruefe(p.staffel).forEach(function (t) { fehler.push(n + ' Staffel: ' + t); });
+    if (hatWert(p.preisVonHand) || p.bezug) fehler.push(n + ': Staffel und ' + (p.bezug ? 'Bezug' : 'Preis von Hand') + ' zugleich; nur eines von beiden gilt');
+  }
   // Eingabeprüfung (Nr. 14): Fehler sperren das Ergebnis, statt still weiterzurechnen
   function pruefe(P) {
     var fehler = [], hinweise = [];
@@ -1979,6 +2102,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       (Array.isArray(p.baender) ? p.baender : (p.baender ? [null] : [])).forEach(function (b, i) {
         if (!b || typeof b.von !== 'number' || typeof b.bis !== 'number' || b.von < 0 || b.bis < b.von) fehler.push(n + ': Band ' + (i + 1) + ' braucht von ≤ bis als Anteil der Planmenge');
       });
+      pruefeStaffel(p, n, fehler);
       if (p.gruppe) (gruppen[p.gruppe] = gruppen[p.gruppe] || []).push(p);
     });
     Object.keys(gruppen).forEach(function (g) { if (gruppen[g].filter(function (p) { return p.aktiv === true; }).length > 1) fehler.push('Alternativgruppe ' + g + ': mehr als eine Position aktiv'); });
@@ -2053,7 +2177,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       p.mengenPlan = abrechnungsmengen(p, ctx, ach);
       p.imLaufzeitumsatz = p.status === 'plan' && p.aktiv && !p.option;
       p.getrennt = p.imLaufzeitumsatz ? null : (p.option ? 'option' : (!p.aktiv ? 'alternative' : p.status));
-      p.quelle = p.preisVonHand !== undefined && p.preisVonHand !== null ? 'hand' : (p.bezug ? 'bezug' : (p.status === 'abruf' && p.funktion ? 'stundensatz' : (p.status === 'abruf' && p.geraet ? 'regiesatz' : 'kalkulation')));
+      p.quelle = p.preisVonHand !== undefined && p.preisVonHand !== null ? 'hand' : (p.staffel && !ctx.excel ? 'staffel' : p.bezug ? 'bezug' : (p.status === 'abruf' && p.funktion ? 'stundensatz' : (p.status === 'abruf' && p.geraet ? 'regiesatz' : 'kalkulation')));
     });
     return { liste: liste, ids: ids, vt: vt };
   }
@@ -2232,6 +2356,14 @@ table.guv td, table.guv th { white-space: nowrap; }
     return p;
   }
 
+  // Umsatz je Jahr aus der Staffel eines Preisbausteins; mit Index (Gleitklausel, Kundenformel) steigen Stufenpreise und Grundpreis, gerundet
+  function staffelUmsatz(P, p, mengen, I, ach) {
+    ach = ach || zeitachse(P.zeitraum.sop, P.zeitraum.eop);
+    var hoechst = Math.max.apply(null, p.staffel.stufen.map(function (s) { return num(s.preis); })), d = stellen(P, {}, { nachkommastellen: p.nachkommastellen, roh: { x: hoechst } });
+    return ST.umsatz(p.staffel, mengen, { jahre: ach.jahre, monate: ach.monate, gewichte: monatsGewichte(P, ach), saison: hatSaison(p) ? p.saison : null,
+      preis: I ? function (v, j) { return I[j] === 1 ? v : rundeStellen(v * I[j], d); } : null });
+  }
+
   // Regiesatz eines Geräts (OPEX-Position oder Investition): Kosten je Jahr ÷ Anzahl ÷ Einsatzstunden × (1 + Betriebskosten).
   // Einsatzstunden = Arbeitstage des Kunden × Schichten × Stunden je Tag × Auslastung (V6.1: COCKPIT D19, D22, D21; OPEX AI5, AJ5:
   // Auslastung 40 %, Betriebskosten 20 %). Im Mittel der Laufzeit wie die Mappe, dazu je Jahr für die Preise.
@@ -2315,6 +2447,11 @@ table.guv td, table.guv th { white-space: nowrap; }
       } else if (p.quelle === 'hand') {
         p.roh = {}; jahre.forEach(function (j) { var h = wertJahr(ctx, p.preisVonHand, j, null); p.roh[j] = typeof h === 'number' ? h : null; });
         p.rohW = p.roh;
+      } else if (p.quelle === 'staffel') {
+        // Durchschnittspreis des Jahres aus der Staffel; Preis × Menge ergibt genau die Rechnung an den Kunden
+        p.staffelJe = staffelUmsatz(P, p, p.mengenPlan, I, ach); p.roh = {};
+        jahre.forEach(function (j) { p.roh[j] = p.mengenPlan[j] ? p.staffelJe.je[j].umsatz / p.mengenPlan[j] : null; });
+        p.rohW = p.roh;
       }
     });
     for (var runde = 0; runde <= liste.length; runde++) {
@@ -2334,10 +2471,11 @@ table.guv td, table.guv th { white-space: nowrap; }
     liste.forEach(function (p) {
       if (!p.roh) { hinweise.push((p.name || p.id) + ': Bezug lässt sich nicht auflösen (Kreis)'); p.roh = {}; p.rohW = {}; jahre.forEach(function (j) { p.roh[j] = null; p.rohW[j] = null; }); }
       p.preise = {}; p.preiseWalkaway = {}; p.umsatz = 0; p.umsatzWalkaway = 0; p.umsatzRoh = 0; p.stellen = stellen(P, ctx, p);
+      var fest = p.quelle === 'hand' || p.quelle === 'staffel', rundung = ctx.excel ? null : p.rundung;
       jahre.forEach(function (j) {
         var r = p.roh[j], w = p.rohW[j];
-        p.preise[j] = r === null || r === undefined ? null : (p.quelle === 'hand' ? r : rundeStellen(r, p.stellen));
-        p.preiseWalkaway[j] = w === null || w === undefined ? null : (p.quelle === 'hand' ? w : rundeStellen(w, p.stellen));
+        p.preise[j] = r === null || r === undefined ? null : (fest ? r : rundePreis(r, p.stellen, rundung));
+        p.preiseWalkaway[j] = w === null || w === undefined ? null : (fest ? w : rundePreis(w, p.stellen, rundung));
         p.umsatz += num(p.preise[j]) * p.mengenPlan[j]; p.umsatzWalkaway += num(p.preiseWalkaway[j]) * p.mengenPlan[j]; p.umsatzRoh += num(r) * p.mengenPlan[j];
       });
       p.preis = erster(p.preise); p.preisWalkaway = erster(p.preiseWalkaway);
@@ -2441,6 +2579,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       var U = p.umsatzKalkuliert;
       if (!p.imLaufzeitumsatz) { zeile(p.name + ': ' + GETRENNT[p.getrennt][0], -U, GETRENNT[p.getrennt][1], 'getrennt'); return; }
       if (p.quelle === 'hand') zeile(p.name + ': Preis von Hand', p.umsatz - U, p.begruendung ? 'gelb' : 'rot', 'hand', p.begruendung);
+      else if (p.quelle === 'staffel') zeile(p.name + ': Staffelpreis', p.umsatz - U, p.begruendung ? 'gelb' : 'rot', 'staffel', p.begruendung);
       else if (p.quelle === 'bezug') zeile(p.name + ': Preis aus Bezug auf ' + (PB.ids[p.bezug.id].name || p.bezug.id), p.umsatz - U, 'gelb', 'bezug', 'automatisch');
       else { zeile(p.name + ': kalkulierter Umsatz ohne Abrechnungsmenge', p.umsatzRoh - U, 'rot', 'menge'); rundung += p.umsatz - p.umsatzRoh; }
     });
@@ -2471,8 +2610,8 @@ table.guv td, table.guv th { white-space: nowrap; }
         quelle: p.quelle, preisregel: p.preisregel, stellen: p.stellen, umlageSatz: p.umlageSatz, gemeinkosten: p.quelle === 'stundensatz' ? p.gemeinkosten : null, imLaufzeitumsatz: p.imLaufzeitumsatz, getrennt: p.getrennt, mengen: p.mengenPlan, menge: p.menge,
         selbstkosten: p.selbstkosten, personalanteil: p.personalanteil, festanteil: p.festanteil, index: p.index || null, kostenarten: p.kostenarten,
         umsatzKalkuliert: p.umsatzKalkuliert, walkawayKalkuliert: p.walkawayKalkuliert, preisKalkuliert: p.preisKalkuliert, preisFix: p.preisFix, preisVariabel: p.preisVariabel,
-        preis: p.preis, preisWalkaway: p.preisWalkaway, preise: p.preise, preiseWalkaway: p.preiseWalkaway, umsatz: p.umsatz, umsatzWalkaway: p.umsatzWalkaway,
-        begruendung: p.begruendung || '', baender: p.baenderPreise || null,
+        preis: p.preis, preisWalkaway: p.preisWalkaway, preise: p.preise, preiseRoh: p.roh, preiseWalkaway: p.preiseWalkaway, umsatz: p.umsatz, umsatzWalkaway: p.umsatzWalkaway,
+        begruendung: p.begruendung || '', baender: p.baenderPreise || null, staffel: p.quelle === 'staffel' ? Object.assign({ je: p.staffelJe.je }, p.staffel) : null, saison: p.saison || null,
         mindestmengen: p.mindestmengen === undefined || p.mindestmengen === null ? null
           : jahre.reduce(function (o, j) { o[j] = num(wertJahr(ctx, p.mindestmengen, j, 0)); return o; }, {}) };
     });
@@ -2552,7 +2691,7 @@ table.guv td, table.guv th { white-space: nowrap; }
   // Freigabe (Nr. 11): rot sperrt; Walkaway unter der Mindest-GP-Marge gibt die Geschäftsführung frei; Preise unter der Kalkulation gibt
   // die Vertriebsleitung frei, solange die Zielmarge gehalten wird
   function freigabeStufe(P, zeilen, E, excel) {
-    var rot = zeilen.filter(function (z) { return z.ampel === 'rot'; }), unter = zeilen.some(function (z) { return z.art === 'hand' && z.betrag < 0; });
+    var rot = zeilen.filter(function (z) { return z.ampel === 'rot'; }), unter = zeilen.some(function (z) { return (z.art === 'hand' || z.art === 'staffel') && z.betrag < 0; });
     var ziel = E.zielWirksam = zielWirksam(P, E, excel), gpMin = P.gpMindest, gp = E.gpMargeWalkaway;
     E.gpUnterschritten = !excel && typeof gpMin === 'number' && gp !== null && gp < gpMin - 1e-9;
     if (rot.length) return { stufe: 'gesperrt', grund: sperrGrund(rot) };
@@ -2931,7 +3070,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     o = o || {}; return preisIndex(P, zeitachse(P.zeitraum.sop, P.zeitraum.eop, !!o.excel), regel, personalanteil, festanteil);
   }
 
-  var API = { ANLAUF_VORGABE: ANLAUF_VORGABE, SPITZE_ARTEN: SPITZE_ARTEN, SPITZE_VORGABE: SPITZE_VORGABE, monatsGewichte: monatsGewichte, rechne: rechneMitUmlauf, pruefe: pruefe, saetze: saetze, satzArt: satzArt, wirkungSaetze: wirkungSaetze, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
+  var API = { STAFFEL_ARTEN: ST.ARTEN, STAFFEL_PERIODEN: ST.PERIODEN, RUNDUNG: RUNDUNG, rundePreis: rundePreis, staffelUmsatz: staffelUmsatz, ANLAUF_VORGABE: ANLAUF_VORGABE, SPITZE_ARTEN: SPITZE_ARTEN, SPITZE_VORGABE: SPITZE_VORGABE, monatsGewichte: monatsGewichte, rechne: rechneMitUmlauf, pruefe: pruefe, saetze: saetze, satzArt: satzArt, wirkungSaetze: wirkungSaetze, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
     STELLEN_GRENZE: STELLEN_GRENZE, SV_GRENZE_STUNDE: SV_GRENZE_STUNDE, hoechstsatz3b: hoechstsatz3b, BLOECKE: BLOECKE, ARTEN: ARTEN, STATUS: STATUS, REGELN: REGELN, HERKUNFT: HERKUNFT, BEDARF: BEDARF, PAUSE: PAUSE, GEGENPROBE_TOLERANZ: GEGENPROBE_TOLERANZ, bedarfVon: bedarfVon, AUSWEIS: AUSWEIS, KOSTENARTEN: KOSTENARTEN,
     VERRECHNUNG: VERRECHNUNG, POS_BLOECKE: POS_BLOECKE, OPEX_ARTEN: OPEX_ARTEN, VERWERTUNG: VERWERTUNG, BEZUG: BEZUG, verwertungVon: verwertungVon, SATZ_FELDER: SATZ_FELDER, MARGEN: MARGEN, KRANK_VORGABE: KRANK_VORGABE, einmaligVon: einmaligVon };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALK = API;
@@ -3191,6 +3330,13 @@ table.guv td, table.guv th { white-space: nowrap; }
       gruppe: T('Alternativgruppe'), aktiv: feld('bool', 'aktive Position der Alternativgruppe'), option: feld('bool', 'Option, nicht im Laufzeitumsatz'),
       los: LOS(), preisregel: feld('wahl', 'Preisregel (sonst die des Angebots)', { werte: K.REGELN }),
       nachkommastellen: Z('Nachkommastellen des Preises (0–4), übersteuert die Angabe des Projekts', { min: 0, max: 4 }),
+      rundung: feld('wahl', 'Rundung des Preises (Nr. 78): ohne Angabe kaufmännisch, sonst immer auf oder immer ab', { werte: K.RUNDUNG }),
+      staffel: objekt('Staffelpreis (Nr. 77) statt eines Preises je Einheit; die Prüfung verlangt eindeutige Grenzen ab 0', {
+        art: feld('wahl', 'gesamt: erreichte Stufe gilt für die ganze Menge; intervall: jede Teilmenge zum Preis ihrer Stufe; grundpreis: fester Betrag je Bezugsperiode und Preis der erreichten Stufe', { werte: K.STAFFEL_ARTEN, pflicht: true }),
+        periode: feld('wahl', 'Bezugsperiode der Grenzen und des Grundpreises, ohne Angabe jahr', { werte: K.STAFFEL_PERIODEN }),
+        grundpreis: SATZ('Grundpreis je Bezugsperiode in €'),
+        stufen: liste('Stufen, aufsteigend', objekt('Stufe', { ab: SATZ('Menge, ab der die Stufe gilt (einschließlich)', { pflicht: true }), preis: SATZ('Preis je Einheit in der Stufe') }))
+      }),
       preisVonHand: JW('Preis von Hand, ein Wert oder je Jahr', { min: 0 }), begruendung: T('Begründung des Preises von Hand'),
       bezug: objekt('Preis als Bezug auf einen anderen Preisbaustein', {
         id: T('Preisbaustein (Kennung)', { pflicht: true, verweis: 'preise' }), prozent: Z('Anteil am Preis des Bezugs'), aufschlag: Z('Aufschlag je Einheit')
@@ -3819,8 +3965,215 @@ table.guv td, table.guv th { white-space: nowrap; }
     }).filter(Boolean);
   }
 
-  var API = { ziele: ziele, nlVorschlag: nlVorschlag, gleichverteilt: gleichverteilt, SCHWELLE: SCHWELLE };
+  var API = { ziele: ziele, wirkung: wirkung, nlVorschlag: nlVorschlag, gleichverteilt: gleichverteilt, SCHWELLE: SCHWELLE };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKZIEL = API;
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script>/* Vorschläge zur Preisgestaltung (KALK-34 und KALK-36, ENTSCHEIDUNGEN Nr. 78 und 79): Rundung, Preisstruktur, Jahrespreise, Staffeln.
+ * Nichts davon ändert eine Kalkulation; der Anwender übernimmt oder verwirft. Umsatz und Gross Profit kommen für jeden Vorschlag aus
+ * derselben Rechnung: Preisänderungen aus wirkung() in src/ziele.js, andere Mengen aus dem Szenario des Kerns.
+ * Browser: window.PZKALKPV, Node: require.
+ *
+ *   rundungen(P, R)          je Preisbaustein die zulässigen Rundungen mit Wirkung auf Umsatz und GP
+ *   zuVieleStellen(P)        Preise von Hand und Staffelpreise mit mehr Nachkommastellen, als der Kunde vorgibt
+ *   struktur(P, R)           Preise neu verteilt, sodass Vorgaben des Kunden gelten und der Umsatz erreicht wird
+ *   jahrespreise(P)          Preisregeln im Vergleich, mit GP-Marge je Jahr
+ *   staffel(P, R, id, o)     kostendeckende Staffel; o = { art, periode, grenzen (Mengen je Periode) }
+ *   mengenwirkung(P, R, id, S)  Umsatz und GP bei anderer Menge, mit Staffel S oder ohne
+ */
+(function (root) {
+  'use strict';
+  var node = typeof require !== 'undefined';
+  var K = root.PZKALK || (node ? require('./kalk-kern.js') : null), Z = root.PZKALKZIEL || (node ? require('./ziele.js') : null), ST = root.PZKALKST || (node ? require('./staffel.js') : null);
+  function num(v) { return typeof v === 'number' && isFinite(v) ? v : 0; }
+  function zahl(v) { return typeof v === 'number' && isFinite(v); }
+  function kopie(x) { return JSON.parse(JSON.stringify(x)); }
+  function von(L, id) { return (L || []).filter(function (x) { return x.id === id; })[0]; }
+  function einWert(je, jahre) { var w = jahre.map(function (j) { return je[j]; }).filter(zahl); return w.length && w.every(function (x) { return x === w[0]; }) ? w[0] : null; }
+
+  // Vorgaben des Kunden je Preisbaustein aus den Zielvorgaben (Nr. 70)
+  function vorgaben(P) {
+    var V = {};
+    (P.zielvorgaben || []).forEach(function (v) {
+      if (!zahl(v.wert) || v.art === 'budget' || !v.preisbaustein) return;
+      var o = V[v.preisbaustein] = V[v.preisbaustein] || {};
+      if (v.art === 'einzelpreis') o.fest = v.wert; else o.hoechstens = Math.min(o.hoechstens === undefined ? Infinity : o.hoechstens, v.wert);
+    });
+    return V;
+  }
+  function budget(P, R) {
+    var L = (P.zielvorgaben || []).filter(function (v) { return v.art === 'budget' && zahl(v.wert); }).map(function (v) { return v.zeitraum === 'jahr' ? v.wert * R.laufzeitMonate / 12 : v.wert; });
+    return L.length ? Math.min.apply(null, L) : null;
+  }
+  function stellenKunde(P, p) { var q = von(P.preise, p.id) || p; return zahl(q.nachkommastellen) ? q.nachkommastellen : zahl(P.nachkommastellen) ? P.nachkommastellen : null; }
+  function stand(P, R, d) {
+    var U = R.ueberleitung, u = U.laufzeitumsatz + d.umsatz, gp = U.grossProfit + d.gp, m = u ? gp / u : null;
+    return { umsatz: u, dUmsatz: d.umsatz, gp: gp, dGp: d.gp, gpMarge: m, haeltMindest: !zahl(P.gpMindest) || (m !== null && m >= P.gpMindest - 1e-9) };
+  }
+  // Wirkung geänderter Preise einzelner Preisbausteine: neu = { id: { Jahr: Preis } }
+  function wirkung(P, R, neu) { return stand(P, R, Z.wirkung(R, function (p, j) { return neu[p.id] && zahl(neu[p.id][j]) ? neu[p.id][j] : num(p.preise[j]); })); }
+
+  // ───────────── Rundung ─────────────
+  function gerundet(p, jahre, d, art) { var o = {}; jahre.forEach(function (j) { o[j] = zahl(p.preiseRoh[j]) ? K.rundePreis(p.preiseRoh[j], d, art) : null; }); return o; }
+  function schluessel(je, jahre) { return jahre.map(function (j) { return je[j]; }).join('|'); }
+  function rundungsArten(max) {
+    var L = [];
+    for (var d = 0; d <= max; d++) L.push([d, undefined], [d, 'auf'], [d, 'ab']);
+    return L;
+  }
+  function rundungenVon(P, R, p, V) {
+    var max = stellenKunde(P, p), v = V[p.id] || {}, je = {}, heute = schluessel(p.preise, R.jahre), aus = [];
+    rundungsArten(max === null ? 4 : max).forEach(function (a) {
+      var preise = gerundet(p, R.jahre, a[0], a[1]), k = schluessel(preise, R.jahre), neu = {}, hoechst = Math.max.apply(null, R.jahre.map(function (j) { return num(preise[j]); }));
+      if (je[k]) return;
+      je[k] = 1; neu[p.id] = preise;
+      if (!(hoechst > 0) || (v.hoechstens !== undefined && hoechst > v.hoechstens + 1e-9)) return;
+      aus.push(Object.assign({ stellen: a[0], rundung: a[1] || null, preis: R.jahre.map(function (j) { return preise[j]; }).filter(zahl)[0], aktuell: k === heute }, wirkung(P, R, neu)));
+    });
+    return aus.sort(function (a, b) { return a.preis - b.preis || a.stellen - b.stellen; });
+  }
+  function rundungen(P, R) {
+    var V = vorgaben(P);
+    return R.kostentraeger.filter(function (p) { return p.imLaufzeitumsatz && !p.auto && p.quelle !== 'hand' && p.quelle !== 'staffel' && p.menge > 0 && !(V[p.id] || {}).fest; }).map(function (p) {
+      return { id: p.id, name: p.name, einheit: p.einheit, stellenKunde: stellenKunde(P, p), wahl: rundungenVon(P, R, p, V) };
+    });
+  }
+  function nachkommastellen(v) { for (var d = 0; d < 8; d++) if (Math.abs(v * Math.pow(10, d) - Math.round(v * Math.pow(10, d))) < 1e-6) return d; return 8; }
+  // Fest eingetragene Preise eines Bausteins: [Wert, Feld, Bezeichnung]
+  function festeWerte(p) {
+    var S = p.staffel || {}, h = p.preisVonHand, L = [[S.grundpreis, 'staffel.grundpreis', 'Grundpreis']];
+    if (zahl(h)) L.push([h, 'preisVonHand', 'Preis von Hand']);
+    else Object.keys(h || {}).forEach(function (j) { L.push([h[j], 'preisVonHand.' + j, 'Preis von Hand ' + j]); });
+    return L.concat((S.stufen || []).map(function (s, k) { return [s && s.preis, 'staffel.stufen.' + k + '.preis', 'Staffelpreis ' + (k + 1)]; }));
+  }
+  function zuVieleStellen(P) {
+    var L = [];
+    (P.preise || []).forEach(function (p, i) {
+      var max = stellenKunde(P, p); if (max === null) return;
+      festeWerte(p).filter(function (w) { return zahl(w[0]) && nachkommastellen(w[0]) > max; }).forEach(function (w) {
+        L.push({ id: p.id, name: p.name || p.id, wert: w[0], gerundet: K.rundePreis(w[0], max), stellen: max, feld: 'preise.' + i + '.' + w[1], was: w[2] });
+      });
+    });
+    return L;
+  }
+
+  // ───────────── Preisstruktur ─────────────
+  // Feste Preise (Vorgabe des Kunden, Preis von Hand, Staffel) bleiben, Obergrenzen gelten; was dadurch fehlt, tragen die übrigen Preise im
+  // Verhältnis ihres Umsatzes. Ziel ist der kalkulierte Umsatz, höchstens das Budget.
+  function rollen(P, R) {
+    var V = vorgaben(P);
+    return R.kostentraeger.filter(function (p) { return p.imLaufzeitumsatz && p.menge > 0; }).map(function (p) {
+      var v = V[p.id] || {}, hoechst = Math.max.apply(null, R.jahre.map(function (j) { return num(p.preise[j]); }));
+      var fest = v.fest !== undefined ? 'Vorgabe des Kunden' : p.quelle === 'hand' ? 'Preis von Hand' : p.quelle === 'staffel' ? 'Staffelpreis' : p.auto ? 'Einmalpreis' : null;
+      return { p: p, fest: fest, wert: v.fest, max: !fest && v.hoechstens !== undefined && hoechst > 0 ? v.hoechstens / hoechst : Infinity, umsatz: p.umsatz, f: 1 };
+    });
+  }
+  function verteile(L, ziel) {
+    var frei = L.filter(function (x) { return !x.fest; }), offen = frei.slice(), gebunden = 0;
+    L.forEach(function (x) { if (x.fest) gebunden += x.wert !== undefined ? x.wert * x.p.menge : x.umsatz; });
+    for (var runde = 0; runde <= frei.length && offen.length; runde++) {
+      var basis = offen.reduce(function (s, x) { return s + x.umsatz; }, 0), f = basis > 0 ? Math.max(0, (ziel - gebunden) / basis) : 0, zu = offen.filter(function (x) { return f > x.max + 1e-12; });
+      offen.forEach(function (x) { x.f = Math.min(f, x.max); });
+      zu.forEach(function (x) { gebunden += x.umsatz * x.max; });
+      offen = zu.length ? offen.filter(function (x) { return zu.indexOf(x) < 0; }) : [];
+    }
+  }
+  function strukturPreise(R, x, abrunden) {
+    var je = {};
+    R.jahre.forEach(function (j) {
+      var h = x.p.preise[j]; if (!zahl(h)) { je[j] = null; return; }
+      je[j] = x.wert !== undefined ? x.wert : x.fest || x.f === 1 ? h : K.rundePreis(h * x.f, x.p.stellen, abrunden || x.f === x.max ? 'ab' : undefined);
+    });
+    return je;
+  }
+  function grundVon(x) { return x.fest ? x.fest : x.f === x.max ? 'Obergrenze' : x.f > 1 + 1e-9 ? 'trägt den Ausgleich' : x.f < 1 - 1e-9 ? 'gesenkt für das Budget' : ''; }
+  // Umsatz, ab dem die Mindest-GP-Marge bei heutigen Kosten gehalten ist: GP = Umsatz × (1 − NL) − Kosten
+  function umsatzFuerMindestGp(P, R) {
+    var U = R.ueberleitung, u = U.laufzeitumsatz; if (!zahl(P.gpMindest) || !u) return null;
+    var nl = num(U.nl) / u, kosten = u * (1 - nl) - U.grossProfit, q = 1 - nl - P.gpMindest;
+    return q > 0 ? kosten / q : null;
+  }
+  function strukturZeile(R, x, je) {
+    var wert = R.jahre.map(function (j) { return je[j]; }).filter(zahl)[0], neu = R.jahre.some(function (j) { return zahl(je[j]) && Math.abs(je[j] - x.p.preise[j]) > 1e-9; });
+    return { id: x.p.id, name: x.p.name, einheit: x.p.einheit, stellen: x.p.stellen, auto: x.p.auto, heute: x.p.preis, vorschlag: wert, preise: je, grund: grundVon(x), geaendert: neu };
+  }
+  function struktur(P, R) {
+    var L = rollen(P, R), b = budget(P, R), kalk = R.kostentraeger.reduce(function (s, p) { return s + (p.imLaufzeitumsatz ? num(p.umsatzKalkuliert) : 0); }, 0), ziel = b === null ? kalk : Math.min(b, kalk), neu = {};
+    verteile(L, ziel);
+    var zeilen = L.map(function (x) { neu[x.p.id] = strukturPreise(R, x, b !== null && ziel === b); return strukturZeile(R, x, neu[x.p.id]); });
+    var S = wirkung(P, R, neu);
+    return { zeilen: zeilen, ziel: ziel, budget: b, stand: S, fehlt: Math.max(0, ziel - S.umsatz), ueberBudget: b === null ? 0 : Math.max(0, S.umsatz - b), umsatzMindestGp: umsatzFuerMindestGp(P, R) };
+  }
+
+  // ───────────── Jahrespreise ─────────────
+  function jahrespreise(P) {
+    return K.REGELN.map(function (regel) {
+      var Q = kopie(P); Q.preisregel = regel; (Q.preise || []).forEach(function (p) { delete p.preisregel; });
+      var R = K.rechne(Q); if (R.gesperrt) return null;
+      var M = R.ueberleitung.margeJahr, js = R.jahre.filter(function (j) { return M[j].gpMarge !== null; }), je = {};
+      js.forEach(function (j) { je[j] = M[j].gpMarge; });
+      var schwach = js.reduce(function (a, j) { return a === null || je[j] < je[a] ? j : a; }, null);
+      return Object.assign({ regel: regel, je: je, schwach: schwach, aktuell: regel === (P.preisregel || 'festpreis') && !(P.preise || []).some(function (p) { return p.preisregel && p.preisregel !== regel; }) }, stand(P, R, { umsatz: 0, gp: 0 }));
+    }).filter(Boolean);
+  }
+
+  // ───────────── Staffeln ─────────────
+  // Nötiger Umsatz und Kosten des Preisbausteins bei der Menge f × Planung; Treiber, Fixanteile und Sprungstellen rechnet der Kern
+  function messer(P, id) {
+    var cache = {};
+    return function (f) {
+      var k = f.toFixed(6); if (cache[k]) return cache[k];
+      var m = {}; m[id] = f; var R = K.rechne(P, { mengen: m, ohneOption: true }), x = R.szenario.kostentraeger[id];
+      return (cache[k] = { menge: x.menge, noetig: x.umsatzKalkuliert, kosten: R.szenario.selbstkosten });
+    };
+  }
+  function perioden(R, periode) { return periode === 'laufzeit' ? 1 : periode === 'monat' ? R.laufzeitMonate : R.laufzeitMonate / 12; }
+  function glatt(v) { if (!(v > 0)) return 0; var e = Math.pow(10, Math.max(0, Math.floor(Math.log10(v)) - 1)); return Math.max(1, Math.round(v / e) * e); }
+  var RASTER = [0, 0.25, 0.5, 0.75, 1];
+  function punkte(a, b) { return RASTER.map(function (t) { return a + (b - a) * t; }); }
+  // Sprungstellen kosten direkt hinter der Grenze am meisten: der höchste Preis im Raster der Stufe gilt
+  function stufenpreis(mess, plan, a, b, grund) { return punkte(a, b).reduce(function (max, f) { var x = mess(f * (1 + 1e-9)); return Math.max(max, (x.noetig - grund) / (plan * f)); }, 0); }
+  function staffelGrenzen(o, jeP) {
+    return (o.grenzen && o.grenzen.length ? o.grenzen : [glatt(jeP * 0.9), glatt(jeP * 1.1)]).filter(function (g, i, L) { return g > 0 && L.indexOf(g) === i; }).sort(function (a, b) { return a - b; });
+  }
+  // Intervall: jede Stufe trägt, was ihr Mengenbereich zusätzlich kostet
+  function intervallPreise(mess, plan, anf, enden) {
+    var ab = anf[0];
+    return enden.map(function (e, i) {
+      var x = mess(e).noetig;
+      return i ? (x - mess(anf[i]).noetig) / (plan * (e - anf[i])) : Math.max(mess(ab).noetig / (plan * ab), x / (plan * e));
+    });
+  }
+  // Ein höherer Preis in einer höheren Stufe wäre dem Kunden nicht zu vermitteln: Die Stufe davor trägt ihn mit
+  function fallend(preise) { return preise.reduceRight(function (L, x) { return [Math.max(x, L.length ? L[0] : 0)].concat(L); }, []); }
+  function ueberVorgabe(P, id, S) {
+    var h = vorgaben(P)[id] || {}, grenze = h.fest !== undefined ? h.fest : h.hoechstens;
+    return grenze !== undefined && S.stufen.some(function (s) { return s.preis > grenze + 1e-9; }) ? grenze : null;
+  }
+  function staffel(P, R, id, o) {
+    var p = von(R.kostentraeger, id), periode = o.periode || 'jahr', n = perioden(R, periode), Q = kopie(P), q = von(Q.preise, id);
+    if (!p || !(p.menge > 0) || !q) return null;
+    delete q.staffel; delete q.preisVonHand; delete q.baender;
+    var mess = messer(Q, id), plan = p.menge, jeP = plan / n, grenzen = staffelGrenzen(o, jeP), F = grenzen.map(function (g) { return g / jeP; }), kunde = stellenKunde(P, p), d = kunde === null ? p.stellen : kunde;
+    // Unterste Stufe: kostendeckend ab 90 % ihrer Grenze, darunter braucht der Vertrag eine Mindestmenge
+    var ab = F[0] * 0.9, enden = F.concat([F[F.length - 1] * 1.3]), anf = [ab].concat(F), grund = o.art === 'grundpreis' ? K.rundePreis(num(p.preisFix) * plan / n, 0, 'auf') : 0;
+    var preise = fallend(o.art === 'intervall' ? intervallPreise(mess, plan, anf, enden) : enden.map(function (e, i) { return stufenpreis(mess, plan, anf[i], e, grund * n); }));
+    var S = { art: o.art, periode: periode, stufen: preise.map(function (x, k) { return { ab: k ? grenzen[k - 1] : 0, preis: K.rundePreis(x, d, 'auf') }; }).filter(function (s, k, L) { return !k || s.preis !== L[k - 1].preis; }) };
+    if (o.art === 'grundpreis') S.grundpreis = grund;
+    return { staffel: S, mindestmenge: Math.ceil(ab * jeP), ueberVorgabe: ueberVorgabe(P, id, S) };
+  }
+  function mengenwirkung(P, R, id, S, faktoren) {
+    var p = von(R.kostentraeger, id), U = R.ueberleitung, u0 = U.laufzeitumsatz, nl = num((p.umlageSatz[R.jahre[0]] || {}).nl), mess = messer(P, id), k1 = mess(1).kosten;
+    var I = p.index || null, alt = p.umsatz, q = Object.assign({}, von(P.preise, id), { staffel: S || undefined });
+    return (faktoren || [0.8, 0.9, 1, 1.1, 1.2]).map(function (f) {
+      var m = {}; R.jahre.forEach(function (j) { m[j] = num(p.mengen[j]) * f; });
+      var u = S ? K.staffelUmsatz(P, q, m, I).summe : R.jahre.reduce(function (s, j) { return s + num(p.preise[j]) * m[j]; }, 0), dU = u - alt, gp = U.grossProfit + dU * (1 - nl) - (mess(f).kosten - k1), ges = u0 + dU;
+      return { faktor: f, menge: p.menge * f, umsatz: u, jeEinheit: u / (p.menge * f), gp: gp, gpMarge: ges ? gp / ges : null, haeltMindest: !zahl(P.gpMindest) || gp / ges >= P.gpMindest - 1e-9 };
+    });
+  }
+
+  var API = { rundungen: rundungen, zuVieleStellen: zuVieleStellen, nachkommastellen: nachkommastellen, struktur: struktur, jahrespreise: jahrespreise, staffel: staffel, mengenwirkung: mengenwirkung, wirkung: wirkung, einWert: einWert };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKPV = API;
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script>/* Varianten, eingefrorene Stände und Richtwerte der Kalkulation (KONZEPT-RECHENKERN.md 5.7, ENTSCHEIDUNGEN Nr. 12 und 13).
@@ -4086,7 +4439,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     return { vermerk: vermerk, entwurf: !stand, freigegeben: !!stand && freigabeGueltig(stand), freigabeDurch: stand && freigabeGueltig(stand) ? copy(stand.freigabe) : null,
       stand: stand ? { id: stand.id, titel: stand.titel, datum: stand.datum, bearbeiter: stand.bearbeiter, stammdaten: stand.stammdaten, pruefsumme: stand.pruefsumme } : null,
       preise: R.kostentraeger.map(function (p) {
-        return { id: p.id, name: p.name, einheit: p.einheit, art: p.art, status: p.status, los: p.los, imLaufzeitumsatz: p.imLaufzeitumsatz, preise: p.preise, mengen: p.mengen, baender: p.baender };
+        return { id: p.id, name: p.name, einheit: p.einheit, art: p.art, status: p.status, los: p.los, imLaufzeitumsatz: p.imLaufzeitumsatz, preise: p.preise, mengen: p.mengen, baender: p.baender, staffel: p.staffel };
       }),
       cbd: R.cbd, laufzeitumsatz: R.laufzeitumsatz, freigabe: R.ueberleitung.freigabe };
   }
@@ -5469,6 +5822,8 @@ table.guv td, table.guv th { white-space: nowrap; }
     for (var i = 0; i < baender.length; i++) if (f >= baender[i].von - 1e-9 && f <= baender[i].bis + 1e-9) return baender[i];
     return null;
   }
+  // Abgerechnete Menge je Jahr: mindestens die vertragliche Mindestmenge
+  function abgerechnet(p, mengen, jahre) { var m = {}; jahre.forEach(function (j) { m[j] = Math.max(num(mengen[j]), p.mindest ? num(p.mindest[j]) : 0); }); return m; }
   // ebita, marge: nach Risikozuschlag. Die Simulation rechnet das eingetretene Risiko als Kosten; ihr Plan ist das Ergebnis, wenn der
   // Zuschlag ganz verbraucht wird. Damit gilt hier die Zielmarge der Gesellschaft unverändert (Nr. 6)
   function basis(P) {
@@ -5481,7 +5836,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       var sM = 0, sU = 0, bd = Array.isArray(p.baender) && p.baender.length ? p.baender : null;
       jahre.forEach(function (j) { if (ok(p.preise[j])) { sM += num(p.mengen[j]); sU += p.preise[j] * num(p.mengen[j]); } });
       var pBand = bd ? band(bd, 1) : null;
-      return { id: p.id, name: p.name, preise: p.preise, mengen: p.mengen, mindest: p.mindestmengen, baender: bd,
+      return { id: p.id, name: p.name, preise: p.preise, mengen: p.mengen, mindest: p.mindestmengen, baender: bd, staffel: p.staffel, saison: p.saison, nachkommastellen: p.stellen,
         bezugspreis: pBand && ok(pBand.preis) ? pBand.preis : (sM ? sU / sM : null), regel: p.preisregel, personalanteil: p.personalanteil, festanteil: p.festanteil,
         I0: p.preisregel === 'gleitklausel' || p.preisregel === 'kunde' ? K.preisIndex(P, p.preisregel, p.personalanteil, p.festanteil) : null };
     });
@@ -5502,6 +5857,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     var sz = R.szenario, ums = 0, bJ = 0, bAus = 0;
     B.pb.forEach(function (p) {
       var I1 = p.I0 ? K.preisIndex(c, p.regel, p.personalanteil, p.festanteil) : null;
+      if (p.staffel) { ums += K.staffelUmsatz(c, p, abgerechnet(p, sz.mengen[p.id], B.jahre), I1).summe; return; }
       B.jahre.forEach(function (j) {
         var pr = p.preise[j]; if (!ok(pr)) return;
         var q = num(sz.mengen[p.id][j]), pl = num(p.mengen[j]);
@@ -8063,7 +8419,7 @@ table.guv td, table.guv th { white-space: nowrap; }
    * Die Teildateien src/app/NN-*.js teilen sich diesen Gültigkeitsbereich (build.js fügt sie zusammen).
    * Rechnen: window.PZKALK (src/kalk-kern.js), Prüfen und Datei: window.PZKALKSCHEMA (src/schema.js). */
   var K = window.PZKALK, SC = window.PZKALKSCHEMA, V = window.PZKALKV, RS = window.PZKALKRISIKO, MC = window.PZKALKMC, SD = window.PZKALKSTAMM, GR = window.PZKALKGROB, ZF = window.PZZAHL,
-    AN = window.PZKALKAN, GV = window.PZKALKGUV, ZI = window.PZKALKZIEL;
+    AN = window.PZKALKAN, GV = window.PZKALKGUV, ZI = window.PZKALKZIEL, ST = window.PZKALKST, PG = window.PZKALKPV;
   // Schalter: Stammdaten je Gesellschaft sind technisch vorgesehen (src/stammdaten.js), aber noch nicht zur Nutzung freigegeben
   // (docs/OFFENE-PUNKTE.md). Nur der Oberflächentest schaltet sie über window.KALK_TEST.stammdaten ein.
   var FUNKTIONEN = { stammdaten: !!(window.KALK_TEST && window.KALK_TEST.stammdaten) };
@@ -8418,7 +8774,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     ausweis: { selbstkosten: 'Selbstkosten', kundensaetze: 'mit Sätzen des Kunden' },
     satz: { gewinn: 'Gewinn', risiko: 'Risiko', hv: 'HV', bu: 'BU', nl: 'NL', verhandlung: 'Verhandlung' },
     satzLang: { gewinn: 'Gewinn', risiko: 'Risiko', hv: 'Umlage Hauptverwaltung', bu: 'Umlage Business Unit', nl: 'Umlage Niederlassung', verhandlung: 'Verhandlungsaufschlag' },
-    quelle: { kalkulation: 'kalkuliert', hand: 'von Hand', bezug: 'Bezug', stundensatz: 'Stundensatz', regiesatz: 'Regiesatz' }
+    quelle: { kalkulation: 'kalkuliert', hand: 'von Hand', bezug: 'Bezug', staffel: 'Staffel', stundensatz: 'Stundensatz', regiesatz: 'Regiesatz' }
   };
   function werteVon(map, liste) { return (liste || Object.keys(map)).map(function (k) { return [k, map[k] || k]; }); }
 
@@ -8670,6 +9026,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     { id: 'verteilung', g: 'preisbildung', titel: 'Verteilung', kurz: 'Kostenpositionen auf Preisbausteine', hilfe: 'Je Kostenposition die Anteile auf die Preisbausteine (Zeilensumme 100 %) und den Fixanteil. Gewichte statt Anteile (Treiber) verteilen nach Gewicht × Menge. Fehlerzeile: nicht oder nicht ganz verteilt – dieser Umsatz fehlt in den Preisen.' },
     { id: 'preisblatt', g: 'preisbildung', titel: 'Preisblatt', tab: 'Preise', kurz: 'Preise, fix/variabel, Preis-Mengen-Kurve', hilfe: 'Preise je Baustein aus Kosten, Zuschlägen und Verteilung, gerundet (unter 10 € auf vier Stellen, sonst auf Cent). Fix und variabel zeigen, welcher Teil bei anderer Menge bleibt; die Kurve zeigt, wie sich der kalkulierte Preis dann ändert.' },
     { id: 'ziele', g: 'preisbildung', teil: 'preisblatt', titel: 'Zielvorgaben', kurz: 'Budget, Obergrenzen und Einzelpreise des Kunden', hilfe: 'Vorgaben des Kunden erfassen und zurückrechnen: Lücke in Umsatz, Gross Profit und EBITA, Zielpreise und Kostenziel. Der Angebotspreis ändert sich dadurch nicht.' },
+    { id: 'vorschlaege', g: 'preisbildung', teil: 'preisblatt', titel: 'Preisvorschläge', kurz: 'Preisstruktur, Jahrespreise, Rundung, Staffeln', hilfe: 'Vorschläge zu Preisstruktur, Jahrespreisen, Rundung und Staffeln unter den Vorgaben des Kunden, jeweils mit Wirkung auf Umsatz und Gross Profit. Übernommen wird nur, was Sie wählen.' },
     { id: 'risiko', g: 'bewertung', titel: 'Risiko & Szenarien', kurz: 'Kipppunkte, Tornado, Spannen, Ereignisse, Monte-Carlo', hilfe: 'Kipppunkte zeigen, ab welchem Wert eines Parameters die Ziel-EBITA-Marge bzw. das Ergebnis kippt. Der Tornado ordnet die Parameter nach Wirkung. Spannen und Ereignisse lassen sich je Projekt setzen; die Simulation prüft, ob der Risikosatz reicht. Ein Urteil gibt es erst mit Spannen aus der Nachkalkulation.' },
     { id: 'varianten', g: 'bewertung', titel: 'Varianten & Verhandlung', kurz: 'Hebel, Vergleich, Verhandlungsspielraum', hilfe: 'Eine Variante ist eine Änderung gegenüber dem Arbeitsstand (Mengen, Tarif, Inflation, Sätze, Personal, Miete). Die Tabelle stellt sie nebeneinander. Der Verhandlungsspielraum reicht vom Angebot bis zum Walkaway (Preis ohne Verhandlungsaufschlag); darunter beginnt die Freigabe durch Vertriebsleitung oder Geschäftsführung.' },
     { id: 'pruefung', g: 'abgabe', titel: 'Prüfungen & Überleitung', kurz: 'Ampel, Überleitung, Freigabestufe', hilfe: 'Fehler sperren die Freigabe. Die Überleitung erklärt jeden Euro zwischen kalkuliertem Umsatz und Laufzeitumsatz (Preis × Menge).' },
@@ -9442,6 +9799,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     satzPosition: function (P) { return ['personal', 'overhead', 'capex', 'positionen'].some(function (l) { return (P[l] || []).some(function (x) { return hatWert(x.saetze); }); }); },
     option: function (P) { return hatWert((P.zeitraum || {}).optionBis); },
     baender: function (P) { return (P.preise || []).some(function (p) { return hatWert(p.baender); }); },
+    staffel: function (P) { return (P.preise || []).some(function (p) { return hatWert(p.staffel); }); },
     lose: function (P) {
       return hatWert(P.lose) || ['personal', 'overhead', 'capex', 'positionen', 'preise'].some(function (l) { return (P[l] || []).some(function (x) { return hatWert(x.los); }); });
     },
@@ -10266,7 +10624,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th>Abrechnung</th><th>Status</th>' +
       (zeigJahre ? js.map(function (j) { return '<th class="z">Menge ' + j + '</th>'; }).join('') : '<th>Mengen</th>') + '<th class="z">Preis</th><th class="z">Umsatz</th>' + ZK_KOPF + '</tr></thead><tbody>';
     liste.forEach(function (p, i) {
-      var kt = ktVon(p.id), q = kt ? kt.quelle : (p.preisVonHand !== undefined ? 'hand' : 'kalkulation');
+      var kt = ktVon(p.id), q = kt ? kt.quelle : (p.preisVonHand !== undefined ? 'hand' : p.staffel ? 'staffel' : 'kalkulation');
       var getr = kt && !kt.imLaufzeitumsatz ? ' <span class="chip gelb">' + esc({ abruf: 'Abruf', unverbindlich: 'unverbindlich', alternative: 'Alternative', option: 'Option' }[kt.getrennt] || kt.getrennt) + '</span>' : '';
       h += wahlZeile('preise', p.id, sel, '<td class="name">' + esc(p.name || p.id) + (p.pcf ? '<span class="sub">PCF ' + esc(p.pcf) + '</span>' : '') + '</td><td>' + esc(TEXTE.art[p.art || 'stueck']) + (p.einheit ? ' · ' + esc(p.einheit) : '') + '</td>' +
         '<td>' + esc(TEXTE.status[p.status || 'plan']) + getr + '</td>' +
@@ -10307,6 +10665,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
       feld(b.concat('gruppe'), 'Alternativgruppe', 'text') + feld(b.concat('aktiv'), 'Aktiv in der Gruppe', 'bool', { text: 'aktive Alternative' }) +
       feld(b.concat('option'), 'Option', 'bool', { text: 'nicht im Laufzeitumsatz' }) + infoFelder('preis', feld(b.concat('pcf'), 'Kennung im PCF-Katalog', 'text') + losFeld(b)) + '</div>';
     if (zeige('saison')) h += saisonBox(P, p, i);
+    h += staffelBox(p, i, kt);
     if (zeige('baender')) {
       // Mengenbänder
       var bd = p.baender || [], bp = kt && kt.baender || [];
@@ -10475,6 +10834,54 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     if (!w) return;
     melde('Import: ' + w.neu + ' neu, ' + w.aktualisiert + ' aktualisiert' + (w.entfernt.length ? ', ' + w.entfernt.length + ' entfernt' : '') + (D.A.fehler.length ? ', ' + anz(D.A.fehler.length, 'Fehlerzeile', 'Fehlerzeilen') + ' ausgelassen' : '') + ' · Rückgängig mit Strg+Z');
   }
+
+  /* Staffelpreis eines Preisbausteins (Nr. 77; gerechnet in src/staffel.js): Art, Bezugsperiode, Stufen und die Rechnung an jeder Grenze. */
+  var STAFFEL_ART = { gesamt: 'Gesamtmenge', intervall: 'Intervall', grundpreis: 'Grundpreis und Staffel' }, STAFFEL_PERIODE = { jahr: 'je Jahr', monat: 'je Monat', laufzeit: 'über die Laufzeit' };
+  var STAFFEL_ERKL = 'Gesamtmenge: Die erreichte Stufe gilt für die ganze Menge. Intervall: Jede Teilmenge kostet den Preis ihrer Stufe. Grundpreis und Staffel: fester Betrag je Bezugsperiode, dazu die ganze Menge zum Preis der erreichten Stufe.';
+  function staffelText(S, kt) {
+    var e = kt && kt.einheit ? ' ' + kt.einheit : '';
+    return (S.art === 'grundpreis' ? 'Grundpreis ' + euro(S.grundpreis, 2) + ' ' + STAFFEL_PERIODE[S.periode || 'jahr'] + '; ' : '') +
+      S.stufen.map(function (s) { return 'ab ' + zahl(s.ab, 0) + e + ' ' + euroPreis(s.preis, kt); }).join('; ');
+  }
+  function staffelStufen(b, S) {
+    return '<div class="tw" style="margin-top:10px"><table class="tb"><thead><tr><th class="z" title="Die Menge an der Grenze gehört schon zur Stufe">ab Menge</th><th class="z">Preis je Einheit</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' + S.stufen.map(function (s, k) {
+      return '<tr><td class="z">' + (k ? eingabe(b.concat('staffel', 'stufen', k, 'ab'), 'zahl', { klasse: 'zelle', label: 'Stufe ' + (k + 1) + ' ab Menge' }) : '0') + '</td><td class="z">' + eingabe(b.concat('staffel', 'stufen', k, 'preis'), 'euro', { klasse: 'zelle', label: 'Preis Stufe ' + (k + 1) }) + '</td>' +
+        '<td class="c">' + (k ? '<button type="button" class="ib weg" data-act="staffel-stufe-weg" data-i="' + b[1] + '" data-k="' + k + '" aria-label="Stufe löschen">✕</button>' : '') + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+  }
+  function staffelGrenzen(S, kt) {
+    var G = ST.grenzfaelle(S); if (!G.length) return '';
+    var z = function (x) { return '<td class="z">' + euro(x.betrag) + '</td>'; };
+    return '<h4 style="margin-top:12px">Rechnung an den Grenzen</h4><div class="tw"><table class="tb" id="st-grenzen"><thead><tr><th class="z">Grenze</th><th class="z">knapp darunter</th><th class="z">genau darauf</th><th class="z">knapp darüber</th><th>Hinweis</th></tr></thead><tbody>' + G.map(function (g) {
+      return '<tr><td class="z">' + zahl(g.ab, 0) + '</td>' + z(g.unter) + z(g.auf) + z(g.ueber) + '<td>' + (g.sprung ? '<span class="chip gelb" title="Mit einer Einheit mehr zahlt der Kunde weniger, weil der niedrigere Preis für die ganze Menge gilt">Rechnung fällt um ' + euro(-g.sprung) + '</span>' : '') + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+  }
+  function staffelJahre(kt) {
+    var S = kt && kt.staffel; if (!S) return '';
+    return '<div class="kacheln" style="margin-top:12px">' + jahre().map(function (j) { return kachel(String(j), euro(S.je[j].umsatz), zahl(kt.mengen[j], 0) + ' · im Mittel ' + euroPreis(kt.preise[j], kt) + ' · Stufe ' + (S.je[j].stufe + 1)); }).join('') + '</div>';
+  }
+  function staffelBox(p, i, kt) {
+    if (!zeige('staffel')) return '';
+    var S = p.staffel, b = ['preise', i], h = '<h3 style="margin-top:14px">Staffelpreis' + lightMarke('staffel') + '</h3>';
+    if (!S) return h + '<p class="hinweis tt" data-an="Staffelpreis">' + STAFFEL_ERKL + ' Einen kostendeckenden Vorschlag rechnet ' + schritt('vorschlaege') + '.</p><button type="button" class="btn klein" data-act="staffel-neu" data-i="' + i + '">+ Staffel</button>';
+    var gut = !ST.pruefe(S).length;
+    return h + '<div class="felder eng">' + feld(b.concat('staffel', 'art'), 'Art der Staffel', 'wahl', { werte: werteVon(STAFFEL_ART), leer: false, nach: 'staffelArt', erkl: STAFFEL_ERKL }) +
+      feld(b.concat('staffel', 'periode'), 'Bezugsperiode', 'wahl', { werte: werteVon(STAFFEL_PERIODE), leer: false, erkl: 'Grenzen und Grundpreis gelten je voller Periode; angebrochene Jahre und Monate zählen anteilig. Je Monat gilt das Saisonprofil, ohne Profil gleichmäßig.' }) +
+      (S.art === 'grundpreis' ? feld(b.concat('staffel', 'grundpreis'), 'Grundpreis', 'euro', { dez: 2 }) : '') + '</div>' + staffelStufen(b, S) +
+      '<div class="aktionen" style="margin-top:8px"><button type="button" class="btn klein" data-act="staffel-stufe" data-i="' + i + '">+ Stufe</button> <button type="button" class="btn klein weg" data-act="staffel-weg" data-i="' + i + '">Staffel entfernen</button></div>' +
+      (gut ? staffelGrenzen(S, kt) + staffelJahre(kt) : '');
+  }
+  AKTIONEN['staffel-neu'] = function (t) {
+    var i = +t.getAttribute('data-i'), kt = ktVon(S.P.preise[i].id), pr = kt && istZahl(kt.preis) ? kt.preis : 0;
+    aendere(function (P) { var p = P.preise[i]; if (istZahl(p.preisVonHand)) pr = p.preisVonHand; delete p.preisVonHand; delete p.bezug; p.staffel = { art: 'gesamt', periode: 'jahr', stufen: [{ ab: 0, preis: pr }] }; }, 'Staffel angelegt');
+  };
+  AKTIONEN['staffel-weg'] = function (t) { var i = +t.getAttribute('data-i'); aendere(function (P) { delete P.preise[i].staffel; }, 'Staffel entfernt'); };
+  AKTIONEN['staffel-stufe'] = function (t) {
+    var i = +t.getAttribute('data-i');
+    aendere(function (P) { var L = P.preise[i].staffel.stufen, l = L[L.length - 1], m = ktVon(P.preise[i].id), basis = m && m.menge ? Math.round(m.menge / jahre().length) : 1000; L.push({ ab: l.ab ? Math.round(l.ab * 1.2) : basis, preis: l.preis }); }, 'Stufe angelegt');
+  };
+  AKTIONEN['staffel-stufe-weg'] = function (t) { var i = +t.getAttribute('data-i'), k = +t.getAttribute('data-k'); aendere(function (P) { P.preise[i].staffel.stufen.splice(k, 1); }, 'Stufe gelöscht'); };
+  NACH_AENDERUNG.staffelArt = function (P, p, v) { var s = hole(P, pfad(p).slice(0, -1)); if (v !== 'grundpreis') delete s.grundpreis; else if (!istZahl(s.grundpreis)) s.grundpreis = 0; };
 
   /* Kostenpositionen als Liste mit Detailbereich (Personal, Overhead, Investitionen, Monatspositionen, Implementierung). */
   function jahrSicht() { var js = jahre(); return S.jahr === 'lz' ? js[0] : +S.jahr; }
@@ -11618,7 +12025,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     liste.forEach(function (p) {
       var jeJahr = R.jahre.some(function (j) { return p.preise[j] !== p.preis && p.preise[j] !== null; });
       var getr = p.imLaufzeitumsatz ? '' : ' <span class="chip gelb">' + esc({ abruf: 'Abruf', unverbindlich: 'unverbindlich', alternative: 'Alternative', option: 'Option' }[p.getrennt] || p.getrennt) + '</span>';
-      h += wahlZeile('preisblatt', p.id, sel, '<td class="name">' + esc(p.name) + getr + (p.quelle !== 'kalkulation' ? ' <span class="chip' + (p.quelle === 'hand' ? ' abw' : '') + '">' + esc(TEXTE.quelle[p.quelle]) + '</span>' : '') + '</td>' +
+      h += wahlZeile('preisblatt', p.id, sel, '<td class="name">' + esc(p.name) + getr + (p.quelle !== 'kalkulation' ? ' <span class="chip' + (p.quelle === 'hand' || p.quelle === 'staffel' ? ' abw' : '') + '">' + esc(TEXTE.quelle[p.quelle]) + '</span>' : '') + '</td>' +
         '<td>' + esc(TEXTE.art[p.art] || p.art) + (p.einheit ? ' · ' + esc(p.einheit) : '') + '</td><td class="z">' + zahl(p.menge, p.menge % 1 ? 1 : 0) + '</td><td class="z">' + euroPreis(p.selbstkosten.jeEinheit, p) + '</td>' +
         '<td class="z"><b>' + euroPreis(p.preis, p) + '</b>' + (jeJahr ? '<span class="sub">' + R.jahre.map(function (j) { return j + ': ' + euroPreis(p.preise[j], p); }).join('<br>') + '</span>' : '') + '</td>' +
         '<td class="z">' + euroPreis(p.preisFix, p) + '</td><td class="z">' + euroPreis(p.preisVariabel, p) + '</td><td class="z">' + euro(p.umsatz) + (p.imLaufzeitumsatz && L.angebot ? '<span class="sub">' + pct(p.umsatz / L.angebot) + '</span>' : '') + '</td>');
@@ -11632,6 +12039,10 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
   // Anteile der Gleitklausel wie im Kern: Übersteuerung aus preisformel, sonst je Preisbaustein
   function gkPersonal(p) { var F = S.P.preisformel || {}; return typeof F.personalanteil === 'number' ? F.personalanteil : p.personalanteil || 0; }
   function gkFest(p) { var F = S.P.preisformel || {}; return Math.max(0, Math.min(1 - gkPersonal(p), typeof F.festanteil === 'number' ? F.festanteil : p.festanteil || 0)); }
+  function rechenwegVerweis(p) {
+    if (p.quelle === 'staffel') return 'Staffel ' + esc(STAFFEL_ART[p.staffel.art]) + ': ' + esc(staffelText(p.staffel, p)) + '. Im Mittel des ersten Jahres <b>' + euroPreis(p.preis, p) + '</b>; kalkuliert wären ' + euroPreis(p.preisKalkuliert, p) + '.';
+    return p.quelle === 'bezug' ? 'Preis aus Bezug auf einen anderen Preisbaustein (Anteil und Aufschlag), kalkuliert wären ' + euroPreis(p.preisKalkuliert, p) + '.' : '';
+  }
   function preisDetail(p) {
     var h = '<div class="card detail"><div class="card-kopf"><h3>' + esc(p.name) + ' · Preis</h3><div class="aktionen">' + (p.auto ? '' : '<button type="button" class="btn klein" data-go="preise" data-sel="' + esc(p.id) + '">Baustein bearbeiten</button>') + '<button type="button" class="ib" data-act="zu" data-view="preisblatt" aria-label="Detail schließen">✕</button></div></div>';
     h += '<div class="kacheln">' + kachel('Menge Laufzeit', zahl(p.menge, p.menge % 1 ? 1 : 0), esc(p.einheit || TEXTE.art[p.art])) + kachel('Selbstkosten je Einheit', euroPreis(p.selbstkosten.jeEinheit, p), 'fix ' + euroPreis(p.selbstkosten.fixJeEinheit, p)) +
@@ -11642,8 +12053,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
       (p.preisregel === 'gleitklausel' ? '<br>Gleitend: Basispreis × Index je Jahr, Summe über die Laufzeit wie kalkuliert. Index = Festanteil ' + pct(gkFest(p)) + ' + Personalanteil ' + pct(gkPersonal(p)) + ' × Lohnindex + ' + pct(Math.max(0, 1 - gkFest(p) - gkPersonal(p))) + ' × Inflationsindex' + (p.index ? ' (' + Object.keys(p.index).map(function (j) { return j + ': ' + zahl(p.index[j], 4); }).join(', ') + ')' : '') + '.' :
        p.preisregel === 'kunde' ? '<br>Gleitend: Basispreis × Index je Jahr, Summe über die Laufzeit wie kalkuliert.' : p.preisregel === 'jahr' ? '<br>Preis je Jahr: Umsatz des Jahres ÷ Menge des Jahres.' : '');
     else if (p.quelle === 'hand') rw = 'Preis von Hand: <b>' + euroPreis(p.preis, p) + '</b>; kalkuliert wären ' + euroPreis(p.preisKalkuliert, p) + '. Begründung: ' + (p.begruendung ? esc(p.begruendung) : '<span class="neg">fehlt</span>');
-    else if (p.quelle === 'bezug') rw = 'Preis aus Bezug auf einen anderen Preisbaustein (Anteil und Aufschlag), kalkuliert wären ' + euroPreis(p.preisKalkuliert, p) + '.';
-    else rw = 'Abruf: AG-Lohn der Funktion × (1 + Gemeinkostenzuschlag ' + pct(p.gemeinkosten || 0) + ') mit den Zuschlägen im Hundert des Personals je geleisteter Stunde (Vollkosten).';
+    else rw = rechenwegVerweis(p) || 'Abruf: AG-Lohn der Funktion × (1 + Gemeinkostenzuschlag ' + pct(p.gemeinkosten || 0) + ') mit den Zuschlägen im Hundert des Personals je geleisteter Stunde (Vollkosten).';
     h += '<details class="rw" open><summary>Rechenweg</summary><div class="rechenweg">' + rw + '</div></details>';
     var ka = Object.keys(p.kostenarten || {}).filter(function (b) { return p.kostenarten[b]; }), ks = summe(ka.map(function (b) { return p.kostenarten[b]; }));
     h += '<div class="zwei" style="margin-top:12px"><div><h3>Preis-Mengen-Kurve</h3>' + kurve(p) + '</div><div><h3>Kostenarten</h3>' + (ka.length ? '<div class="tw"><table class="tb"><thead><tr><th>Kostenblock</th><th class="z">Selbstkosten</th><th class="z">Anteil</th></tr></thead><tbody>' +
@@ -11758,6 +12168,114 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
   }
   AKTIONEN['nl-setzen'] = function () { var D = ZI.nlVorschlag(S.P, S.R); aendere(function (P) { setze(P, 'saetze.standard.nl', D.satz); }, 'Umlage Niederlassung ' + pct(D.satz, 2) + ' angesetzt'); };
 
+  /* Vorschläge zur Preisgestaltung (Nr. 78 und 79; gerechnet in src/preisvorschlag.js): Preisstruktur, Jahrespreise, Rundung, Staffeln.
+   * Übernommen wird nur, was der Anwender wählt; jede Übernahme ist ein Schritt im Verlauf. */
+  function gpZelle(s) { return '<td class="z">' + euroVz(s.dGp) + '</td><td class="z">' + pct(s.gpMarge) + (s.haeltMindest ? '' : ' <span class="chip rot" title="unter der Mindest-GP-Marge ' + pct(S.P.gpMindest) + '">unter Minimum</span>') + '</td>'; }
+
+  function vsStruktur() {
+    var D = PG.struktur(S.P, S.R), neu = D.zeilen.filter(function (z) { return z.geaendert; }).length, s = D.stand;
+    var h = '<div class="card" id="vs-struktur"><div class="card-kopf"><h3>Preisstruktur</h3><div class="aktionen">' + (neu ? '<button type="button" class="btn klein" data-act="vs-struktur">Vorschlag übernehmen</button>' : '<span class="chip ok">keine Änderung nötig</span>') + '</div></div>' +
+      '<p class="hinweis tt" data-an="Preisstruktur">Ziel ist der kalkulierte Umsatz, höchstens das Budget des Kunden. Vorgegebene Preise, Preise von Hand und Staffeln bleiben, Obergrenzen gelten; was dadurch fehlt, tragen die übrigen Preise im Verhältnis ihres Umsatzes. Übernommen werden Preise von Hand mit Begründung.</p>';
+    h += '<div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th class="z">Preis heute</th><th class="z">Vorschlag</th><th class="z">Änderung</th><th>Grund</th></tr></thead><tbody>' + D.zeilen.map(function (z) {
+      return '<tr><td class="name">' + esc(z.name) + '</td><td class="z">' + euroPreis(z.heute, z) + '</td><td class="z">' + (z.geaendert ? '<b>' + euroPreis(z.vorschlag, z) + '</b>' : euroPreis(z.vorschlag, z)) + '</td><td class="z">' + (z.geaendert && z.heute ? vorz(z.vorschlag / z.heute - 1) : '–') + '</td><td>' + esc(z.grund) + '</td></tr>';
+    }).join('') + '</tbody></table></div><div class="kacheln" style="margin-top:12px">' + kachel('Zielumsatz', euro(D.ziel), D.budget === null ? 'kalkuliert' : 'Budget ' + euro(D.budget)) + kachel('Umsatz mit Vorschlag', euro(s.umsatz), euroVz(s.dUmsatz) + ' zu heute') +
+      kachel('Gross Profit', euro(s.gp), euroVz(s.dGp) + ' zu heute') + kachel('GP-Marge', pct(s.gpMarge), istZahl(S.P.gpMindest) ? (s.haeltMindest ? 'Minimum ' + pct(S.P.gpMindest) + ' gehalten' : 'unter Minimum ' + pct(S.P.gpMindest)) : 'Minimum nicht eingetragen', !s.haeltMindest) + '</div>';
+    if (D.ueberBudget > 0.5) h += '<p class="hinweis red">Die festen Preise liegen ' + euro(D.ueberBudget) + ' über dem Budget.</p>';
+    else if (D.fehlt > Math.max(50, D.ziel * 0.001)) h += '<p class="hinweis red">Alle Preise stehen an ihrer Obergrenze oder sind fest: ' + euro(D.fehlt) + ' Umsatz fehlen.</p>';
+    if (!s.haeltMindest && D.umsatzMindestGp !== null) h += '<p class="hinweis red">Für die Mindest-GP-Marge sind bei heutigen Kosten ' + euro(D.umsatzMindestGp) + ' Umsatz nötig.</p>';
+    return h + '</div>';
+  }
+  AKTIONEN['vs-struktur'] = function () {
+    var D = PG.struktur(S.P, S.R);
+    aendere(function (P) {
+      D.zeilen.forEach(function (z) {
+        var p = z.geaendert && (P.preise || []).filter(function (x) { return x.id === z.id; })[0]; if (!p) return;
+        var w = PG.einWert(z.preise, S.R.jahre); p.preisVonHand = w === null ? z.preise : w;
+        p.begruendung = 'Vorschlag Preisstruktur: ' + z.grund; delete p.staffel;
+      });
+    }, 'Vorschlag zur Preisstruktur übernommen');
+  };
+
+  function vsJahre() {
+    var L = PG.jahrespreise(S.P), js = S.R.jahre;
+    return '<div class="card" id="vs-jahre"><h3>Jahrespreise</h3><p class="hinweis tt" data-an="Jahrespreise">Dieselbe Kalkulation mit jeder Preisregel. Die GP-Marge je Jahr zeigt, in welchem Jahr ein Preis die gestiegenen Kosten nicht mehr trägt. Wählen setzt die Preisregel des Angebots und entfernt abweichende Regeln einzelner Preisbausteine.</p>' +
+      '<div class="tw"><table class="tb"><thead><tr><th>Preisregel</th><th class="z">Umsatz</th><th class="z">Gross Profit</th><th class="z">GP-Marge</th>' + js.map(function (j) { return '<th class="z">' + j + '</th>'; }).join('') + '<th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' + L.map(function (x) {
+        return '<tr><td class="name">' + esc(TEXTE.regel[x.regel]) + '</td><td class="z">' + euro(x.umsatz) + '</td><td class="z">' + euro(x.gp) + '</td><td class="z">' + pct(x.gpMarge) + '</td>' + js.map(function (j) { return '<td class="z' + (j === x.schwach ? ' neg' : '') + '"' + (j === x.schwach ? ' title="schwächstes Jahr"' : '') + '>' + pct(x.je[j]) + '</td>'; }).join('') +
+          '<td class="c">' + (x.aktuell ? '<span class="chip ok">gewählt</span>' : '<button type="button" class="btn klein" data-act="vs-regel" data-r="' + x.regel + '">Wählen</button>') + '</td></tr>';
+      }).join('') + '</tbody></table></div></div>';
+  }
+  AKTIONEN['vs-regel'] = function (t) { var r = t.getAttribute('data-r'); aendere(function (P) { P.preisregel = r; (P.preise || []).forEach(function (p) { delete p.preisregel; }); }, 'Preisregel ' + TEXTE.regel[r]); };
+
+  function rundungText(w, p) { return euro(w.preis, w.stellen) + (w.aktuell ? ' · heute' : ' · Umsatz ' + euroVz(w.dUmsatz) + ' · GP ' + euroVz(w.dGp)) + (w.haeltMindest ? '' : ' · unter Mindest-GP'); }
+  function vsRundung() {
+    var L = PG.rundungen(S.P, S.R);
+    return '<div class="card" id="vs-rundung"><h3>Rundung</h3><p class="hinweis tt" data-an="Rundung">Zulässig sind so viele Nachkommastellen, wie der Kunde vorgibt (Projekt oder Preisbaustein), ohne Vorgabe bis zu vier. Preise über einer Obergrenze des Kunden fehlen in der Liste. Die Wirkung gilt für die Planmenge der Laufzeit.</p>' +
+      '<div class="felder eng">' + feld('nachkommastellen', 'Nachkommastellen des Kunden', 'ganz', { platzhalter: 'keine Vorgabe', erkl: 'gilt für alle Preisbausteine ohne eigene Angabe' }) + '</div>' +
+      (L.length ? '<div class="tw" style="margin-top:10px"><table class="tb"><thead><tr><th>Preisbaustein</th><th class="z">ungerundet</th><th>Preis, Wirkung auf Umsatz und GP</th></tr></thead><tbody>' + L.map(function (x) {
+        var kt = ktVon(x.id), an = x.wahl.filter(function (w) { return w.aktuell; })[0], roh = S.R.jahre.map(function (j) { return kt.preiseRoh[j]; }).filter(istZahl)[0];
+        return '<tr><td class="name">' + esc(x.name) + '</td><td class="z">' + euro(roh, Math.max(4, kt.stellen + 2)) + '</td><td>' + (x.wahl.length ? '' : '<span class="chip gelb" title="Keine zulässige Rundung bleibt unter der Obergrenze des Kunden; siehe Preisstruktur">über der Obergrenze</span></td></tr>') + (!x.wahl.length ? '' : '<select class="zelle" style="max-width:420px" data-rundung="' + esc(x.id) + '" aria-label="Rundung ' + esc(x.name) + '">' + (an ? '' : '<option value="" selected>heute ' + euroPreis(kt.preis, kt) + '</option>') +
+          x.wahl.map(function (w) { return '<option value="' + w.stellen + '|' + (w.rundung || '') + '"' + (w === an ? ' selected' : '') + '>' + esc(rundungText(w, kt)) + '</option>'; }).join('') + '</select></td></tr>');
+      }).join('') + '</tbody></table></div>' : '<p class="leer-text">Alle Preise sind fest vorgegeben.</p>') + '</div>';
+  }
+  document.addEventListener('change', function (e) {
+    var id = e.target.getAttribute && e.target.getAttribute('data-rundung'), v = id && e.target.value.split('|'); if (!id || !v[0]) return;
+    aendere(function (P) { var p = P.preise.filter(function (x) { return x.id === id; })[0]; p.nachkommastellen = +v[0]; if (v[1]) p.rundung = v[1]; else delete p.rundung; }, 'Rundung geändert');
+  });
+
+  // Staffel: ein Vorschlag je Art, erst auf Knopfdruck gerechnet (viele Rechnungen des Kerns)
+  function vsStaffelBausteine() { return S.R.kostentraeger.filter(function (p) { return p.imLaufzeitumsatz && !p.auto && p.menge > 0 && (p.art === 'stueck' || p.art === 'stunde'); }); }
+  function vsMengen(L, W) {
+    var f = W[0].map(function (x) { return x.faktor; });
+    return '<div class="tw" style="margin-top:10px"><table class="tb"><thead><tr><th>Umsatz und GP-Marge bei Menge</th>' + f.map(function (x) { return '<th class="z">' + pct(x, 0) + '</th>'; }).join('') + '<th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' + L.map(function (x, k) {
+      return '<tr data-st-art="' + (x.art || 'heute') + '"><td class="name"' + (x.D ? ' title="' + esc(staffelText(x.D.staffel, x.kt)) + '"' : '') + '>' + esc(x.art ? STAFFEL_ART[x.art] : 'Preis heute') + '</td>' + W[k].map(function (w) { return '<td class="z">' + euroK(w.umsatz) + ' <span class="dim' + (w.haeltMindest ? '' : ' neg') + '">' + pct(w.gpMarge) + '</span></td>'; }).join('') +
+        '<td class="c">' + (x.D ? '<button type="button" class="btn klein" data-act="vs-staffel-nimm" data-art="' + x.art + '">Übernehmen</button>' : '') + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+  }
+  function vsStaffelErgebnis(V) {
+    var kt = ktVon(V.id); if (!kt || V.akte !== JSON.stringify(S.P)) return '<p class="hinweis">Die Kalkulation hat sich geändert; bitte neu rechnen.</p>';
+    var L = [{ kt: kt }].concat(V.L.map(function (x) { return { art: x.art, D: x.D, kt: kt }; }));
+    return '<div class="tw" style="margin-top:10px"><table class="tb"><thead><tr><th style="width:190px">Art</th><th>Stufen</th><th class="z" title="Unter dieser Menge je Bezugsperiode deckt die Staffel die Kosten nicht; Mindestmenge vereinbaren">deckt ab</th></tr></thead><tbody>' + V.L.map(function (x) {
+      return '<tr><td><b>' + STAFFEL_ART[x.art] + '</b>' + '</td><td title="' + esc(staffelText(x.D.staffel, kt)) + '">' + esc(staffelText(x.D.staffel, kt)) + (x.D.ueberVorgabe !== null ? ' <span class="chip rot">über der Vorgabe ' + euroPreis(x.D.ueberVorgabe, kt) + '</span>' : '') + '</td><td class="z">' + zahl(x.D.mindestmenge, 0) + '</td></tr>';
+    }).join('') + '</tbody></table></div>' + vsMengen(L, V.W);
+  }
+  function vsStaffel() {
+    var L = vsStaffelBausteine(), V = S.vsStaffel, o = S.vsWahl = S.vsWahl || {}; if (!L.length) return '';
+    if (!L.some(function (p) { return p.id === o.id; })) o.id = L[0].id;
+    var wahl = function (k, werte, an) { return '<select data-vs-wahl="' + k + '" id="vs-' + k + '">' + werte.map(function (w) { return '<option value="' + esc(w[0]) + '"' + (w[0] === an ? ' selected' : '') + '>' + esc(w[1]) + '</option>'; }).join('') + '</select>'; };
+    return '<div class="card" id="vs-staffel"><div class="card-kopf"><h3>Staffeln</h3><div class="aktionen"><button type="button" class="btn klein" data-act="vs-staffel">Vorschläge rechnen</button></div></div>' +
+      '<p class="hinweis tt" data-an="Staffeln">Je Art eine Staffel, die in jeder Stufe die Kosten mit Zuschlägen deckt, auch direkt hinter einer Sprungstelle. Grenzen: die vorhandenen des Preisbausteins, sonst 90 % und 110 % der Planmenge. Die Kostenverteilung bleibt unverändert.</p><div class="felder eng"><div class="feld"><label for="vs-id">Preisbaustein</label>' +
+      wahl('id', L.map(function (p) { return [p.id, p.name]; }), o.id) + '</div><div class="feld"><label for="vs-periode">Bezugsperiode</label>' + wahl('periode', werteVon(STAFFEL_PERIODE), o.periode || 'jahr') + '</div></div>' + (V && V.id === o.id ? vsStaffelErgebnis(V) : '') + '</div>';
+  }
+  document.addEventListener('change', function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-vs-wahl'); if (k) { S.vsWahl[k] = e.target.value; S.vsStaffel = null; zeichne(); } });
+  AKTIONEN['vs-staffel'] = function () {
+    var o = S.vsWahl, p = S.P.preise.filter(function (x) { return x.id === o.id; })[0], alt = p.staffel && (p.staffel.periode || 'jahr') === (o.periode || 'jahr') ? p.staffel.stufen.slice(1).map(function (s) { return s.ab; }) : null;
+    var L = K.STAFFEL_ARTEN.map(function (art) { return { art: art, D: PG.staffel(S.P, S.R, o.id, { art: art, periode: o.periode, grenzen: alt }) }; }).filter(function (x) { return x.D; });
+    S.vsStaffel = { id: o.id, akte: JSON.stringify(S.P), L: L, W: [PG.mengenwirkung(S.P, S.R, o.id, p.staffel || null)].concat(L.map(function (x) { return PG.mengenwirkung(S.P, S.R, o.id, x.D.staffel); })) };
+    zeichne();
+  };
+  AKTIONEN['vs-staffel-nimm'] = function (t) {
+    var V = S.vsStaffel, x = V.L.filter(function (y) { return y.art === t.getAttribute('data-art'); })[0];
+    aendere(function (P) { var p = P.preise.filter(function (y) { return y.id === V.id; })[0]; p.staffel = JSON.parse(JSON.stringify(x.D.staffel)); delete p.preisVonHand; delete p.bezug; p.begruendung = 'Vorschlag Staffel: ' + STAFFEL_ART[x.art]; }, 'Staffel übernommen');
+  };
+
+  ANSICHTEN.vorschlaege = function () {
+    var h = ansichtKopf(REG_BY.vorschlaege, 'Preisstruktur, Jahrespreise, Rundung und Staffeln vergleichen und übernehmen.');
+    if (!ok()) return h + '<div class="card"><p class="leer-text">Rechnung gesperrt, siehe Prüfungen.</p></div>';
+    if (!S.R.kostentraeger.some(function (p) { return p.imLaufzeitumsatz && p.umsatz; })) return h + '<div class="card"><p class="leer-text">Noch kein Preis mit Planmenge.</p></div>';
+    return h + vsStruktur() + vsJahre() + vsRundung() + vsStaffel();
+  };
+  function vorschlagPruefungen(P, R, add) {
+    PG.zuVieleStellen(P).forEach(function (x) {
+      add('gelb', x.name + ': ' + x.was + ' ' + euro(x.wert, PG.nachkommastellen(x.wert)) + ' hat mehr als ' + x.stellen + ' Nachkommastellen, die der Kunde vorgibt', 'preise', 'Regel',
+        { feld: x.feld, sel: x.id, fix: { text: 'Auf ' + euro(x.gerundet, x.stellen) + ' runden', tu: function (Q) { setze(Q, x.feld, x.gerundet); } } });
+    });
+    if (!R || R.gesperrt) return;
+    R.kostentraeger.forEach(function (p) {
+      if (!p.staffel || p.staffel.art !== 'grundpreis') return;
+      if (R.jahre.some(function (j) { return !p.mengen[j]; })) add('gelb', p.name + ': Grundpreis in einem Jahr ohne Menge; er zählt dort nicht zum Umsatz', 'preise', 'Regel', { sel: p.id });
+    });
+  }
+
   /* Prüfungen mit Ampel (Schema, Kern, Überleitung, Regeln der Oberfläche), Qualitätsstatus und Freigabe. */
   function regVon(t) {
     var m = /^positionen\[(\d+)\]/.exec(t), mp = /^Position (.+?):/.exec(t);
@@ -11849,7 +12367,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
       add(INFO_HINWEISE.some(function (r) { return r.test(t); }) ? 'info' : 'gelb', t, null, 'Rechenkern');
     });
     if (R && !R.gesperrt) {
-      var REG_ART = { 'nicht-verteilt': 'verteilung', hand: 'preise', getrennt: 'verteilung', 'nicht-verrechnet': 'impl', menge: 'preise', offen: 'pruefung', zinsen: 'capex', bezug: 'preise', abruf: 'zuschlaege', tarif: 'kalender' };
+      var REG_ART = { 'nicht-verteilt': 'verteilung', hand: 'preise', staffel: 'preise', getrennt: 'verteilung', 'nicht-verrechnet': 'impl', menge: 'preise', offen: 'pruefung', zinsen: 'capex', bezug: 'preise', abruf: 'zuschlaege', tarif: 'kalender' };
       R.ueberleitung.zeilen.forEach(function (z) {
         if (z.ampel === 'gruen') return;
         add(z.ampel, z.text + (OHNE_BETRAG[z.art] ? '' : ': ' + euro(z.betrag)) + (z.begruendung && z.begruendung !== 'automatisch' ? ' – „' + z.begruendung + '“' : ''), REG_ART[z.art] || 'pruefung', 'Überleitung', ortUeberleitung(z));
@@ -11866,7 +12384,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     if (typeof P.zielmarge !== 'number') add('gelb', 'Ziel-EBITA-Marge der Gesellschaft fehlt: Die Freigabe kann Preise unter der Kalkulation nicht einstufen', 'projekt', 'Regel', { feld: 'zielmarge' });
     gpPruefung(P, add);
     [annahmenPruefung, planungPruefungen].forEach(function (f) { f(P, add); });
-    [zielPruefungen, einmaligPruefungen, guvPruefung].forEach(function (f) { f(P, R, add); });
+    [zielPruefungen, vorschlagPruefungen, einmaligPruefungen, guvPruefung].forEach(function (f) { f(P, R, add); });
     var st = (P.saetze || {}).standard || {};
     if (!K.SATZ_FELDER.some(function (f) { return st[f]; })) add('gelb', 'Standardsätze der Gesellschaft fehlen: Gewinn, Risiko und Umlagen sind 0', 'zuschlaege', 'Regel', { feld: 'saetze.standard.gewinn' });
     // Sozialversicherung des Arbeitgebers: ohne Satz rechnet der Kern mit 0 %. Bewusst keine Vorbelegung, weil die Sätze je Land
@@ -12784,7 +13302,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
   function mcWorker() {
     if (MC_WORKER !== null) return MC_WORKER;
     try {
-      var quelle = ['js-kern', 'js-risiko', 'js-mc'].map(function (id) { return document.getElementById(id).textContent; }).join('\n;\n') +
+      var quelle = ['js-staffel', 'js-kern', 'js-risiko', 'js-mc'].map(function (id) { return document.getElementById(id).textContent; }).join('\n;\n') +
         '\n;self.onmessage = function (e) { var r; try { r = e.data.art === \'kalibriere\' ? self.PZKALKMC.kalibriereRisikosatz(e.data.P, e.data.o) : self.PZKALKMC.simuliere(e.data.P, null, e.data.o); } catch (x) { r = { gesperrt: true, fehler: [String(x && x.message || x)] }; } self.postMessage({ nr: e.data.nr, r: r }); };';
       MC_WORKER = new Worker(URL.createObjectURL(new Blob([quelle], { type: 'text/javascript' })));
     } catch (e) { MC_WORKER = false; }
@@ -13077,7 +13595,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
         (mitMenge ? '<th class="z">Menge Laufzeit</th>' : '<th>Abrechnung</th>') + '</tr></thead><tbody>' + liste.map(function (p, i) {
           var m = summe(js.map(function (j) { return (p.mengen || {})[j]; }));
           return '<tr><td class="z">' + (i + 1) + '</td><td class="name">' + esc(p.name || p.id) + '</td><td>' + esc(p.einheit || TEXTE.art[p.art] || '') + '</td>' +
-            (fest ? '<td class="z">' + euroPreis(p.preise[js[0]], stellen(p)) + '</td>' : js.map(function (j) { return '<td class="z">' + euroPreis(p.preise[j], stellen(p)) + '</td>'; }).join('')) +
+            (p.staffel ? '<td colspan="' + (fest ? 1 : js.length) + '">' + staffelText(p.staffel, stellen(p)) + ' (' + STAFFEL_ART[p.staffel.art] + ', ' + STAFFEL_PERIODE[p.staffel.periode || 'jahr'] + ')</td>' : fest ? '<td class="z">' + euroPreis(p.preise[js[0]], stellen(p)) + '</td>' : js.map(function (j) { return '<td class="z">' + euroPreis(p.preise[j], stellen(p)) + '</td>'; }).join('')) +
             (mitMenge ? '<td class="z">' + zahl(m, 0) + '</td>' : '<td>' + esc(TEXTE.status[p.status] || '') + '</td>') + '</tr>';
         }).join('') + '</tbody></table></div>';
     };
@@ -13119,6 +13637,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     var js = Object.keys((E.preise[0] || {}).preise || {});
     var z = [['Nr', 'Leistung', 'Einheit', 'Status', 'Im Laufzeitumsatz'].concat(js.map(function (j) { return 'Preis ' + j; }), js.map(function (j) { return 'Menge ' + j; }))];
     E.preise.forEach(function (p, i) { z.push([i + 1, p.name, p.einheit || '', TEXTE.status[p.status] || p.status, p.imLaufzeitumsatz ? 'ja' : 'nein'].concat(js.map(function (j) { return p.preise[j]; }), js.map(function (j) { return (p.mengen || {})[j]; }))); });
+    E.preise.filter(function (p) { return p.staffel; }).forEach(function (p) { z.push(['', p.name, 'Staffel ' + STAFFEL_ART[p.staffel.art] + ' ' + STAFFEL_PERIODE[p.staffel.periode || 'jahr'], staffelText(p.staffel, { stellen: 4 })]); });
     z.push([], ['', 'Laufzeitumsatz', '', '', '', E.laufzeitumsatz.angebot], ['', E.vermerk]);
     herunterladen(dateiName(E.entwurf ? 'Preisanlage-Entwurf' : 'Preisanlage', '.csv'), csv(z), 'text/csv;charset=utf-8');
     melde('Preisanlage exportiert' + (E.entwurf ? ' (Entwurf)' : ''));

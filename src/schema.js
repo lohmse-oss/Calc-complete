@@ -252,6 +252,13 @@
       gruppe: T('Alternativgruppe'), aktiv: feld('bool', 'aktive Position der Alternativgruppe'), option: feld('bool', 'Option, nicht im Laufzeitumsatz'),
       los: LOS(), preisregel: feld('wahl', 'Preisregel (sonst die des Angebots)', { werte: K.REGELN }),
       nachkommastellen: Z('Nachkommastellen des Preises (0–4), übersteuert die Angabe des Projekts', { min: 0, max: 4 }),
+      rundung: feld('wahl', 'Rundung des Preises (Nr. 78): ohne Angabe kaufmännisch, sonst immer auf oder immer ab', { werte: K.RUNDUNG }),
+      staffel: objekt('Staffelpreis (Nr. 77) statt eines Preises je Einheit; die Prüfung verlangt eindeutige Grenzen ab 0', {
+        art: feld('wahl', 'gesamt: erreichte Stufe gilt für die ganze Menge; intervall: jede Teilmenge zum Preis ihrer Stufe; grundpreis: fester Betrag je Bezugsperiode und Preis der erreichten Stufe', { werte: K.STAFFEL_ARTEN, pflicht: true }),
+        periode: feld('wahl', 'Bezugsperiode der Grenzen und des Grundpreises, ohne Angabe jahr', { werte: K.STAFFEL_PERIODEN }),
+        grundpreis: SATZ('Grundpreis je Bezugsperiode in €'),
+        stufen: liste('Stufen, aufsteigend', objekt('Stufe', { ab: SATZ('Menge, ab der die Stufe gilt (einschließlich)', { pflicht: true }), preis: SATZ('Preis je Einheit in der Stufe') }))
+      }),
       preisVonHand: JW('Preis von Hand, ein Wert oder je Jahr', { min: 0 }), begruendung: T('Begründung des Preises von Hand'),
       bezug: objekt('Preis als Bezug auf einen anderen Preisbaustein', {
         id: T('Preisbaustein (Kennung)', { pflicht: true, verweis: 'preise' }), prozent: Z('Anteil am Preis des Bezugs'), aufschlag: Z('Aufschlag je Einheit')

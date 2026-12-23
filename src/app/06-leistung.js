@@ -15,7 +15,7 @@
     h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th>Abrechnung</th><th>Status</th>' +
       (zeigJahre ? js.map(function (j) { return '<th class="z">Menge ' + j + '</th>'; }).join('') : '<th>Mengen</th>') + '<th class="z">Preis</th><th class="z">Umsatz</th>' + ZK_KOPF + '</tr></thead><tbody>';
     liste.forEach(function (p, i) {
-      var kt = ktVon(p.id), q = kt ? kt.quelle : (p.preisVonHand !== undefined ? 'hand' : 'kalkulation');
+      var kt = ktVon(p.id), q = kt ? kt.quelle : (p.preisVonHand !== undefined ? 'hand' : p.staffel ? 'staffel' : 'kalkulation');
       var getr = kt && !kt.imLaufzeitumsatz ? ' <span class="chip gelb">' + esc({ abruf: 'Abruf', unverbindlich: 'unverbindlich', alternative: 'Alternative', option: 'Option' }[kt.getrennt] || kt.getrennt) + '</span>' : '';
       h += wahlZeile('preise', p.id, sel, '<td class="name">' + esc(p.name || p.id) + (p.pcf ? '<span class="sub">PCF ' + esc(p.pcf) + '</span>' : '') + '</td><td>' + esc(TEXTE.art[p.art || 'stueck']) + (p.einheit ? ' · ' + esc(p.einheit) : '') + '</td>' +
         '<td>' + esc(TEXTE.status[p.status || 'plan']) + getr + '</td>' +
@@ -56,6 +56,7 @@
       feld(b.concat('gruppe'), 'Alternativgruppe', 'text') + feld(b.concat('aktiv'), 'Aktiv in der Gruppe', 'bool', { text: 'aktive Alternative' }) +
       feld(b.concat('option'), 'Option', 'bool', { text: 'nicht im Laufzeitumsatz' }) + infoFelder('preis', feld(b.concat('pcf'), 'Kennung im PCF-Katalog', 'text') + losFeld(b)) + '</div>';
     if (zeige('saison')) h += saisonBox(P, p, i);
+    h += staffelBox(p, i, kt);
     if (zeige('baender')) {
       // Mengenbänder
       var bd = p.baender || [], bp = kt && kt.baender || [];

@@ -155,7 +155,7 @@
         (mitMenge ? '<th class="z">Menge Laufzeit</th>' : '<th>Abrechnung</th>') + '</tr></thead><tbody>' + liste.map(function (p, i) {
           var m = summe(js.map(function (j) { return (p.mengen || {})[j]; }));
           return '<tr><td class="z">' + (i + 1) + '</td><td class="name">' + esc(p.name || p.id) + '</td><td>' + esc(p.einheit || TEXTE.art[p.art] || '') + '</td>' +
-            (fest ? '<td class="z">' + euroPreis(p.preise[js[0]], stellen(p)) + '</td>' : js.map(function (j) { return '<td class="z">' + euroPreis(p.preise[j], stellen(p)) + '</td>'; }).join('')) +
+            (p.staffel ? '<td colspan="' + (fest ? 1 : js.length) + '">' + staffelText(p.staffel, stellen(p)) + ' (' + STAFFEL_ART[p.staffel.art] + ', ' + STAFFEL_PERIODE[p.staffel.periode || 'jahr'] + ')</td>' : fest ? '<td class="z">' + euroPreis(p.preise[js[0]], stellen(p)) + '</td>' : js.map(function (j) { return '<td class="z">' + euroPreis(p.preise[j], stellen(p)) + '</td>'; }).join('')) +
             (mitMenge ? '<td class="z">' + zahl(m, 0) + '</td>' : '<td>' + esc(TEXTE.status[p.status] || '') + '</td>') + '</tr>';
         }).join('') + '</tbody></table></div>';
     };
@@ -197,6 +197,7 @@
     var js = Object.keys((E.preise[0] || {}).preise || {});
     var z = [['Nr', 'Leistung', 'Einheit', 'Status', 'Im Laufzeitumsatz'].concat(js.map(function (j) { return 'Preis ' + j; }), js.map(function (j) { return 'Menge ' + j; }))];
     E.preise.forEach(function (p, i) { z.push([i + 1, p.name, p.einheit || '', TEXTE.status[p.status] || p.status, p.imLaufzeitumsatz ? 'ja' : 'nein'].concat(js.map(function (j) { return p.preise[j]; }), js.map(function (j) { return (p.mengen || {})[j]; }))); });
+    E.preise.filter(function (p) { return p.staffel; }).forEach(function (p) { z.push(['', p.name, 'Staffel ' + STAFFEL_ART[p.staffel.art] + ' ' + STAFFEL_PERIODE[p.staffel.periode || 'jahr'], staffelText(p.staffel, { stellen: 4 })]); });
     z.push([], ['', 'Laufzeitumsatz', '', '', '', E.laufzeitumsatz.angebot], ['', E.vermerk]);
     herunterladen(dateiName(E.entwurf ? 'Preisanlage-Entwurf' : 'Preisanlage', '.csv'), csv(z), 'text/csv;charset=utf-8');
     melde('Preisanlage exportiert' + (E.entwurf ? ' (Entwurf)' : ''));

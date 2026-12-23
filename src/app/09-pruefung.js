@@ -89,7 +89,7 @@
       add(INFO_HINWEISE.some(function (r) { return r.test(t); }) ? 'info' : 'gelb', t, null, 'Rechenkern');
     });
     if (R && !R.gesperrt) {
-      var REG_ART = { 'nicht-verteilt': 'verteilung', hand: 'preise', getrennt: 'verteilung', 'nicht-verrechnet': 'impl', menge: 'preise', offen: 'pruefung', zinsen: 'capex', bezug: 'preise', abruf: 'zuschlaege', tarif: 'kalender' };
+      var REG_ART = { 'nicht-verteilt': 'verteilung', hand: 'preise', staffel: 'preise', getrennt: 'verteilung', 'nicht-verrechnet': 'impl', menge: 'preise', offen: 'pruefung', zinsen: 'capex', bezug: 'preise', abruf: 'zuschlaege', tarif: 'kalender' };
       R.ueberleitung.zeilen.forEach(function (z) {
         if (z.ampel === 'gruen') return;
         add(z.ampel, z.text + (OHNE_BETRAG[z.art] ? '' : ': ' + euro(z.betrag)) + (z.begruendung && z.begruendung !== 'automatisch' ? ' – „' + z.begruendung + '“' : ''), REG_ART[z.art] || 'pruefung', 'Überleitung', ortUeberleitung(z));
@@ -106,7 +106,7 @@
     if (typeof P.zielmarge !== 'number') add('gelb', 'Ziel-EBITA-Marge der Gesellschaft fehlt: Die Freigabe kann Preise unter der Kalkulation nicht einstufen', 'projekt', 'Regel', { feld: 'zielmarge' });
     gpPruefung(P, add);
     [annahmenPruefung, planungPruefungen].forEach(function (f) { f(P, add); });
-    [zielPruefungen, einmaligPruefungen, guvPruefung].forEach(function (f) { f(P, R, add); });
+    [zielPruefungen, vorschlagPruefungen, einmaligPruefungen, guvPruefung].forEach(function (f) { f(P, R, add); });
     var st = (P.saetze || {}).standard || {};
     if (!K.SATZ_FELDER.some(function (f) { return st[f]; })) add('gelb', 'Standardsätze der Gesellschaft fehlen: Gewinn, Risiko und Umlagen sind 0', 'zuschlaege', 'Regel', { feld: 'saetze.standard.gewinn' });
     // Sozialversicherung des Arbeitgebers: ohne Satz rechnet der Kern mit 0 %. Bewusst keine Vorbelegung, weil die Sätze je Land

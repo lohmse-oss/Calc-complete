@@ -1410,6 +1410,31 @@ In Ansichten, Hilfen, Meldungen und Ausgaben heißt es „Indirekte Personalkost
 Abgehakte Prüfungen hängen am Wortlaut: Meldungen mit den alten Wörtern erscheinen einmal erneut. Erklärungen am Begriff und in
 Diagrammen erscheinen beim Zeigen nach 500 ms, mit Tastatur oder Klick sofort.
 
+### 77 Staffelpreise
+
+Ein Preisbaustein kann statt eines Preises eine Staffel tragen (`preise[].staffel`, `src/staffel.js`): **Gesamtmenge** (die erreichte Stufe gilt für die ganze Menge), **Intervall** (jede Teilmenge kostet den Preis ihrer Stufe) oder **Grundpreis und Staffel** (fester Betrag je Bezugsperiode, dazu die ganze Menge zum Preis der erreichten Stufe). Bezugsperiode ist Jahr, Monat oder Laufzeit.
+
+- Eine Stufe gilt ab ihrer Menge einschließlich und endet, wo die nächste beginnt; die erste beginnt bei 0. Lücken und Überschneidungen kann es damit nicht geben.
+- Grenzen und Grundpreis gelten je voller Periode, angebrochene Jahre und Monate zählen anteilig. Monatsmengen folgen dem Saisonprofil, ohne Profil gleichmäßig.
+- Über die Laufzeit gilt bei Gesamtmenge und Grundpreis die am Ende erreichte Stufe für alle Jahre; beim Intervall zählt die Menge fortlaufend.
+- Der Preis je Jahr ist der ungerundete Durchschnitt, damit Preis × Menge genau die Rechnung an den Kunden ergibt. Gleitklausel und Kundenformel schreiben Stufenpreise und Grundpreis fort. Ein Grundpreis in einem Jahr ganz ohne Menge zählt nicht zum Umsatz; „Zu prüfen“ weist darauf hin.
+- Eine Staffel schließt Preis von Hand und Bezug aus, steht mit eigener Zeile in der Überleitung und verlangt eine Begründung. Risiko und Szenarien rechnen andere Mengen mit derselben Staffel. Der Excel-Modus kennt keine Staffel.
+- Die bisherigen Mengenbänder bleiben: Sie zeigen den kostendeckenden Preis je Mengenbereich und sind keine Preisvereinbarung.
+
+Geprüft knapp unter, auf und über jeder Grenze mit von Hand gerechneten Sollwerten (`test/preis-test.js`). Unabhängige Referenzfälle stehen aus.
+
+### 78 Rundung
+
+`preise[].rundung` rundet immer auf oder immer ab, ohne Angabe kaufmännisch. *Preisvorschläge* zeigt je Preisbaustein die zulässigen Rundungen mit Wirkung auf Umsatz und Gross Profit; zulässig sind höchstens die Nachkommastellen des Kunden und nur Preise bis zu seiner Obergrenze. Preise von Hand und Staffelpreise werden nicht still gerundet: Haben sie mehr Stellen als vorgegeben, bietet „Zu prüfen“ das Runden an.
+
+### 79 Preisvorschläge
+
+Vorschläge ändern nichts, bis der Anwender einen übernimmt (`src/preisvorschlag.js`). Alle Vorschläge nutzen dieselbe Umsatzrechnung.
+
+- **Preisstruktur:** Ziel ist der kalkulierte Umsatz, höchstens das Budget des Kunden. Einzelpreise des Kunden, Preise von Hand und Staffeln bleiben, Obergrenzen gelten; was fehlt, tragen die übrigen Preise im Verhältnis ihres Umsatzes. Ein nicht erreichbares Ziel und eine verletzte Mindest-GP-Marge werden benannt.
+- **Jahrespreise:** dieselbe Kalkulation mit jeder Preisregel und der GP-Marge je Jahr.
+- **Staffeln:** je Art eine Staffel, die ab der genannten Menge die Kosten mit Zuschlägen deckt, auch direkt hinter einer Sprungstelle. Preise steigen mit der Menge nie; dafür trägt die Stufe davor den höheren Preis. Gezeigt wird die Wirkung bei 80 bis 120 % der Planmenge.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

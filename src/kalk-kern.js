@@ -20,6 +20,7 @@
  */
 (function (root) {
   'use strict';
+  var ST = root.PZKALKST || (typeof require !== 'undefined' ? require('./staffel.js') : null);
 
   var BLOECKE = ['personal', 'fremdpersonal', 'capex', 'opex', 'fremd', 'miete', 'sopro', 'implementierung'];
   var SATZ_FELDER = ['gewinn', 'risiko', 'hv', 'bu', 'nl', 'verhandlung'];
@@ -79,6 +80,13 @@
   function rundeAb(v, d) { var f = Math.pow(10, d); return Math.floor(v * f + 1e-9) / f; }
   function rundeAuf(v, d) { var f = Math.pow(10, d); return Math.ceil(v * f - 1e-9) / f; }
   function rundeStellen(v, d) { var f = Math.pow(10, d); return (v < 0 ? -1 : 1) * Math.round(Math.abs(v) * f + 1e-7) / f; }
+  // Rundung eines Preises (KALK-34): kaufmännisch, auf Wunsch immer auf oder immer ab
+  var RUNDUNG = ['auf', 'ab'];
+  function rundePreis(v, d, art) {
+    if (RUNDUNG.indexOf(art) < 0) return rundeStellen(v, d);
+    var f = Math.pow(10, d), x = v * f;
+    return (art === 'auf' ? Math.ceil(x - 1e-7) : Math.floor(x + 1e-7)) / f;
+  }
   function pct(v) { return (v * 100).toFixed(1).replace('.', ',') + ' %'; }
   function byId(l, id) { for (var i = 0; i < (l || []).length; i++) if (l[i].id === id) return l[i]; return null; }
   function erster(m) { var k = Object.keys(m); for (var i = 0; i < k.length; i++) if (m[k[i]] !== null) return m[k[i]]; return null; }
@@ -809,6 +817,12 @@
     if (bezugVon(p) !== 'einmalig' || typeof p.jahr !== 'number' || !Z.sop || !Z.eop) return;
     if (p.jahr < +String(Z.sop).slice(0, 4) || p.jahr > +String(Z.eop).slice(0, 4)) fehler.push(n + ': Jahr ' + p.jahr + ' der einmaligen Kosten liegt außerhalb der Laufzeit');
   }
+  function pruefeStaffel(p, n, fehler) {
+    if (p.rundung !== undefined && RUNDUNG.indexOf(p.rundung) < 0) fehler.push(n + ': Rundung „' + p.rundung + '“ unbekannt (' + RUNDUNG.join(', ') + ')');
+    if (!p.staffel) return;
+    ST.pruefe(p.staffel).forEach(function (t) { fehler.push(n + ' Staffel: ' + t); });
+    if (hatWert(p.preisVonHand) || p.bezug) fehler.push(n + ': Staffel und ' + (p.bezug ? 'Bezug' : 'Preis von Hand') + ' zugleich; nur eines von beiden gilt');
+  }
   // Eingabeprüfung (Nr. 14): Fehler sperren das Ergebnis, statt still weiterzurechnen
   function pruefe(P) {
     var fehler = [], hinweise = [];
@@ -1010,6 +1024,7 @@
       (Array.isArray(p.baender) ? p.baender : (p.baender ? [null] : [])).forEach(function (b, i) {
         if (!b || typeof b.von !== 'number' || typeof b.bis !== 'number' || b.von < 0 || b.bis < b.von) fehler.push(n + ': Band ' + (i + 1) + ' braucht von ≤ bis als Anteil der Planmenge');
       });
+      pruefeStaffel(p, n, fehler);
       if (p.gruppe) (gruppen[p.gruppe] = gruppen[p.gruppe] || []).push(p);
     });
     Object.keys(gruppen).forEach(function (g) { if (gruppen[g].filter(function (p) { return p.aktiv === true; }).length > 1) fehler.push('Alternativgruppe ' + g + ': mehr als eine Position aktiv'); });
@@ -1084,7 +1099,7 @@
       p.mengenPlan = abrechnungsmengen(p, ctx, ach);
       p.imLaufzeitumsatz = p.status === 'plan' && p.aktiv && !p.option;
       p.getrennt = p.imLaufzeitumsatz ? null : (p.option ? 'option' : (!p.aktiv ? 'alternative' : p.status));
-      p.quelle = p.preisVonHand !== undefined && p.preisVonHand !== null ? 'hand' : (p.bezug ? 'bezug' : (p.status === 'abruf' && p.funktion ? 'stundensatz' : (p.status === 'abruf' && p.geraet ? 'regiesatz' : 'kalkulation')));
+      p.quelle = p.preisVonHand !== undefined && p.preisVonHand !== null ? 'hand' : (p.staffel && !ctx.excel ? 'staffel' : p.bezug ? 'bezug' : (p.status === 'abruf' && p.funktion ? 'stundensatz' : (p.status === 'abruf' && p.geraet ? 'regiesatz' : 'kalkulation')));
     });
     return { liste: liste, ids: ids, vt: vt };
   }
@@ -1263,6 +1278,14 @@
     return p;
   }
 
+  // Umsatz je Jahr aus der Staffel eines Preisbausteins; mit Index (Gleitklausel, Kundenformel) steigen Stufenpreise und Grundpreis, gerundet
+  function staffelUmsatz(P, p, mengen, I, ach) {
+    ach = ach || zeitachse(P.zeitraum.sop, P.zeitraum.eop);
+    var hoechst = Math.max.apply(null, p.staffel.stufen.map(function (s) { return num(s.preis); })), d = stellen(P, {}, { nachkommastellen: p.nachkommastellen, roh: { x: hoechst } });
+    return ST.umsatz(p.staffel, mengen, { jahre: ach.jahre, monate: ach.monate, gewichte: monatsGewichte(P, ach), saison: hatSaison(p) ? p.saison : null,
+      preis: I ? function (v, j) { return I[j] === 1 ? v : rundeStellen(v * I[j], d); } : null });
+  }
+
   // Regiesatz eines Geräts (OPEX-Position oder Investition): Kosten je Jahr ÷ Anzahl ÷ Einsatzstunden × (1 + Betriebskosten).
   // Einsatzstunden = Arbeitstage des Kunden × Schichten × Stunden je Tag × Auslastung (V6.1: COCKPIT D19, D22, D21; OPEX AI5, AJ5:
   // Auslastung 40 %, Betriebskosten 20 %). Im Mittel der Laufzeit wie die Mappe, dazu je Jahr für die Preise.
@@ -1346,6 +1369,11 @@
       } else if (p.quelle === 'hand') {
         p.roh = {}; jahre.forEach(function (j) { var h = wertJahr(ctx, p.preisVonHand, j, null); p.roh[j] = typeof h === 'number' ? h : null; });
         p.rohW = p.roh;
+      } else if (p.quelle === 'staffel') {
+        // Durchschnittspreis des Jahres aus der Staffel; Preis × Menge ergibt genau die Rechnung an den Kunden
+        p.staffelJe = staffelUmsatz(P, p, p.mengenPlan, I, ach); p.roh = {};
+        jahre.forEach(function (j) { p.roh[j] = p.mengenPlan[j] ? p.staffelJe.je[j].umsatz / p.mengenPlan[j] : null; });
+        p.rohW = p.roh;
       }
     });
     for (var runde = 0; runde <= liste.length; runde++) {
@@ -1365,10 +1393,11 @@
     liste.forEach(function (p) {
       if (!p.roh) { hinweise.push((p.name || p.id) + ': Bezug lässt sich nicht auflösen (Kreis)'); p.roh = {}; p.rohW = {}; jahre.forEach(function (j) { p.roh[j] = null; p.rohW[j] = null; }); }
       p.preise = {}; p.preiseWalkaway = {}; p.umsatz = 0; p.umsatzWalkaway = 0; p.umsatzRoh = 0; p.stellen = stellen(P, ctx, p);
+      var fest = p.quelle === 'hand' || p.quelle === 'staffel', rundung = ctx.excel ? null : p.rundung;
       jahre.forEach(function (j) {
         var r = p.roh[j], w = p.rohW[j];
-        p.preise[j] = r === null || r === undefined ? null : (p.quelle === 'hand' ? r : rundeStellen(r, p.stellen));
-        p.preiseWalkaway[j] = w === null || w === undefined ? null : (p.quelle === 'hand' ? w : rundeStellen(w, p.stellen));
+        p.preise[j] = r === null || r === undefined ? null : (fest ? r : rundePreis(r, p.stellen, rundung));
+        p.preiseWalkaway[j] = w === null || w === undefined ? null : (fest ? w : rundePreis(w, p.stellen, rundung));
         p.umsatz += num(p.preise[j]) * p.mengenPlan[j]; p.umsatzWalkaway += num(p.preiseWalkaway[j]) * p.mengenPlan[j]; p.umsatzRoh += num(r) * p.mengenPlan[j];
       });
       p.preis = erster(p.preise); p.preisWalkaway = erster(p.preiseWalkaway);
@@ -1472,6 +1501,7 @@
       var U = p.umsatzKalkuliert;
       if (!p.imLaufzeitumsatz) { zeile(p.name + ': ' + GETRENNT[p.getrennt][0], -U, GETRENNT[p.getrennt][1], 'getrennt'); return; }
       if (p.quelle === 'hand') zeile(p.name + ': Preis von Hand', p.umsatz - U, p.begruendung ? 'gelb' : 'rot', 'hand', p.begruendung);
+      else if (p.quelle === 'staffel') zeile(p.name + ': Staffelpreis', p.umsatz - U, p.begruendung ? 'gelb' : 'rot', 'staffel', p.begruendung);
       else if (p.quelle === 'bezug') zeile(p.name + ': Preis aus Bezug auf ' + (PB.ids[p.bezug.id].name || p.bezug.id), p.umsatz - U, 'gelb', 'bezug', 'automatisch');
       else { zeile(p.name + ': kalkulierter Umsatz ohne Abrechnungsmenge', p.umsatzRoh - U, 'rot', 'menge'); rundung += p.umsatz - p.umsatzRoh; }
     });
@@ -1502,8 +1532,8 @@
         quelle: p.quelle, preisregel: p.preisregel, stellen: p.stellen, umlageSatz: p.umlageSatz, gemeinkosten: p.quelle === 'stundensatz' ? p.gemeinkosten : null, imLaufzeitumsatz: p.imLaufzeitumsatz, getrennt: p.getrennt, mengen: p.mengenPlan, menge: p.menge,
         selbstkosten: p.selbstkosten, personalanteil: p.personalanteil, festanteil: p.festanteil, index: p.index || null, kostenarten: p.kostenarten,
         umsatzKalkuliert: p.umsatzKalkuliert, walkawayKalkuliert: p.walkawayKalkuliert, preisKalkuliert: p.preisKalkuliert, preisFix: p.preisFix, preisVariabel: p.preisVariabel,
-        preis: p.preis, preisWalkaway: p.preisWalkaway, preise: p.preise, preiseWalkaway: p.preiseWalkaway, umsatz: p.umsatz, umsatzWalkaway: p.umsatzWalkaway,
-        begruendung: p.begruendung || '', baender: p.baenderPreise || null,
+        preis: p.preis, preisWalkaway: p.preisWalkaway, preise: p.preise, preiseRoh: p.roh, preiseWalkaway: p.preiseWalkaway, umsatz: p.umsatz, umsatzWalkaway: p.umsatzWalkaway,
+        begruendung: p.begruendung || '', baender: p.baenderPreise || null, staffel: p.quelle === 'staffel' ? Object.assign({ je: p.staffelJe.je }, p.staffel) : null, saison: p.saison || null,
         mindestmengen: p.mindestmengen === undefined || p.mindestmengen === null ? null
           : jahre.reduce(function (o, j) { o[j] = num(wertJahr(ctx, p.mindestmengen, j, 0)); return o; }, {}) };
     });
@@ -1583,7 +1613,7 @@
   // Freigabe (Nr. 11): rot sperrt; Walkaway unter der Mindest-GP-Marge gibt die Geschäftsführung frei; Preise unter der Kalkulation gibt
   // die Vertriebsleitung frei, solange die Zielmarge gehalten wird
   function freigabeStufe(P, zeilen, E, excel) {
-    var rot = zeilen.filter(function (z) { return z.ampel === 'rot'; }), unter = zeilen.some(function (z) { return z.art === 'hand' && z.betrag < 0; });
+    var rot = zeilen.filter(function (z) { return z.ampel === 'rot'; }), unter = zeilen.some(function (z) { return (z.art === 'hand' || z.art === 'staffel') && z.betrag < 0; });
     var ziel = E.zielWirksam = zielWirksam(P, E, excel), gpMin = P.gpMindest, gp = E.gpMargeWalkaway;
     E.gpUnterschritten = !excel && typeof gpMin === 'number' && gp !== null && gp < gpMin - 1e-9;
     if (rot.length) return { stufe: 'gesperrt', grund: sperrGrund(rot) };
@@ -1962,7 +1992,7 @@
     o = o || {}; return preisIndex(P, zeitachse(P.zeitraum.sop, P.zeitraum.eop, !!o.excel), regel, personalanteil, festanteil);
   }
 
-  var API = { ANLAUF_VORGABE: ANLAUF_VORGABE, SPITZE_ARTEN: SPITZE_ARTEN, SPITZE_VORGABE: SPITZE_VORGABE, monatsGewichte: monatsGewichte, rechne: rechneMitUmlauf, pruefe: pruefe, saetze: saetze, satzArt: satzArt, wirkungSaetze: wirkungSaetze, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
+  var API = { STAFFEL_ARTEN: ST.ARTEN, STAFFEL_PERIODEN: ST.PERIODEN, RUNDUNG: RUNDUNG, rundePreis: rundePreis, staffelUmsatz: staffelUmsatz, ANLAUF_VORGABE: ANLAUF_VORGABE, SPITZE_ARTEN: SPITZE_ARTEN, SPITZE_VORGABE: SPITZE_VORGABE, monatsGewichte: monatsGewichte, rechne: rechneMitUmlauf, pruefe: pruefe, saetze: saetze, satzArt: satzArt, wirkungSaetze: wirkungSaetze, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
     STELLEN_GRENZE: STELLEN_GRENZE, SV_GRENZE_STUNDE: SV_GRENZE_STUNDE, hoechstsatz3b: hoechstsatz3b, BLOECKE: BLOECKE, ARTEN: ARTEN, STATUS: STATUS, REGELN: REGELN, HERKUNFT: HERKUNFT, BEDARF: BEDARF, PAUSE: PAUSE, GEGENPROBE_TOLERANZ: GEGENPROBE_TOLERANZ, bedarfVon: bedarfVon, AUSWEIS: AUSWEIS, KOSTENARTEN: KOSTENARTEN,
     VERRECHNUNG: VERRECHNUNG, POS_BLOECKE: POS_BLOECKE, OPEX_ARTEN: OPEX_ARTEN, VERWERTUNG: VERWERTUNG, BEZUG: BEZUG, verwertungVon: verwertungVon, SATZ_FELDER: SATZ_FELDER, MARGEN: MARGEN, KRANK_VORGABE: KRANK_VORGABE, einmaligVon: einmaligVon };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALK = API;

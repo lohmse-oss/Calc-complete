@@ -29,6 +29,7 @@
     satzPosition: function (P) { return ['personal', 'overhead', 'capex', 'positionen'].some(function (l) { return (P[l] || []).some(function (x) { return hatWert(x.saetze); }); }); },
     option: function (P) { return hatWert((P.zeitraum || {}).optionBis); },
     baender: function (P) { return (P.preise || []).some(function (p) { return hatWert(p.baender); }); },
+    staffel: function (P) { return (P.preise || []).some(function (p) { return hatWert(p.staffel); }); },
     lose: function (P) {
       return hatWert(P.lose) || ['personal', 'overhead', 'capex', 'positionen', 'preise'].some(function (l) { return (P[l] || []).some(function (x) { return hatWert(x.los); }); });
     },

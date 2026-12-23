@@ -569,6 +569,14 @@ Preisbausteine (Kostenträger).
 | `preise[].los` | Text |  | `lose` | Los oder Bereich (Kennung aus `lose`) |
 | `preise[].preisregel` | Auswahl: festpreis, jahr, gleitklausel, kunde |  |  | Preisregel (sonst die des Angebots) |
 | `preise[].nachkommastellen` | Zahl 0–4 |  |  | Nachkommastellen des Preises (0–4), übersteuert die Angabe des Projekts |
+| `preise[].rundung` | Auswahl: auf, ab |  |  | Rundung des Preises (Nr. 78): ohne Angabe kaufmännisch, sonst immer auf oder immer ab |
+| `preise[].staffel` | Objekt |  |  | Staffelpreis (Nr. 77) statt eines Preises je Einheit; die Prüfung verlangt eindeutige Grenzen ab 0 |
+| `preise[].staffel.art` | Auswahl: gesamt, intervall, grundpreis | ja |  | gesamt: erreichte Stufe gilt für die ganze Menge; intervall: jede Teilmenge zum Preis ihrer Stufe; grundpreis: fester Betrag je Bezugsperiode und Preis der erreichten Stufe |
+| `preise[].staffel.periode` | Auswahl: jahr, monat, laufzeit |  |  | Bezugsperiode der Grenzen und des Grundpreises, ohne Angabe jahr |
+| `preise[].staffel.grundpreis` | Zahl ≥ 0 |  |  | Grundpreis je Bezugsperiode in € |
+| `preise[].staffel.stufen` | Liste |  |  | Stufen, aufsteigend |
+| `preise[].staffel.stufen[].ab` | Zahl ≥ 0 | ja |  | Menge, ab der die Stufe gilt (einschließlich) |
+| `preise[].staffel.stufen[].preis` | Zahl ≥ 0 |  |  | Preis je Einheit in der Stufe |
 | `preise[].preisVonHand` | Zahl ≥ 0 oder je Jahr |  |  | Preis von Hand, ein Wert oder je Jahr |
 | `preise[].begruendung` | Text |  |  | Begründung des Preises von Hand |
 | `preise[].bezug` | Objekt |  |  | Preis als Bezug auf einen anderen Preisbaustein |

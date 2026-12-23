@@ -261,7 +261,7 @@
     return { vermerk: vermerk, entwurf: !stand, freigegeben: !!stand && freigabeGueltig(stand), freigabeDurch: stand && freigabeGueltig(stand) ? copy(stand.freigabe) : null,
       stand: stand ? { id: stand.id, titel: stand.titel, datum: stand.datum, bearbeiter: stand.bearbeiter, stammdaten: stand.stammdaten, pruefsumme: stand.pruefsumme } : null,
       preise: R.kostentraeger.map(function (p) {
-        return { id: p.id, name: p.name, einheit: p.einheit, art: p.art, status: p.status, los: p.los, imLaufzeitumsatz: p.imLaufzeitumsatz, preise: p.preise, mengen: p.mengen, baender: p.baender };
+        return { id: p.id, name: p.name, einheit: p.einheit, art: p.art, status: p.status, los: p.los, imLaufzeitumsatz: p.imLaufzeitumsatz, preise: p.preise, mengen: p.mengen, baender: p.baender, staffel: p.staffel };
       }),
       cbd: R.cbd, laufzeitumsatz: R.laufzeitumsatz, freigabe: R.ueberleitung.freigabe };
   }

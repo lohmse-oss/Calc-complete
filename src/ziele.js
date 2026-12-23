@@ -74,6 +74,6 @@
     }).filter(Boolean);
   }
 
-  var API = { ziele: ziele, nlVorschlag: nlVorschlag, gleichverteilt: gleichverteilt, SCHWELLE: SCHWELLE };
+  var API = { ziele: ziele, wirkung: wirkung, nlVorschlag: nlVorschlag, gleichverteilt: gleichverteilt, SCHWELLE: SCHWELLE };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKZIEL = API;
 })(typeof window !== 'undefined' ? window : this);
