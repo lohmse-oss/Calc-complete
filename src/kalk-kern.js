@@ -876,7 +876,7 @@
     if (S.standard && S.standard.handling !== undefined && S.standard.handling !== null) fehler.push('Sätze standard: Handling gibt es nur je Kostenblock oder Kostenposition');
     var mitSaetzen = [];
     (P.personal || []).forEach(function (f) { if (f && f.saetze) mitSaetzen.push({ x: f, block: f.herkunft === 'fremd' ? 'fremdpersonal' : 'personal', was: 'Personal' }); });
-    (P.overhead || []).forEach(function (f) { if (f && f.saetze) mitSaetzen.push({ x: f, block: 'personal', was: 'Overhead' }); });
+    (P.overhead || []).forEach(function (f) { if (f && f.saetze) mitSaetzen.push({ x: f, block: 'personal', was: 'Indirekte Personalkosten' }); });
     (P.capex || []).forEach(function (c) { if (c && c.saetze) mitSaetzen.push({ x: c, block: 'capex', was: 'Investition' }); });
     (P.positionen || []).forEach(function (p) { if (p && p.saetze) mitSaetzen.push({ x: p, block: p.block, was: 'Position' }); });
     mitSaetzen.forEach(function (m) { m.name = m.was + ' ' + (m.x.name || m.x.id); satzObjekt(m.x.saetze, 'Sätze ' + m.name); });
@@ -891,7 +891,7 @@
       jahreListe.forEach(function (j) { summenOk(saetze(P, b === 'standard' ? '_' : b, j), 'Sätze ' + b, j); });
     });
     mitSaetzen.forEach(function (m) { jahreListe.forEach(function (j) { summenOk(saetze(P, m.block, j, m.x.saetze), 'Sätze ' + m.name, j); }); });
-    zahl(P.zielmarge, 'Zielmarge'); zahl(P.gpMindest, 'Mindest-GP-Marge');
+    zahl(P.zielmarge, 'Ziel-EBITA-Marge'); zahl(P.gpMindest, 'Mindest-GP-Marge');
     function stellenOk(v, was) { if (v !== undefined && v !== null && !(typeof v === 'number' && v >= 0 && v <= 4 && v % 1 === 0)) fehler.push(was + ': Nachkommastellen ganzzahlig von 0 bis 4'); }
     stellenOk(P.nachkommastellen, 'Preise');
     (P.preise || []).forEach(function (p) { stellenOk(p.nachkommastellen, 'Preisbaustein ' + (p.name || p.id)); });
@@ -900,7 +900,7 @@
     ['urlaub', 'freistellung', 'krankheit', 'stundenTag', 'kundenAT', 'azSchicht'].forEach(function (f) { zahl(K[f], 'Kalender ' + f); });
     // Teiler der Stundenrechnung: 0 ergäbe unendliche Schichten bzw. Stundensätze
     ['stundenTag', 'kundenAT', 'azSchicht'].forEach(function (f) { if (typeof K[f] === 'number' && !(K[f] > 0)) fehler.push('Kalender ' + f + ': muss größer als 0 sein'); });
-    if (K.overhead && typeof K.overhead.stundenTag === 'number' && !(K.overhead.stundenTag > 0)) fehler.push('Kalender Overhead stundenTag: muss größer als 0 sein');
+    if (K.overhead && typeof K.overhead.stundenTag === 'number' && !(K.overhead.stundenTag > 0)) fehler.push('Kalender indirektes Personal stundenTag: muss größer als 0 sein');
     // Jahreszahlen sind ganze Zahlen (Abschreibung und Einsatz laufen jahresweise)
     (P.capex || []).forEach(function (c, i) { ['vonJahr', 'bisJahr', 'einsatzBisJahr'].forEach(function (f) { if (c && typeof c[f] === 'number' && c[f] !== Math.round(c[f])) fehler.push('Investition ' + (c.name || i + 1) + ' ' + f + ': keine ganze Jahreszahl'); }); });
     zahl(K.feiertage, 'Kalender Feiertage', true); zahl(K.inflation, 'Kalender Inflation', true);
@@ -951,14 +951,14 @@
       var t = (L.tarif || {})[f.lg];
       if (j0 !== null && (t === undefined || t === null || jahresWert(t, j0, undefined) === undefined)) fehler.push(n + ': Tarif für Lohngruppe ' + f.lg + ' im Startjahr ' + j0 + ' fehlt');
     });
-    eindeutig(P.overhead, 'Overhead');
-    (P.overhead || []).forEach(function (f) { var n = 'Overhead ' + (f.name || f.id); zahl(f.jahresgehalt, n + ' Jahresgehalt'); zahl(f.zuschlag, n + ' Zuschlag'); zahl(f.fte, n + ' FTE', true); });
+    eindeutig(P.overhead, 'Indirekte Personalkosten');
+    (P.overhead || []).forEach(function (f) { var n = 'Indirekte Personalkosten ' + (f.name || f.id); zahl(f.jahresgehalt, n + ' Jahresgehalt'); zahl(f.zuschlag, n + ' Zuschlag'); zahl(f.fte, n + ' FTE', true); });
     zahl((P.kapital || {}).zins, 'Kapital Zins'); zahl((P.kapital || {}).wartung, 'Kapital Wartung'); zahl((P.kapital || {}).gwgGrenze, 'Kapital GWG-Grenze');
     var AN = P.angebot || {};
     zahl(AN.kurs, 'Angebot Wechselkurs');
     if (typeof AN.kurs === 'number' && !(AN.kurs > 0)) fehler.push('Angebot: Wechselkurs muss größer als 0 sein');
     var KO = (P.kalender || {}).overhead || {};
-    ['urlaub', 'freistellung', 'krankheit', 'stundenTag'].forEach(function (f) { zahl(KO[f], 'Kalender Overhead ' + f); });
+    ['urlaub', 'freistellung', 'krankheit', 'stundenTag'].forEach(function (f) { zahl(KO[f], 'Kalender indirektes Personal ' + f); });
     eindeutig(P.capex, 'Investition');
     (P.capex || []).forEach(function (c) { pruefeInvestition(c, zahl, fehler); });
     eindeutig(P.positionen, 'Position');
@@ -984,7 +984,7 @@
     (I.team || []).forEach(function (t, i) {
       var n = 'Implementierungsteam ' + (t.name || i + 1);
       zahl(t.mannwochen, n + ' Mann-Wochen'); zahl(t.wochenstunden, n + ' Wochenstunden'); zahl(t.stundensatz, n + ' Stundensatz');
-      if (t.funktion !== undefined && !fnIds[t.funktion]) fehler.push(n + ': Funktion „' + t.funktion + '“ gibt es nicht im Personal oder Overhead');
+      if (t.funktion !== undefined && !fnIds[t.funktion]) fehler.push(n + ': Funktion „' + t.funktion + '“ gibt es nicht im direkten oder indirekten Personal');
       if (t.funktion === undefined && t.stundensatz === undefined) hinweise.push(n + ': weder Funktion noch Stundensatz, Kosten 0');
     });
     pruefeVerrechnung(I, 'Implementierung', fehler); pruefeVerrechnung(I.abschluss || {}, 'Implementierung Vertragsende', fehler);
@@ -1042,7 +1042,7 @@
     }
     (P.preise || []).forEach(function (p) { if (!p) return; var n = 'Preisbaustein ' + (p.name || p.id); nichtNeg(p.mengen, n + ' Planmenge'); nichtNeg(p.mindestmengen, n + ' Mindestmenge'); nichtNeg(p.preisVonHand, n + ' Preis von Hand'); });
     (P.personal || []).forEach(function (f) { if (!f) return; var n = 'Personal ' + (f.name || f.id); nichtNeg(f.fteNetto, n + ' FTE'); nichtNeg(f.fteBrutto, n + ' Brutto-FTE'); nichtNeg(f.stunden, n + ' Einsatzstunden'); nichtNeg(f.pausenStunden, n + ' Pausenstunden'); nichtNeg(f.stundensatz, n + ' Stundensatz'); });
-    (P.overhead || []).forEach(function (f) { if (!f) return; var n = 'Overhead ' + (f.name || f.id); nichtNeg(f.fte, n + ' FTE'); nichtNeg(f.jahresgehalt, n + ' Jahresgehalt'); });
+    (P.overhead || []).forEach(function (f) { if (!f) return; var n = 'Indirekte Personalkosten ' + (f.name || f.id); nichtNeg(f.fte, n + ' FTE'); nichtNeg(f.jahresgehalt, n + ' Jahresgehalt'); });
     Object.keys((P.lohn || {}).tarif || {}).forEach(function (lg) { nichtNeg(P.lohn.tarif[lg], 'Tarif LG ' + lg); });
     (P.positionen || []).forEach(function (p) { if (!p) return; var n = 'Position ' + (p.name || p.id); nichtNeg(p.menge, n + ' Menge'); nichtNeg(p.preisMonat, n + ' Preis je Monat'); });
     (P.capex || []).forEach(function (c) {
@@ -1589,9 +1589,9 @@
     if (rot.length) return { stufe: 'gesperrt', grund: sperrGrund(rot) };
     if (E.gpUnterschritten) return { stufe: 'geschaeftsfuehrung', grund: 'Walkaway mit ' + pct(gp) + ' GP-Marge unter dem Mindestwert ' + pct(gpMin) };
     if (!unter) return { stufe: 'regulaer', grund: 'keine Preise unter der Kalkulation' };
-    if (ziel === null) return { stufe: 'geschaeftsfuehrung', grund: 'Preise unter der Kalkulation; die Zielmarge der Gesellschaft fehlt' };
+    if (ziel === null) return { stufe: 'geschaeftsfuehrung', grund: 'Preise unter der Kalkulation; die Ziel-EBITA-Marge der Gesellschaft fehlt' };
     var haelt = E.marge !== null && E.marge >= ziel - 1e-12;
-    return { stufe: haelt ? 'vertriebsleitung' : 'geschaeftsfuehrung', grund: 'Preise unter der Kalkulation; Zielmarge ' + pct(ziel) + (haelt ? ' gehalten (' : ' unterschritten (') + (E.marge === null ? '–' : pct(E.marge)) + ')' };
+    return { stufe: haelt ? 'vertriebsleitung' : 'geschaeftsfuehrung', grund: 'Preise unter der Kalkulation; Ziel-EBITA-Marge ' + pct(ziel) + (haelt ? ' gehalten (' : ' unterschritten (') + (E.marge === null ? '–' : pct(E.marge)) + ')' };
   }
 
   // Kalkulatorische Zinsen in den Selbstkosten je Jahr (Investitionen); im Excel-Modus stehen

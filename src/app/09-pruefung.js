@@ -16,7 +16,7 @@
       [/^(verteilung)\b|^Verteilung|^Fixanteil|keinem Preisbaustein zugeordnet/, 'verteilung'],
       [/^(implementierung)\b|^Implementierung|^Vertragsende/, 'impl'],
       [/^(personal)\b|^Personal|Brutto-FTE|Einsatzstunden/, 'personal'],
-      [/^(overhead)\b|^Overhead/, 'overhead'],
+      [/^(overhead)\b|^Indirekte Personalkosten/, 'overhead'],
       [/^(capex|kapital)\b|^Investition|ROCE/, 'capex'],
       [/^(preise)\b|^Preisbaustein|^Alternativgruppe|Bandpreise|Bezug/, 'preise']
     ];
@@ -32,7 +32,7 @@
   // Ort einer Prüfung (U4, ENTSCHEIDUNGEN Nr. 36): Feld (data-p) und Eintrag der Liste, damit „Gehe zu“ den Fokus setzt und das Feld
   // den Hinweis trägt. Schemafehler beginnen mit dem Pfad („personal[0] (Lager).zulage: …“), Fehler des Kerns mit Art und Namen
   // („Personal Lager: Lohngruppe fehlt“); Schlüsselwörter danach wählen das Feld im Detail.
-  var ORT_LISTEN = [['personal', /^(Personal|Fremdpersonal) /], ['overhead', /^Overhead /], ['capex', /^Investition /], ['positionen', /^Position /], ['preise', /^Preisbaustein /]];
+  var ORT_LISTEN = [['personal', /^(Personal|Fremdpersonal) /], ['overhead', /^Indirekte Personalkosten /], ['capex', /^Investition /], ['positionen', /^Position /], ['preise', /^Preisbaustein /]];
   var ORT_FELDER = [[/Lohngruppe/, 'lg'], [/Schichtmodell/, 'schichtmodell'], [/Stundensatz/, 'stundensatz'], [/Einsatzstunden/, 'stunden'], [/Brutto-FTE/, 'fteBrutto'], [/FTE/, 'fteNetto'],
     [/Jahresgehalt/, 'jahresgehalt'], [/Zulage/, 'zulage'], [/Stückpreis|Preis je Monat/, 'preis'], [/Menge/, 'menge'], [/Abschreibung/, 'vonJahr'], [/Name|Bezeichnung/, 'name']];
   function ortVon(t) {
@@ -103,7 +103,7 @@
     // Regeln der Oberfläche (Checkliste CU+LL als Prüfung)
     if (!hatEingaben()) return out;
     if (!(P.preise || []).length) add('gelb', 'Noch kein Preisbaustein: Ohne Preise gibt es keinen Laufzeitumsatz', 'preise', 'Regel');
-    if (typeof P.zielmarge !== 'number') add('gelb', 'Zielmarge der Gesellschaft fehlt: Die Freigabe kann Preise unter der Kalkulation nicht einstufen', 'projekt', 'Regel', { feld: 'zielmarge' });
+    if (typeof P.zielmarge !== 'number') add('gelb', 'Ziel-EBITA-Marge der Gesellschaft fehlt: Die Freigabe kann Preise unter der Kalkulation nicht einstufen', 'projekt', 'Regel', { feld: 'zielmarge' });
     gpPruefung(P, add);
     [annahmenPruefung, planungPruefungen].forEach(function (f) { f(P, add); });
     [zielPruefungen, einmaligPruefungen, guvPruefung].forEach(function (f) { f(P, R, add); });
@@ -171,7 +171,7 @@
     }
     (P.staende || []).forEach(function (s) { if (s.freigabe && !V.freigabeGueltig(s)) add('rot', 'Stand „' + (s.titel || s.id) + '“: Freigabe ungültig, der Stand wurde nach der Freigabe verändert', 'staende', 'Abgabe'); });
     if (R && !R.gesperrt && R.option && !R.option.fehler && istZahl(P.zielmarge) && R.option.marge !== null && R.option.marge < R.ueberleitung.zielWirksam)
-      add('gelb', 'Optionszeitraum: EBITA-Marge ' + pct(R.option.marge) + ' unter der Zielmarge ' + pct(R.ueberleitung.zielWirksam) + '; Preisfortschreibung der Option prüfen', 'summary', 'Regel');
+      add('gelb', 'Optionszeitraum: EBITA-Marge ' + pct(R.option.marge) + ' unter der Ziel-EBITA-Marge ' + pct(R.ueberleitung.zielWirksam) + '; Preisfortschreibung der Option prüfen', 'summary', 'Regel');
     if ((P.positionen || []).some(function (p) { return p.block === 'miete'; })) add('info', 'Lessons Learned: Eine Mietkaution verursacht Avalkosten – als Position unter Betrieb oder Fremdleistungen erfassen, falls vereinbart', 'miete', 'Regel');
     return out;
   }
@@ -233,7 +233,7 @@
     if (R) {
       var f = R.ueberleitung.freigabe;
       h += '<div class="card"><div class="freigabe"><span class="dot ' + (f.stufe === 'gesperrt' ? 'rot' : f.stufe === 'regulaer' ? 'gruen' : 'gelb') + '" style="width:14px;height:14px"></span><div><div class="stufe">Freigabe: ' + esc(FREIGABE[f.stufe] || f.stufe) + '</div><div class="dim">' + esc(f.grund) + '</div></div></div>' +
-        '<p class="hinweis">Regulär: keine Preise unter der Kalkulation. Vertriebsleitung: Preise unter der Kalkulation bei gehaltener Zielmarge. Geschäftsführung: Zielmarge unterschritten oder nicht gesetzt, oder GP-Marge im Walkaway unter dem Mindestwert. Gesperrt: Fehlerzeilen in der Überleitung.</p></div>';
+        '<p class="hinweis">Regulär: keine Preise unter der Kalkulation. Vertriebsleitung: Preise unter der Kalkulation bei gehaltener Ziel-EBITA-Marge. Geschäftsführung: Ziel-EBITA-Marge unterschritten oder nicht gesetzt, oder GP-Marge im Walkaway unter dem Mindestwert. Gesperrt: Fehlerzeilen in der Überleitung.</p></div>';
     }
     var gruppen = [['rot', 'Fehler'], ['gelb', 'Zu prüfen'], ['info', 'Zur Kenntnis']];
     h += '<div class="card"><div class="card-kopf"><h3>Prüfungen</h3><div class="aktionen"><span class="chip ' + (q.stufe === 'rot' ? 'rot' : q.stufe === 'gelb' ? 'gelb' : q.stufe === 'gruen' ? 'ok' : '') + '">' + esc(q.text) + '</span></div></div>';

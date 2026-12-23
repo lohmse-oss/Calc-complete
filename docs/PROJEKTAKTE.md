@@ -18,7 +18,7 @@ Eine gespeicherte Kalkulation ist eine JSON-Datei mit Hülle:
 - `pruefe(P)` meldet **Fehler** (falscher Typ, fehlende Pflichtfelder, unbekannte Auswahlwerte, doppelte Kennungen, Verweise ins
   Leere) und **Hinweise** (unbekannte Felder mit Vorschlag bei Tippfehlern, Felder, die bei dieser Herkunft nicht wirken).
   Fachliche Prüfungen (Tarif im Startjahr, Sätze unter 100 %, Ende nach Start …) macht der Kern vor jeder Rechnung.
-- Kennungen von Personal, Overhead, Investitionen und Monatspositionen teilen sich einen Namensraum, weil die Verteilung sie
+- Kennungen von direktem und indirektem Personal, Investitionen und Monatspositionen teilen sich einen Namensraum, weil die Verteilung sie
   über die Kennung anspricht. Preisbausteine, Schichtmodelle, Lose, Stände, Risikoparameter und Ereignisse haben je einen eigenen.
 - Zahlen je Jahr sind Objekte mit dem Jahr als Schlüssel, z. B. `{ "2028": 4, "2029": 5 }`. „Zahl oder Zahl je Jahr“ erlaubt
   auch einen Wert für alle Jahre. Anteile und Sätze sind Dezimalzahlen (0,06 = 6 %).
@@ -163,7 +163,7 @@ Kalender und Inflation.
 | `kalender.kundenAT` | Zahl > 0 |  |  | Arbeitstage des Kunden je Jahr: Mittel aus dem Prozesszeitentool, sonst von Hand |
 | `kalender.azSchicht` | Zahl > 0 |  |  | Arbeitszeit je Schicht in Stunden |
 | `kalender.inflation` | Zahl oder Zahl je Jahr |  |  | Inflation, ein Satz oder je Jahr |
-| `kalender.overhead` | Objekt |  |  | eigene Abwesenheiten des Overheads (FTE_OH); ohne Angabe wie beim direkten Personal |
+| `kalender.overhead` | Objekt |  |  | eigene Abwesenheiten des indirekten Personals (FTE_OH); ohne Angabe wie beim direkten Personal |
 | `kalender.overhead.urlaub` | Zahl ≥ 0 |  |  | Urlaubstage |
 | `kalender.overhead.freistellung` | Zahl ≥ 0 |  |  | Freistellungstage |
 | `kalender.overhead.krankheit` | Zahl ≥ 0 |  |  | Krankheitstage |
@@ -190,19 +190,19 @@ Zuschlagssätze: `standard` und je Kostenblock; ein fehlender Satz gilt wie der 
 
 ### `zielmarge`
 
-Zielmarge (EBITA vor kalkulatorischen Zinsen und nach Risikozuschlag, vom Umsatz) der Gesellschaft für die Freigabe; verglichen wird mit Zielmarge + Risikoanteil am Umsatz (Nr. 6).
+Ziel-EBITA-Marge (EBITA vor kalkulatorischen Zinsen und nach Risikozuschlag, vom Umsatz) der Gesellschaft für die Freigabe; verglichen wird mit Ziel-EBITA-Marge + Risikoanteil am Umsatz (Nr. 6).
 
 | Feld | Typ | Pflicht | Verweis | Erklärung |
 |---|---|---|---|---|
-| `zielmarge` | Zahl ≥ 0 |  |  | Zielmarge (EBITA vor kalkulatorischen Zinsen und nach Risikozuschlag, vom Umsatz) der Gesellschaft für die Freigabe; verglichen wird mit Zielmarge + Risikoanteil am Umsatz (Nr. 6) |
+| `zielmarge` | Zahl ≥ 0 |  |  | Ziel-EBITA-Marge (EBITA vor kalkulatorischen Zinsen und nach Risikozuschlag, vom Umsatz) der Gesellschaft für die Freigabe; verglichen wird mit Ziel-EBITA-Marge + Risikoanteil am Umsatz (Nr. 6) |
 
 ### `gpMindest`
 
-Mindest-GP-Marge im Walkaway (GP = EBITA + HV + BU, vom Umsatz) der Gesellschaft; darunter Freigabe der Geschäftsführung (Nr. 11).
+Mindest-GP-Marge im Walkaway (Preis ohne Verhandlungsaufschlag) (GP = EBITA + HV + BU, vom Umsatz) der Gesellschaft; darunter Freigabe der Geschäftsführung (Nr. 11).
 
 | Feld | Typ | Pflicht | Verweis | Erklärung |
 |---|---|---|---|---|
-| `gpMindest` | Zahl ≥ 0 |  |  | Mindest-GP-Marge im Walkaway (GP = EBITA + HV + BU, vom Umsatz) der Gesellschaft; darunter Freigabe der Geschäftsführung (Nr. 11) |
+| `gpMindest` | Zahl ≥ 0 |  |  | Mindest-GP-Marge im Walkaway (Preis ohne Verhandlungsaufschlag) (GP = EBITA + HV + BU, vom Umsatz) der Gesellschaft; darunter Freigabe der Geschäftsführung (Nr. 11) |
 
 ### `abruf`
 
@@ -211,7 +211,7 @@ Abrufstunden (Nr. 24).
 | Feld | Typ | Pflicht | Verweis | Erklärung |
 |---|---|---|---|---|
 | `abruf` | Objekt |  |  | Abrufstunden (Nr. 24) |
-| `abruf.gemeinkosten` | Zahl 0–1 |  |  | Gemeinkostenzuschlag auf den Stundensatz; ohne Angabe Overhead ÷ direkte Personalkosten (Vollkosten) |
+| `abruf.gemeinkosten` | Zahl 0–1 |  |  | Gemeinkostenzuschlag auf den Stundensatz; ohne Angabe indirekte ÷ direkte Personalkosten (Vollkosten) |
 | `abruf.begruendung` | Text |  |  | Begründung, wenn der Satz unter dem kalkulierten liegt |
 | `abruf.ffzAuslastung` | Zahl 0–1 |  |  | Auslastung der Geräte für den Regiesatz, ohne Angabe 40 % (V6.1 OPEX AI5) |
 | `abruf.ffzBetriebskosten` | Zahl ≥ 0 |  |  | Betriebskostenzuschlag auf den Regiesatz, ohne Angabe 20 % (V6.1 OPEX AJ5) |
@@ -227,11 +227,11 @@ Nachkommastellen der Preise (0–4); ohne Angabe automatisch: unter 10 € vier,
 
 ### `risikoschwelle`
 
-höchste Wahrscheinlichkeit, die Zielmarge zu verfehlen (Monte-Carlo); ein Urteil gibt es nur mit Spannen aus der Nachkalkulation.
+höchste Wahrscheinlichkeit, die Ziel-EBITA-Marge zu verfehlen (Monte-Carlo); ein Urteil gibt es nur mit Spannen aus der Nachkalkulation.
 
 | Feld | Typ | Pflicht | Verweis | Erklärung |
 |---|---|---|---|---|
-| `risikoschwelle` | Zahl 0–1 |  |  | höchste Wahrscheinlichkeit, die Zielmarge zu verfehlen (Monte-Carlo); ein Urteil gibt es nur mit Spannen aus der Nachkalkulation |
+| `risikoschwelle` | Zahl 0–1 |  |  | höchste Wahrscheinlichkeit, die Ziel-EBITA-Marge zu verfehlen (Monte-Carlo); ein Urteil gibt es nur mit Spannen aus der Nachkalkulation |
 
 ### `lohn`
 
@@ -243,7 +243,7 @@ Lohnkette des direkten Personals.
 | `lohn.tarif` | je Lohngruppe |  |  | Stundenlohn je Lohngruppe |
 | `lohn.steigerung` | je Lohngruppe |  |  | Lohnsteigerung je Lohngruppe |
 | `lohn.steigerungStandard` | Zahl ≥ 0 |  |  | Lohnsteigerung, wenn für die Lohngruppe keine angegeben ist |
-| `lohn.steigerungOverhead` | Zahl ≥ 0 |  |  | Gehaltssteigerung des Overheads |
+| `lohn.steigerungOverhead` | Zahl ≥ 0 |  |  | Gehaltssteigerung des indirekten Personals |
 | `lohn.praemien` | Zahl ≥ 0 |  |  | Prämien vom Lohn |
 | `lohn.svAG` | Zahl ≥ 0 |  |  | Sozialversicherung Arbeitgeber |
 | `lohn.lohnnebengemeinkosten` | Zahl ≥ 0 |  |  | Lohnnebengemeinkosten |
@@ -352,7 +352,7 @@ Direktes Personal: Eigenpersonal mit Lohnkette oder Fremdpersonal mit Stundensat
 | `personal[].zeitarten.*.feiertagNacht` | Zahl ≥ 0 |  |  | Feiertag, Nacht |
 | `personal[].stundensatz` | Zahl ≥ 0 oder je Jahr |  |  | Stundensatz des Dienstleisters (nur bei herkunft fremd) |
 | `personal[].steigerung` | Zahl oder Zahl je Jahr |  |  | Steigerung des Stundensatzes (nur bei herkunft fremd) |
-| `personal[].zuschlag` | Zahl ≥ 0 |  |  | Zuschlag auf den Stundensatz (Steuerung, Overhead des Dienstleisters) (nur bei herkunft fremd) |
+| `personal[].zuschlag` | Zahl ≥ 0 |  |  | Zuschlag auf den Stundensatz (Steuerung, indirektes Personal des Dienstleisters) (nur bei herkunft fremd) |
 | `personal[].dienstleister` | Text |  |  | Dienstleister (nur bei herkunft fremd) |
 | `personal[].los` | Text |  | `lose` | Los oder Bereich (Kennung aus `lose`) |
 | `personal[].bereiche` | Liste |  |  | Bereiche aus dem Prozesszeitentool |
@@ -377,11 +377,11 @@ Direktes Personal: Eigenpersonal mit Lohnkette oder Fremdpersonal mit Stundensat
 
 ### `overhead`
 
-Overhead (indirektes Personal, Standortteam).
+Indirekte Personalkosten (Standortteam).
 
 | Feld | Typ | Pflicht | Verweis | Erklärung |
 |---|---|---|---|---|
-| `overhead` | Liste |  |  | Overhead (indirektes Personal, Standortteam) |
+| `overhead` | Liste |  |  | Indirekte Personalkosten (Standortteam) |
 | `overhead[].id` | Text | ja |  | Kennung (Namensraum der Kostenpositionen) |
 | `overhead[].name` | Text |  |  | Bezeichnung |
 | `overhead[].jahresgehalt` | Zahl ≥ 0 |  |  | Jahresgehalt |
@@ -529,7 +529,7 @@ Projektierungsphase und Implementierung.
 | `implementierung.team` | Liste |  |  | Implementierungsteams |
 | `implementierung.team[].name` | Text |  |  | Bezeichnung |
 | `implementierung.team[].team` | Auswahl: standort, anlauf |  |  | Standortteam oder Anlaufteam |
-| `implementierung.team[].funktion` | Text |  | `funktion` | Funktion aus Personal oder Overhead für die Selbstkosten je Stunde |
+| `implementierung.team[].funktion` | Text |  | `funktion` | Funktion aus direktem oder indirektem Personal für die Selbstkosten je Stunde |
 | `implementierung.team[].mannwochen` | Zahl ≥ 0 |  |  | Mann-Wochen |
 | `implementierung.team[].wochenstunden` | Zahl ≥ 0 |  |  | Wochenstunden (beim direkten Personal aus dem Kalender) |
 | `implementierung.team[].stundensatz` | Zahl ≥ 0 |  |  | Stundensatz, wenn keine Funktion angegeben ist |
@@ -650,14 +650,14 @@ Zielvorgaben des Kunden für die Rückrechnung (Target Pricing, Nr. 70); sie än
 
 ### `nlVorschlag`
 
-Umlage der Niederlassung als Vorschlag (Nr. 72): (lokale Managementkosten − direkt kalkulierter Overhead) ÷ geplanter Umsatz.
+Umlage der Niederlassung als Vorschlag (Nr. 72): (lokale Managementkosten − direkt kalkulierte indirekte Personalkosten) ÷ geplanter Umsatz.
 
 | Feld | Typ | Pflicht | Verweis | Erklärung |
 |---|---|---|---|---|
-| `nlVorschlag` | Objekt |  |  | Umlage der Niederlassung als Vorschlag (Nr. 72): (lokale Managementkosten − direkt kalkulierter Overhead) ÷ geplanter Umsatz |
+| `nlVorschlag` | Objekt |  |  | Umlage der Niederlassung als Vorschlag (Nr. 72): (lokale Managementkosten − direkt kalkulierte indirekte Personalkosten) ÷ geplanter Umsatz |
 | `nlVorschlag.managementkosten` | Zahl ≥ 0 |  |  | lokale Managementkosten der Niederlassung je Jahr |
 | `nlVorschlag.umsatz` | Zahl ≥ 0 |  |  | geplanter Umsatz der Niederlassung je Jahr |
-| `nlVorschlag.overhead` | Zahl ≥ 0 |  |  | davon in dieser Kalkulation direkt kalkulierter Overhead je Jahr; ohne Angabe der ganze Overhead der Kalkulation |
+| `nlVorschlag.overhead` | Zahl ≥ 0 |  |  | davon in dieser Kalkulation direkt kalkulierte indirekte Personalkosten je Jahr; ohne Angabe die ganzen indirekten Personalkosten der Kalkulation |
 | `nlVorschlag.quelle` | Text |  |  | Quelle und Stand der Zahlen |
 
 ### `annahmen`
@@ -827,5 +827,5 @@ Ausgang des Angebots für Richtwerte und Nachkalkulation (Nr. 29).
 | `ergebnis.wettbewerber` | Text |  |  | Wettbewerber, soweit bekannt |
 | `ergebnis.begruendung` | Text |  |  | Gründe des Kunden |
 
-Verweise: `kostenposition` = Kennung aus Personal, Overhead, Investitionen oder Monatspositionen (dazu `implementierung`);
-`funktion` = Personal oder Overhead; `lose` wird nur geprüft, wenn die Liste `lose` angelegt ist.
+Verweise: `kostenposition` = Kennung aus direktem und indirektem Personal, Investitionen oder Monatspositionen (dazu `implementierung`);
+`funktion` = direktes oder indirektes Personal; `lose` wird nur geprüft, wenn die Liste `lose` angelegt ist.

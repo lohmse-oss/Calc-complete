@@ -71,7 +71,7 @@ ok(meldet(mit((P) => { P.preise[1].bezug = { id: 'pb9', prozent: 0.5 }; }), /bez
 ok(meldet(mit((P) => { P.preise[1].bezug = { prozent: 0.5 }; }), /bezug\.id: fehlt/), 'Bezug braucht eine Kennung');
 ok(meldet(mit((P) => { P.preise[1].funktion = 'oh-tl'; }), /funktion: Funktion im Personal „oh-tl“ gibt es nicht/), 'Abruf nur mit Funktion des direkten Personals');
 ok(S.pruefe(mit((P) => { P.implementierung.team = [{ name: 'Teamleiter', funktion: 'oh-tl', mannwochen: 4 }]; })).ok, 'Team mit Funktion aus dem Overhead');
-ok(meldet(mit((P) => { P.implementierung.team = [{ name: 'X', funktion: 'oh-xx', mannwochen: 4 }]; }), /team\[0\] \(X\)\.funktion: Funktion in Personal oder Overhead „oh-xx“ gibt es nicht/), 'Team mit unbekannter Funktion');
+ok(meldet(mit((P) => { P.implementierung.team = [{ name: 'X', funktion: 'oh-xx', mannwochen: 4 }]; }), /team\[0\] \(X\)\.funktion: Funktion im direkten oder indirekten Personal „oh-xx“ gibt es nicht/), 'Team mit unbekannter Funktion');
 ok(S.pruefe(mit((P) => { P.preise[0].los = 'Los Nord'; })).ok, 'ohne Liste lose: freie Bezeichnung');
 ok(meldet(mit((P) => { P.lose = [{ id: 'l1' }]; P.preise[0].los = 'l2'; }), /preise\[0\].*\.los: Los „l2“ gibt es nicht/), 'mit Liste lose: Verweis geprüft');
 ok(meldet(mit((P) => { P.lose = [{ id: 'l1' }]; P.positionen[0].los = 'l3'; }), /positionen\[0\].*\.los: Los „l3“ gibt es nicht/), 'Los auch an Kostenpositionen');

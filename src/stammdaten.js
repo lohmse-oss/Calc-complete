@@ -28,13 +28,13 @@
   // Felder der Projektakte aus den Stammdaten; art 'satz' (Anteil ≥ 0), 'zahl' (≥ 0), 'jw' (Zahl oder je Jahr), 'objekt' (je Schlüssel ergänzt)
   var FELDER = [
     { pfad: 'saetze.standard', art: 'objekt', label: 'Standardsätze der Gesellschaft' },
-    { pfad: 'zielmarge', art: 'satz', label: 'Zielmarge' },
+    { pfad: 'zielmarge', art: 'satz', label: 'Ziel-EBITA-Marge' },
     { pfad: 'gpMindest', art: 'satz', label: 'Mindest-GP-Marge im Walkaway' },
     { pfad: 'risikoschwelle', art: 'satz', label: 'Schwelle der Risikoprüfung' },
     { pfad: 'lohn.tarif', art: 'objekt', label: 'Tarif je Lohngruppe' },
     { pfad: 'lohn.steigerung', art: 'objekt', label: 'Lohnsteigerung je Lohngruppe' },
     { pfad: 'lohn.steigerungStandard', art: 'satz', label: 'Lohnsteigerung' },
-    { pfad: 'lohn.steigerungOverhead', art: 'satz', label: 'Gehaltssteigerung Overhead' },
+    { pfad: 'lohn.steigerungOverhead', art: 'satz', label: 'Gehaltssteigerung indirektes Personal' },
     { pfad: 'lohn.praemien', art: 'satz', label: 'Prämien' },
     { pfad: 'lohn.svAG', art: 'satz', label: 'Sozialversicherung Arbeitgeber' },
     { pfad: 'lohn.uvAG', art: 'satz', label: 'Unfallversicherung' },
@@ -68,7 +68,7 @@
   // ───────────── Prüfung ─────────────
   function margenHinweise(S, hinweise) {
     if (leer(S.gpMindest)) hinweise.push('gpMindest fehlt: Der Walkaway wird nicht gegen eine Mindest-GP-Marge geprüft');
-    if (leer(S.zielmarge)) hinweise.push('zielmarge fehlt: Freigabe ohne Zielmarge nur durch die Geschäftsführung');
+    if (leer(S.zielmarge)) hinweise.push('zielmarge fehlt: Freigabe ohne Ziel-EBITA-Marge nur durch die Geschäftsführung');
   }
   function pruefe(S) {
     var fehler = [], hinweise = [];

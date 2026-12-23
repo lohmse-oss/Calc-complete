@@ -159,7 +159,7 @@ ok(ki.kritisch === 'oben' && ki.ziel.wert === null && ki.ziel.jenseits === 0.1 &
 ok(kp.kritisch === 'oben' && kp.ziel.wert > 1.07 && kp.ziel.wert < 1.075 && Math.abs(kk.ziel.abstand - (kk.ziel.wert - PA.kalender.krankheit)) < 1e-9, 'Personal und Krankheit: kritisch nach oben');
 const KP0 = RS.kipppunkte(fallA((P) => { delete P.zielmarge; })), KP2 = RS.kipppunkte(PA, { zielmarge: 0.2 });
 ok(KP0.zeilen.every((z) => z.ziel === null) && KP0.hinweise.some((h) => /Kipppunkte nur für die Gewinnschwelle/.test(h)), 'ohne Zielmarge nur die Gewinnschwelle');
-ok(KP2.zeilen.filter((z) => z.ziel).every((z) => z.ziel.bereits) && KP2.hinweise.some((h) => /liegt schon unter der Zielmarge/.test(h)), 'Zielmarge über der Planmarge: bereits verfehlt');
+ok(KP2.zeilen.filter((z) => z.ziel).every((z) => z.ziel.bereits) && KP2.hinweise.some((h) => /liegt schon unter der Ziel-EBITA-Marge/.test(h)), 'Zielmarge über der Planmarge: bereits verfehlt');
 { // Aufwand: eingeschlossene Sekante statt Halbierung (Fall A mit Zielmarge: vorher 404 Durchrechnungen, jetzt rund 120)
   let n = 0; const orig = K.rechne; K.rechne = function () { n++; return orig.apply(this, arguments); };
   try { RS.kipppunkte(PA); } finally { K.rechne = orig; }

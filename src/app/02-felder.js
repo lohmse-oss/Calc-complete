@@ -211,7 +211,7 @@
     tippeZu(b);
     if (!b) return;
     var auf = !b.classList.contains('offen');
-    b.classList.toggle('offen', auf); b.classList.remove('zu'); b.setAttribute('aria-expanded', auf ? 'true' : 'false'); tippLage(b);
+    b.classList.toggle('offen', auf); b.classList.toggle('zu', !auf); b.setAttribute('aria-expanded', auf ? 'true' : 'false'); tippLage(b);
   });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;

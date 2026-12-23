@@ -20,7 +20,7 @@ function doku() {
     '- `pruefe(P)` meldet **Fehler** (falscher Typ, fehlende Pflichtfelder, unbekannte Auswahlwerte, doppelte Kennungen, Verweise ins',
     '  Leere) und **Hinweise** (unbekannte Felder mit Vorschlag bei Tippfehlern, Felder, die bei dieser Herkunft nicht wirken).',
     '  Fachliche Prüfungen (Tarif im Startjahr, Sätze unter 100 %, Ende nach Start …) macht der Kern vor jeder Rechnung.',
-    '- Kennungen von Personal, Overhead, Investitionen und Monatspositionen teilen sich einen Namensraum, weil die Verteilung sie',
+    '- Kennungen von direktem und indirektem Personal, Investitionen und Monatspositionen teilen sich einen Namensraum, weil die Verteilung sie',
     '  über die Kennung anspricht. Preisbausteine, Schichtmodelle, Lose, Stände, Risikoparameter und Ereignisse haben je einen eigenen.',
     '- Zahlen je Jahr sind Objekte mit dem Jahr als Schlüssel, z. B. `{ "2028": 4, "2029": 5 }`. „Zahl oder Zahl je Jahr“ erlaubt',
     '  auch einen Wert für alle Jahre. Anteile und Sätze sind Dezimalzahlen (0,06 = 6 %).', '');
@@ -36,8 +36,8 @@ function doku() {
     const text = z.text + (z.nur ? ' (nur bei ' + z.nur + ')' : '');
     aus.push('| `' + z.pfad + '` | ' + z.typ + ' | ' + (z.pflicht ? 'ja' : '') + ' | ' + (z.verweis ? '`' + z.verweis + '`' : '') + ' | ' + text + ' |');
   });
-  aus.push('', 'Verweise: `kostenposition` = Kennung aus Personal, Overhead, Investitionen oder Monatspositionen (dazu `implementierung`);',
-    '`funktion` = Personal oder Overhead; `lose` wird nur geprüft, wenn die Liste `lose` angelegt ist.', '');
+  aus.push('', 'Verweise: `kostenposition` = Kennung aus direktem und indirektem Personal, Investitionen oder Monatspositionen (dazu `implementierung`);',
+    '`funktion` = direktes oder indirektes Personal; `lose` wird nur geprüft, wenn die Liste `lose` angelegt ist.', '');
   return aus.join('\n');
 }
 

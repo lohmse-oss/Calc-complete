@@ -135,12 +135,12 @@
       '<div><b>6 Überleitung</b><code>Laufzeitumsatz = Σ Preis × Menge</code>; EBITA = Laufzeitumsatz − Selbstkosten ohne kalkulatorische Zinsen − Umlagen; Gross Profit = EBITA + HV + BU</div>' +
       '</div><p class="hinweis">Rechenregeln: KONZEPT-RECHENKERN.md, Abschnitte 4 und 5. Standard ist die Kostenträger-Stückkostenrechnung (Entscheidungen vom 09.12.2026).</p></details>';
     h += '<details class="card klapp"><summary><h3>Verfahrensanweisung</h3></summary><ol class="va">' +
-      '<li><b>Kopfdaten und Laufzeit</b> erfassen, Preisregel und Zielmarge der Gesellschaft setzen (' + schritt('projekt') + ').</li>' +
+      '<li><b>Kopfdaten und Laufzeit</b> erfassen, Preisregel und Ziel-EBITA-Marge der Gesellschaft setzen (' + schritt('projekt') + ').</li>' +
       '<li><b>Übergaben</b> aus Prozesszeitentool und Lagerplaner übernehmen; jede Änderung vorher ansehen, Übersteuerungen begründen (' + schritt('uebernahme') + ').</li>' +
       '<li><b>Kalender und Lohn</b> prüfen: Feiertage des Bundeslands, Tarif je Lohngruppe im Startjahr, Steigerungen (' + schritt('kalender') + ').</li>' +
       '<li><b>Schichtmodelle</b> im Wochenraster belegen; Arbeitswochen unter 48 korrigieren (' + schritt('schicht') + ').</li>' +
       '<li><b>Preisbausteine</b> aus dem PCF bzw. Mengengerüst mit Planmengen je Jahr anlegen; Abruf und Optionen kennzeichnen (' + schritt('preise') + ').</li>' +
-      '<li><b>Ressourcen</b> erfassen: Personal, Overhead, Investitionen, Betrieb, Flächen, Fremdleistungen, Sonderprozesse, Implementierung (Schritte ' + REG_BY.personal.n + '–' + REG_BY.impl.n + ').</li>' +
+      '<li><b>Ressourcen</b> erfassen: Personal, indirekte Personalkosten, Investitionen, Betrieb, Flächen, Fremdleistungen, Sonderprozesse, Implementierung (Schritte ' + REG_BY.personal.n + '–' + REG_BY.impl.n + ').</li>' +
       '<li><b>Zuschläge</b>: Standardsätze der Gesellschaft übernehmen, Abweichungen je Kostenblock begründen (' + schritt('zuschlaege') + ').</li>' +
       '<li><b>Verteilen</b>, bis keine Kostenposition mehr als Fehler markiert ist; Fixanteile bewusst setzen (' + schritt('verteilung') + ').</li>' +
       '<li><b>Preisblatt</b> prüfen: Preise, fix/variabel, Preis-Mengen-Kurve; Preise von Hand begründen (' + schritt('preisblatt') + ').</li>' +

@@ -11,8 +11,17 @@
     var r = el.getBoundingClientRect(), x = e && e.clientX ? e.clientX : r.left + r.width / 2, y = e && e.clientY ? e.clientY : r.top;
     tipEl.style.left = Math.min(x + 14, window.innerWidth - 220) + 'px'; tipEl.style.top = Math.max(y - 10 - tipEl.offsetHeight, 8) + 'px'; tipEl.hidden = false;
   }
-  function tipWeg() { if (tipEl) tipEl.hidden = true; }
-  document.addEventListener('pointermove', function (e) { var el = e.target.closest && e.target.closest('[data-dia]'); if (el) tipZeigen(e, el); else tipWeg(); });
+  function tipWeg() { clearTimeout(tipZeit); tipWartet = null; if (tipEl) tipEl.hidden = true; }
+  // Beim Zeigen erst nach 500 ms (wie alle Hinweise); steht der Kasten schon, folgt er dem Zeiger ohne Warten
+  var tipZeit = 0, tipWartet = null, tipZeiger = null;
+  function tipPlane(e, el) {
+    tipZeiger = e;
+    if (tipEl && !tipEl.hidden) { tipZeigen(e, el); return; }
+    if (tipWartet === el) return;
+    clearTimeout(tipZeit); tipWartet = el;
+    tipZeit = setTimeout(function () { tipWartet = null; if (document.contains(el)) tipZeigen(tipZeiger, el); }, TITELTIPP_WARTE);
+  }
+  document.addEventListener('pointermove', function (e) { var el = e.target.closest && e.target.closest('[data-dia]'); if (el) tipPlane(e, el); else tipWeg(); });
   document.addEventListener('focusin', function (e) { var el = e.target.closest && e.target.closest('[data-dia]'); if (el) tipZeigen(null, el); else tipWeg(); });
 
   // ───── Zuschläge ─────
@@ -134,7 +143,7 @@
     });
     h += '</tbody></table></div><p class="hinweis tt">HV, BU, NL = Umlagen Hauptverwaltung, Business Unit, Niederlassung. Umsatz = Kosten ÷ (1 − Gewinn − Risiko − Umlagen); Verhandlung = Umsatz ÷ (1 − Verhandlung) − Umsatz.</p>' +
       '<p class="hinweis tt" data-an="Schnellwahl">Schnellwahl: <b>ohne Marge</b> setzt Gewinn, Risiko und Verhandlung auf 0, die Umlagen bleiben (Durchlaufposten). <b>ohne Zuschläge</b> setzt auch die Umlagen auf 0; das ist nur richtig, wenn die Gesellschaft auf diesen Umsatz keine Umlage erhebt. ' +
-      '<b>Kosten + Handling</b>: Preis = Kosten × (1 + Handling); daraus werden die Umlagen gedeckt, der Rest ist Gewinn (vorbelegt so, dass der Gewinn 0 ist). ⋯ öffnet die Sätze je Jahr. Verh. = Verhandlungsaufschlag; Summe = Gewinn + Risiko + Umlagen. Wirkung: EBITA mit der Zeile gegenüber dem Standard. Die Zielmarge gilt für das ganze Angebot.</p></div>';
+      '<b>Kosten + Handling</b>: Preis = Kosten × (1 + Handling); daraus werden die Umlagen gedeckt, der Rest ist Gewinn (vorbelegt so, dass der Gewinn 0 ist). ⋯ öffnet die Sätze je Jahr. Verh. = Verhandlungsaufschlag; Summe = Gewinn + Risiko + Umlagen. Wirkung: EBITA mit der Zeile gegenüber dem Standard. Die Ziel-EBITA-Marge gilt für das ganze Angebot.</p></div>';
     h += nlKarte(P, R);
     // Eigene Sätze je Kostenposition
     var AP = R ? R.saetzeAbweichungen.filter(function (a) { return a.ebene === 'position'; }) : [];
@@ -158,7 +167,7 @@
       { l: '+ Umlagen HV, BU, NL', a: t.kosten, w: t.umlagen },
       { l: '+ Risiko', a: t.kosten + t.umlagen, w: t.risiko },
       { l: '+ Gewinn', a: t.kosten + t.umlagen + t.risiko, w: t.gewinn },
-      { l: '= Walkaway (kalkuliert)', a: 0, w: t.ohneV, sum: true, s: 'EBITA ' + ebitaBei(t.ohneV) },
+      { l: '= Walkaway (Preis ohne Verhandlungsaufschlag)', a: 0, w: t.ohneV, sum: true, s: 'EBITA ' + ebitaBei(t.ohneV) },
       { l: '+ Verhandlung', a: t.ohneV, w: t.verhandlung },
       { l: '= Angebot (kalkuliert)', a: 0, w: t.mitV, sum: true, s: 'EBITA ' + ebitaBei(t.mitV) }
     ];
@@ -172,7 +181,7 @@
     // Abrufstunden zu Vollkosten (Nr. 24)
     var AG = U.abrufGemeinkosten || {}, ABR = P.abruf || {}, unter = typeof ABR.gemeinkosten === 'number' && ABR.gemeinkosten < AG.kalkuliert - 1e-9;
     h += '<div class="card"><h3>Abrufstunden</h3><div class="felder eng">' +
-      feld('abruf.gemeinkosten', 'Gemeinkostenzuschlag', 'pct', { platzhalter: zeigWert(AG.kalkuliert || 0, 'pct') + ' (kalkuliert)', erkl: 'leer: Overhead ÷ direkte Personalkosten' }) +
+      feld('abruf.gemeinkosten', 'Gemeinkostenzuschlag', 'pct', { platzhalter: zeigWert(AG.kalkuliert || 0, 'pct') + ' (kalkuliert)', erkl: 'leer: indirekte ÷ direkte Personalkosten' }) +
       feld('abruf.begruendung', 'Begründung', 'text', { klasse: unter && !ABR.begruendung ? 'fehlt' : '', platzhalter: unter ? 'Begründung fehlt' : 'nur bei kleinerem Satz' }) + '</div>' +
       '<p class="hinweis tt">Abrufstunden werden zu Vollkosten bepreist: AG-Lohn der Funktion × (1 + Gemeinkostenzuschlag ' + pct(AG.satz || 0) + '), darauf die Zuschläge im Hundert. Der Zuschlag deckt Teamleitung, Disposition und Arbeitsmittel des Standorts; derselbe Satz dient für Nachträge. Ein kleinerer Satz (Teilkosten) braucht eine Begründung und steht gelb in der Überleitung.</p>' +
       '<h3 style="margin-top:14px">Regiesätze der Geräte</h3><div class="felder eng">' +
@@ -203,7 +212,7 @@
     else ['personal', 'overhead', 'capex', 'positionen'].forEach(function (l) { (P[l] || []).forEach(function (x) { out.push({ id: x.id, name: x.name || x.id, block: l === 'personal' ? (x.herkunft === 'fremd' ? 'fremdpersonal' : 'personal') : l === 'overhead' ? 'overhead' : l === 'capex' ? 'capex' : x.block, kosten: null }); }); });
     return out;
   }
-  var VT_GRUPPEN = [['personal', 'Personal direkt'], ['fremdpersonal', 'Fremdpersonal'], ['overhead', 'Overhead'], ['capex', 'Investitionen'], ['opex', 'Betrieb & Leasing'], ['miete', 'Flächen & Miete'], ['fremd', 'Fremdleistungen'], ['sopro', 'Sonderprozesse'], ['implementierung', 'Implementierung']];
+  var VT_GRUPPEN = [['personal', 'Personal direkt'], ['fremdpersonal', 'Fremdpersonal'], ['overhead', 'Indirekte Personalkosten'], ['capex', 'Investitionen'], ['opex', 'Betrieb & Leasing'], ['miete', 'Flächen & Miete'], ['fremd', 'Fremdleistungen'], ['sopro', 'Sonderprozesse'], ['implementierung', 'Implementierung']];
   ANSICHTEN.verteilung = function () {
     var P = S.P, R = ok() ? S.R : null, vt = P.verteilung || {}, pbs = (P.preise || []), nurOffen = !!S.filter.vtOffen;
     var kp = kostenpositionen(), k = R ? kennzahlen() : null;
@@ -414,7 +423,7 @@
         '<td class="z"><b>' + euroPreis(p.preis, p) + '</b>' + (jeJahr ? '<span class="sub">' + R.jahre.map(function (j) { return j + ': ' + euroPreis(p.preise[j], p); }).join('<br>') + '</span>' : '') + '</td>' +
         '<td class="z">' + euroPreis(p.preisFix, p) + '</td><td class="z">' + euroPreis(p.preisVariabel, p) + '</td><td class="z">' + euro(p.umsatz) + (p.imLaufzeitumsatz && L.angebot ? '<span class="sub">' + pct(p.umsatz / L.angebot) + '</span>' : '') + '</td>');
     });
-    h += '</tbody><tfoot><tr><td colspan="7">Laufzeitumsatz <span class="dim">· ohne Verhandlung (Walkaway) ' + euro(L.walkaway) + '</span></td><td class="z">' + euro(L.angebot) + '</td></tr></tfoot></table></div>' +
+    h += '</tbody><tfoot><tr><td colspan="7">Laufzeitumsatz <span class="dim">· Walkaway (Preis ohne Verhandlungsaufschlag) ' + euro(L.walkaway) + '</span></td><td class="z">' + euro(L.angebot) + '</td></tr></tfoot></table></div>' +
       '<p class="hinweis tt">Fix und variabel je Einheit beziehen sich auf den kalkulierten Preis. Zeile wählen für Rechenweg, Kostenarten und Preis-Mengen-Kurve.</p></div>';
     var p = liste.filter(function (x) { return x.id === sel; })[0];
     if (p) h += preisDetail(p);
@@ -426,7 +435,7 @@
   function preisDetail(p) {
     var h = '<div class="card detail"><div class="card-kopf"><h3>' + esc(p.name) + ' · Preis</h3><div class="aktionen">' + (p.auto ? '' : '<button type="button" class="btn klein" data-go="preise" data-sel="' + esc(p.id) + '">Baustein bearbeiten</button>') + '<button type="button" class="ib" data-act="zu" data-view="preisblatt" aria-label="Detail schließen">✕</button></div></div>';
     h += '<div class="kacheln">' + kachel('Menge Laufzeit', zahl(p.menge, p.menge % 1 ? 1 : 0), esc(p.einheit || TEXTE.art[p.art])) + kachel('Selbstkosten je Einheit', euroPreis(p.selbstkosten.jeEinheit, p), 'fix ' + euroPreis(p.selbstkosten.fixJeEinheit, p)) +
-      kachel('Preis', euroPreis(p.preis, p), esc(TEXTE.regel[p.preisregel] || p.preisregel)) + kachel('Walkaway', euroPreis(p.preisWalkaway, p), 'ohne Verhandlung') + kachel('Personalanteil', pct(p.personalanteil), 'an den Selbstkosten') +
+      kachel('Preis', euroPreis(p.preis, p), esc(TEXTE.regel[p.preisregel] || p.preisregel)) + kachel('Walkaway', euroPreis(p.preisWalkaway, p), 'Preis ohne Verhandlungsaufschlag') + kachel('Personalanteil', pct(p.personalanteil), 'an den Selbstkosten') +
       kachel('Umsatz', euro(p.umsatz), p.imLaufzeitumsatz ? 'im Laufzeitumsatz' : 'nicht im Laufzeitumsatz', !p.imLaufzeitumsatz) + '</div>';
     var rw;
     if (p.quelle === 'kalkulation') rw = 'Preis = kalkulierter Umsatz mit Verhandlung <code>' + euro(p.umsatzKalkuliert, 2) + '</code> ÷ Menge <code>' + zahl(p.menge, 2).replace(/,00$/, '') + '</code> = ' + euro(p.preisKalkuliert, Math.max(4, p.stellen + 2)) + ' → gerundet auf ' + p.stellen + ' Stellen <b>' + euroPreis(p.preis, p) + '</b>' +
@@ -439,7 +448,7 @@
     var ka = Object.keys(p.kostenarten || {}).filter(function (b) { return p.kostenarten[b]; }), ks = summe(ka.map(function (b) { return p.kostenarten[b]; }));
     h += '<div class="zwei" style="margin-top:12px"><div><h3>Preis-Mengen-Kurve</h3>' + kurve(p) + '</div><div><h3>Kostenarten</h3>' + (ka.length ? '<div class="tw"><table class="tb"><thead><tr><th>Kostenblock</th><th class="z">Selbstkosten</th><th class="z">Anteil</th></tr></thead><tbody>' +
       ka.map(function (b) { return '<tr><td>' + esc(TEXTE.block[b] || b) + '</td><td class="z">' + euro(p.kostenarten[b]) + '</td><td class="z">' + pct(p.kostenarten[b] / ks) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="leer-text">Keine Kosten verteilt.</p>') +
-      (p.baender && p.baender.length ? '<h3 style="margin-top:12px">Bandpreise</h3><div class="tw"><table class="tb"><thead><tr><th>Band</th><th class="z">Preis</th><th class="z">Walkaway</th></tr></thead><tbody>' + p.baender.map(function (b) { return '<tr><td>' + pct(b.von, 0) + ' – ' + pct(b.bis, 0) + '</td><td class="z">' + euroPreis(b.preis, p) + '</td><td class="z">' + euroPreis(b.preisWalkaway, p) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
+      (p.baender && p.baender.length ? '<h3 style="margin-top:12px">Bandpreise</h3><div class="tw"><table class="tb"><thead><tr><th>Band</th><th class="z">Preis</th><th class="z" title="Preis ohne Verhandlungsaufschlag">Walkaway</th></tr></thead><tbody>' + p.baender.map(function (b) { return '<tr><td>' + pct(b.von, 0) + ' – ' + pct(b.bis, 0) + '</td><td class="z">' + euroPreis(b.preis, p) + '</td><td class="z">' + euroPreis(b.preisWalkaway, p) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
       '</div></div></div>';
     return h;
   }

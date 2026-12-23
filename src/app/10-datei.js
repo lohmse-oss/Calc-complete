@@ -89,10 +89,10 @@
       '<div class="ss-weg"><b>Leer beginnen</b><span>Mit diesen Angaben; alles Weitere führt die Arbeitsliste.</span><div class="felder eng">' +
       '<div class="feld breit"><label for="ss-name">Projekt</label><input type="text" id="ss-name" autocomplete="off"' + wert(v.name) + '></div>' +
       '<div class="feld"><label for="ss-kunde">Kunde</label><input type="text" id="ss-kunde" autocomplete="off"' + wert(v.kunde) + '></div>' +
-      '<div class="feld"><label for="ss-ziel">Zielmarge (EBITA vom Umsatz)</label><span class="einheit"><input type="text" id="ss-ziel" class="num" inputmode="decimal" autocomplete="off" placeholder="z. B. 8"' + wert(v.zielText) + '><span>%</span></span></div>' +
+      '<div class="feld"><label for="ss-ziel">Ziel-EBITA-Marge (EBITA vom Umsatz)</label><span class="einheit"><input type="text" id="ss-ziel" class="num" inputmode="decimal" autocomplete="off" placeholder="z. B. 8"' + wert(v.zielText) + '><span>%</span></span></div>' +
       '<div class="feld"><label for="ss-sop">Start (SOP)</label><input type="date" id="ss-sop" value="' + esc(v.sopText || A.zeitraum.sop) + '"></div>' +
       '<div class="feld"><label for="ss-eop">Ende</label><input type="date" id="ss-eop" value="' + esc(v.eopText || A.zeitraum.eop) + '"></div></div></div>' +
-      (GR ? '<div class="ss-weg"><b>Grobkalkulation aus Fläche und Mengen</b><span>Mit den Angaben oben; dazu Fläche, Miete, Schichten und Mengen je Jahr. Leistungswerte, Tarife und Overhead kommen aus Richtwerten (vorläufig).</span></div>' : '') + '</div>';
+      (GR ? '<div class="ss-weg"><b>Grobkalkulation aus Fläche und Mengen</b><span>Mit den Angaben oben; dazu Fläche, Miete, Schichten und Mengen je Jahr. Leistungswerte, Tarife und indirektes Personal kommen aus Richtwerten (vorläufig).</span></div>' : '') + '</div>';
     var knoepfe = [{ wert: 'ue', text: 'Übergabe wählen …', prim: true }, { wert: 'leer', text: 'Leer anlegen' }];
     if (GR) knoepfe.push({ wert: 'grob', text: 'Grobkalkulation …' });
     var antwort = frage('Neue Kalkulation', html, knoepfe.concat([{ wert: null, text: 'Abbrechen' }]));
@@ -105,7 +105,7 @@
       var sop = t('ss-sop'), eop = t('ss-eop'), z = liesZahl(t('ss-ziel')), hin = [];
       var e = { name: t('ss-name') || undefined, kunde: t('ss-kunde') || undefined, zielText: t('ss-ziel'), sopText: sop, eopText: eop };
       if (/^\d{4}-\d{2}-\d{2}$/.test(sop) && /^\d{4}-\d{2}-\d{2}$/.test(eop) && sop <= eop) { e.sop = sop; e.eop = eop; } else if (sop || eop) hin.push('Laufzeit ungültig, Vorgabe gesetzt');
-      if (istZahl(z) && z >= 0 && z < 100) e.zielmarge = Math.round(z * 1e8) / 1e10; else if (t('ss-ziel')) hin.push('Zielmarge „' + t('ss-ziel') + '“ nicht übernommen');
+      if (istZahl(z) && z >= 0 && z < 100) e.zielmarge = Math.round(z * 1e8) / 1e10; else if (t('ss-ziel')) hin.push('Ziel-EBITA-Marge „' + t('ss-ziel') + '“ nicht übernommen');
       e.hinweise = hin;
       if (w === 'grob') { grobDialog(e); return; }
       var P = leereAkte();
@@ -166,7 +166,7 @@
     'csv-cbd': function () {
       if (!brauchtRechnung()) return;
       var C = S.R.cbd;
-      var z = [['Kostenträger', 'Los', 'Jahr', 'Im Laufzeitumsatz', 'Kategorie', 'Kostenart', 'Kostenposition', 'Menge', 'Selbstkosten', 'davon fix', 'Gewinn', 'Risiko', 'HV', 'BU', 'NL', 'Verhandlung', 'Walkaway', 'Kalkuliert', 'Umsatz', 'Preisanteil', 'Ausgewiesene Kosten', 'Ausgewiesener Zuschlag']];
+      var z = [['Kostenträger', 'Los', 'Jahr', 'Im Laufzeitumsatz', 'Kategorie', 'Kostenart', 'Kostenposition', 'Menge', 'Selbstkosten', 'davon fix', 'Gewinn', 'Risiko', 'HV', 'BU', 'NL', 'Verhandlung', 'Walkaway (Preis ohne Verhandlungsaufschlag)', 'Kalkuliert', 'Umsatz', 'Preisanteil', 'Ausgewiesene Kosten', 'Ausgewiesener Zuschlag']];
       C.zeilen.forEach(function (r) {
         z.push([r.name, r.los || '', r.jahr, r.imLaufzeitumsatz ? 'ja' : 'nein', r.kategorie, r.kostenartName, r.positionName, r.menge, r.selbstkosten, r.fix, r.gewinn, r.risiko, r.hv, r.bu, r.nl, r.verhandlung,
           r.walkaway, r.kalkuliert, r.umsatz, r.preisanteil, r.ausgewiesen.kosten, r.ausgewiesen.zuschlag]);

@@ -97,7 +97,7 @@
     if (!fremd) h += feld(b.concat('lg'), 'Lohngruppe', 'wahl', { werte: lgs, leer: 'wählen', nach: 'lgZahl' }) + feld(b.concat('zulage'), 'Zulage je Stunde', 'euro', { einheit: '€/h', dez: 2, erkl: 'Betrag auf den Tarif der Lohngruppe; steigt mit der Lohnsteigerung' }) +
       feld(b.concat('bedarf'), 'Bedarf aus', 'wahl', { werte: werteVon(TEXTE.bedarf, K.BEDARF.filter(function (k) { return k !== 'pzt' || f.pzt; })), leer: 'aus den Werten (' + TEXTE.bedarfKurz[K.bedarfVon(Object.assign({}, f, { bedarf: undefined }))] + ')',
         erkl: 'woher die Brutto-FTE kommen; ein Weg je Funktion' });
-    else h += feld(b.concat('zuschlag'), 'Zuschlag auf den Stundensatz', 'pct', { erkl: 'Steuerung, Overhead des Dienstleisters' });
+    else h += feld(b.concat('zuschlag'), 'Zuschlag auf den Stundensatz', 'pct', { erkl: 'Steuerung, indirektes Personal des Dienstleisters' });
     h += infoFelder('personal', (fremd ? feld(b.concat('dienstleister'), 'Dienstleister', 'text') : '') + losFeld(b)) + '</div><div class="felder" style="margin-top:10px">';
     if (fremd) h += verlauf(b.concat('stundensatz'), 'Stundensatz des Dienstleisters', 'euro', { einheit: '€/h', dez: 2 }) + verlauf(b.concat('steigerung'), 'Steigerung des Stundensatzes', 'pct') +
       verlauf(b.concat('stunden'), 'Einsatzstunden je Jahr', 'zahl', { einheit: 'h', erkl: 'aus der Abdeckungsrechnung; leer: aus FTE geschätzt' });
@@ -175,7 +175,7 @@
       var r = rVon('overhead', f.id);
       h += wahlZeile('overhead', f.id, sel, '<td class="name">' + esc(f.name || f.id) + satzChip(f) + rwChip(f) + '</td><td class="z">' + euro(f.jahresgehalt) + '</td><td class="z">' + pct(f.zuschlag || 0) + '</td><td class="z">' + (r ? zahl(r.ressource[jv], 2) : '–') + '</td><td class="z">' + kostenText(r) + '</td>');
     });
-    if (!liste.length) h += '<tr><td colspan="6" class="leer-text">Noch kein Overhead.</td></tr>';
+    if (!liste.length) h += '<tr><td colspan="6" class="leer-text">Noch kein indirektes Personal.</td></tr>';
     h += '</tbody>' + (R && liste.length ? '<tfoot><tr><td colspan="3">Summe</td><td class="z">' + zahl(summe(R.overhead.map(function (r) { return r.ressource[jv]; })), 2) + '</td><td class="z">' + euro(summeKosten(R.overhead)) + '</td><td></td></tr></tfoot>' : '') + '</table></div></div>';
     var i = liste.findIndex(function (f) { return f.id === sel; });
     if (i >= 0) {
@@ -187,7 +187,7 @@
     }
     return h;
   };
-  AKTIONEN['oh-neu'] = function () { var id = neueId('oh'); aendere(function (P) { (P.overhead = P.overhead || []).push({ id: id, name: 'Neue Funktion', jahresgehalt: 50000, fte: 1 }); }, 'Overhead angelegt'); S.sel.overhead = id; S.fokusNach = 'overhead.' + (S.P.overhead.length - 1) + '.name'; zeichne(); };
+  AKTIONEN['oh-neu'] = function () { var id = neueId('oh'); aendere(function (P) { (P.overhead = P.overhead || []).push({ id: id, name: 'Neue Funktion', jahresgehalt: 50000, fte: 1 }); }, 'Funktion angelegt'); S.sel.overhead = id; S.fokusNach = 'overhead.' + (S.P.overhead.length - 1) + '.name'; zeichne(); };
   AKTIONEN['oh-weg'] = function (t) { loeschen('overhead', +t.getAttribute('data-i'), 'overhead', 'Funktion'); };
 
   // ───── Investitionen ─────
@@ -364,7 +364,7 @@
             '<td>' + eingabe(b.concat('funktion'), 'wahl', { klasse: 'zelle', werte: fkt, leer: 'keine (Stundensatz)', label: 'Funktion' }) + '</td><td class="z">' + eingabe(b.concat('mannwochen'), 'zahl', { klasse: 'zelle', label: 'Mann-Wochen' }) + '</td>' +
             '<td class="z">' + eingabe(b.concat('wochenstunden'), 'zahl', { klasse: 'zelle', label: 'Wochenstunden', platzhalter: t.funktion ? 'aus Kalender' : '40' }) + '</td><td class="z">' + (t.funktion ? '<span class="dim">aus Funktion</span>' : eingabe(b.concat('stundensatz'), 'euro', { klasse: 'zelle', dez: 2, label: 'Stundensatz' })) + '</td>' +
             '<td class="c"><button type="button" class="ib weg" data-act="team-weg" data-k="' + k + '" aria-label="Teammitglied löschen">✕</button></td></tr>';
-        }).join('') + '</tbody></table></div>' : '<p class="leer-text">Kein Team. Standortteam mit Funktion aus Personal oder Overhead, Anlaufteam mit Stundensatz.</p>') + '</div>' + abschlussKarte(P) + deckungKarte(P, R);
+        }).join('') + '</tbody></table></div>' : '<p class="leer-text">Kein Team. Standortteam mit Funktion aus direktem oder indirektem Personal, Anlaufteam mit Stundensatz.</p>') + '</div>' + abschlussKarte(P) + deckungKarte(P, R);
     return h;
   };
   AKTIONEN['team-neu'] = function () { aendere(function (P) { var I = P.implementierung = P.implementierung || {}; (I.team = I.team || []).push({ name: 'Anlaufteam', team: 'anlauf', mannwochen: 4, stundensatz: 60 }); }, 'Teammitglied angelegt'); };

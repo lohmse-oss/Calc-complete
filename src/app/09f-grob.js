@@ -75,7 +75,7 @@
     var feldZ = function (id, label, einheit, erkl, platz) {
       return '<div class="feld"><label for="' + id + '">' + label + '</label><span class="einheit"><input type="text" id="' + id + '" class="num" inputmode="decimal" autocomplete="off"' + (platz ? ' placeholder="' + esc(platz) + '"' : '') + '>' + (einheit ? '<span>' + einheit + '</span>' : '') + '</span>' + (erkl ? '<span class="erkl">' + erkl + '</span>' : '') + '</div>';
     };
-    var html = '<div id="gk" class="ss"><p class="hinweis" style="margin:0">Leistungswerte, Tarife, Overhead, Stapler und Sachkosten kommen aus der Richtwerttabelle (Stand ' + esc(GR.STAND) + ', vorläufig). Jeder erzeugte Eintrag trägt das Kennzeichen „Richtwert“ und bleibt änderbar.</p>' +
+    var html = '<div id="gk" class="ss"><p class="hinweis" style="margin:0">Leistungswerte, Tarife, indirektes Personal, Stapler und Sachkosten kommen aus der Richtwerttabelle (Stand ' + esc(GR.STAND) + ', vorläufig). Jeder erzeugte Eintrag trägt das Kennzeichen „Richtwert“ und bleibt änderbar.</p>' +
       '<div class="ss-weg"><b>Fläche und Schichten</b><div class="felder eng">' + feldZ('gk-flaeche', 'Fläche', 'm²') + feldZ('gk-miete', 'Miete je m² und Monat', '€', 'keine Vorgabe: Wert des Standorts', 'z. B. 6,50') + feldZ('gk-nk', 'Nebenkosten je m² und Monat', '€') +
       '<div class="feld"><label for="gk-schichten">Schichten Montag bis Freitag</label><select id="gk-schichten"><option value="1">1 Schicht (6–14 Uhr)</option><option value="2" selected>2 Schichten (6–22 Uhr)</option><option value="3">3 Schichten (rund um die Uhr)</option></select></div></div></div>' +
       '<div class="ss-weg"><b>Mengen je Jahr</b><span>Teiljahre anteilig; leer: Prozess entfällt.</span><div class="felder eng">' +

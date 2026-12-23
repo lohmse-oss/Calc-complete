@@ -16,7 +16,7 @@
 
   // Kostenarten der Plan-GuV in der Reihenfolge des Entwurfs (K15-E02)
   var ARTEN = [
-    ['personal', 'Eigenes Personal'], ['overhead', 'Overhead'], ['fremdpersonal', 'Fremdpersonal'], ['material', 'Material, Energie, Fremdleistung'],
+    ['personal', 'Eigenes Personal'], ['overhead', 'Indirekte Personalkosten'], ['fremdpersonal', 'Fremdpersonal'], ['material', 'Material, Energie, Fremdleistung'],
     ['miete', 'Miete und Leasing'], ['invest', 'Investitionen (Abschreibung, Wartung)'], ['einmalig', 'Einmalige Projektkosten']
   ];
   function artVon(P, x) {

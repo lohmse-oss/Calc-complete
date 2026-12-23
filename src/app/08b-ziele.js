@@ -47,9 +47,9 @@
   // ───── Umlage der Niederlassung ─────
   function nlKarte(P, R) {
     var D = R ? ZI.nlVorschlag(P, R) : null, jetzt = ((P.saetze || {}).standard || {}).nl;
-    var h = '<div class="card" id="nl-karte"><h3>Umlage Niederlassung</h3><p class="hinweis tt" data-an="Umlage Niederlassung">Vorschlag = (lokale Managementkosten − direkt kalkulierter Overhead) ÷ geplanter Umsatz der Niederlassung. Overhead, den diese Kalkulation schon trägt, zählt so nicht doppelt. Beide Beträge liefert die Niederlassung.</p><div class="felder eng">' +
+    var h = '<div class="card" id="nl-karte"><h3>Umlage Niederlassung</h3><p class="hinweis tt" data-an="Umlage Niederlassung">Vorschlag = (lokale Managementkosten − direkt kalkulierte indirekte Personalkosten) ÷ geplanter Umsatz der Niederlassung. Was diese Kalkulation schon trägt, zählt so nicht doppelt. Beide Beträge liefert die Niederlassung.</p><div class="felder eng">' +
       feld('nlVorschlag.managementkosten', 'Managementkosten je Jahr', 'euro', { dez: 0 }) + feld('nlVorschlag.umsatz', 'Geplanter Umsatz je Jahr', 'euro', { dez: 0 }) +
-      feld('nlVorschlag.overhead', 'Davon hier kalkuliert je Jahr', 'euro', { dez: 0, platzhalter: D ? zahl(D.overheadGerechnet, 0) : '', erkl: 'leer: der ganze Overhead dieser Kalkulation; kleiner, wenn nur ein Teil in den Managementkosten steckt' }) + '</div>' + infoFelder('nl', feld('nlVorschlag.quelle', 'Quelle und Stand', 'text', { breit: true }));
+      feld('nlVorschlag.overhead', 'Davon hier kalkuliert je Jahr', 'euro', { dez: 0, platzhalter: D ? zahl(D.overheadGerechnet, 0) : '', erkl: 'leer: die ganzen indirekten Personalkosten dieser Kalkulation; kleiner, wenn nur ein Teil in den Managementkosten steckt' }) + '</div>' + infoFelder('nl', feld('nlVorschlag.quelle', 'Quelle und Stand', 'text', { breit: true }));
     if (D && D.satz !== null) h += '<p class="nl-weg">(' + euro(D.managementkosten) + ' − ' + euro(D.overhead) + ') ÷ ' + euro(D.umsatz) + ' = <b>' + pct(D.satz, 2) + '</b>' +
       (Math.abs((jetzt || 0) - D.satz) < 5e-5 ? ' <span class="chip ok">angesetzt</span>' : ' <button type="button" class="btn klein" data-act="nl-setzen">Als Standardsatz ansetzen</button> <span class="dim">heute ' + pct(jetzt || 0, 2) + '</span>') + '</p>';
     return h + '</div>';

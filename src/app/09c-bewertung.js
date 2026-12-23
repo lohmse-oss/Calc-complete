@@ -54,8 +54,8 @@
     if (D.pr.fehler.length || D.ev.fehler.length) h += '<div class="card"><h3>Eingaben zum Risiko fehlerhaft</h3><ul>' + D.pr.fehler.concat(D.ev.fehler).map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul></div>';
     if (D.kp) {
       var ziel = D.kp.zielmarge;
-      h += '<div class="card"><h3>Kipppunkte</h3><p class="hinweis" style="margin-top:0">Ergebnis im Plan ' + euro(D.kp.basis.ergebnis) + ' (' + pct(D.kp.basis.marge) + ' vom Umsatz, vor Risiko). Je Parameter der Wert, ab dem ' + (istZahl(ziel) ? 'die Zielmarge ' + pct(ziel) + ' verfehlt wird' : 'die Zielmarge verfehlt wird (nicht gesetzt)') + ' und ab dem Verlust entsteht. Fett: innerhalb der Spanne.</p>' +
-        '<div class="tw"><table class="tb"><thead><tr><th>Parameter</th><th>Spanne</th><th class="z">Marge unten</th><th class="z">Marge oben</th><th>schadet</th><th class="z">Zielmarge verfehlt ab</th><th class="z">Verlust ab</th></tr></thead><tbody>' +
+      h += '<div class="card"><h3>Kipppunkte</h3><p class="hinweis" style="margin-top:0">Ergebnis im Plan ' + euro(D.kp.basis.ergebnis) + ' (' + pct(D.kp.basis.marge) + ' vom Umsatz, vor Risiko). Je Parameter der Wert, ab dem ' + (istZahl(ziel) ? 'die Ziel-EBITA-Marge ' + pct(ziel) + ' verfehlt wird' : 'die Ziel-EBITA-Marge verfehlt wird (nicht gesetzt)') + ' und ab dem Verlust entsteht. Fett: innerhalb der Spanne.</p>' +
+        '<div class="tw"><table class="tb"><thead><tr><th>Parameter</th><th>Spanne</th><th class="z">Marge unten</th><th class="z">Marge oben</th><th>schadet</th><th class="z">Ziel-EBITA-Marge verfehlt ab</th><th class="z">Verlust ab</th></tr></thead><tbody>' +
         D.kp.zeilen.map(function (z) {
           return '<tr><td class="name">' + esc(z.label) + '<span class="sub">' + esc(z.gruppe) + ' · ' + esc(z.quelle === 'nachkalkulation' ? 'Nachkalkulation' : z.quelle === 'projekt' ? 'im Projekt gesetzt' : 'Vorschlag') + '</span></td>' +
             '<td style="white-space:nowrap">' + esc(rkWert(z.art, z.lo)) + ' – ' + esc(rkWert(z.art, z.hi)) + '</td><td class="z">' + pct(z.margeLo) + '</td><td class="z">' + pct(z.margeHi) + '</td>' +
@@ -100,14 +100,14 @@
     else if (mc) {
       var rp = mc.risikopruefung, st = mc.stat, w = mc.wahrscheinlichkeit;
       h += '<div class="felder eng">' + anzeige('Ergebnis (Median)', euro(st.ergebnis.p50)) + anzeige('Ergebnis P5 bis P95', euroK(st.ergebnis.p5) + ' bis ' + euroK(st.ergebnis.p95)) +
-        anzeige('Marge P5 bis P95', pct(st.marge.p5) + ' bis ' + pct(st.marge.p95)) + anzeige('Zielmarge verfehlt', pct(w.zielVerfehlt, 1)) + anzeige('Verlust', pct(w.verlust, 1)) +
+        anzeige('Marge P5 bis P95', pct(st.marge.p5) + ' bis ' + pct(st.marge.p95)) + anzeige('Ziel-EBITA-Marge verfehlt', pct(w.zielVerfehlt, 1)) + anzeige('Verlust', pct(w.verlust, 1)) +
         anzeige('Risikobetrag aufgebraucht', pct(w.risikoAufgebraucht, 0)) + '</div>' +
         '<h3 style="margin-top:12px">Reicht der Risikosatz?</h3><div class="felder eng">' + anzeige('Risikosatz im Angebot', pct(rp.risikosatz, 2) + ' · ' + euro(rp.risikoBetrag)) +
         anzeige('nötig bei ' + pct(rp.sicherheit, 0) + ' Sicherheit', pct(rp.noetigerRisikosatz, 2)) + anzeige('nötiger Risikobetrag', rp.puffer === null ? '–' : euro(rp.puffer), { erkl: rp.pufferReicht === null ? '' : rp.pufferReicht ? 'im Angebot gedeckt' : 'im Angebot nicht gedeckt' }) +
         anzeige('Urteil', rp.urteil ? esc(rp.urteil) : '<span class="dim">kein Urteil</span>', { erkl: esc((rp.gruende || []).join('; ')) }) + '</div>' + rkVorschlagHtml() +
-        '<h3 style="margin-top:12px">Preisuntergrenze je Preisbaustein</h3><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th class="z">Preis</th><th class="z">Walkaway</th><th class="z">Preisuntergrenze</th><th class="z">Spielraum zum Walkaway</th></tr></thead><tbody>' +
+        '<h3 style="margin-top:12px">Preisuntergrenze je Preisbaustein</h3><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th class="z">Preis</th><th class="z" title="Preis ohne Verhandlungsaufschlag">Walkaway</th><th class="z">Preisuntergrenze</th><th class="z">Spielraum zum Walkaway</th></tr></thead><tbody>' +
         mc.preise.map(function (p) { var kt = ktVon(p.id); return '<tr><td class="name">' + esc(p.name) + '</td><td class="z">' + euroPreis(p.preis, kt) + '</td><td class="z">' + euroPreis(p.walkaway, kt) + '</td><td class="z">' + euroPreis(p.preisuntergrenze, kt) + '</td><td class="z' + (p.spielraum < 0 ? ' neg' : '') + '">' + euroPreis(p.spielraum, kt) + '</td></tr>'; }).join('') +
-        '</tbody></table></div><p class="hinweis tt" data-an="Preisuntergrenze">Preisuntergrenze: Preis, der bei ' + pct(rp.sicherheit, 0) + ' der Läufe die Selbstkosten, Umlagen und die Zielmarge deckt. Negativer Spielraum: Schon der Walkaway liegt darunter.</p>' +
+        '</tbody></table></div><p class="hinweis tt" data-an="Preisuntergrenze">Preisuntergrenze: Preis, der bei ' + pct(rp.sicherheit, 0) + ' der Läufe die Selbstkosten, Umlagen und die Ziel-EBITA-Marge deckt. Negativer Spielraum: Schon der Walkaway liegt darunter.</p>' +
         '<h3 style="margin-top:12px">Einfluss auf das Ergebnis</h3><div class="tw"><table class="tb"><thead><tr><th>Parameter</th><th class="z">Rangkorrelation</th><th class="z">Anteil der Streuung</th></tr></thead><tbody>' +
         mc.einfluss.slice(0, 8).map(function (e) { return '<tr><td>' + esc(e.label) + '</td><td class="z">' + zahl(e.rho, 2) + '</td><td class="z">' + pct(e.anteil, 0) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
         (mc.hinweise.length ? '<ul class="hinweis">' + mc.hinweise.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '');
@@ -270,10 +270,10 @@
     // Verhandlungsspielraum
     var R = S.R, U = R.ueberleitung, L = R.laufzeitumsatz, ziel = U.zielWirksam, f = U.freigabe;
     h += '<div class="card"><h3>Verhandlungsspielraum</h3><div class="felder eng">' + anzeige('Angebot (Laufzeitumsatz)', euro(L.angebot), { erkl: 'EBITA ' + pct(U.marge) }) +
-      anzeige('Walkaway (ohne Verhandlungsaufschlag)', euro(L.walkaway), { erkl: 'EBITA ' + pct(U.margeWalkaway) + ' · GP ' + pct(U.gpMargeWalkaway) }) + anzeige('Spielraum', euro(L.angebot - L.walkaway), { erkl: pct(L.angebot ? (L.angebot - L.walkaway) / L.angebot : null) + ' vom Angebot' }) +
-      anzeige('Zielmarge', istZahl(ziel) ? pct(ziel) : '–', { erkl: istZahl(ziel) && U.marge !== null ? 'Abstand ' + pct(U.marge - ziel) : 'nicht gesetzt' }) +
+      anzeige('Walkaway (Preis ohne Verhandlungsaufschlag)', euro(L.walkaway), { erkl: 'EBITA ' + pct(U.margeWalkaway) + ' · GP ' + pct(U.gpMargeWalkaway) }) + anzeige('Spielraum', euro(L.angebot - L.walkaway), { erkl: pct(L.angebot ? (L.angebot - L.walkaway) / L.angebot : null) + ' vom Angebot' }) +
+      anzeige('Ziel-EBITA-Marge', istZahl(ziel) ? pct(ziel) : '–', { erkl: istZahl(ziel) && U.marge !== null ? 'Abstand ' + pct(U.marge - ziel) : 'nicht gesetzt' }) +
       anzeige('Freigabe heute', esc(FREIGABE[f.stufe] || f.stufe), { erkl: esc(f.grund) }) + '</div>' +
-      '<p class="hinweis">Nachlässe bis zum Walkaway kosten den Verhandlungsaufschlag, nicht die Marge. Darunter: Preis von Hand mit Begründung; die Überleitung stuft die Freigabe ein (Vertriebsleitung, solange die Zielmarge hält). Die Preisuntergrenze je Baustein zeigt die Simulation unter ' + schritt('risiko') + '.</p></div>';
+      '<p class="hinweis">Nachlässe bis zum Walkaway kosten den Verhandlungsaufschlag, nicht die Marge. Darunter: Preis von Hand mit Begründung; die Überleitung stuft die Freigabe ein (Vertriebsleitung, solange die Ziel-EBITA-Marge hält). Die Preisuntergrenze je Baustein zeigt die Simulation unter ' + schritt('risiko') + '.</p></div>';
     // Hebel
     var Q0 = kopie(P); delete Q0.varianten; delete Q0.staende; delete Q0.ergebnis; delete Q0.pruefvermerke;
     var Q = wendeHebel(Q0, H), RQ = K.rechne(Q), k0 = V.kennzahlen(R), kq = RQ.gesperrt ? null : V.kennzahlen(RQ);

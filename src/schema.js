@@ -97,29 +97,29 @@
       urlaub: SATZ('Urlaubstage je Jahr'), freistellung: SATZ('Freistellungstage je Jahr'), krankheit: SATZ('Krankheitstage je Jahr'),
       stundenTag: SATZ('Arbeitsstunden je Tag', { groesser: 0 }), kundenAT: SATZ('Arbeitstage des Kunden je Jahr: Mittel aus dem Prozesszeitentool, sonst von Hand', { groesser: 0 }),
       azSchicht: SATZ('Arbeitszeit je Schicht in Stunden', { groesser: 0 }), inflation: JW('Inflation, ein Satz oder je Jahr'),
-      overhead: objekt('eigene Abwesenheiten des Overheads (FTE_OH); ohne Angabe wie beim direkten Personal', {
+      overhead: objekt('eigene Abwesenheiten des indirekten Personals (FTE_OH); ohne Angabe wie beim direkten Personal', {
         urlaub: SATZ('Urlaubstage'), freistellung: SATZ('Freistellungstage'), krankheit: SATZ('Krankheitstage'), stundenTag: SATZ('Stunden je Tag', { groesser: 0 })
       }),
       abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT()
     }),
     saetze: je('Zuschlagssätze: `standard` und je Kostenblock; ein fehlender Satz gilt wie der Standard',
       { werte: ['standard'].concat(K.BLOECKE) }, objekt('Sätze eines Kostenblocks', SATZBLOCK)),
-    zielmarge: SATZ('Zielmarge (EBITA vor kalkulatorischen Zinsen und nach Risikozuschlag, vom Umsatz) der Gesellschaft für die Freigabe; verglichen wird mit Zielmarge + Risikoanteil am Umsatz (Nr. 6)'),
-    gpMindest: SATZ('Mindest-GP-Marge im Walkaway (GP = EBITA + HV + BU, vom Umsatz) der Gesellschaft; darunter Freigabe der Geschäftsführung (Nr. 11)'),
+    zielmarge: SATZ('Ziel-EBITA-Marge (EBITA vor kalkulatorischen Zinsen und nach Risikozuschlag, vom Umsatz) der Gesellschaft für die Freigabe; verglichen wird mit Ziel-EBITA-Marge + Risikoanteil am Umsatz (Nr. 6)'),
+    gpMindest: SATZ('Mindest-GP-Marge im Walkaway (Preis ohne Verhandlungsaufschlag) (GP = EBITA + HV + BU, vom Umsatz) der Gesellschaft; darunter Freigabe der Geschäftsführung (Nr. 11)'),
     abruf: objekt('Abrufstunden (Nr. 24)', {
-      gemeinkosten: ANTEIL('Gemeinkostenzuschlag auf den Stundensatz; ohne Angabe Overhead ÷ direkte Personalkosten (Vollkosten)'),
+      gemeinkosten: ANTEIL('Gemeinkostenzuschlag auf den Stundensatz; ohne Angabe indirekte ÷ direkte Personalkosten (Vollkosten)'),
       begruendung: T('Begründung, wenn der Satz unter dem kalkulierten liegt'),
       ffzAuslastung: ANTEIL('Auslastung der Geräte für den Regiesatz, ohne Angabe 40 % (V6.1 OPEX AI5)'),
       ffzBetriebskosten: SATZ('Betriebskostenzuschlag auf den Regiesatz, ohne Angabe 20 % (V6.1 OPEX AJ5)'),
       ffzSchichten: SATZ('Schichten je Tag für den Regiesatz, ohne Angabe 1 (V6.1 COCKPIT D22)')
     }),
     nachkommastellen: Z('Nachkommastellen der Preise (0–4); ohne Angabe automatisch: unter 10 € vier, sonst zwei', { min: 0, max: 4 }),
-    risikoschwelle: ANTEIL('höchste Wahrscheinlichkeit, die Zielmarge zu verfehlen (Monte-Carlo); ein Urteil gibt es nur mit Spannen aus der Nachkalkulation'),
+    risikoschwelle: ANTEIL('höchste Wahrscheinlichkeit, die Ziel-EBITA-Marge zu verfehlen (Monte-Carlo); ein Urteil gibt es nur mit Spannen aus der Nachkalkulation'),
     lohn: objekt('Lohnkette des direkten Personals', {
       tarif: je('Stundenlohn je Lohngruppe', { art: 'text', name: 'Lohngruppe' }, JW('Tarif, ein Wert oder je Jahr', { min: 0 })),
       steigerung: je('Lohnsteigerung je Lohngruppe', { art: 'text', name: 'Lohngruppe' }, JW('Steigerung, ein Satz oder je Jahr')),
       steigerungStandard: SATZ('Lohnsteigerung, wenn für die Lohngruppe keine angegeben ist'),
-      steigerungOverhead: SATZ('Gehaltssteigerung des Overheads'),
+      steigerungOverhead: SATZ('Gehaltssteigerung des indirekten Personals'),
       praemien: SATZ('Prämien vom Lohn'), svAG: SATZ('Sozialversicherung Arbeitgeber'), lohnnebengemeinkosten: SATZ('Lohnnebengemeinkosten'),
       uvAG: SATZ('davon Unfallversicherung: zählt auch auf steuerfreie Zuschläge'),
       abwesenheitBasis: feld('wahl', 'Basis der bezahlten Abwesenheit: ohne Angabe Grundlohn, Schichtzuschlag und Prämien (Lohnausfallprinzip); grundlohn wie V6.1', { werte: ['voll', 'grundlohn'] }),
@@ -175,14 +175,14 @@
       }), { nur: NUR_EIGEN }),
       stundensatz: JW('Stundensatz des Dienstleisters', { nur: NUR_FREMD, min: 0 }),
       steigerung: JW('Steigerung des Stundensatzes', { nur: NUR_FREMD }),
-      zuschlag: SATZ('Zuschlag auf den Stundensatz (Steuerung, Overhead des Dienstleisters)', { nur: NUR_FREMD }),
+      zuschlag: SATZ('Zuschlag auf den Stundensatz (Steuerung, indirektes Personal des Dienstleisters)', { nur: NUR_FREMD }),
       dienstleister: T('Dienstleister', { nur: NUR_FREMD }),
       los: LOS(), bereiche: liste('Bereiche aus dem Prozesszeitentool', T('Bereich')),
       pzt: T('Zeilen-Kennung im Prozesszeitentool (Übernahme)'), quelleFte: T('Herkunft der FTE (Übernahme)'),
       funktionPzt: T('Bezeichnung im Prozesszeitentool'), schichtmodellName: T('Schichtmodell im Prozesszeitentool'), land: T('Land der Zeile im Prozesszeitentool'),
       saetze: SATZ_POSITION(), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(), richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40), oder lagerplaner (Richtwert für Kaufpreis bzw. Leasingrate aus dem Lagerplaner); entfällt, wenn der Wert bestätigt ist')
     }), { raum: 'kostenposition' }),
-    overhead: liste('Overhead (indirektes Personal, Standortteam)', objekt('Funktion', {
+    overhead: liste('Indirekte Personalkosten (Standortteam)', objekt('Funktion', {
       id: T('Kennung (Namensraum der Kostenpositionen)', { pflicht: true }), name: T('Bezeichnung'),
       jahresgehalt: SATZ('Jahresgehalt'), zuschlag: SATZ('Zuschlag auf das Gehalt'), fte: JW('FTE, ein Wert oder je Jahr', { min: 0 }), los: LOS(), saetze: SATZ_POSITION(),
       richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40), oder lagerplaner (Richtwert für Kaufpreis bzw. Leasingrate aus dem Lagerplaner); entfällt, wenn der Wert bestätigt ist')
@@ -236,7 +236,7 @@
       zinsen: feld('bool', 'entfallen seit 23.12.2026 (keine Vorfinanzierungszinsen, Nr. 20); ältere Dateien, ohne Wirkung'),
       team: liste('Implementierungsteams', objekt('Teammitglied', {
         name: T('Bezeichnung'), team: feld('wahl', 'Standortteam oder Anlaufteam', { werte: TEAMS }),
-        funktion: T('Funktion aus Personal oder Overhead für die Selbstkosten je Stunde', { verweis: 'funktion' }),
+        funktion: T('Funktion aus direktem oder indirektem Personal für die Selbstkosten je Stunde', { verweis: 'funktion' }),
         mannwochen: SATZ('Mann-Wochen'), wochenstunden: SATZ('Wochenstunden (beim direkten Personal aus dem Kalender)'),
         stundensatz: SATZ('Stundensatz, wenn keine Funktion angegeben ist')
       }))
@@ -289,9 +289,9 @@
       zeitraum: feld('wahl', 'Bezug des Budgets, ohne Angabe Laufzeit', { werte: ['laufzeit', 'jahr'] }),
       herkunft: feld('wahl', 'Herkunft: Ausschreibung, Aussage des Kunden oder Annahme', { werte: ['ausschreibung', 'kunde', 'annahme'] }), quelle: T('Fundstelle, Gesprächspartner oder Begründung der Annahme')
     })),
-    nlVorschlag: objekt('Umlage der Niederlassung als Vorschlag (Nr. 72): (lokale Managementkosten − direkt kalkulierter Overhead) ÷ geplanter Umsatz', {
+    nlVorschlag: objekt('Umlage der Niederlassung als Vorschlag (Nr. 72): (lokale Managementkosten − direkt kalkulierte indirekte Personalkosten) ÷ geplanter Umsatz', {
       managementkosten: SATZ('lokale Managementkosten der Niederlassung je Jahr'), umsatz: SATZ('geplanter Umsatz der Niederlassung je Jahr'),
-      overhead: SATZ('davon in dieser Kalkulation direkt kalkulierter Overhead je Jahr; ohne Angabe der ganze Overhead der Kalkulation'), quelle: T('Quelle und Stand der Zahlen')
+      overhead: SATZ('davon in dieser Kalkulation direkt kalkulierte indirekte Personalkosten je Jahr; ohne Angabe die ganzen indirekten Personalkosten der Kalkulation'), quelle: T('Quelle und Stand der Zahlen')
     }),
     annahmen: je('Bestätigte Startwerte (Nr. 69); ein Startwert ohne Bestätigung ist eine vorläufige Planungsannahme', { art: 'text', name: 'Startwert' }, objekt('Bestätigung', {
       wert: Z('bestätigter Wert'), von: T('bestätigende Stelle oder Person', { pflicht: true }), herkunft: T('Herkunft des Werts'), datum: feld('datum', 'Datum der Bestätigung')
@@ -504,7 +504,7 @@
     // Verweise zwischen den Listen
     var funktionen = {};
     [['personal', P.personal], ['overhead', P.overhead]].forEach(function (l) { (Array.isArray(l[1]) ? l[1] : []).forEach(function (x) { if (istObj(x) && x.id) funktionen[x.id] = l[0]; }); });
-    var NAMEN = { schichtmodelle: 'Schichtmodell', preise: 'Preisbaustein', lose: 'Los', funktion: 'Funktion in Personal oder Overhead',
+    var NAMEN = { schichtmodelle: 'Schichtmodell', preise: 'Preisbaustein', lose: 'Los', funktion: 'Funktion im direkten oder indirekten Personal',
       personal: 'Funktion im Personal', kostenposition: 'Kostenposition', staende: 'Stand' };
     verweise.forEach(function (w) {
       var ok;

@@ -162,7 +162,7 @@ function ok(cond, text) { assert.ok(cond, text); n++; }
   // ───── 4c. Prüfungen abhaken ─────
   await geh(pg, 'pruefung');
   const P0 = () => pg.evaluate(() => ({ gelb: window.KALK_TEST.S.pruef.filter((c) => c.ampel === 'gelb').length, n: window.KALK_TEST.S.pruef.length, g: window.KALK_TEST.S.geprueft.length, v: (window.KALK_TEST.S.P.pruefvermerke || []).length, u: JSON.stringify(window.KALK_TEST.S.R) }));
-  const vorHaken = await P0(), wahlZ = '.pz:has-text("Zielmarge der Gesellschaft fehlt")';
+  const vorHaken = await P0(), wahlZ = '.pz:has-text("Ziel-EBITA-Marge der Gesellschaft fehlt")';
   ok(!(await pg.$('.pz.rot [data-act="pf-haken"]')) && !(await pg.$('.pz:has-text("Freigabe durch die") [data-act="pf-haken"]')), 'Fehler und Freigabestufe sind nicht abhakbar');
   await pg.click(wahlZ + ' [data-act="pf-haken"]'); await pg.click('#dlg button[value="ok"]');
   ok(await pg.evaluate(() => document.querySelector('#dlg').open), 'ohne Grund bleibt der Dialog offen');
@@ -170,7 +170,7 @@ function ok(cond, text) { assert.ok(cond, text); n++; }
   let hk = await P0();
   ok(hk.gelb === vorHaken.gelb - 1 && hk.g === 1 && hk.v === 1 && hk.u === vorHaken.u, 'abgehakt: zählt nicht mehr mit, Rechnung unverändert');
   await pg.click('details[data-pzg="geprueft"] summary'); await pg.waitForTimeout(60);
-  ok(/Zielmarge der Gesellschaft fehlt.*mit <Controlling> geklärt · ab · /.test(await pg.textContent('details[data-pzg="geprueft"]')), 'Geprüft: Meldung, Grund, Kürzel, Zeit');
+  ok(/Ziel-EBITA-Marge der Gesellschaft fehlt.*mit <Controlling> geklärt · ab · /.test(await pg.textContent('details[data-pzg="geprueft"]')), 'Geprüft: Meldung, Grund, Kürzel, Zeit');
   if (process.env.KALK_BILDER) await pg.screenshot({ path: path.join(process.env.KALK_BILDER, 'kalk-geprueft.png') });
   await pg.click('[data-act="pf-offen"]'); await pg.waitForTimeout(150); hk = await P0();
   ok(hk.gelb === vorHaken.gelb && hk.g === 0 && await pg.evaluate(() => !('pruefvermerke' in window.KALK_TEST.S.P)), 'Wieder öffnen stellt die Prüfung zurück');

@@ -927,7 +927,7 @@ function seiteHilfen() {
   // ── 21 Block 6: 16 Schritte mit Reitern (U18), Sachkosten-Übersicht (U19), kein seitliches Scrollen bei geschlossener Spalte ──
   {
     const nav = await pg.$$eval('.sidebar button.nav[data-go]', (a) => a.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
-    ok(nav.some((t) => /^5\s*Personal & Overhead/.test(t)) && nav.some((t) => /^6\s*Sachkosten & Investitionen/.test(t)) && !nav.some((t) => /Overhead$|^Investitionen|Flächen/.test(t) && !/Personal/.test(t)), 'U18: Navigation bündelt Personal & Overhead und die Sachkosten (' + nav.join(' | ') + ')');
+    ok(nav.some((t) => /^5\s*Personal/.test(t)) && nav.some((t) => /^6\s*Sachkosten & Investitionen/.test(t)) && !nav.some((t) => /Indirekte Personalkosten$|^Investitionen|Flächen/.test(t) && !/Personal/.test(t)), 'U18: Navigation bündelt Personal & Overhead und die Sachkosten (' + nav.join(' | ') + ')');
     await pg.evaluate(() => E2E.geh('sachkosten'));
     const reiter = await pg.$$eval('#main .reiter [role="tab"]', (a) => a.map((x) => [x.getAttribute('data-go'), x.getAttribute('aria-selected')]));
     ok(reiter.length >= 5 && reiter[0][0] === 'sachkosten' && reiter[0][1] === 'true', 'U18: Reiter der Sachkosten, Übersicht gewählt (' + JSON.stringify(reiter) + ')');
@@ -1133,9 +1133,11 @@ function seiteHilfen() {
     for (const v of VIEWS) { await geh(v); if (await tp.evaluate(() => document.querySelectorAll('.hinweis.tt').length)) rest.push(v); }
     ok(!rest.length, 'Begriff: jeder markierte Erklärtext hat seinen Begriff gefunden (' + rest.join(', ') + ')');
     await geh('zuschlaege');
-    const sichtbar = () => tp.evaluate(() => { const t = document.querySelector('.tipp.begriff') && [...document.querySelectorAll('.bgw > .tipp-text')].find((x) => /HV, BU, NL/.test(x.textContent)); return t ? getComputedStyle(t).display !== 'none' : null; });
+    const sichtbar = () => tp.evaluate(() => { const t = document.querySelector('.tipp.begriff') && [...document.querySelectorAll('.bgw > .tipp-text')].find((x) => /HV, BU, NL/.test(x.textContent)); return t ? getComputedStyle(t).display !== 'none' && getComputedStyle(t).visibility === 'visible' : null; });
     ok(await sichtbar() === false, 'Begriff: Formel der Satzmatrix ist zunächst verborgen');
     await tp.hover('.tipp.begriff >> text=Satzmatrix'); await tp.waitForTimeout(60);
+    ok(await sichtbar() === false, 'Begriff: Beim Zeigen erst nach kurzer Wartezeit');
+    await tp.waitForTimeout(600);
     ok(await sichtbar() === true, 'Begriff: Zeigen auf „Satzmatrix“ öffnet die Formel ohne Klick');
     await tp.mouse.move(5, 790); await tp.focus('.tipp.begriff >> text=Satzmatrix'); await tp.keyboard.press('Shift+Tab'); await tp.keyboard.press('Tab'); await tp.waitForTimeout(40);
     ok(await sichtbar() === true, 'Begriff: Tastaturfokus öffnet die Formel');

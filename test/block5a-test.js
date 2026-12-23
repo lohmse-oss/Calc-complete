@@ -32,7 +32,7 @@ const R0 = K.rechne(A.projekt()), J = R0.jahre;
   fehlt((P) => { P.personal[0].fteNetto = -2; }, /FTE: darf nicht negativ/, 'R5: negative FTE');
   fehlt((P) => { const lg = Object.keys(P.lohn.tarif)[0]; P.lohn.tarif[lg] = -15; }, /Tarif LG .*darf nicht negativ/, 'R5: negativer Tarif');
   fehlt((P) => { P.positionen[0].menge = -3; }, /Menge: darf nicht negativ/, 'R5: negative Positionsmenge');
-  fehlt((P) => { P.overhead[0].fte = { [J[1]]: -1 }; }, /Overhead .*FTE \d{4}: darf nicht negativ/, 'R5: negative Overhead-FTE je Jahr');
+  fehlt((P) => { P.overhead[0].fte = { [J[1]]: -1 }; }, /Indirekte Personalkosten .*FTE \d{4}: darf nicht negativ/, 'R5: negative Overhead-FTE je Jahr');
   const P = A.projekt(); P.personal[0].fteNetto = -2; delete P.capex[0].vonJahr;
   const v = S.validiere ? S.validiere(P) : S.pruefe(P);
   ok(v.fehler.some((x) => /fteNetto.*unter 0/.test(x.text || x)) && v.fehler.some((x) => /vonJahr/.test(x.text || x)), 'R5: Schema meldet negative FTE und fehlendes vonJahr (' + JSON.stringify(v.fehler).slice(0, 200) + ')');

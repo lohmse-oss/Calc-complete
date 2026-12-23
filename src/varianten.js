@@ -27,7 +27,7 @@
 
   var KENNZAHLEN = [
     { id: 'laufzeitumsatz', label: 'Laufzeitumsatz', einheit: '€' },
-    { id: 'walkaway', label: 'Laufzeitumsatz Walkaway', einheit: '€' },
+    { id: 'walkaway', label: 'Laufzeitumsatz Walkaway (Preis ohne Verhandlungsaufschlag)', einheit: '€' },
     { id: 'selbstkosten', label: 'Selbstkosten', einheit: '€' },
     { id: 'ebita', label: 'EBITA', einheit: '€' },
     { id: 'marge', label: 'EBITA-Marge', einheit: '%' },

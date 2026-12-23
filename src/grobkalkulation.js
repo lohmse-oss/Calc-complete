@@ -89,7 +89,7 @@
     praemien: { name: 'Prämien vom Lohn', wert: 0.027, einheit: '%', quelle: 'Fall A und Fall C' },
     lohnnebengemeinkosten: { name: 'Lohnnebengemeinkosten', wert: 0.005, einheit: '%', quelle: 'Fall A und Fall C' },
     steigerung: { name: 'Lohn- und Gehaltssteigerung je Jahr', wert: 0.025, einheit: '%', quelle: 'Fall A und Fall C' },
-    overheadJe: { name: 'direkte Brutto-FTE je Overhead-FTE', wert: 22.4, einheit: 'FTE', quelle: FALL_C + ': 1 Overhead-FTE auf 22,4 Brutto-FTE (2029)' },
+    overheadJe: { name: 'direkte Brutto-FTE je indirekte FTE', wert: 22.4, einheit: 'FTE', quelle: FALL_C + ': 1 indirekte FTE auf 22,4 Brutto-FTE (2029)' },
     overheadGehalt: { name: 'Jahresgehalt Teamleitung', wert: 65000, einheit: '€', quelle: FALL_C },
     staplerLeasing: { name: 'Leasing je Stapler und Monat', wert: 1500, einheit: '€', quelle: FALL_C + ': größte Leasingposition (Gerät im Fall nicht benannt)' },
     staplerJe: { name: 'Stapler je gleichzeitig eingesetzter Fahrkraft', wert: 1, einheit: 'Stück', quelle: 'Annahme: ein Gerät je Fahrkraft in der Schicht, aufgerundet' },

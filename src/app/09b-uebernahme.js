@@ -8,7 +8,7 @@
   };
   var FELD_TEXT = { mengen: 'Mengen je Jahr', einheit: 'Einheit', kundenAT: 'Arbeitstage Kunde', fteBrutto: 'Brutto-FTE', fteNetto: 'FTE netto', stunden: 'Einsatzstunden', schichtzuschlag: 'Schichtzuschlag', menge: 'Menge', preis: 'Stückpreis', preisMonat: 'Preis je Monat',
     name: 'Bezeichnung', block: 'Kostenblock', art: 'Art', kategorie: 'Kategorie', vonJahr: 'Abschreibung ab', bisJahr: 'Abschreibung bis', zinsen: 'Zinsen', bereiche: 'Bereiche', lg: 'Lohngruppe', land: 'Land' };
-  var LISTE_TEXT = { personal: 'Personal', capex: 'Investition', positionen: 'Position', preise: 'Preisbaustein', overhead: 'Overhead' };
+  var LISTE_TEXT = { personal: 'Personal', capex: 'Investition', positionen: 'Position', preise: 'Preisbaustein', overhead: 'Indirekte Personalkosten' };
 
   function quelleVon(x) { return x.ls ? 'leitstand' : x.lp ? 'lagerplaner' : (x.pzt ? 'prozesszeitentool' : null); }
   function regVonEintrag(liste, x) { return liste === 'positionen' ? x.block : liste; }

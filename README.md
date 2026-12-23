@@ -85,7 +85,7 @@ V.exportDaten(f.stand);                                   // Preisblatt-Daten mi
 // R.option (projekt.zeitraum.optionBis), R.oto.fte / vollkostenStundensatz, R.regiesaetze: Nr. 27–30 in docs/ENTSCHEIDUNGEN.md
 
 const RI = require('./src/risiko.js');                    // Spannen, Ereignisse, Korrelationen: projekt.risiko
-RI.kipppunkte(projekt);                                   // je Parameter: ab welchem Wert Zielmarge verfehlt, ab wann Verlust
+RI.kipppunkte(projekt);                                   // je Parameter: ab welchem Wert Ziel-EBITA-Marge verfehlt, ab wann Verlust
 RI.tornado(projekt);                                      // Ergebnis an den Enden jeder Spanne und je Ereignis, nach Wirkung sortiert
 
 const MC = require('./src/monte-carlo.js');

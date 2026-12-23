@@ -1402,6 +1402,14 @@ Laufzeitmittel ist damit gewichtet. Mehrkosten der Saisonspitze stehen als eigen
 Umsatz, Kosten nach Kostenart, Gross Profit nach der NL-Umlage, EBITA nach HV und BU, je Jahr und Laufzeit. Zinsen und Risikozuschlag
 sind nachrichtlich. Dazu die Überleitung vom kalkulierten Gewinn und vier Kontrollen; eine Abweichung ist ein Fehler.
 
+### 76 Bezeichnungen: indirekte Personalkosten, Ziel-EBITA-Marge, Walkaway
+
+In Ansichten, Hilfen, Meldungen und Ausgaben heißt es „Indirekte Personalkosten“ (die Menschen: „indirektes Personal“) statt „Overhead“,
+„Ziel-EBITA-Marge“ statt „Zielmarge“ und „Walkaway (Preis ohne Verhandlungsaufschlag)“; in schmalen Spalten und Kacheln steht nur
+„Walkaway“, die Erklärung als Hinweis. Technische Namen (`overhead`, `zielmarge`, `walkaway`) bleiben, Projektdateien laden unverändert.
+Abgehakte Prüfungen hängen am Wortlaut: Meldungen mit den alten Wörtern erscheinen einmal erneut. Erklärungen am Begriff und in
+Diagrammen erscheinen beim Zeigen nach 500 ms, mit Tastatur oder Klick sofort.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

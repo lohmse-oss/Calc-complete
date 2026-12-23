@@ -351,8 +351,8 @@
     function naehe(z) { var s = z.ziel || z.verlust; return !s || s.wert === null ? Infinity : Math.abs(s.wert - z.basis) / Math.max(1e-12, (z.hi - z.lo) / 2); }
     zeilen.sort(function (a, b) { return naehe(a) - naehe(b); });
     var hinweise = V.hinweise.slice();
-    if (ziel === null) hinweise.push('Zielmarge der Gesellschaft fehlt: Kipppunkte nur für die Gewinnschwelle');
-    else if (L0.marge < ziel) hinweise.push('Die Planmarge ohne Risikozuschlag (' + pct(L0.marge) + ') liegt schon unter der Zielmarge (' + pct(ziel) + ')');
+    if (ziel === null) hinweise.push('Ziel-EBITA-Marge der Gesellschaft fehlt: Kipppunkte nur für die Gewinnschwelle');
+    else if (L0.marge < ziel) hinweise.push('Die Planmarge ohne Risikozuschlag (' + pct(L0.marge) + ') liegt schon unter der Ziel-EBITA-Marge (' + pct(ziel) + ')');
     return { basis: { umsatz: L0.umsatz, ergebnis: L0.ergebnis, marge: L0.marge }, zielmarge: ziel, zeilen: zeilen, hinweise: hinweise };
   }
 

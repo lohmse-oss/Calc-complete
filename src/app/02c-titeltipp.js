@@ -2,7 +2,7 @@
    * Die Texte stehen weiter als title im Markup; titelTippUebernimm macht daraus data-tip, damit der Browser nicht zusätzlich seinen
    * eigenen Tooltip zeigt. Für Vorleseprogramme bleibt der Text erhalten: bei Zeichenknöpfen ohne Namen (‹, ×) als Name (aria-label),
    * sonst als Beschreibung (aria-description; solange der Kasten steht, zusätzlich aria-describedby).
-   * Gezeigt wird nach kurzer Wartezeit unter dem Element, bei Mauszeiger und Tastaturfokus (Felder nur beim Zeigen: dort zeigt die
+   * Gezeigt wird unter dem Element: beim Zeigen nach 500 ms, bei Tastaturfokus sofort (Felder nur beim Zeigen: dort zeigt die
    * Wirkung am Feld ihren eigenen Kasten), am Fensterrand eingerückt. Escape, Rollen, Klick und Eingabe schließen.
    * Gekürzte Textzellen in Tabellen zeigen ihren vollen Text im selben Kasten.
    * Erläuterungen (ⓘ) und Begriffe (02-felder.js) und die Diagramm-Tooltips (data-dia, 08-preisbildung.js) bleiben eigene Kästen
@@ -93,7 +93,7 @@
   }
   function titelTippFokus(ev) {
     var z = titelTippZiel(ev);
-    if (z && ev.target.matches(':focus-visible') && !/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) titelTippPlane(z);
+    if (z && ev.target.matches(':focus-visible') && !/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) { titelTippAus(); titelTippZeige(z); }   // Tastatur: sofort
   }
   function titelTippTaste(ev) { if (ev.key === 'Escape') titelTippAus(); }
   // Finger: Tippen zeigt sofort, erneutes Tippen oder Tippen daneben schließt
