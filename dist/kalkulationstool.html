@@ -2980,6 +2980,10 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
       schichtzuschlagSteuerfrei: JW('steuerfreier Teil des Schichtzuschlags je Jahr nach § 3b EStG (sonst aus dem Schichtmodell)', { nur: NUR_EIGEN }),
       stunden: JW('Einsatz- bzw. Abdeckungsstunden je Jahr', { min: 0 }),
       pausenStunden: JW('Pausenstunden je Jahr aus dem Prozesszeitentool (Übergabe ohne Tarif); sie liegen außerhalb der Einsatzstunden und zählen nur bei bezahlter Pause (`lohn.pause`) zur bezahlten Zeit', { nur: NUR_EIGEN, min: 0 }),
+      zeitarten: je('Einsatzstunden je Jahr und Zeitart aus dem Prozesszeitentool (Übergabe ohne Tarif, Nr. 67); Summe = Einsatzstunden, nur zur Anzeige', { art: 'jahr', name: 'Jahr' }, objekt('Stunden je Zeitart', {
+        werktag: Z('Werktag, Tag', { min: 0 }), werktagNacht: Z('Werktag, Nacht', { min: 0 }), samstag: Z('Samstag, Tag', { min: 0 }), samstagNacht: Z('Samstag, Nacht', { min: 0 }),
+        sonntag: Z('Sonntag, Tag', { min: 0 }), sonntagNacht: Z('Sonntag, Nacht', { min: 0 }), feiertag: Z('Feiertag, Tag', { min: 0 }), feiertagNacht: Z('Feiertag, Nacht', { min: 0 })
+      }), { nur: NUR_EIGEN }),
       stundensatz: JW('Stundensatz des Dienstleisters', { nur: NUR_FREMD, min: 0 }),
       steigerung: JW('Steigerung des Stundensatzes', { nur: NUR_FREMD }),
       zuschlag: SATZ('Zuschlag auf den Stundensatz (Steuerung, Overhead des Dienstleisters)', { nur: NUR_FREMD }),
@@ -3724,6 +3728,9 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
  * Aus den Stunden je Preisbaustein entsteht ein Vorschlag für die Verteilung: Treiber = Stunden je Einheit (Stunden über die
  * Laufzeit ÷ Abrechnungsmenge), ohne Mengen feste Anteile nach Stunden. Er ersetzt nur Verteilungen, die selbst aus dem
  * Prozesszeitentool stammen, nie eine von Hand.
+ * Stunden je Zeitart (optional, ab Prozesszeitentool 3.2, ENTSCHEIDUNGEN Nr. 67): zeilen[].zeitarten = { Jahr: { werktag, werktagNacht,
+ *   samstag, …, feiertagNacht } }, Summe = abdeckungsStunden, Nachtzeit in betrieb.nacht. Sie stehen fest an der Funktion und dienen der
+ *   Anzeige; der Schichtzuschlag rechnet weiter aus einsatz mit der Nachtzeit des Zuschlagswerks.
  * Geräte (optional, Prozesszeitentool 3): geraete = [{ id, name, ffzTyp?, verfuegbarkeit, anzahl: { Jahr }, einsatzstunden: { Jahr },
  *   anteile: { Jahr: { Preisbaustein: Anteil } } }]. Je Gerät mit Bedarf entsteht eine Leasingposition (Betrieb, Menge je Jahr) oder,
  *   bei Kauf, eine Investition (Menge = Höchstwert) mit pzt = Geräte-Id. Führend ist die Anzahl; Preis, Beschaffung, Abschreibung
@@ -3934,6 +3941,24 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
     var r = {}; jahre.forEach(function (y) { var v = (z.pausenStunden || {})[y]; if (ok(v) && v > 0) r[y] = v; });
     if (Object.keys(r).length) f.pausenStunden = r; else delete f.pausenStunden;
   }
+  // Stunden je Zeitart lesen: nur bekannte Zeitarten mit Werten über 0; eine Summe neben den Personenstunden wird benannt und übergangen
+  var ZEITARTEN = ['werktag', 'werktagNacht', 'samstag', 'samstagNacht', 'sonntag', 'sonntagNacht', 'feiertag', 'feiertagNacht'];
+  function zeitartenLesen(z, merke, glatt) {
+    var alle = z.zeitarten, aus = {}; delete z.zeitarten; if (alle === undefined) return;
+    if (!istObj(alle)) { merke('zeilen ' + z.id + '.zeitarten: keine Jahreswerte, übergangen'); return; }
+    Object.keys(alle).forEach(function (y) {
+      var o = {}, s = 0, h = (z.abdeckungsStunden || {})[y];
+      if (JAHR_RE.test(y) && istObj(alle[y])) ZEITARTEN.forEach(function (a) { var v = alle[y][a]; if (ok(v) && v > 0) { o[a] = glatt(v); s += v; } });
+      if (!(s > 0)) return;
+      if (ok(h) && Math.abs(s - h) > 0.001 * Math.max(1, h)) { merke('zeilen ' + z.id + '.zeitarten ' + y + ': Summe ' + Math.round(s) + ' h statt ' + Math.round(h) + ' h, übergangen'); return; }
+      aus[y] = o;
+    });
+    if (Object.keys(aus).length) z.zeitarten = aus;
+  }
+  function zeitartenAus(f, z, jahre) {
+    var r = {}; jahre.forEach(function (y) { if (z.zeitarten && z.zeitarten[y]) r[y] = copy(z.zeitarten[y]); });
+    if (Object.keys(r).length) f.zeitarten = r; else delete f.zeitarten;
+  }
   function pauseVermerk(U) { return U.pause ? { pause: copy(U.pause) } : {}; }
   function stundenText(v) { return String(Math.round(v * 100) / 100).replace('.', ','); }
   // Hinweise zur Pause nach der Übernahme: Pausenstunden und ihre Behandlung in der Kalkulation; Stunden je Tag gegen die Arbeitszeit je Schicht
@@ -4097,6 +4122,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
             if (!Object.keys(z.einsatz).length) delete z.einsatz;
           }
         }
+        zeitartenLesen(z, merke, glatt);
         anteileLesen(z, 'zeilen ' + z.id);
       });
       // Geräte (optional, Prozesszeitentool 3): Anzahl und Einsatzstunden je Jahr, Anteile der Einsatzstunden je Preisbaustein
@@ -4452,7 +4478,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
       }
       abgleichen(f, { fteBrutto: jahresreihe(z.fteBrutto, jahreU) || undefined, fteNetto: jahresreihe(z.fteNetto, jahreU) || undefined,
         stunden: jahresreihe(z.abdeckungsStunden, jahreU) || undefined, schichtzuschlag: szU, schichtzuschlagSteuerfrei: sfU }, o, q);
-      pauseAus(f, z, jahreU);
+      pauseAus(f, z, jahreU); zeitartenAus(f, z, jahreU);
       if (f.schichtzuschlag && f.schichtmodell) hinweise.push(f.name + ': Schichtzuschlag kommt ' + (ausStruktur ? 'aus der Zeitstruktur des Prozesszeitentools mit dem Zuschlagswerk der Kalkulation' : 'aus dem Prozesszeitentool') + ', das Schichtmodell der Kalkulation gilt nur noch im Excel-Modus');
       zuordnung.push({ zeile: z.id, personal: f.id, name: f.name, neu: neu });
 
@@ -6521,16 +6547,39 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
   // → { anteil, steuerfreiAnteil (null: kein deutsches Zuschlagswerk), stunden, aequivalent } oder null (ohne Zuschlagswerk, ohne Stunden)
   function zuschlagAusEinsatz(einsatz, betrieb, jahr, regel) {
     if (!regel || !betrieb || !betrieb.regime) return null;
-    var sop = betrieb.sop ? String(betrieb.sop).slice(0, 10) : null, eop = betrieb.eop ? String(betrieb.eop).slice(0, 10) : null, aeq = 0, hz = 0, sf = 0, sfOk = true;
+    var aeq = 0, hz = 0, sf = 0, sfOk = true;
     (einsatz || []).forEach(function (e) {
       var rg = betrieb.regime[e.regime]; if (!rg || !e.bloecke) return;
-      var o = { land: e.land || betrieb.land || undefined, region: e.land ? (e.region || undefined) : (betrieb.region || undefined), von: sop && +sop.slice(0, 4) === +jahr ? sop : null, bis: eop && +eop.slice(0, 4) === +jahr ? eop : null };
-      var kat = kategorieStundenK(rg, +jahr, o, regel), gew = {};
+      var o = einsatzRahmen(e, betrieb, jahr), kat = kategorieStundenK(rg, +jahr, o, regel), gew = {};
       Object.keys(kat).forEach(function (b) { var bh = Object.keys(kat[b]).reduce(function (a, k) { return a + kat[b][k]; }, 0), ph = num(e.bloecke[b]) || 0; gew[b] = bh > 0 && ph > 0 ? ph / bh : 0; });
       var z = zuschlagBerechnen(kat, regel, gew); aeq += z.aequivalent; hz += z.stunden;
       var s = zuschlagSteuerfreiK(rg, +jahr, o, regel, gew); if (s === null) sfOk = false; else sf += s;
     });
     return hz > 0 ? { anteil: aeq / hz, steuerfreiAnteil: sfOk ? sf / hz : null, stunden: hz, aequivalent: aeq } : null;
+  }
+  // Personenstunden je Zeitart (Übergabe ohne Tarif): Werktag, Samstag, Sonntag und Feiertag, jeweils Tag und Nacht. Eine Stunde steht genau
+  // in einer Zeitart (Feiertag vor Sonntag vor Samstag), die Summe sind die Personenstunden aus einsatz. einsatz und betrieb wie oben,
+  // nacht = { von, bis } in Stunden. → { werktag, werktagNacht, samstag, samstagNacht, sonntag, sonntagNacht, feiertag, feiertagNacht }, nur Werte über 0
+  var ZEITARTEN = ['werktag', 'werktagNacht', 'samstag', 'samstagNacht', 'sonntag', 'sonntagNacht', 'feiertag', 'feiertagNacht'], NACHT = { von: 22, bis: 6 };
+  function zeitartenAusEinsatz(einsatz, betrieb, jahr, nacht) {
+    var aus = {}, sum = {}, n = nacht || NACHT, regel = { nachtVon: n.von, nachtBis: n.bis }, b = betrieb || {};
+    (einsatz || []).forEach(function (e) {
+      var rg = (b.regime || {})[e.regime]; if (!rg || !e.bloecke) return;
+      var kat = kategorieStundenK(rg, +jahr, einsatzRahmen(e, b, jahr), regel);
+      Object.keys(e.bloecke).forEach(function (bl) { blockZeitarten(sum, kat[bl] || {}, num(e.bloecke[bl]) || 0); });
+    });
+    ZEITARTEN.forEach(function (a) { if (sum[a] > 0) aus[a] = sum[a]; });
+    return aus;
+  }
+  // Land, Region und Zeitraum eines Einsatzes im Jahr (Rumpfjahre: ab SOP, bis EOP)
+  function einsatzRahmen(e, b, jahr) {
+    var im = function (d) { var s = d ? String(d).slice(0, 10) : ''; return s && +s.slice(0, 4) === +jahr ? s : null; };
+    return { land: e.land || b.land || undefined, region: (e.land ? e.region : b.region) || undefined, von: im(b.sop), bis: im(b.eop) };
+  }
+  // Personenstunden eines Schichtblocks im Verhältnis seiner Betriebsstunden auf die Zeitarten legen
+  function blockZeitarten(sum, k, stunden) {
+    var bh = Object.keys(k).reduce(function (a, x) { return a + k[x]; }, 0); if (!(bh > 0 && stunden > 0)) return;
+    Object.keys(k).forEach(function (x) { var t = x.split('|'), art = t[0] + (t[1] === 'nacht' ? 'Nacht' : ''); sum[art] = (sum[art] || 0) + stunden * k[x] / bh; });
   }
   // Zuschlagsanteil eines Regimes bei einer Position je Block (Vorschau je Regime)
   function zuschlagRegime(regime, jahr, o, regel) { return zuschlagBerechnen(kategorieStunden(regime, jahr, o, regel), regel); }
@@ -7069,7 +7118,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
     return out;
   }
 
-  var api = { mindVereint: mindVereint, zeitText: zeitText, profilBedarf: profilBedarf, profilJahr: profilJahr, profilSummen: profilSummen, profilRaster: profilRaster, betrieb: betriebK, anwesenheit: anwesenheitK, mitKalender: mitKalender, rechne: rechne, vorlage: vorlage, pruefe: pruefe, vorlagenRegime: vorlagenRegime, isoWoche: isoWoche, kwImJahr: kwImJahr, tagInfo: tagInfo, zeit: zeit, regelwoche: regelwoche, feiertageVorhanden: function (land) { return !!land && FT.landKey(land) !== null; }, zuschlagsregelFuer: zuschlagsregelFuer, pauseVon: pauseVon, blockLaengen: blockLaengen, pausenFaktor: pausenFaktor, zuschlagRegime: zuschlagRegime, kategorieStunden: kategorieStundenK, zuschlagBerechnen: zuschlagBerechnen, zuschlagSteuerfrei: zuschlagSteuerfreiK, zuschlagAusEinsatz: zuschlagAusEinsatz, hoechstsatz3b: hoechstsatz3b, satzFuer: satzFuer, ZUSCHLAGSWERKE: ZUSCHLAGSWERKE, rasterAusRegime: rasterAusRegime, regimeAusRaster: regimeAusRaster, tagesJahrMatrix: tagesJahrMatrix, gewichtsMatrix: gewichtsMatrix, istGleichverteilung: istGleichverteilung, deckungWoche: deckungWoche, kwJahr: kwJahr, TAGNAMEN: TAGNAMEN };
+  var api = { ZEITARTEN: ZEITARTEN, NACHT: NACHT, zeitartenAusEinsatz: zeitartenAusEinsatz, mindVereint: mindVereint, zeitText: zeitText, profilBedarf: profilBedarf, profilJahr: profilJahr, profilSummen: profilSummen, profilRaster: profilRaster, betrieb: betriebK, anwesenheit: anwesenheitK, mitKalender: mitKalender, rechne: rechne, vorlage: vorlage, pruefe: pruefe, vorlagenRegime: vorlagenRegime, isoWoche: isoWoche, kwImJahr: kwImJahr, tagInfo: tagInfo, zeit: zeit, regelwoche: regelwoche, feiertageVorhanden: function (land) { return !!land && FT.landKey(land) !== null; }, zuschlagsregelFuer: zuschlagsregelFuer, pauseVon: pauseVon, blockLaengen: blockLaengen, pausenFaktor: pausenFaktor, zuschlagRegime: zuschlagRegime, kategorieStunden: kategorieStundenK, zuschlagBerechnen: zuschlagBerechnen, zuschlagSteuerfrei: zuschlagSteuerfreiK, zuschlagAusEinsatz: zuschlagAusEinsatz, hoechstsatz3b: hoechstsatz3b, satzFuer: satzFuer, ZUSCHLAGSWERKE: ZUSCHLAGSWERKE, rasterAusRegime: rasterAusRegime, regimeAusRaster: regimeAusRaster, tagesJahrMatrix: tagesJahrMatrix, gewichtsMatrix: gewichtsMatrix, istGleichverteilung: istGleichverteilung, deckungWoche: deckungWoche, kwJahr: kwJahr, TAGNAMEN: TAGNAMEN };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PZABD = api;
 })(typeof window !== 'undefined' ? window : this);
 </script>
@@ -9937,6 +9986,14 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     if (!z.pausenQuote) return '; Pause unbezahlt: ' + zahl(hP, 0) + ' h Pause liegen außerhalb der Einsatzstunden';
     return '; Pause bezahlt' + ((S.P.lohn || {}).pause === 'bezahltOhneZuschlag' ? ' ohne Schichtzuschlag' : ' mit Schichtzuschlag') + ': ' + zahl(hP, 0) + ' h Pause ÷ ' + zahl(hA, 0) + ' h Arbeit = ' + pct(z.pausenQuote, 2) + ' je Arbeitsstunde';
   }
+  // Einsatzstunden nach Zeitart im Rechenweg (Nr. 67): größte zuerst, wie das Prozesszeitentool sie geplant hat
+  var ZEITART_TEXT = { werktag: 'Werktag', werktagNacht: 'Werktag Nacht', samstag: 'Samstag', samstagNacht: 'Samstag Nacht', sonntag: 'Sonntag', sonntagNacht: 'Sonntag Nacht', feiertag: 'Feiertag', feiertagNacht: 'Feiertag Nacht' };
+  function zeitartenText(f, j) {
+    var a = f.zeitarten && f.zeitarten[j]; if (!a) return '';
+    var s = Object.keys(a).reduce(function (x, k) { return x + a[k]; }, 0); if (!f.stunden || !(Math.abs(s - f.stunden[j]) <= 0.001 * Math.max(1, s))) return '';   // Stunden von Hand geändert: Die Aufteilung gilt nicht mehr
+    return '<br><span data-zeitarten>Stunden je Zeitart: ' + Object.keys(ZEITART_TEXT).filter(function (k) { return a[k] > 0; }).sort(function (x, y) { return a[y] - a[x]; })
+      .map(function (k) { return ZEITART_TEXT[k] + ' <code>' + zahl(a[k], 0) + ' h</code>'; }).join(' · ') + '</span>';
+  }
   function pauseKosten(z) { return z.pausenQuote ? ' × <code>(1 + ' + pct(z.pausenQuote, 2) + ')</code> bezahlte Pause' : ''; }
   function spitzenKarte(P, R) {
     var eigen = (P.personal || []).filter(function (f) { return f.herkunft !== 'fremd'; });
@@ -10009,7 +10066,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
           ((S.P.lohn || {}).abwesenheitBasis === 'grundlohn' ? 'Soziallöhne = Grundlohn' : 'Soziallöhne = (Grundlohn + Schichtzuschlag + Prämien)') + ' × Quote bezahlte Abwesenheit ' + pct(z.quoteAbwesenheit) + '<br>' +
           (z.svErsparnis ? 'Keine Sozialversicherung auf den steuerfreien Zuschlag: ' + pct(z.steuerfrei, 2) + ' × ' + (z.grundlohn > K.SV_GRENZE_STUNDE ? 'Grenze ' + euro(K.SV_GRENZE_STUNDE, 2) : 'Grundlohn ' + euro(z.grundlohn, 2)) + ' = <code>' + euro(z.svFrei, 2) + '/h</code> beitragsfrei, spart <code>' + euro(z.svErsparnis, 2) + '/h</code> (SV-Satz ohne Unfallversicherung)<br>' : '') +
           'Kosten ' + jv + ' = AG-Lohn <code>' + euro(z.agLohnStunde, 2) + '/h</code> × produktive Stunden <code>' + zahl(z.prodStunden, 0) + ' h</code> × Brutto-FTE <code>' + zahl(z.fteBrutto, 2) + '</code> × <code>' + zahl(S.R.monate[jv], 1) + '/12</code> Monate' + pauseKosten(z) + ' = <b>' + euro(z.kosten) + '</b><br>' +
-          esc(bf) + (z.spitze && z.spitze.kosten ? '<br>Spitze ' + jv + ': <code>' + zahl(z.spitze.fteMonate, 2) + '</code> FTE-Monate über der Besetzung (stärkster Monat +' + pct(z.spitze.quote, 1) + ') = <code>' + zahl(z.spitze.stunden, 0) + ' h</code>, ' +
+          esc(bf) + zeitartenText(f, jv) + (z.spitze && z.spitze.kosten ? '<br>Spitze ' + jv + ': <code>' + zahl(z.spitze.fteMonate, 2) + '</code> FTE-Monate über der Besetzung (stärkster Monat +' + pct(z.spitze.quote, 1) + ') = <code>' + zahl(z.spitze.stunden, 0) + ' h</code>, ' +
             esc(TEXTE.spitze[(S.R.spitze.je.filter(function (e) { return e.id === f.id; })[0] || {}).art] || '') + ' = <b>' + euro(z.spitze.kosten) + '</b> (in den Kosten enthalten)' : '') + '</div></details>';
       } else if (fremd && z) {
         h += '<details class="rw" open><summary>Rechenweg ' + jv + '</summary><div class="rechenweg">Kosten ' + jv + ' = Stundensatz <code>' + euro(z.stundensatz, 2) + '</code> × (1 + Zuschlag <code>' + pct(z.zuschlag) + '</code>) × Einsatzstunden <code>' + zahl(z.stunden, 0) + ' h</code> = <b>' + euro(z.kosten) + '</b>' +
@@ -10466,7 +10523,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     return neu;
   }
   // Kopie ohne Verknüpfung zu den Planungswerkzeugen: Eine Übernahme gleicht weiter nur das Original ab
-  var KOPIE_OHNE = ['pzt', 'funktionPzt', 'quelleFte', 'lp', 'lpStandort', 'ls', 'abgleich', 'uebersteuert'];
+  var KOPIE_OHNE = ['pzt', 'funktionPzt', 'quelleFte', 'lp', 'lpStandort', 'ls', 'abgleich', 'uebersteuert', 'zeitarten'];
   function zeilenKopie(z, x) {
     var vonPzt = z.liste === 'personal' && K.bedarfVon(x) === 'pzt', k = {};
     Object.keys(x).forEach(function (f) {

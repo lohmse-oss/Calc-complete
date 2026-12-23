@@ -237,16 +237,39 @@
   // → { anteil, steuerfreiAnteil (null: kein deutsches Zuschlagswerk), stunden, aequivalent } oder null (ohne Zuschlagswerk, ohne Stunden)
   function zuschlagAusEinsatz(einsatz, betrieb, jahr, regel) {
     if (!regel || !betrieb || !betrieb.regime) return null;
-    var sop = betrieb.sop ? String(betrieb.sop).slice(0, 10) : null, eop = betrieb.eop ? String(betrieb.eop).slice(0, 10) : null, aeq = 0, hz = 0, sf = 0, sfOk = true;
+    var aeq = 0, hz = 0, sf = 0, sfOk = true;
     (einsatz || []).forEach(function (e) {
       var rg = betrieb.regime[e.regime]; if (!rg || !e.bloecke) return;
-      var o = { land: e.land || betrieb.land || undefined, region: e.land ? (e.region || undefined) : (betrieb.region || undefined), von: sop && +sop.slice(0, 4) === +jahr ? sop : null, bis: eop && +eop.slice(0, 4) === +jahr ? eop : null };
-      var kat = kategorieStundenK(rg, +jahr, o, regel), gew = {};
+      var o = einsatzRahmen(e, betrieb, jahr), kat = kategorieStundenK(rg, +jahr, o, regel), gew = {};
       Object.keys(kat).forEach(function (b) { var bh = Object.keys(kat[b]).reduce(function (a, k) { return a + kat[b][k]; }, 0), ph = num(e.bloecke[b]) || 0; gew[b] = bh > 0 && ph > 0 ? ph / bh : 0; });
       var z = zuschlagBerechnen(kat, regel, gew); aeq += z.aequivalent; hz += z.stunden;
       var s = zuschlagSteuerfreiK(rg, +jahr, o, regel, gew); if (s === null) sfOk = false; else sf += s;
     });
     return hz > 0 ? { anteil: aeq / hz, steuerfreiAnteil: sfOk ? sf / hz : null, stunden: hz, aequivalent: aeq } : null;
+  }
+  // Personenstunden je Zeitart (Übergabe ohne Tarif): Werktag, Samstag, Sonntag und Feiertag, jeweils Tag und Nacht. Eine Stunde steht genau
+  // in einer Zeitart (Feiertag vor Sonntag vor Samstag), die Summe sind die Personenstunden aus einsatz. einsatz und betrieb wie oben,
+  // nacht = { von, bis } in Stunden. → { werktag, werktagNacht, samstag, samstagNacht, sonntag, sonntagNacht, feiertag, feiertagNacht }, nur Werte über 0
+  var ZEITARTEN = ['werktag', 'werktagNacht', 'samstag', 'samstagNacht', 'sonntag', 'sonntagNacht', 'feiertag', 'feiertagNacht'], NACHT = { von: 22, bis: 6 };
+  function zeitartenAusEinsatz(einsatz, betrieb, jahr, nacht) {
+    var aus = {}, sum = {}, n = nacht || NACHT, regel = { nachtVon: n.von, nachtBis: n.bis }, b = betrieb || {};
+    (einsatz || []).forEach(function (e) {
+      var rg = (b.regime || {})[e.regime]; if (!rg || !e.bloecke) return;
+      var kat = kategorieStundenK(rg, +jahr, einsatzRahmen(e, b, jahr), regel);
+      Object.keys(e.bloecke).forEach(function (bl) { blockZeitarten(sum, kat[bl] || {}, num(e.bloecke[bl]) || 0); });
+    });
+    ZEITARTEN.forEach(function (a) { if (sum[a] > 0) aus[a] = sum[a]; });
+    return aus;
+  }
+  // Land, Region und Zeitraum eines Einsatzes im Jahr (Rumpfjahre: ab SOP, bis EOP)
+  function einsatzRahmen(e, b, jahr) {
+    var im = function (d) { var s = d ? String(d).slice(0, 10) : ''; return s && +s.slice(0, 4) === +jahr ? s : null; };
+    return { land: e.land || b.land || undefined, region: (e.land ? e.region : b.region) || undefined, von: im(b.sop), bis: im(b.eop) };
+  }
+  // Personenstunden eines Schichtblocks im Verhältnis seiner Betriebsstunden auf die Zeitarten legen
+  function blockZeitarten(sum, k, stunden) {
+    var bh = Object.keys(k).reduce(function (a, x) { return a + k[x]; }, 0); if (!(bh > 0 && stunden > 0)) return;
+    Object.keys(k).forEach(function (x) { var t = x.split('|'), art = t[0] + (t[1] === 'nacht' ? 'Nacht' : ''); sum[art] = (sum[art] || 0) + stunden * k[x] / bh; });
   }
   // Zuschlagsanteil eines Regimes bei einer Position je Block (Vorschau je Regime)
   function zuschlagRegime(regime, jahr, o, regel) { return zuschlagBerechnen(kategorieStunden(regime, jahr, o, regel), regel); }
@@ -785,6 +808,6 @@
     return out;
   }
 
-  var api = { mindVereint: mindVereint, zeitText: zeitText, profilBedarf: profilBedarf, profilJahr: profilJahr, profilSummen: profilSummen, profilRaster: profilRaster, betrieb: betriebK, anwesenheit: anwesenheitK, mitKalender: mitKalender, rechne: rechne, vorlage: vorlage, pruefe: pruefe, vorlagenRegime: vorlagenRegime, isoWoche: isoWoche, kwImJahr: kwImJahr, tagInfo: tagInfo, zeit: zeit, regelwoche: regelwoche, feiertageVorhanden: function (land) { return !!land && FT.landKey(land) !== null; }, zuschlagsregelFuer: zuschlagsregelFuer, pauseVon: pauseVon, blockLaengen: blockLaengen, pausenFaktor: pausenFaktor, zuschlagRegime: zuschlagRegime, kategorieStunden: kategorieStundenK, zuschlagBerechnen: zuschlagBerechnen, zuschlagSteuerfrei: zuschlagSteuerfreiK, zuschlagAusEinsatz: zuschlagAusEinsatz, hoechstsatz3b: hoechstsatz3b, satzFuer: satzFuer, ZUSCHLAGSWERKE: ZUSCHLAGSWERKE, rasterAusRegime: rasterAusRegime, regimeAusRaster: regimeAusRaster, tagesJahrMatrix: tagesJahrMatrix, gewichtsMatrix: gewichtsMatrix, istGleichverteilung: istGleichverteilung, deckungWoche: deckungWoche, kwJahr: kwJahr, TAGNAMEN: TAGNAMEN };
+  var api = { ZEITARTEN: ZEITARTEN, NACHT: NACHT, zeitartenAusEinsatz: zeitartenAusEinsatz, mindVereint: mindVereint, zeitText: zeitText, profilBedarf: profilBedarf, profilJahr: profilJahr, profilSummen: profilSummen, profilRaster: profilRaster, betrieb: betriebK, anwesenheit: anwesenheitK, mitKalender: mitKalender, rechne: rechne, vorlage: vorlage, pruefe: pruefe, vorlagenRegime: vorlagenRegime, isoWoche: isoWoche, kwImJahr: kwImJahr, tagInfo: tagInfo, zeit: zeit, regelwoche: regelwoche, feiertageVorhanden: function (land) { return !!land && FT.landKey(land) !== null; }, zuschlagsregelFuer: zuschlagsregelFuer, pauseVon: pauseVon, blockLaengen: blockLaengen, pausenFaktor: pausenFaktor, zuschlagRegime: zuschlagRegime, kategorieStunden: kategorieStundenK, zuschlagBerechnen: zuschlagBerechnen, zuschlagSteuerfrei: zuschlagSteuerfreiK, zuschlagAusEinsatz: zuschlagAusEinsatz, hoechstsatz3b: hoechstsatz3b, satzFuer: satzFuer, ZUSCHLAGSWERKE: ZUSCHLAGSWERKE, rasterAusRegime: rasterAusRegime, regimeAusRaster: regimeAusRaster, tagesJahrMatrix: tagesJahrMatrix, gewichtsMatrix: gewichtsMatrix, istGleichverteilung: istGleichverteilung, deckungWoche: deckungWoche, kwJahr: kwJahr, TAGNAMEN: TAGNAMEN };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PZABD = api;
 })(typeof window !== 'undefined' ? window : this);

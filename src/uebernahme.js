@@ -49,6 +49,9 @@
  * Aus den Stunden je Preisbaustein entsteht ein Vorschlag für die Verteilung: Treiber = Stunden je Einheit (Stunden über die
  * Laufzeit ÷ Abrechnungsmenge), ohne Mengen feste Anteile nach Stunden. Er ersetzt nur Verteilungen, die selbst aus dem
  * Prozesszeitentool stammen, nie eine von Hand.
+ * Stunden je Zeitart (optional, ab Prozesszeitentool 3.2, ENTSCHEIDUNGEN Nr. 67): zeilen[].zeitarten = { Jahr: { werktag, werktagNacht,
+ *   samstag, …, feiertagNacht } }, Summe = abdeckungsStunden, Nachtzeit in betrieb.nacht. Sie stehen fest an der Funktion und dienen der
+ *   Anzeige; der Schichtzuschlag rechnet weiter aus einsatz mit der Nachtzeit des Zuschlagswerks.
  * Geräte (optional, Prozesszeitentool 3): geraete = [{ id, name, ffzTyp?, verfuegbarkeit, anzahl: { Jahr }, einsatzstunden: { Jahr },
  *   anteile: { Jahr: { Preisbaustein: Anteil } } }]. Je Gerät mit Bedarf entsteht eine Leasingposition (Betrieb, Menge je Jahr) oder,
  *   bei Kauf, eine Investition (Menge = Höchstwert) mit pzt = Geräte-Id. Führend ist die Anzahl; Preis, Beschaffung, Abschreibung
@@ -259,6 +262,24 @@
     var r = {}; jahre.forEach(function (y) { var v = (z.pausenStunden || {})[y]; if (ok(v) && v > 0) r[y] = v; });
     if (Object.keys(r).length) f.pausenStunden = r; else delete f.pausenStunden;
   }
+  // Stunden je Zeitart lesen: nur bekannte Zeitarten mit Werten über 0; eine Summe neben den Personenstunden wird benannt und übergangen
+  var ZEITARTEN = ['werktag', 'werktagNacht', 'samstag', 'samstagNacht', 'sonntag', 'sonntagNacht', 'feiertag', 'feiertagNacht'];
+  function zeitartenLesen(z, merke, glatt) {
+    var alle = z.zeitarten, aus = {}; delete z.zeitarten; if (alle === undefined) return;
+    if (!istObj(alle)) { merke('zeilen ' + z.id + '.zeitarten: keine Jahreswerte, übergangen'); return; }
+    Object.keys(alle).forEach(function (y) {
+      var o = {}, s = 0, h = (z.abdeckungsStunden || {})[y];
+      if (JAHR_RE.test(y) && istObj(alle[y])) ZEITARTEN.forEach(function (a) { var v = alle[y][a]; if (ok(v) && v > 0) { o[a] = glatt(v); s += v; } });
+      if (!(s > 0)) return;
+      if (ok(h) && Math.abs(s - h) > 0.001 * Math.max(1, h)) { merke('zeilen ' + z.id + '.zeitarten ' + y + ': Summe ' + Math.round(s) + ' h statt ' + Math.round(h) + ' h, übergangen'); return; }
+      aus[y] = o;
+    });
+    if (Object.keys(aus).length) z.zeitarten = aus;
+  }
+  function zeitartenAus(f, z, jahre) {
+    var r = {}; jahre.forEach(function (y) { if (z.zeitarten && z.zeitarten[y]) r[y] = copy(z.zeitarten[y]); });
+    if (Object.keys(r).length) f.zeitarten = r; else delete f.zeitarten;
+  }
   function pauseVermerk(U) { return U.pause ? { pause: copy(U.pause) } : {}; }
   function stundenText(v) { return String(Math.round(v * 100) / 100).replace('.', ','); }
   // Hinweise zur Pause nach der Übernahme: Pausenstunden und ihre Behandlung in der Kalkulation; Stunden je Tag gegen die Arbeitszeit je Schicht
@@ -422,6 +443,7 @@
             if (!Object.keys(z.einsatz).length) delete z.einsatz;
           }
         }
+        zeitartenLesen(z, merke, glatt);
         anteileLesen(z, 'zeilen ' + z.id);
       });
       // Geräte (optional, Prozesszeitentool 3): Anzahl und Einsatzstunden je Jahr, Anteile der Einsatzstunden je Preisbaustein
@@ -777,7 +799,7 @@
       }
       abgleichen(f, { fteBrutto: jahresreihe(z.fteBrutto, jahreU) || undefined, fteNetto: jahresreihe(z.fteNetto, jahreU) || undefined,
         stunden: jahresreihe(z.abdeckungsStunden, jahreU) || undefined, schichtzuschlag: szU, schichtzuschlagSteuerfrei: sfU }, o, q);
-      pauseAus(f, z, jahreU);
+      pauseAus(f, z, jahreU); zeitartenAus(f, z, jahreU);
       if (f.schichtzuschlag && f.schichtmodell) hinweise.push(f.name + ': Schichtzuschlag kommt ' + (ausStruktur ? 'aus der Zeitstruktur des Prozesszeitentools mit dem Zuschlagswerk der Kalkulation' : 'aus dem Prozesszeitentool') + ', das Schichtmodell der Kalkulation gilt nur noch im Excel-Modus');
       zuordnung.push({ zeile: z.id, personal: f.id, name: f.name, neu: neu });
 

@@ -133,6 +133,17 @@
     "2027": 8096,
     "2028": 7936,
     "2029": 7968
+   },
+   "zeitarten": {
+    "2027": {
+     "werktag": 8096
+    },
+    "2028": {
+     "werktag": 7936
+    },
+    "2029": {
+     "werktag": 7968
+    }
    }
   },
   {
@@ -245,6 +256,17 @@
     "2027": 8096,
     "2028": 7936,
     "2029": 7968
+   },
+   "zeitarten": {
+    "2027": {
+     "werktag": 8096
+    },
+    "2028": {
+     "werktag": 7936
+    },
+    "2029": {
+     "werktag": 7968
+    }
    }
   },
   {
@@ -362,6 +384,38 @@
     "2027": 8760,
     "2028": 8784,
     "2029": 8760
+   },
+   "zeitarten": {
+    "2027": {
+     "werktag": 4048,
+     "werktagNacht": 2024,
+     "samstag": 800,
+     "samstagNacht": 400,
+     "sonntag": 784,
+     "sonntagNacht": 392,
+     "feiertag": 208,
+     "feiertagNacht": 104
+    },
+    "2028": {
+     "werktag": 3968,
+     "werktagNacht": 1984,
+     "samstag": 832,
+     "samstagNacht": 416,
+     "sonntag": 848,
+     "sonntagNacht": 424,
+     "feiertag": 208,
+     "feiertagNacht": 104
+    },
+    "2029": {
+     "werktag": 3984,
+     "werktagNacht": 1992,
+     "samstag": 816,
+     "samstagNacht": 408,
+     "sonntag": 832,
+     "sonntagNacht": 416,
+     "feiertag": 208,
+     "feiertagNacht": 104
+    }
    }
   }
  ],
@@ -421,6 +475,10 @@
   "region": "BY",
   "sop": "2027-01-01",
   "eop": "2029-12-31",
+  "nacht": {
+   "von": 22,
+   "bis": 6
+  },
   "regime": {
    "Projekt (aus Stammdaten)": {
     "id": "Projekt (aus Stammdaten)",

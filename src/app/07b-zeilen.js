@@ -42,7 +42,7 @@
     return neu;
   }
   // Kopie ohne Verknüpfung zu den Planungswerkzeugen: Eine Übernahme gleicht weiter nur das Original ab
-  var KOPIE_OHNE = ['pzt', 'funktionPzt', 'quelleFte', 'lp', 'lpStandort', 'ls', 'abgleich', 'uebersteuert'];
+  var KOPIE_OHNE = ['pzt', 'funktionPzt', 'quelleFte', 'lp', 'lpStandort', 'ls', 'abgleich', 'uebersteuert', 'zeitarten'];
   function zeilenKopie(z, x) {
     var vonPzt = z.liste === 'personal' && K.bedarfVon(x) === 'pzt', k = {};
     Object.keys(x).forEach(function (f) {

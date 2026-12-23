@@ -186,6 +186,15 @@ ok(X.hinweise.some((h) => /teilweise unlesbar: pause\./.test(h)) && !((X.projekt
 ok(X.projekt.personal[0].pausenStunden === undefined && JSON.stringify(X.projekt.personal[1].pausenStunden) === '{"2029":498}', 'unlesbare Pausenstunden entfallen, lesbare Jahre bleiben');
 const RX = K.rechne(X.projekt);
 ok(!RX.gesperrt && SC.pruefe(X.projekt).fehler.length === 0 && RX.personal.every((p) => J.every((y) => isFinite(p.kosten[y]) && p.kosten[y] > 0)), 'beschädigte Pausenangaben: Projektakte gültig, Kern rechnet');
+// Stunden je Zeitart (Nr. 67): Summe = Personenstunden, fest an der Funktion; ohne Angabe oder mit falscher Summe entfällt das Feld
+const zSum = (o) => Object.values(o).reduce((a, v) => a + v, 0);
+ok(UP.zeilen.every((z) => J.every((y) => Math.abs(zSum(z.zeitarten[y]) - z.abdeckungsStunden[y]) < 1e-3)) && UP.betrieb.nacht.von === 22, 'Übergabe: Summe der Zeitarten = Personenstunden');
+ok(H0.projekt.personal.every((f) => J.every((y) => Math.abs(zSum(f.zeitarten[y]) - f.stunden[y]) < 1e-3)) && SC.pruefe(H0.projekt).fehler.length === 0, 'Übernahme: Zeitarten an der Funktion, Projektakte gültig');
+const Z0 = copy(UP); Z0.zeilen[0].zeitarten[J[0]].werktag += 5000; delete Z0.zeilen[1].zeitarten; Z0.zeilen[2].zeitarten = 7;
+const ZX = UE.uebernimm(projektPause('unbezahlt'), Z0, { lohngruppen: LG }), zf = (i) => ZX.projekt.personal.find((f) => f.pzt === UP.zeilen[i].id).zeitarten;
+ok(zf(0)[J[0]] === undefined && !!zf(0)[J[1]] && zf(1) === undefined && zf(2) === undefined && ZX.hinweise.some((h) => /zeitarten/.test(h)), 'falsche Summe und unlesbare Zeitarten: übergangen und benannt, der Rest bleibt');
+const R1 = K.rechne(ZX.projekt), R2 = K.rechne(UE.uebernimm(projektPause('unbezahlt'), copy(UP), { lohngruppen: LG }).projekt);
+ok(R1.personal.every((p, i) => J.every((y) => p.kosten[y] === R2.personal[i].kosten[y])), 'Zeitarten ändern keine Kosten');
 const PX = copy(PB); PX.lohn.pause = 'manchmal';
 ok(K.pruefe(PX).fehler.some((t) => /Lohn Pause: „manchmal“ unbekannt/.test(t)) && SC.pruefe(PX).fehler.length > 0, 'unbekannte Angabe zur Pause: Kern und Schema melden sie');
 

@@ -338,6 +338,15 @@ Direktes Personal: Eigenpersonal mit Lohnkette oder Fremdpersonal mit Stundensat
 | `personal[].schichtzuschlagSteuerfrei` | Zahl oder Zahl je Jahr |  |  | steuerfreier Teil des Schichtzuschlags je Jahr nach § 3b EStG (sonst aus dem Schichtmodell) (nur bei herkunft eigen) |
 | `personal[].stunden` | Zahl ≥ 0 oder je Jahr |  |  | Einsatz- bzw. Abdeckungsstunden je Jahr |
 | `personal[].pausenStunden` | Zahl ≥ 0 oder je Jahr |  |  | Pausenstunden je Jahr aus dem Prozesszeitentool (Übergabe ohne Tarif); sie liegen außerhalb der Einsatzstunden und zählen nur bei bezahlter Pause (`lohn.pause`) zur bezahlten Zeit (nur bei herkunft eigen) |
+| `personal[].zeitarten` | je Jahr |  |  | Einsatzstunden je Jahr und Zeitart aus dem Prozesszeitentool (Übergabe ohne Tarif, Nr. 67); Summe = Einsatzstunden, nur zur Anzeige (nur bei herkunft eigen) |
+| `personal[].zeitarten.*.werktag` | Zahl ≥ 0 |  |  | Werktag, Tag |
+| `personal[].zeitarten.*.werktagNacht` | Zahl ≥ 0 |  |  | Werktag, Nacht |
+| `personal[].zeitarten.*.samstag` | Zahl ≥ 0 |  |  | Samstag, Tag |
+| `personal[].zeitarten.*.samstagNacht` | Zahl ≥ 0 |  |  | Samstag, Nacht |
+| `personal[].zeitarten.*.sonntag` | Zahl ≥ 0 |  |  | Sonntag, Tag |
+| `personal[].zeitarten.*.sonntagNacht` | Zahl ≥ 0 |  |  | Sonntag, Nacht |
+| `personal[].zeitarten.*.feiertag` | Zahl ≥ 0 |  |  | Feiertag, Tag |
+| `personal[].zeitarten.*.feiertagNacht` | Zahl ≥ 0 |  |  | Feiertag, Nacht |
 | `personal[].stundensatz` | Zahl ≥ 0 oder je Jahr |  |  | Stundensatz des Dienstleisters (nur bei herkunft fremd) |
 | `personal[].steigerung` | Zahl oder Zahl je Jahr |  |  | Steigerung des Stundensatzes (nur bei herkunft fremd) |
 | `personal[].zuschlag` | Zahl ≥ 0 |  |  | Zuschlag auf den Stundensatz (Steuerung, Overhead des Dienstleisters) (nur bei herkunft fremd) |

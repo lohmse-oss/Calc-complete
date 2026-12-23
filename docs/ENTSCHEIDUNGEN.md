@@ -1335,6 +1335,17 @@ Aus dem Live-Test: Löschen ging nur im Detail, Duplizieren gar nicht, und Menü
 - **Datei-Menü** mit zweiter Ebene: *Importieren* und *Exportieren*. Der eigene Knopf „Export“ entfällt.
 - **Technik:** `src/app/07b-zeilen.js`, `src/app/03g-menue.js`, `test/bedienung-test.js`; `tools/pzt-sync.js` gleicht auch das Datumsfeld ab.
 
+### 67 Stunden je Zeitart aus der Übergabe
+
+Aus der Mängelliste: Die Übergabe nannte die Stunden nur je Schichtblock; Nacht, Sonntag und Feiertag waren in der Datei nicht zu sehen.
+
+- **Übergabe:** je Zeile und Jahr `zeitarten` mit acht Zeitarten (Werktag, Samstag, Sonntag, Feiertag, jeweils Tag und Nacht).
+- **Übernahme:** fest an der Funktion (`personal[].zeitarten`), im Rechenweg des Jahres lesbar. Trifft die Summe die Personenstunden
+  nicht, übergeht die Übernahme das Jahr und benennt es.
+- **Schichtzuschlag** rechnet unverändert aus `einsatz` mit der Nachtzeit und den Sätzen des Zuschlagswerks der Kalkulation. Weicht
+  dessen Nachtzeit von 22 bis 6 Uhr ab, zeigt der Rechenweg andere Nachtstunden als die Rechnung.
+- **Absicherung:** `test/uebernahme-ohne-tarif-test.js`.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

@@ -49,6 +49,14 @@
     if (!z.pausenQuote) return '; Pause unbezahlt: ' + zahl(hP, 0) + ' h Pause liegen außerhalb der Einsatzstunden';
     return '; Pause bezahlt' + ((S.P.lohn || {}).pause === 'bezahltOhneZuschlag' ? ' ohne Schichtzuschlag' : ' mit Schichtzuschlag') + ': ' + zahl(hP, 0) + ' h Pause ÷ ' + zahl(hA, 0) + ' h Arbeit = ' + pct(z.pausenQuote, 2) + ' je Arbeitsstunde';
   }
+  // Einsatzstunden nach Zeitart im Rechenweg (Nr. 67): größte zuerst, wie das Prozesszeitentool sie geplant hat
+  var ZEITART_TEXT = { werktag: 'Werktag', werktagNacht: 'Werktag Nacht', samstag: 'Samstag', samstagNacht: 'Samstag Nacht', sonntag: 'Sonntag', sonntagNacht: 'Sonntag Nacht', feiertag: 'Feiertag', feiertagNacht: 'Feiertag Nacht' };
+  function zeitartenText(f, j) {
+    var a = f.zeitarten && f.zeitarten[j]; if (!a) return '';
+    var s = Object.keys(a).reduce(function (x, k) { return x + a[k]; }, 0); if (!f.stunden || !(Math.abs(s - f.stunden[j]) <= 0.001 * Math.max(1, s))) return '';   // Stunden von Hand geändert: Die Aufteilung gilt nicht mehr
+    return '<br><span data-zeitarten>Stunden je Zeitart: ' + Object.keys(ZEITART_TEXT).filter(function (k) { return a[k] > 0; }).sort(function (x, y) { return a[y] - a[x]; })
+      .map(function (k) { return ZEITART_TEXT[k] + ' <code>' + zahl(a[k], 0) + ' h</code>'; }).join(' · ') + '</span>';
+  }
   function pauseKosten(z) { return z.pausenQuote ? ' × <code>(1 + ' + pct(z.pausenQuote, 2) + ')</code> bezahlte Pause' : ''; }
   function spitzenKarte(P, R) {
     var eigen = (P.personal || []).filter(function (f) { return f.herkunft !== 'fremd'; });
@@ -121,7 +129,7 @@
           ((S.P.lohn || {}).abwesenheitBasis === 'grundlohn' ? 'Soziallöhne = Grundlohn' : 'Soziallöhne = (Grundlohn + Schichtzuschlag + Prämien)') + ' × Quote bezahlte Abwesenheit ' + pct(z.quoteAbwesenheit) + '<br>' +
           (z.svErsparnis ? 'Keine Sozialversicherung auf den steuerfreien Zuschlag: ' + pct(z.steuerfrei, 2) + ' × ' + (z.grundlohn > K.SV_GRENZE_STUNDE ? 'Grenze ' + euro(K.SV_GRENZE_STUNDE, 2) : 'Grundlohn ' + euro(z.grundlohn, 2)) + ' = <code>' + euro(z.svFrei, 2) + '/h</code> beitragsfrei, spart <code>' + euro(z.svErsparnis, 2) + '/h</code> (SV-Satz ohne Unfallversicherung)<br>' : '') +
           'Kosten ' + jv + ' = AG-Lohn <code>' + euro(z.agLohnStunde, 2) + '/h</code> × produktive Stunden <code>' + zahl(z.prodStunden, 0) + ' h</code> × Brutto-FTE <code>' + zahl(z.fteBrutto, 2) + '</code> × <code>' + zahl(S.R.monate[jv], 1) + '/12</code> Monate' + pauseKosten(z) + ' = <b>' + euro(z.kosten) + '</b><br>' +
-          esc(bf) + (z.spitze && z.spitze.kosten ? '<br>Spitze ' + jv + ': <code>' + zahl(z.spitze.fteMonate, 2) + '</code> FTE-Monate über der Besetzung (stärkster Monat +' + pct(z.spitze.quote, 1) + ') = <code>' + zahl(z.spitze.stunden, 0) + ' h</code>, ' +
+          esc(bf) + zeitartenText(f, jv) + (z.spitze && z.spitze.kosten ? '<br>Spitze ' + jv + ': <code>' + zahl(z.spitze.fteMonate, 2) + '</code> FTE-Monate über der Besetzung (stärkster Monat +' + pct(z.spitze.quote, 1) + ') = <code>' + zahl(z.spitze.stunden, 0) + ' h</code>, ' +
             esc(TEXTE.spitze[(S.R.spitze.je.filter(function (e) { return e.id === f.id; })[0] || {}).art] || '') + ' = <b>' + euro(z.spitze.kosten) + '</b> (in den Kosten enthalten)' : '') + '</div></details>';
       } else if (fremd && z) {
         h += '<details class="rw" open><summary>Rechenweg ' + jv + '</summary><div class="rechenweg">Kosten ' + jv + ' = Stundensatz <code>' + euro(z.stundensatz, 2) + '</code> × (1 + Zuschlag <code>' + pct(z.zuschlag) + '</code>) × Einsatzstunden <code>' + zahl(z.stunden, 0) + ' h</code> = <b>' + euro(z.kosten) + '</b>' +

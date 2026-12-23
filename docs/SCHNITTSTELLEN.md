@@ -69,6 +69,11 @@ Schicht ohne Pause), je Zeile `pausenStunden` und `anwesenheitsStunden` je Jahr 
 sagt nicht, ob die Pause bezahlt wird: Das regelt die Kalkulation (`lohn.pause`). Die Köpfe rechnen aus den Arbeitsstunden;
 bei bezahlter Pause zahlt die Kalkulation Arbeit und Pause. Dateien ohne diese Felder bleiben lesbar.
 
+**Stunden je Zeitart** (seit 23.12.2026, Prozesszeitentool 3.2, Format bleibt v2, ENTSCHEIDUNGEN Nr. 67): je Zeile `zeitarten` =
+`{ Jahr: { werktag, werktagNacht, samstag, samstagNacht, sonntag, sonntagNacht, feiertag, feiertagNacht } }` in Personenstunden.
+Jede Stunde steht in genau einer Zeitart (Feiertag vor Sonntag vor Samstag), die Summe ist `abdeckungsStunden`. Die Nachtzeit
+nennt `betrieb.nacht` = `{ von: 22, bis: 6 }`. Keine Sätze, keine Beträge. Dateien ohne diese Felder bleiben lesbar.
+
 **Block `geraete`** (seit 18.12.2026, Format bleibt v2, ENTSCHEIDUNGEN Nr. 51): je Gerät `id`, `name`, `verfuegbarkeit`, optional
 `ffzTyp` (Fahrzeugtyp des Lagerplaners), `anzahl` und `einsatzstunden` je Jahr, `anteile` je Jahr und Preisbaustein. Keine
 Geldwerte. Die Kalkulation legt je Gerät mit Bedarf eine Leasingposition im Betrieb an (auf Wunsch eine Investition mit dem
