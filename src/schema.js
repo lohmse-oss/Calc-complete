@@ -122,6 +122,11 @@
       steigerungOverhead: SATZ('Gehaltssteigerung des indirekten Personals'),
       praemien: SATZ('Prämien vom Lohn'), svAG: SATZ('Sozialversicherung Arbeitgeber'), lohnnebengemeinkosten: SATZ('Lohnnebengemeinkosten'),
       uvAG: SATZ('davon Unfallversicherung: zählt auch auf steuerfreie Zuschläge'),
+      beitraege: objekt('Beitragsregelwerk der Sozialversicherung für Land und Gesellschaft (Nr. 85); ersetzt svAG und uvAG. Ohne Bestandteile gilt svAG als Grobannahme', {
+        land: T('Land'), gesellschaft: T('Gesellschaft'), quelle: T('Quelle'), stand: feld('datum', 'Stand der Quelle'), gueltigAb: feld('datum', 'gültig ab'), gueltigBis: feld('datum', 'gültig bis'),
+        bestandteile: liste('Bestandteile des Arbeitgeberbeitrags', objekt('Bestandteil', { name: T('Bezeichnung, z. B. Rentenversicherung'), satz: SATZ('Beitragssatz des Arbeitgebers'),
+          grenzeJahr: JW('Beitragsbemessungsgrenze je Jahr in €; wirkt auf Jahresgehälter des indirekten Personals', { min: 0 }), aufSteuerfrei: feld('bool', 'auch auf steuerfreie Zuschläge (Unfallversicherung)') }))
+      }),
       abwesenheitBasis: feld('wahl', 'Basis der bezahlten Abwesenheit: ohne Angabe Grundlohn, Schichtzuschlag und Prämien (Lohnausfallprinzip); grundlohn wie V6.1', { werte: ['voll', 'grundlohn'] }),
       pause: feld('wahl', 'Bezahlung der Pause für Funktionen, deren Bedarf aus den Personenstunden des Prozesszeitentools rechnet (Nr. 58): ohne Angabe unbezahlt; bezahlt: die Pausenstunden zählen zur bezahlten Zeit, mit Schichtzuschlag; bezahltOhneZuschlag: ebenso, der Schichtzuschlag gilt nur für die Arbeitsstunden', { werte: ['unbezahlt', 'bezahlt', 'bezahltOhneZuschlag'] })
     }),
@@ -169,13 +174,18 @@
       schichtzuschlagSteuerfrei: JW('steuerfreier Teil des Schichtzuschlags je Jahr nach § 3b EStG (sonst aus dem Schichtmodell)', { nur: NUR_EIGEN }),
       stunden: JW('Einsatz- bzw. Abdeckungsstunden je Jahr', { min: 0 }),
       pausenStunden: JW('Pausenstunden je Jahr aus dem Prozesszeitentool (Übergabe ohne Tarif); sie liegen außerhalb der Einsatzstunden und zählen nur bei bezahlter Pause (`lohn.pause`) zur bezahlten Zeit', { nur: NUR_EIGEN, min: 0 }),
-      zeitarten: je('Einsatzstunden je Jahr und Zeitart aus dem Prozesszeitentool (Übergabe ohne Tarif, Nr. 67); Summe = Einsatzstunden, nur zur Anzeige', { art: 'jahr', name: 'Jahr' }, objekt('Stunden je Zeitart', {
+      zeitarten: je('Einsatzstunden je Jahr und Zeitart aus dem Prozesszeitentool (Übergabe ohne Tarif, Nr. 67); Summe = Einsatzstunden; beim Fremdpersonal Grundlage der vereinbarten Zuschläge (Nr. 81), sonst nur zur Anzeige', { art: 'jahr', name: 'Jahr' }, objekt('Stunden je Zeitart', {
         werktag: Z('Werktag, Tag', { min: 0 }), werktagNacht: Z('Werktag, Nacht', { min: 0 }), samstag: Z('Samstag, Tag', { min: 0 }), samstagNacht: Z('Samstag, Nacht', { min: 0 }),
         sonntag: Z('Sonntag, Tag', { min: 0 }), sonntagNacht: Z('Sonntag, Nacht', { min: 0 }), feiertag: Z('Feiertag, Tag', { min: 0 }), feiertagNacht: Z('Feiertag, Nacht', { min: 0 })
-      }), { nur: NUR_EIGEN }),
+      })),
       stundensatz: JW('Stundensatz des Dienstleisters', { nur: NUR_FREMD, min: 0 }),
       steigerung: JW('Steigerung des Stundensatzes', { nur: NUR_FREMD }),
       zuschlag: SATZ('Zuschlag auf den Stundensatz (Steuerung, indirektes Personal des Dienstleisters)', { nur: NUR_FREMD }),
+      abrechnung: objekt('Vereinbarung zur Abrechnung mit dem Dienstleister (Nr. 81); ohne Angabe werden die geplanten Einsatzstunden abgerechnet', {
+        einsatzdauer: SATZ('geplante Dauer eines Einsatzes in Stunden'), mindestdauer: SATZ('Mindestbuchung je Einsatz in Stunden'), pause: SATZ('vergütete Pause je Einsatz in Stunden'),
+        rundung: SATZ('Abrechnungseinheit in Stunden; angefangene Einheiten zählen voll'), mindestJahr: SATZ('Mindestabnahme in Stunden je vollem Jahr'),
+        zuschlaege: objekt('Zuschläge auf den Stundensatz nach Zeitart; treffen mehrere zusammen, gilt der höhere', { nacht: SATZ('Nacht'), samstag: SATZ('Samstag'), sonntag: SATZ('Sonntag'), feiertag: SATZ('Feiertag') })
+      }, { nur: NUR_FREMD }),
       dienstleister: T('Dienstleister', { nur: NUR_FREMD }),
       los: LOS(), bereiche: liste('Bereiche aus dem Prozesszeitentool', T('Bereich')),
       pzt: T('Zeilen-Kennung im Prozesszeitentool (Übernahme)'), quelleFte: T('Herkunft der FTE (Übernahme)'),
@@ -184,7 +194,8 @@
     }), { raum: 'kostenposition' }),
     overhead: liste('Indirekte Personalkosten (Standortteam)', objekt('Funktion', {
       id: T('Kennung (Namensraum der Kostenpositionen)', { pflicht: true }), name: T('Bezeichnung'),
-      jahresgehalt: SATZ('Jahresgehalt'), zuschlag: SATZ('Zuschlag auf das Gehalt'), fte: JW('FTE, ein Wert oder je Jahr', { min: 0 }), los: LOS(), saetze: SATZ_POSITION(),
+      jahresgehalt: SATZ('Jahresgehalt'), zuschlag: SATZ('Zuschlag auf das Gehalt'), fte: JW('FTE, ein Wert oder je Jahr', { min: 0 }),
+      zulageFrei: SATZ('Zulagen ohne Beitrag zur Sozialversicherung je Stelle und Jahr in €'), vertreten: feld('bool', 'Funktion wird bei Abwesenheit vertreten (Nr. 82); nur dann kostet die Abwesenheit zusätzlich'), los: LOS(), saetze: SATZ_POSITION(),
       richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40), oder lagerplaner (Richtwert für Kaufpreis bzw. Leasingrate aus dem Lagerplaner); entfällt, wenn der Wert bestätigt ist')
     }), { raum: 'kostenposition' }),
     kapital: objekt('Kapitalkosten', {
@@ -211,7 +222,8 @@
       block: feld('wahl', 'Kostenblock', { werte: K.POS_BLOECKE, pflicht: true }),
       art: feld('wahl', 'Art bei OPEX (Leasing zählt in den OtO-Wert „Leasing p. a.“)', { werte: K.OPEX_ARTEN, nur: { feld: 'block', werte: ['opex'], stufe: 'fehler' } }),
       preisMonat: SATZ('Preis je Einheit und Bezug (Standard je Monat)'), menge: JW('Menge im Bezug, ein Wert oder je Jahr; bei Bezug jahr die Menge eines vollen Jahres', { min: 0 }),
-      bezug: feld('wahl', 'Bezug von Preis und Menge (Nr. 61): monat (Standard), jahr, einmalig', { werte: K.BEZUG }), jahr: feld('ganz', 'Jahr der einmaligen Kosten; ohne Angabe das erste'), inflation: feld('bool', 'Preis steigt mit der Inflation'),
+      bezug: feld('wahl', 'Berechnungsart (Nr. 61, 80): monat (Standard), jahr, einmalig, leistung (Verbrauch je Einheit eines Preisbausteins), nutzung (je Einsatzstunde einer Funktion), ereignis (Anzahl im Projektjahr), pauschal (Betrag über den Vertrag)', { werte: K.BEZUG }), bezugsgroesse: T('Kennung des Preisbausteins (leistung) oder der Funktion (nutzung)'), index: T('Preisindex dieser Position (Nr. 84); ohne Angabe der Index des Kostenblocks', { verweis: 'indizes' }),
+      jahr: feld('ganz', 'Jahr der einmaligen Kosten; ohne Angabe das erste'), inflation: feld('bool', 'Preis steigt mit der Inflation'),
       vorlaufMonate: SATZ('Monate vor SOP in der Projektierungsphase (höchstens die Monate des Blocks)'), los: LOS(), saetze: SATZ_POSITION(),
       lp: T('Kennung im Lagerplaner (Übernahme), bei Standorten Standort/Kennung'), lpStandort: T('Standort im Lagerplaner (Übernahme mehrerer Standorte)'),
       pzt: T('Kennung des Geräts im Prozesszeitentool (Übernahme)'), ffzTyp: T('Typ des Flurförderzeugs wie im Lagerplaner (aus dem Prozesszeitentool)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(), richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40), oder lagerplaner (Richtwert für Kaufpreis bzw. Leasingrate aus dem Lagerplaner); entfällt, wenn der Wert bestätigt ist')
@@ -273,9 +285,10 @@
         anteile: je('feste Anteile je Preisbaustein', { art: 'text', name: 'Preisbaustein', verweis: 'preise' }, SATZ('Anteil')),
         treiber: je('Gewicht je Preisbaustein (z. B. Stunden je Einheit)', { art: 'text', name: 'Preisbaustein', verweis: 'preise' }, SATZ('Gewicht')),
         korrektur: je('Korrektur von Hand je Preisbaustein', { art: 'text', name: 'Preisbaustein', verweis: 'preise' }, Z('Korrektur')),
-        schluessel: feld('wahl', 'Schlüssel für Gemeinkosten statt fester Anteile: `personal` im Verhältnis der Personalkosten, `kosten` der direkt verteilten Kosten je Preisbaustein (je Jahr, aus der Planverteilung)', { werte: ['personal', 'kosten'] }),
+        schluessel: feld('wahl', 'Schlüssel für Gemeinkosten statt fester Anteile: `personal` im Verhältnis der Personalkosten, `stunden` der betreuten Einsatzstunden, `kosten` der direkt verteilten Kosten je Preisbaustein (je Jahr, aus der Planverteilung)', { werte: K.SCHLUESSEL }),
         wie: T('Verteilt wie die genannte Kostenposition (Kennung), z. B. Stapler wie Staplerfahrer', { verweis: 'kostenposition' }),
         fix: ANTEIL('Fixanteil als gesetzte Übersteuerung'), mindest: SATZ('Mindestbesetzung der Ressource'), stufe: SATZ('Stufe der Ressource (Rundung)'),
+        begruendung: T('Begründung des Schlüssels, bei indirektem Personal auf mehrere Preisbausteine erwartet (Nr. 82)'),
         quelle: T('Herkunft: `prozesszeitentool` für den Vorschlag der Übernahme (eine neue Übernahme ersetzt ihn), ohne Angabe von Hand')
       })),
     preisregel: feld('wahl', 'Preisregel des Angebots', { werte: K.REGELN }),
@@ -290,6 +303,21 @@
       begruendungen: je('Begründung der Differenz je Kategorie', { art: 'text', name: 'Kategorie' }, T('Begründung')),
       ohneZuordnung: T('Kategorie für Kosten ohne Zuordnung')
     }),
+    massnahmen: liste('Maßnahmen zur Produktivität (Nr. 83); Kosten sinken nur in ganzen Stufen', objekt('Maßnahme', {
+      id: T('Kennung', { pflicht: true }), name: T('Bezeichnung'), ziel: T('Funktion, deren Bedarf sinkt', { verweis: 'kostenposition' }), ausgangswert: SATZ('Bedarf ohne Maßnahme bei der Bewertung: Brutto-FTE, beim Fremdpersonal Stunden je Jahr'),
+      beginn: feld('datum', 'Beginn der Wirkung; ohne Angabe ab SOP'), wirkung: SATZ('Minderung des Bedarfs: Brutto-FTE, beim Fremdpersonal Stunden je Jahr'), stufe: SATZ('Stufe, in der Kosten sinken; ohne Angabe eine ganze Stelle, beim Fremdpersonal jede Stunde'),
+      imPzt: feld('bool', 'Wirkung steckt schon in der Planung des Prozesszeitentools; sie wird gezeigt, aber nicht noch einmal abgezogen'), einmalkosten: SATZ('Einmalkosten in €'), quelle: T('Beleg der Wirkung; ohne Angabe eine vorläufige Annahme')
+    })),
+    indizes: liste('Preisindizes (Nr. 84)', objekt('Index', {
+      id: T('Kennung', { pflicht: true }), name: T('Bezeichnung'), quelle: T('Quelle'), bezugsjahr: feld('ganz', 'Bezugsjahr der Quelle'), werte: JW('Veränderung zum Vorjahr, ein Satz oder je Jahr; fehlende Jahre wie das Jahr davor'),
+      freigabe: objekt('Freigabe', { von: T('freigegeben durch'), datum: feld('datum', 'Datum') })
+    }), { raum: 'indizes' }),
+    indexZuordnung: je('Index je Kostenart: lohn, overhead, fremdpersonal, opex, miete, fremd, sopro', { art: 'text', name: 'Kostenart' }, T('Index', { verweis: 'indizes' })),
+    werteregister: je('Nachweis zentraler Werte (Nr. 86)', { art: 'text', name: 'Pfad' }, objekt('Nachweis', { wert: feld('roh', 'nachgewiesener Wert; ändert er sich, gilt der Nachweis nicht mehr', { art: 'alles' }), quelle: T('Quelle'), stand: T('Stand der Quelle'), gueltigBis: T('gültig bis'), von: T('geprüft durch'), datum: T('geprüft am') })),
+    wertVorschlaege: liste('Vorschläge für zentrale Werte (Nr. 86); wirksam erst nach Freigabe', objekt('Vorschlag', {
+      id: T('Kennung', { pflicht: true }), pfad: T('Pfad des Werts in der Projektakte'), wert: Z('vorgeschlagener Wert'), quelle: T('Quelle'), stand: T('Stand der Quelle'), gueltigBis: T('gültig bis'), begruendung: T('Begründung'),
+      herkunft: feld('wahl', 'Herkunft', { werte: ['ki', 'hand'] }), status: feld('wahl', 'Status', { werte: ['offen', 'freigegeben', 'abgelehnt'] }), von: T('entschieden durch'), datum: T('entschieden am'), vorher: feld('roh', 'Wert vor der Freigabe', { art: 'alles' })
+    })),
     zielvorgaben: liste('Zielvorgaben des Kunden für die Rückrechnung (Target Pricing, Nr. 70); sie ändern keinen Preis', objekt('Zielvorgabe', {
       id: T('Kennung', { pflicht: true }), art: feld('wahl', 'Gesamtbudget, Preisobergrenze oder vorgegebener Einzelpreis', { werte: ['budget', 'obergrenze', 'einzelpreis'], pflicht: true }),
       preisbaustein: T('Preisbaustein bei Obergrenze und Einzelpreis', { verweis: 'preise' }), wert: SATZ('Budget bzw. Preis je Einheit in €'),
@@ -422,8 +450,9 @@
     return best;
   }
 
+  function rohOk(art, v) { return { alles: true, objekt: !!v && typeof v === 'object' && !Array.isArray(v), liste: Array.isArray(v) }[art || 'liste'] === true; }
   function pruefe(P) {
-    var fehler = [], hinweise = [], zaehler = {}, raeume = { kostenposition: {}, preise: {}, schichtmodelle: {}, lose: {}, staende: {}, risikoparameter: {}, ereignisse: {} }, verweise = [];
+    var fehler = [], hinweise = [], zaehler = {}, raeume = { indizes: {}, kostenposition: {}, preise: {}, schichtmodelle: {}, lose: {}, staende: {}, risikoparameter: {}, ereignisse: {} }, verweise = [];
     function melde(stufe, regel, text) {
       var a = stufe === 'fehler' ? fehler : hinweise, k = stufe + regel;
       zaehler[k] = (zaehler[k] || 0) + 1;
@@ -502,7 +531,7 @@
           if (d.wert === 'zahl' ? !zahlOk(x) || x < 0 : typeof x !== 'string') melde('fehler', 'Typ', pfad + '[' + i + '][' + j + ']: ' + zeig(x) + (d.wert === 'zahl' ? ' ist keine Zahl ≥ 0' : ' ist kein Text'));
         }); });
       } else if (d.typ === 'roh') {
-        if (d.art === 'objekt' ? !istObj(v) : !Array.isArray(v)) melde('fehler', 'Typ', pfad + ': ist ' + (d.art === 'objekt' ? 'kein Objekt' : 'keine Liste'));
+        if (!rohOk(d.art, v)) melde('fehler', 'Typ', pfad + ': ist ' + (d.art === 'objekt' ? 'kein Objekt' : 'keine Liste'));
       } else typ(v, d, pfad);
       if (d.verweis && (typeof v === 'string' || zahlOk(v))) verweise.push({ raum: d.verweis, id: String(v), pfad: pfad, stufe: 'fehler' });
     }

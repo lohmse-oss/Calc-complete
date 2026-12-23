@@ -274,7 +274,8 @@
   };
   // Zustand einer Zeile der Verteilung (für Tabelle und Sammelaktion)
   var VT_SCHLUESSEL = { personal: ['nach Personalkosten', 'Gemeinkosten im Verhältnis der direkten Personalkosten je Preisbaustein (Lohnzuschlag); folgt dem Personal, wenn sich Funktionen oder Mengen ändern'],
-    kosten: ['nach Einzelkosten', 'im Verhältnis aller direkt verteilten Kosten je Preisbaustein'] };
+    kosten: ['nach Einzelkosten', 'im Verhältnis aller direkt verteilten Kosten je Preisbaustein'],
+    stunden: ['nach betreuten Stunden', 'im Verhältnis der Einsatzstunden des direkten Personals je Preisbaustein; für Führung und Betreuung'] };
   function vtSchluessel(id) {
     var v = (S.P.verteilung || {})[id];
     if (!v || !(v.schluessel || v.wie)) return null;
@@ -310,6 +311,7 @@
       (gruppen.length > 1 ? gruppen.map(function (g) { return '<option value="' + g[0] + '">' + esc(g[1]) + ' (' + g[2] + ')</option>'; }).join('') : '') + '</select>' +
       '<select id="vt-s-art" aria-label="Wie verteilen">' +
       '<option value="schluessel:personal"' + (hatPersonal ? ' selected' : '') + '>nach Personalkosten (Schlüssel)</option>' +
+      '<option value="schluessel:stunden">nach betreuten Stunden (Schlüssel)</option>' +
       '<option value="schluessel:kosten"' + (hatPersonal ? '' : ' selected') + '>nach Einzelkosten (Schlüssel)</option>' +
       '<option value="gleich">gleichmäßig auf die Plan-Preisbausteine</option>' +
       '<optgroup label="ganz auf einen Preisbaustein">' + (S.P.preise || []).map(function (p) { return '<option value="pb:' + esc(p.id) + '">ganz auf ' + esc(kuerze(p.name || p.id, 50)) + '</option>'; }).join('') + '</optgroup>' +

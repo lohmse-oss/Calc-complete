@@ -10,6 +10,7 @@
  */
 (function (root) {
   'use strict';
+  var KZ = root.PZKALKKZ || (typeof require !== 'undefined' ? require('./kosten-zusatz.js') : null);
   function num(v) { return typeof v === 'number' && isFinite(v) ? v : 0; }
   function summe(je, jahre) { return jahre.reduce(function (s, j) { return s + num(je[j]); }, 0); }
   function reihe(jahre, f) { var o = {}; jahre.forEach(function (j) { o[j] = f(j); }); return o; }
@@ -29,7 +30,7 @@
     var q = (P.positionen || []).filter(function (p) { return p.id === x.id; })[0] || {};
     return x.block === 'miete' || (x.block === 'opex' && q.art === 'leasing') ? 'miete' : 'material';
   }
-  function kostenpositionen(R) { return [].concat(R.personal, R.overhead, R.capex, R.positionen, R.implementierung, R.kapitalbindung || []); }
+  function kostenpositionen(R) { return [].concat(R.personal, R.overhead, R.capex, R.positionen, R.implementierung, R.kapitalbindung || [], R.massnahmen || []); }
 
   function kostenNachArt(P, R) {
     var je = {}, zugeordnet = {}, ohne = [], doppelt = [];
@@ -102,13 +103,15 @@
   function tarifStart(T) { if (typeof T === 'number') return T; var k = Object.keys(T || {}).sort(); return k.length ? num(T[k[0]]) : 0; }
   function fremdStufen(x, j) {
     var z = x.jahre[j];
-    return { stunden: z.stunden, fte: null, stufen: { satz: z.stundensatz * z.stunden, zuschlag: z.stundensatz * num(z.zuschlag) * z.stunden } };
+    var satz = z.stundensatz * (z.abrechnung ? z.abrechnung.stunden : z.stunden);   // abgerechnete Stunden (Nr. 81), Zuschläge als Rest
+    return { stunden: z.stunden, fte: null, stufen: { satz: satz, zuschlag: z.kosten - satz } };
   }
   var LOHN = [['tarif', 'Tariflohn'], ['zulage', 'Zulage'], ['schicht', 'Schichtzuschlag'], ['praemien', 'Prämien'], ['abwesenheit', 'Bezahlte Abwesenheit'], ['sv', 'Sozialversicherung Arbeitgeber'], ['neben', 'Lohnnebengemeinkosten'],
     ['satz', 'Stundensatz Dienstleister'], ['zuschlag', 'Zuschlag Dienstleister'], ['spitze', 'Saisonspitze'], ['selbstkosten', 'Selbstkosten', 1], ['nl', 'Umlage Niederlassung'], ['bu', 'Umlage Business Unit'], ['hv', 'Umlage Hauptverwaltung'],
     ['risiko', 'Risiko'], ['gewinn', 'Gewinn'], ['walkaway', 'Verkaufssatz ohne Verhandlung', 1], ['verhandlung', 'Verhandlung'], ['verkauf', 'Verkaufssatz', 1]];
   function lohnkosten(P, R, id) {
     var x = R.personal.filter(function (p) { return p.id === id; })[0]; if (!x) return null;
+    P = KZ.wirksam(P, R.jahre);
     var je = {};
     R.jahre.forEach(function (j) {
       var d = x.typ === 'fremdpersonal' ? fremdStufen(x, j) : eigeneStufen(P, x, j), s = d.stufen, pr = x.preis[j], bis = Object.keys(s).reduce(function (a, k) { return a + s[k]; }, 0);

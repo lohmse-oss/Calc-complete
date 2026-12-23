@@ -159,7 +159,7 @@
     regel: { festpreis: 'Festpreis über die Laufzeit', jahr: 'Preis je Jahr', gleitklausel: 'Gleitklausel', kunde: 'Kundenformel' },
     verrechnung: { einmalpreis: 'Einmalpreis', umlage: 'Umlage auf die laufenden Preise', kombination: 'Einmalpreis und Umlage', keine: 'keine Verrechnung (mit Begründung)' },
     verwertung: { weiter: 'Weiterverwendung', verkauf: 'Verkauf oder Rücknahme', keine: 'keine Weiterverwendung' },
-    bezug: { monat: 'je Monat', jahr: 'je Jahr', einmalig: 'einmalig' },
+    bezug: { monat: 'je Monat', jahr: 'je Jahr', einmalig: 'einmalig', leistung: 'je Leistungseinheit', nutzung: 'je Einsatzstunde', ereignis: 'je Ereignis', pauschal: 'pauschal' },
     umlage: { jahr1: 'im ersten Jahr', laufzeit: 'anteilig über die Laufzeit' },
     team: { standort: 'Standortteam', anlauf: 'Anlaufteam' },
     herkunft: { eigen: 'Eigenpersonal', fremd: 'Fremdpersonal' },
@@ -177,12 +177,13 @@
   function neueId(praefix, listen) {
     var vergeben = {};
     (listen || ['personal', 'overhead', 'capex', 'positionen']).forEach(function (l) { (S.P[l] || []).forEach(function (x) { vergeben[x.id] = true; }); });
-    vergeben.implementierung = vergeben.abschluss = vergeben.umlaufvermoegen = true;
+    vergeben.implementierung = vergeben.abschluss = vergeben.umlaufvermoegen = vergeben.massnahmen = true;
     for (var i = 1; ; i++) if (!vergeben[praefix + i]) return praefix + i;
   }
   // Kostenposition löschen: Verteilung mitnehmen; Preisbaustein löschen: Verweise in der Verteilung und in Bezügen entfernen
   function entferneKostenposition(P, id) {
     if (P.verteilung) delete P.verteilung[id];
+    (P.massnahmen || []).forEach(function (m) { if (m.ziel === id) { delete m.ziel; delete m.ausgangswert; } });
     (P.implementierung && P.implementierung.team || []).forEach(function (t) { if (t.funktion === id) delete t.funktion; });
     if (P.verteilung && !Object.keys(P.verteilung).length) delete P.verteilung;
   }

@@ -105,14 +105,14 @@
     if (!(P.preise || []).length) add('gelb', 'Noch kein Preisbaustein: Ohne Preise gibt es keinen Laufzeitumsatz', 'preise', 'Regel');
     if (typeof P.zielmarge !== 'number') add('gelb', 'Ziel-EBITA-Marge der Gesellschaft fehlt: Die Freigabe kann Preise unter der Kalkulation nicht einstufen', 'projekt', 'Regel', { feld: 'zielmarge' });
     gpPruefung(P, add);
-    [annahmenPruefung, planungPruefungen].forEach(function (f) { f(P, add); });
+    [annahmenPruefung, planungPruefungen, wertePruefung, indexPruefung, beitragPruefung, overheadPruefung, massnahmenPruefung, abrechnungPruefung].forEach(function (f) { f(P, add); });
     [zielPruefungen, vorschlagPruefungen, einmaligPruefungen, guvPruefung].forEach(function (f) { f(P, R, add); });
     var st = (P.saetze || {}).standard || {};
     if (!K.SATZ_FELDER.some(function (f) { return st[f]; })) add('gelb', 'Standardsätze der Gesellschaft fehlen: Gewinn, Risiko und Umlagen sind 0', 'zuschlaege', 'Regel', { feld: 'saetze.standard.gewinn' });
     // Sozialversicherung des Arbeitgebers: ohne Satz rechnet der Kern mit 0 %. Bewusst keine Vorbelegung, weil die Sätze je Land
     // verschieden sind (europaweite Kalkulation); der deutsche Richtwert steht nur als Orientierung im Text
     var eigen = (P.personal || []).some(function (f) { return f.herkunft !== 'fremd'; }) || (P.overhead || []).length > 0;
-    if (eigen && typeof (P.lohn || {}).svAG !== 'number') add('gelb', 'Sozialversicherung des Arbeitgebers fehlt: Die Lohnkosten enthalten keinen Arbeitgeberanteil. Satz des Landes eintragen ' +
+    if (eigen && !svBekannt(P)) add('gelb', 'Sozialversicherung des Arbeitgebers fehlt: Die Lohnkosten enthalten keinen Arbeitgeberanteil. Satz des Landes eintragen ' +
       '(Orientierung Deutschland 2026: rund 21 % aus Renten-, Kranken-, Pflege- und Arbeitslosenversicherung mit Insolvenzgeldumlage, zuzüglich Berufsgenossenschaft und Umlagen U1/U2)', 'kalender', 'Regel', { feld: 'lohn.svAG' });
     // Hilfsrechnung Schichtplan (07a-schichthilfe.js): übernommenes Ergebnis passt nicht mehr zu den Feldern der Funktion
     if (SH) (P.personal || []).forEach(function (f, i) {

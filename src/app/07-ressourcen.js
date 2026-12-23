@@ -109,7 +109,7 @@
     else h += verlauf(b.concat('fteNetto'), 'FTE netto je Tag', 'zahl', { erkl: 'besetzte Plätze je Tag; Brutto mit dem Bruttofaktor aus ' + (f.schichtmodell ? 'Schichtmodell und Kalender' : 'Kunden-Arbeitstagen und Kalender') });
     if (!fremd) h += verlauf(b.concat('schichtzuschlag'), 'Gewichteter Schichtzuschlag', 'pct', { erkl: 'aus der Hilfsrechnung Schichtplan, dem Prozesszeitentool oder von Hand; leer: aus dem Schichtmodell' }) +
       verlauf(b.concat('schichtzuschlagSteuerfrei'), 'davon steuerfrei (§ 3b EStG)', 'pct', { erkl: 'aus dem Prozesszeitentool; leer: aus dem Schichtmodell' });
-    h += '</div>' + (!fremd ? hilfsrechnungBox(i) : '') + (!fremd && modus === 'pzt' ? arbeitszeitBox(f, r, jv) : '') + abgleichBox('personal', i) + zuschlagBox('personal', i);
+    h += '</div>' + (!fremd ? hilfsrechnungBox(i) : abrechnungBox(f, i, r)) + (!fremd && modus === 'pzt' ? arbeitszeitBox(f, r, jv) : '') + abgleichBox('personal', i) + zuschlagBox('personal', i);
     if (r) {
       h += '<h3 style="margin-top:14px">Verlauf</h3><div class="kacheln">' + js.map(function (j) {
         var z = r.jahre[j];
@@ -129,11 +129,10 @@
           ((S.P.lohn || {}).abwesenheitBasis === 'grundlohn' ? 'Soziallöhne = Grundlohn' : 'Soziallöhne = (Grundlohn + Schichtzuschlag + Prämien)') + ' × Quote bezahlte Abwesenheit ' + pct(z.quoteAbwesenheit) + '<br>' +
           (z.svErsparnis ? 'Keine Sozialversicherung auf den steuerfreien Zuschlag: ' + pct(z.steuerfrei, 2) + ' × ' + (z.grundlohn > K.SV_GRENZE_STUNDE ? 'Grenze ' + euro(K.SV_GRENZE_STUNDE, 2) : 'Grundlohn ' + euro(z.grundlohn, 2)) + ' = <code>' + euro(z.svFrei, 2) + '/h</code> beitragsfrei, spart <code>' + euro(z.svErsparnis, 2) + '/h</code> (SV-Satz ohne Unfallversicherung)<br>' : '') +
           'Kosten ' + jv + ' = AG-Lohn <code>' + euro(z.agLohnStunde, 2) + '/h</code> × produktive Stunden <code>' + zahl(z.prodStunden, 0) + ' h</code> × Brutto-FTE <code>' + zahl(z.fteBrutto, 2) + '</code> × <code>' + zahl(S.R.monate[jv], 1) + '/12</code> Monate' + pauseKosten(z) + ' = <b>' + euro(z.kosten) + '</b><br>' +
-          esc(bf) + zeitartenText(f, jv) + (z.spitze && z.spitze.kosten ? '<br>Spitze ' + jv + ': <code>' + zahl(z.spitze.fteMonate, 2) + '</code> FTE-Monate über der Besetzung (stärkster Monat +' + pct(z.spitze.quote, 1) + ') = <code>' + zahl(z.spitze.stunden, 0) + ' h</code>, ' +
+          esc(bf) + massnahmeText(z, 'FTE') + zeitartenText(f, jv) + (z.spitze && z.spitze.kosten ? '<br>Spitze ' + jv + ': <code>' + zahl(z.spitze.fteMonate, 2) + '</code> FTE-Monate über der Besetzung (stärkster Monat +' + pct(z.spitze.quote, 1) + ') = <code>' + zahl(z.spitze.stunden, 0) + ' h</code>, ' +
             esc(TEXTE.spitze[(S.R.spitze.je.filter(function (e) { return e.id === f.id; })[0] || {}).art] || '') + ' = <b>' + euro(z.spitze.kosten) + '</b> (in den Kosten enthalten)' : '') + '</div></details>';
       } else if (fremd && z) {
-        h += '<details class="rw" open><summary>Rechenweg ' + jv + '</summary><div class="rechenweg">Kosten ' + jv + ' = Stundensatz <code>' + euro(z.stundensatz, 2) + '</code> × (1 + Zuschlag <code>' + pct(z.zuschlag) + '</code>) × Einsatzstunden <code>' + zahl(z.stunden, 0) + ' h</code> = <b>' + euro(z.kosten) + '</b>' +
-          (r.quelleStunden === 'fte' ? '<br>Einsatzstunden aus FTE × produktive Stunden geschätzt; mit Planung kommen die Abdeckungsstunden aus dem Prozesszeitentool.' : '') + '</div></details>';
+        h += fremdRechenweg(z, jv, r);
       }
     }
     return h + '</div>';
@@ -182,8 +181,8 @@
       var f = liste[i], b = ['overhead', i], r = rVon('overhead', f.id), L = P.lohn || {};
       h += '<div class="card detail">' + detailKopf(f.name || f.id, 'overhead', 'oh-weg', i, rwKnopf('overhead', i)) + '<div class="felder">' + feld(b.concat('name'), 'Funktion', 'text') +
         feld(b.concat('jahresgehalt'), 'Jahresgehalt (Startjahr)', 'euro', { dez: 0 }) + feld(b.concat('zuschlag'), 'Zuschlag auf das Gehalt', 'pct') +
-        verlauf(b.concat('fte'), 'FTE', 'zahl') + infoFelder('overhead', losFeld(b)) + '</div>' + zuschlagBox('overhead', i) +
-        (r ? '<details class="rw" open><summary>Rechenweg ' + jv + '</summary><div class="rechenweg">Kosten = Jahresgehalt × (1 + Steigerung ' + pct(L.steigerungOverhead || 0) + ')<sup>Jahre</sup> × (1 + Zuschlag ' + pct(f.zuschlag || 0) + ') × (1 + SV-AG ' + pct(L.svAG || 0) + ') × FTE <code>' + zahl(r.ressource[jv], 2) + '</code> × <code>' + zahl(S.R.monate[jv], 1) + '/12</code> = <b>' + euro(r.kosten[jv]) + '</b></div></details>' : '') + '</div>';
+        verlauf(b.concat('fte'), 'FTE', 'zahl') + overheadFelder(b, f) + infoFelder('overhead', losFeld(b)) + '</div>' + zuschlagBox('overhead', i) +
+        (r ? overheadRechenweg(r, jv, L) : '') + '</div>';
     }
     return h;
   };
@@ -289,7 +288,7 @@
     var h = ansichtKopf(REG_BY[block], { opex: 'Leasing und Verbräuche als Preis × Menge.', miete: 'Flächen als Preis × Menge, z. B. m² × Mietpreis.', fremd: 'Leistungen Dritter als Preis × Menge.', sopro: 'Sonderprozesse mit eigenen Sätzen.' }[block],
       rasterSchalter(block) + '<button type="button" class="btn" data-act="pos-neu" data-block="' + block + '">+ Position</button>');
     if (rasterAn(block)) return h + rasterKarte(block);
-    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Position</th>' + (opex ? '<th>Art</th>' : '') + '<th class="z">Preis</th><th title="Bezug von Preis und Menge">Bezug</th><th class="z">Menge ' + (jv || '') + '</th><th class="c">Inflation</th>' + (vorlauf ? '<th class="z">Vorlauf</th>' : '') + '<th class="z">' + kostenKopf() + '</th><th class="hk">Herkunft</th>' + ZK_KOPF + '</tr></thead><tbody>';
+    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Position</th>' + (opex ? '<th>Art</th>' : '') + '<th class="z">Preis</th><th title="Berechnungsart: worauf sich Preis und Menge beziehen">Bezug</th><th class="z">Menge ' + (jv || '') + '</th><th class="c">Inflation</th>' + (vorlauf ? '<th class="z">Vorlauf</th>' : '') + '<th class="z">' + kostenKopf() + '</th><th class="hk">Herkunft</th>' + ZK_KOPF + '</tr></thead><tbody>';
     liste.forEach(function (o) {
       var x = o.x, r = rVon('positionen', x.id);
       h += wahlZeile(block, x.id, sel, '<td class="name">' + esc(x.name || x.id) + satzChip(x) + hkEng(x) + '</td>' + (opex ? '<td>' + esc(TEXTE.opexArt[x.art] || '–') + '</td>' : '') + '<td class="z">' + euro(x.preisMonat, 2) + '</td><td>' + esc(posBezug(x)) + '</td><td class="z">' + (r ? zahl(r.ressource[jv], 2).replace(/,00$/, '') : '–') + '</td>' +
@@ -307,29 +306,12 @@
         feld(b.concat('block'), 'Kostenblock', 'wahl', { werte: werteVon(TEXTE.block, K.POS_BLOECKE), leer: false, nach: 'blockWechsel' }) +
         posPreisFelder(b, x) + feld(b.concat('inflation'), 'Inflation', 'bool', { text: 'Preis steigt mit der Inflation' }) +
         (vorlauf ? feld(b.concat('vorlaufMonate'), 'Vorlauf vor SOP', 'zahl', { einheit: 'Mon.', platzhalter: 'Standard' }) : '') +
-        posMenge(b, x) + infoFelder('position', losFeld(b)) + '</div>' + abgleichBox('positionen', o.i) + zuschlagBox('positionen', o.i) +
+        posMenge(b, x) + posIndexFeld(b, x) + infoFelder('position', losFeld(b)) + '</div>' + abgleichBox('positionen', o.i) + zuschlagBox('positionen', o.i) +
         (r ? '<div class="kacheln" style="margin-top:12px">' + jahre().map(function (j) { return kachel(String(j), euro(r.kosten[j]), zahl(r.ressource[j], 2).replace(/,00$/, '') + posZeit(x, j), j === jv); }).join('') + '</div>' +
           '<p class="hinweis tt">' + posFormel(x) + '</p>' : '') + '</div>';
     }
     return h;
   }
-  // Bezug von Preis und Menge (Nr. 61) steht am Feld: je Monat, je Jahr oder einmalig in einem Jahr
-  function posPreisFelder(b, x) {
-    var bz = x.bezug || 'monat';
-    return feld(b.concat('bezug'), 'Bezug', 'wahl', { werte: werteVon(TEXTE.bezug, K.BEZUG.slice(1)), leer: 'je Monat', nach: 'bezugWechsel', erkl: 'gilt für Preis und Menge' }) +
-      feld(b.concat('preisMonat'), { monat: 'Preis je Monat', jahr: 'Preis je Einheit', einmalig: 'Preis einmalig' }[bz], 'euro', { dez: 2 }) +
-      (bz === 'einmalig' ? feld(b.concat('jahr'), 'fällt an im Jahr', 'wahl', { werte: jahre().map(function (j) { return [j, String(j)]; }), leer: 'erstes Jahr', nach: 'jahrZahl' }) : '');
-  }
-  function posBezug(x) { return TEXTE.bezug[x.bezug || 'monat'] + (x.bezug === 'einmalig' ? ' ' + (x.jahr || jahre()[0] || '') : ''); }
-  function posMenge(b, x) {
-    var jahr = x.bezug === 'jahr';
-    return verlauf(b.concat('menge'), jahr ? 'Menge je Jahr' : 'Menge', 'zahl', { standard: 1, erkl: 'leer im Startjahr: 1' + (jahr ? '; Menge eines vollen Jahres, angebrochene Jahre zählen anteilig' : '') });
-  }
-  function posFormel(x) {
-    return 'Kosten = Preis' + (x.inflation ? ' (ab dem zweiten Jahr mit Inflation)' : '') + ' × Menge' + { monat: ' × Monate im Jahr', jahr: ' × Anteil des Jahres im Vertrag', einmalig: ' im genannten Jahr' }[x.bezug || 'monat'] + '.';
-  }
-  function posZeit(x, j) { return x.bezug === 'einmalig' ? ' einmalig' : ' × ' + (x.bezug === 'jahr' ? zahl(S.R.monate[j] / 12, 2) + ' Jahr' : zahl(S.R.monate[j], 1) + ' Mon.'); }
-  NACH_AENDERUNG.bezugWechsel = function (P, p, v) { var x = hole(P, pfad(p).slice(0, -1)); if (v !== 'einmalig') delete x.jahr; };
   ['opex', 'miete', 'fremd', 'sopro'].forEach(function (b) { ANSICHTEN[b] = function () { return ansichtPositionen(b); }; });
   NACH_AENDERUNG.blockWechsel = function (P, p, v) { var x = hole(P, pfad(p).slice(0, -1)); if (v !== 'opex') delete x.art; S.sel[v] = x.id; S.view = v; history.replaceState(null, '', '#/' + v); };
   AKTIONEN['pos-neu'] = function (t) {

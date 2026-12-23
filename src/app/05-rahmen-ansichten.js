@@ -118,8 +118,8 @@
         }).join('') + '</tbody></table></div>' : '<p class="leer-text">Noch keine Lohngruppe. Tarif aus dem Tarifvertrag des Standorts eintragen.</p>') +
       '<p class="hinweis tt" data-an="Steigerung">Leere Steigerung: Lohnsteigerung (Standard). Der Tarif gilt im Startjahr; die Folgejahre rechnet der Kern mit der Steigerung. Nennt die Projektakte für ein Jahr einen eigenen Tarif (abgeschlossener Tarifvertrag), steht er unter dem Startwert und gilt in seinem Jahr.</p></div>';
     h += '<div class="card"><h3>Lohnnebenkosten und Steigerungen</h3><div class="felder eng">' +
-      feld('lohn.steigerungStandard', 'Lohnsteigerung (Standard)', 'pct') + feld('lohn.steigerungOverhead', 'Gehaltssteigerung indirektes Personal', 'pct') +
-      feld('lohn.praemien', 'Prämien vom Lohn', 'pct') + feld('lohn.svAG', 'Sozialversicherung AG', 'pct') + feld('lohn.uvAG', 'davon Unfallversicherung', 'pct', { erkl: 'zählt auch auf steuerfreie Zuschläge' }) +
+      feld('lohn.steigerungStandard', 'Lohnsteigerung (Standard)', 'pct', ersetztDurchIndex('lohn')) + feld('lohn.steigerungOverhead', 'Gehaltssteigerung indirektes Personal', 'pct', ersetztDurchIndex('overhead')) +
+      feld('lohn.praemien', 'Prämien vom Lohn', 'pct') + feld('lohn.svAG', 'Sozialversicherung AG', 'pct', svHinweis()) + feld('lohn.uvAG', 'davon Unfallversicherung', 'pct', { erkl: 'zählt auch auf steuerfreie Zuschläge' }) +
       feld('lohn.lohnnebengemeinkosten', 'Lohnnebengemeinkosten', 'pct') +
       feld('lohn.abwesenheitBasis', 'Bezahlte Abwesenheit auf', 'wahl', { werte: [['voll', 'Lohn mit Zuschlägen'], ['grundlohn', 'nur Grundlohn (V6.1)']], leer: false }) +
       feld('lohn.pause', 'Pause', 'wahl', { werte: [['unbezahlt', 'unbezahlt'], ['bezahlt', 'bezahlt mit Zuschlag'], ['bezahltOhneZuschlag', 'bezahlt ohne Zuschlag']], leer: false }) + '</div>' +

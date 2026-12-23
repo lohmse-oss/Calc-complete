@@ -1435,6 +1435,45 @@ Vorschläge ändern nichts, bis der Anwender einen übernimmt (`src/preisvorschl
 - **Jahrespreise:** dieselbe Kalkulation mit jeder Preisregel und der GP-Marge je Jahr.
 - **Staffeln:** je Art eine Staffel, die ab der genannten Menge die Kosten mit Zuschlägen deckt, auch direkt hinter einer Sprungstelle. Preise steigen mit der Menge nie; dafür trägt die Stufe davor den höheren Preis. Gezeigt wird die Wirkung bei 80 bis 120 % der Planmenge.
 
+### 80 Berechnungsart der Positionen
+
+Zu „je Monat“, „je Jahr“ und „einmalig“ (Nr. 61) kommen vier Berechnungsarten (`positionen[].bezug`): **je Leistungseinheit** (Verbrauch × Planmenge eines Preisbausteins), **je Einsatzstunde** (Verbrauch × Einsatzstunden einer Funktion), **je Ereignis** (Anzahl im Projektjahr, nicht gekürzt) und **pauschal** (ein Betrag über den Vertrag, nach Monaten verteilt). Bei den ersten beiden ist die Bezugsgröße Pflicht; ohne sie rechnet das Werkzeug nicht. Unter den Kosten steht je Jahr Bezugsmenge × Verbrauch.
+
+Verbrauch je Leistungseinheit folgt in Risiko und Szenarien der Menge seines Preisbausteins und gilt als variabel; ohne Verteilung geht er ganz auf diesen Preisbaustein. Vor SOP laufen nur Positionen je Monat und je Jahr an.
+
+### 81 Abrechnung des Fremdpersonals
+
+Das Prozesszeitentool liefert geplante Einsatzstunden. Eine Vereinbarung (`personal[].abrechnung`) macht daraus abrechenbare Stunden: Dauer und vergütete Pause je Einsatz, aufgerundet auf die Abrechnungseinheit, mindestens die Mindestbuchung; über das Jahr mindestens die Mindestabnahme, in angebrochenen Jahren anteilig. Beide Stunden stehen nebeneinander. Zeitzuschläge gelten auf die Stunden je Zeitart; treffen mehrere zusammen, gilt der höhere. Fehlen die Zeitarten, meldet das „Zu prüfen“. Die Mindestabnahme bleibt auch bei kleinerer Menge zu zahlen. Ohne Vereinbarung wie bisher Einsatzstunden × Satz.
+
+### 82 Indirektes Personal
+
+- Zulagen ohne Beitrag (`overhead[].zulageFrei`) kommen ohne Sozialversicherung dazu.
+- Abwesenheit kostet nur zusätzlich, wenn die Funktion vertreten wird (`overhead[].vertreten`): Aufschlag = Arbeitstage ÷ Anwesenheitstage − 1. Vorgabe: nicht vertreten, also wie bisher.
+- Ganz auf einen Preisbaustein ist direkt zugeordnet. Auf mehrere verteilt braucht der Schlüssel eine Begründung (`verteilung[].begruendung`). Neuer Schlüssel: betreute Stunden des direkten Personals.
+- Steht dieselbe Funktion im direkten und im indirekten Personal, weist „Zu prüfen“ auf mögliche Doppelzählung hin.
+
+### 83 Maßnahmen
+
+Eine Maßnahme (`massnahmen[]`) hat Funktion, Ausgangswert, Beginn, Minderung, Einmalkosten und Beleg. Die Minderungen an einer Funktion zählen zusammen. **Angesetzt** wird nur, was Kosten senkt: beim eigenen Personal ganze Stufen (Vorgabe eine Stelle), beim Fremdpersonal Stunden, nie unter die Mindestbesetzung. Der rechnerische Wert steht daneben.
+
+Steckt die Wirkung schon in der Planung des Prozesszeitentools, wird sie gezeigt und nicht noch einmal abgezogen. Weicht der Bedarf ohne Maßnahme später vom festgehaltenen Ausgangswert ab, fragt „Zu prüfen“, ob die neue Planung sie bereits enthält. Einmalkosten fallen im Jahr des Beginns an und werden nach Einzelkosten verteilt. Ohne Beleg ist die Wirkung eine vorläufige Annahme.
+
+### 84 Preisindizes je Kostenart
+
+Ein Index (`indizes[]`) nennt Quelle, Bezugsjahr, Veränderung je Jahr und Freigabe. `indexZuordnung` ordnet ihn Kostenarten zu, `positionen[].index` einer einzelnen Position. Er ersetzt dort Lohn- und Gehaltssteigerung oder Inflation. Vorrang haben eigene Steigerungen einer Lohngruppe und eigene Sätze des Dienstleisters. Fehlende Jahre gelten wie das Jahr davor. Die Preisanpassung gegenüber dem Kunden folgt weiter der Preisregel. Ein verwendeter Index ohne Freigabe ist „Zu prüfen“. Die Risikoparameter für Tarif und Inflation verschieben auch die Indizes.
+
+### 85 Beitragsregelwerk der Sozialversicherung
+
+`lohn.beitraege` gilt für ein Land und eine Gesellschaft: Bestandteile mit Arbeitgebersatz, Beitragsbemessungsgrenze je Jahr und Geltung für steuerfreie Zuschläge, dazu Quelle und Gültigkeit. Mit Bestandteilen ersetzt ihre Summe `svAG` und `uvAG`; ohne sie gilt der Pauschalsatz und heißt „Grobannahme“.
+
+Umfang: Die Grenzen wirken auf Jahresgehälter des indirekten Personals; Stundenlöhne rechnen mit der Summe der Sätze. Nicht enthalten sind Zusatzbeiträge einzelner Kassen, der Übergangsbereich und Umlagen mit Erstattung. Das Werkzeug liefert keine Sätze mit, die Werte trägt die Gesellschaft ein.
+
+### 86 Werteregister
+
+Zentrale Werte (die Felder der Stammdaten) tragen einen Nachweis mit Quelle, Prüfer, Datum und Gültigkeit (`werteregister`, `src/werteregister.js`). Nach einem Jahr, nach Ablauf und nach jeder Änderung des Werts ist er neu zu prüfen.
+
+Die KI-Vorlage fragt nur öffentlich belegbare Werte ab und enthält keine Daten von Projekt, Kunde oder Gesellschaft; Zuschläge und Umlagen fragt sie nicht ab. Das Werkzeug ruft selbst keinen Dienst auf: Der Text wird kopiert, die Antwort eingefügt und geprüft. Vorschläge ohne Quelle oder mit unplausiblem Wert werden verworfen. Ein Vorschlag wirkt erst nach Freigabe mit Namen; der alte Wert bleibt gespeichert.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.
@@ -1444,7 +1483,7 @@ Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.
   rechnet der Kern auch die Unfallversicherung auf den steuerfreien Teil als beitragsfrei (Kosten um wenige Cent je Stunde zu niedrig).
 - Krankheitstage und Sozialversicherung des Overheads je Gesellschaft (Prüfung vom 10.12.2026): Der Standard ist seit 16.12.2026 15 Krankheitstage
   (vorher 10); die Kassen melden für 2025 je Beschäftigten 18,5 (TK) bis 23,3 (AOK) Fehltage (Kalendertage, ab der 7. Woche zahlt die
-  Kasse), Lager deutlich darüber. Der SV-Satz gilt pauschal ohne Beitragsbemessungsgrenze (Kranken- und Pflegeversicherung 2027:
+  Kasse), Lager deutlich darüber. Der pauschale SV-Satz kennt keine Beitragsbemessungsgrenze, das Beitragsregelwerk (Nr. 85) schon (Kranken- und Pflegeversicherung 2027:
   76.500 € im Jahr); bei Gehältern darüber sind die Kosten zu hoch. Werte aus der Lohnbuchhaltung.
 - Ab welcher Wahrscheinlichkeit, die Zielmarge zu verfehlen, der Risikosatz angepasst werden muss (Nr. 6), und mit welcher
   Sicherheit die Preisuntergrenze gilt (Vorschlag im Kern: 90 %).

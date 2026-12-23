@@ -85,6 +85,15 @@ Offen ist außerdem, **wer die Stammdaten pflegt und wie sie verteilt werden** (
 | Stammdaten | wer pflegt, wie oft, wie kommt die Datei zu den Kalkulatoren (siehe 1) |
 | Schulung | Verfahrensanweisung auf der Startseite; Termin mit den Pilot-Kalkulatoren |
 
+## 6a Nachweise und Werte zu Nr. 77 bis 86
+
+| Punkt | Stand |
+|---|---|
+| Staffelpreise (Nr. 77) | unabhängige Referenzfälle stehen aus; die Tests sind mit eigenen Sollwerten gerechnet |
+| Beitragsregelwerk (Nr. 85) | Sätze und Grenzen je Land und Gesellschaft: Lohnbuchhaltung |
+| Preisindizes (Nr. 84) | Quellen und freigebende Rolle je Kostenart: Controlling |
+| Zentrale Werte (Nr. 86) | erste Prüfung aller Werte mit Quelle |
+
 ## 7 Hinweise aus der Oberfläche
 
 - Datumsfelder zeigen das Format des Browsers (in deutschen Browsern TT.MM.JJJJ).

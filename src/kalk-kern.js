@@ -21,6 +21,7 @@
 (function (root) {
   'use strict';
   var ST = root.PZKALKST || (typeof require !== 'undefined' ? require('./staffel.js') : null);
+  var KZ = root.PZKALKKZ || (typeof require !== 'undefined' ? require('./kosten-zusatz.js') : null);
 
   var BLOECKE = ['personal', 'fremdpersonal', 'capex', 'opex', 'fremd', 'miete', 'sopro', 'implementierung'];
   var SATZ_FELDER = ['gewinn', 'risiko', 'hv', 'bu', 'nl', 'verhandlung'];
@@ -339,11 +340,13 @@
         }
         var af = ctx.anlauf && !ohneAnl ? ctx.anlauf.faktor[j] : 1, mb = saisonBedarf(ctx, f.id, j, ohneAnl, ohneSai), sf = mb ? mb.besetzung : 1;
         if (af * sf !== 1) { brutto *= af * sf; if (netto !== null) netto *= af * sf; }
+        var mn = massnahmeFaktor(P, ctx, f.id, j, brutto);
+        if (mn) { brutto *= mn.faktor; if (netto !== null) netto *= mn.faktor; }
         // Bezahlte Pause (Nr. 58): je Arbeitsstunde kommt der Anteil der Pause zur bezahlten Zeit, die Köpfe bleiben
         var k = ag * K.prodStunden * brutto * ach.monate[j] / 12 * (1 + pz.quote);
         zeilen[j] = { anlaufFaktor: af, saisonFaktor: sf, monat: mb, grundlohn: grund, sozialloehne: soz, praemien: praem, schichtzuschlag: sz, steuerfrei: sfSatz, svFrei: svFrei, svErsparnis: svFrei * svFreiSatz,
           produktivlohn: prod, agLohnStunde: ag, bruttofaktor: bf, bruttofaktorErwartet: bfErw, fteNetto: netto, fteBrutto: brutto, kosten: k,
-          prodStunden: K.prodStunden, quoteAbwesenheit: K.quote, kalender: K.quelle, anwesenheitZeitraum: K.anwesenheitZeitraum, arbeitszeit: K.az, pausenQuote: pz.quote };
+          massnahme: mn, prodStunden: K.prodStunden, quoteAbwesenheit: K.quote, kalender: K.quelle, anwesenheitZeitraum: K.anwesenheitZeitraum, arbeitszeit: K.az, pausenQuote: pz.quote };
         kosten[j] = k; ressource[j] = brutto; stundensatz[j] = ag * (1 + pz.quote);
       });
       return { id: f.id, name: f.name, typ: 'personal', block: 'personal', saetze: f.saetze || null, herkunft: 'eigen', bedarf: modus, ohneAnlauf: ohneAnl, ohneSaison: ohneSai,
@@ -356,26 +359,48 @@
   // (stunden je Projektjahr); ohne sie geschätzt als FTE × produktive Stunden × Monate / 12. Der Stundensatz steigt mit steigerung
   // oder wird je Jahr angegeben; zuschlag deckt z. B. Schichtzuschläge, die der Dienstleister gesondert berechnet.
   function fremdpersonal(f, ach, kal, ctx, P) {
-    var ohneAnl = ohneAnlaufPzt(P || {}, f, null, ctx), kosten = {}, ressource = {}, stundensatz = {}, zeilen = {}, satz = 0, geschaetzt = false, z = num(f.zuschlag);
-    var jeJahr = f.stundensatz !== null && typeof f.stundensatz === 'object';
+    var ohneAnl = ohneAnlaufPzt(P || {}, f, null, ctx), kosten = {}, ressource = {}, stundensatz = {}, zeilen = {}, satz = 0, geschaetzt = false, z = num(f.zuschlag), mindest = null;
     ach.jahre.forEach(function (j, i) {
-      if (i === 0 || (jeJahr && f.stundensatz[j] !== undefined)) satz = num(wertJahr(ctx, f.stundensatz, j, 0, f.name + ' Stundensatz'));
-      else if (f.steigerung !== undefined && f.steigerung !== null) satz *= 1 + num(jahresWert(f.steigerung, j, 0));
-      else satz = num(wertJahr(ctx, f.stundensatz, j, 0, f.name + ' Stundensatz'));
-      var h;
-      if (f.stunden !== undefined && f.stunden !== null) h = num(wertJahr(ctx, f.stunden, j, 0, f.name + ' Einsatzstunden'));
-      else {
-        var fte = f.fteBrutto !== undefined && f.fteBrutto !== null ? f.fteBrutto : f.fteNetto;
-        h = num(wertJahr(ctx, fte, j, 0, f.name + ' FTE')) * kal[j].prodStunden * ach.monate[j] / 12; geschaetzt = true;
-      }
+      satz = fremdSatz(f, i, j, satz, ctx);
+      var h, hatStunden = f.stunden !== undefined && f.stunden !== null;
+      if (hatStunden) h = num(wertJahr(ctx, f.stunden, j, 0, f.name + ' Einsatzstunden'));
+      else { h = fremdStundenAusFte(f, j, kal, ach, ctx); geschaetzt = true; }
       var af = ctx.anlauf && !ohneAnl ? ctx.anlauf.faktor[j] : 1; h *= af;
-      var k = satz * (1 + z) * h;
-      zeilen[j] = { anlaufFaktor: af, stundensatz: satz, zuschlag: z, stunden: h, kosten: k };
+      var mn = massnahmeFaktor(P || {}, ctx, f.id, j, h); if (mn) h *= mn.faktor;
+      var ab = fremdAbrechnung(f, j, h, satz, z, ach, ctx), k = ab.kosten;
+      zeilen[j] = { anlaufFaktor: af, stundensatz: satz, zuschlag: z, stunden: h, kosten: k, abrechnung: ab.abrechnung, massnahme: mn };
+      if (ab.mindest > 0) (mindest = mindest || {})[j] = ab.mindest;
       kosten[j] = k; ressource[j] = h; stundensatz[j] = satz * (1 + z);
     });
     if (geschaetzt) ctx.fremdGeschaetzt.push(f.name);
     return { id: f.id, name: f.name, typ: 'fremdpersonal', block: 'fremdpersonal', saetze: f.saetze || null, herkunft: 'fremd', dienstleister: f.dienstleister || '',
-      quelleStunden: geschaetzt ? 'fte' : (f.pzt ? 'prozesszeitentool' : 'hand'), ohneAnlauf: ohneAnl, jahre: zeilen, kosten: kosten, ressource: ressource, stundensatz: stundensatz };
+      quelleStunden: geschaetzt ? 'fte' : (f.pzt ? 'prozesszeitentool' : 'hand'), ohneAnlauf: ohneAnl, jahre: zeilen, kosten: kosten, ressource: ressource, stundensatz: stundensatz, mindestKosten: mindest };
+  }
+  // Satz des Dienstleisters: genannter Jahreswert, sonst Vorjahr mit Steigerung
+  function fremdSatz(f, i, j, vorjahr, ctx) {
+    var jeJahr = f.stundensatz !== null && typeof f.stundensatz === 'object', genannt = i === 0 || (jeJahr && f.stundensatz[j] !== undefined);
+    if (!genannt && f.steigerung !== undefined && f.steigerung !== null) return vorjahr * (1 + num(jahresWert(f.steigerung, j, 0)));
+    return num(wertJahr(ctx, f.stundensatz, j, 0, f.name + ' Stundensatz'));
+  }
+  function fremdStundenAusFte(f, j, kal, ach, ctx) {
+    var fte = f.fteBrutto !== undefined && f.fteBrutto !== null ? f.fteBrutto : f.fteNetto;
+    return num(wertJahr(ctx, fte, j, 0, f.name + ' FTE')) * kal[j].prodStunden * ach.monate[j] / 12;
+  }
+  // Vereinbarung mit dem Dienstleister (Nr. 81): abgerechnet werden die vertraglichen, nicht die geplanten Stunden
+  function fremdAbrechnung(f, j, h, satz, z, ach, ctx) {
+    var ab = ctx.excel ? null : KZ.abrechnung(h, f.abrechnung, f.zeitarten && f.zeitarten[j], ach.monate[j]);
+    if (!ab) return { abrechnung: null, kosten: satz * (1 + z) * h, mindest: 0 };
+    return { abrechnung: ab, kosten: satz * ((1 + z) * ab.stunden + ab.zuschlagSatz * ab.einsatz), mindest: ab.mindest > 0 ? satz * (1 + z) * ab.mindest : 0 };
+  }
+  // Maßnahmen (Nr. 83): angesetzte Minderung des Bedarfs, nie unter die Mindestbesetzung der Verteilung
+  function massnahmenKontext(P, ach, ctx) { return ctx.excel || !(P.massnahmen || []).length ? null : KZ.minderung(P, ach, monatsGewichte(P, ach)); }
+  function massnahmenZeile(P, ach, ctx) { return ctx.massnahmen ? KZ.massnahmenKosten(P, ach) : []; }
+  // Indizes (Nr. 84) als Steigerungen in den Eingaben; der Excel-Modus kennt sie nicht
+  function eingabenWirksam(P, ach, ctx) { return ctx.excel ? P : KZ.wirksam(P, ach.jahre); }
+  function massnahmeFaktor(P, ctx, id, j, bedarf) {
+    var m = ctx.massnahmen && ctx.massnahmen[id] && ctx.massnahmen[id][j]; if (!m || !(bedarf > 0) || !(m.rechnerisch > 0)) return null;
+    var mind = num(((P.verteilung || {})[id] || {}).mindest), neu = Math.max(Math.min(mind, bedarf), bedarf - m.angesetzt);
+    return { vorher: bedarf, rechnerisch: m.rechnerisch, angesetzt: bedarf - neu, faktor: neu / bedarf };
   }
 
   // Anlaufkurve (ENTSCHEIDUNGEN Nr. 33): Der Leistungsgrad des direkten Personals steigt ab SOP linear von P.anlauf.leistungsgrad auf 100 %
@@ -519,14 +544,28 @@
   function overhead(P, ach, ctx) {
     var L = P.lohn || {};
     return (P.overhead || []).map(function (f) {
-      var kosten = {}, ressource = {}, geh = null;
+      var kosten = {}, ressource = {}, zeilen = {}, geh = null;
       ach.jahre.forEach(function (j, i) {
-        geh = i === 0 ? num(f.jahresgehalt) : geh * (1 + num(L.steigerungOverhead));
+        geh = i === 0 ? num(f.jahresgehalt) : geh * (1 + num(jahresWert(L.steigerungOverhead, j, 0)));
         var fte = num(wertJahr(ctx, f.fte, j, 0, f.name + ' FTE'));
-        kosten[j] = geh * (1 + num(f.zuschlag)) * (1 + num(L.svAG)) * fte * ach.monate[j] / 12; ressource[j] = fte;
+        zeilen[j] = overheadZeile(P, f, geh, j, ctx);
+        kosten[j] = zeilen[j].jeFte * fte * ach.monate[j] / 12; ressource[j] = fte;
       });
-      return { id: f.id, name: f.name, typ: 'overhead', block: 'personal', saetze: f.saetze || null, kosten: kosten, ressource: ressource };
+      return { id: f.id, name: f.name, typ: 'overhead', block: 'personal', saetze: f.saetze || null, jahre: zeilen, kosten: kosten, ressource: ressource };
     });
+  }
+  // Jahreskosten einer Stelle (Nr. 82): Gehalt mit Beiträgen (Regelwerk mit Bemessungsgrenzen, sonst Pauschale), Zulagen ohne Beitrag und,
+  // nur wenn die Funktion vertreten wird, die Abwesenheit
+  function overheadZeile(P, f, geh, j, ctx) {
+    var L = P.lohn || {}, basis = geh * (1 + num(f.zuschlag));
+    if (ctx.excel) return { gehalt: basis, sv: basis * num(L.svAG), zulageFrei: 0, vertretung: 0, jeFte: basis * (1 + num(L.svAG)) };
+    var sv = KZ.svGehalt(L, basis, j), frei = num(f.zulageFrei), c = ctx.kal && ctx.kal[j], anw = c ? overheadTage(P, c) : 0, v = f.vertreten && anw > 0 ? (c.tage - c.wochenende) / anw - 1 : 0;
+    return { gehalt: basis, sv: sv, zulageFrei: frei, vertretung: v, jeFte: (basis + sv + frei) * (1 + v) };
+  }
+  // Anwesenheitstage des indirekten Personals (FTE_OH Zeilen 8–16): eigene Abwesenheiten, ohne Angabe wie beim direkten Personal
+  function overheadTage(P, c) {
+    var k = P.kalender || {}, ko = k.overhead || {};
+    return c.tage - c.wochenende - c.feiertage - num(ko.urlaub, num(k.urlaub, 30)) - num(ko.freistellung, num(k.freistellung, 0)) - num(ko.krankheit, num(k.krankheit, KRANK_VORGABE));
   }
 
   function pmt(r, n, pv) { return r ? pv * r / (1 - Math.pow(1 + r, -n)) : pv / n; }
@@ -610,23 +649,37 @@
   // Laufende und einmalige Positionen (OPEX Leasing/Verbräuche, FREMD, MIETE, SOPRO). Bezug (Nr. 61): 'monat' Preis × Menge × Monate
   // (Standard, wie V6.1), 'jahr' Preis × Jahresmenge, angebrochene Jahre anteilig, 'einmalig' Preis × Menge im genannten Jahr.
   // Inflation ab dem zweiten Jahr.
-  var BEZUG = ['monat', 'jahr', 'einmalig'];
+  // Bezug (Nr. 61, 80): leistung = Verbrauch je Einheit eines Preisbausteins, nutzung = je Einsatzstunde einer Funktion, ereignis = Anzahl im
+  // Projektjahr, pauschal = ein Betrag über den ganzen Vertrag
+  var BEZUG = ['monat', 'jahr', 'einmalig', 'leistung', 'nutzung', 'ereignis', 'pauschal'], BEZUG_VERBRAUCH = ['leistung', 'nutzung'];
   function bezugVon(p) { return p.bezug || 'monat'; }
   function einmalJahr(p, jahre) { return typeof p.jahr === 'number' ? p.jahr : jahre[0]; }
   function bezugFaktor(p, j, ach) {
     var b = bezugVon(p);
+    if (b === 'pauschal') return ach.monate[j] / ach.laufzeitMonate;
+    if (b === 'ereignis' || BEZUG_VERBRAUCH.indexOf(b) >= 0) return 1;
     return b === 'einmalig' ? (j === einmalJahr(p, ach.jahre) ? 1 : 0) : b === 'jahr' ? ach.monate[j] / 12 : ach.monate[j];
   }
-  function positionen(P, ach, ctx) {
+  // Einsatzstunden einer Funktion im Jahr: eigenes Personal aus Brutto-FTE und produktiven Stunden, Fremdpersonal wie geplant
+  function einsatzstunden(x, j, ach) { var z = x.jahre[j]; return x.typ === 'fremdpersonal' ? num(x.ressource[j]) : num(z.fteBrutto) * num(z.prodStunden) * ach.monate[j] / 12; }
+  function bezugsmenge(P, p, j, ach, pers) {
+    var b = bezugVon(p);
+    if (b === 'leistung') { var q = byId(P.preise || [], p.bezugsgroesse); return q ? num(jahresWert(q.mengen, j, 0)) : 0; }
+    if (b === 'nutzung') { var x = byId(pers || [], p.bezugsgroesse); return x ? einsatzstunden(x, j, ach) : 0; }
+    return null;
+  }
+  function positionen(P, ach, ctx, pers) {
     var infl = (P.kalender || {}).inflation;
     return (P.positionen || []).map(function (p) {
-      var kosten = {}, ressource = {}, preis = null;
+      var kosten = {}, ressource = {}, bezug = {}, preis = null, folgt = bezugVon(p) === 'leistung' ? p.bezugsgroesse : null;
       ach.jahre.forEach(function (j, i) {
-        preis = i === 0 ? num(p.preisMonat) : (p.inflation ? preis * (1 + num(wertJahr(ctx, infl, j, 0, 'Inflation'))) : preis);
+        preis = i === 0 ? num(p.preisMonat) : (p.inflation ? preis * (1 + num(p.steigerung !== undefined ? jahresWert(p.steigerung, j, 0) : wertJahr(ctx, infl, j, 0, 'Inflation'))) : preis);
         var f = bezugFaktor(p, j, ach), menge = f ? num(wertJahr(ctx, p.menge, j, 1, p.name + ' Menge')) : 0;
+        var bm = bezugsmenge(P, p, j, ach, pers);
+        if (bm !== null) { bezug[j] = { menge: bm, je: menge }; menge *= bm; }
         kosten[j] = preis * menge * f; ressource[j] = menge;
       });
-      return { id: p.id, name: p.name, typ: 'position', block: p.block, bezug: bezugVon(p), saetze: p.saetze || null, inflation: !!p.inflation, kosten: kosten, ressource: ressource };
+      return { id: p.id, name: p.name, typ: 'position', block: p.block, bezug: bezugVon(p), saetze: p.saetze || null, inflation: !!p.inflation, folgt: folgt, bezugsmenge: bezug, kosten: kosten, ressource: ressource };
     });
   }
 
@@ -650,11 +703,9 @@
     }
     var o = (P.overhead || []).filter(function (x) { return x.id === t.funktion; })[0];
     if (o && kal[j0]) {
-      // Kalender des Overheads (FTE_OH Zeilen 8–16): eigene Abwesenheiten, ohne Angabe wie beim direkten Personal
-      var L = P.lohn || {}, k = P.kalender || {}, ko = k.overhead || {}, c = kal[j0];
-      var anw = c.tage - c.wochenende - c.feiertage - num(ko.urlaub, num(k.urlaub, 30)) - num(ko.freistellung, num(k.freistellung, 0)) - num(ko.krankheit, num(k.krankheit, KRANK_VORGABE));
-      var std = anw * num(ko.stundenTag, num(k.stundenTag, 8));
-      if (std > 0) return { satz: num(o.jahresgehalt) * (1 + num(o.zuschlag)) * (1 + num(L.svAG)) / std, wochenstunden: wsOh };
+      var k = P.kalender || {}, ko = k.overhead || {}, std = overheadTage(P, kal[j0]) * num(ko.stundenTag, num(k.stundenTag, 8));
+      // Die Abwesenheit steckt schon in den produktiven Stunden: hier ohne Vertretung
+      if (std > 0) return { satz: overheadZeile(P, Object.assign({}, o, { vertreten: false }), num(o.jahresgehalt), j0, ctx || {}).jeFte / std, wochenstunden: wsOh };
     }
     hinweise.push('Implementierungsteam ' + (t.name || '') + ': Funktion „' + t.funktion + '“ nicht gefunden, Stundensatz 0');
     return { satz: 0, wochenstunden: 40 };
@@ -662,7 +713,7 @@
   function implementierung(P, ach, ctx, kal, pers, hinweise) {
     var I = P.implementierung || {}, mon = num(I.monate), summe = {}, posten = [];
     (P.positionen || []).forEach(function (p) {
-      if ((p.block !== 'miete' && p.block !== 'opex') || bezugVon(p) === 'einmalig') return;   // Einmaliges läuft vor SOP nicht an
+      if ((p.block !== 'miete' && p.block !== 'opex') || ['monat', 'jahr'].indexOf(bezugVon(p)) < 0) return;   // nur laufende Kosten laufen vor SOP an
       // Monate je Block (IMP_OPEX!J4, IMP_MIETE!I4; in der Mappe überschreibbar), ohne Angabe die Projektierungsmonate.
       // Vorlauf je Position in beiden Modi: in der Mappe die Laufzeit je Zeile (IMP_OPEX G, IMP_MIETE F, überschreibbar).
       var mb = I.monateBlock && I.monateBlock[p.block] !== undefined && I.monateBlock[p.block] !== null ? Math.max(0, num(I.monateBlock[p.block])) : mon;
@@ -812,6 +863,10 @@
     if (c.bisJahr !== undefined && num(c.vonJahr) > num(c.bisJahr)) fehler.push(n + ': Abschreibung endet vor dem Beginn');
   }
   function ohneAbschreibung(c) { return typeof c.vonJahr !== 'number' || (typeof c.bisJahr !== 'number' && !(num(c.nutzungsdauer) > 0)); }
+  function pruefeBezugsgroesse(p, n, P, fehler) {
+    var b = bezugVon(p); if (BEZUG_VERBRAUCH.indexOf(b) < 0) return;
+    if (!byId((b === 'leistung' ? P.preise : P.personal) || [], p.bezugsgroesse)) fehler.push(n + ': Bezugsgröße fehlt (' + (b === 'leistung' ? 'Preisbaustein' : 'Funktion') + ' wählen)');
+  }
   function pruefeBezug(p, n, Z, fehler) {
     if (p.bezug !== undefined && BEZUG.indexOf(p.bezug) < 0) fehler.push(n + ': Bezug „' + p.bezug + '“ unbekannt (' + BEZUG.join(', ') + ')');
     if (bezugVon(p) !== 'einmalig' || typeof p.jahr !== 'number' || !Z.sop || !Z.eop) return;
@@ -826,6 +881,8 @@
   // Eingabeprüfung (Nr. 14): Fehler sperren das Ergebnis, statt still weiterzurechnen
   function pruefe(P) {
     var fehler = [], hinweise = [];
+    KZ.pruefe(P, fehler);
+    (P.positionen || []).forEach(function (p) { if (p) pruefeBezugsgroesse(p, 'Position ' + (p.name || p.id), P, fehler); });
     function zahl(v, pfad, jahresliste) {
       if (v === undefined || v === null) return;
       if (typeof v === 'number') { if (!isFinite(v)) fehler.push(pfad + ': keine gültige Zahl'); return; }
@@ -1090,7 +1147,7 @@
     Object.keys(P.verteilung || {}).forEach(function (k) { vt[k] = P.verteilung[k]; });
     (P.preise || []).forEach(function (p) { var q = {}; Object.keys(p).forEach(function (k) { q[k] = p[k]; }); liste.push(q); ids[q.id] = q; });
     if (!ctx.excel) einmalpreise(P, ach, einmalig, vt, ids).forEach(function (q) { liste.push(q); ids[q.id] = q; });
-    vt.umlaufvermoegen = { schluessel: 'kosten' };
+    vt.umlaufvermoegen = { schluessel: 'kosten' }; vt.massnahmen = { schluessel: 'kosten' };
     liste.forEach(function (p) { if (p.gruppe) (gruppen[p.gruppe] = gruppen[p.gruppe] || []).push(p); });
     liste.forEach(function (p) {
       p.art = p.art || 'stueck'; p.status = p.status || 'plan'; p.preisregel = p.preisregel || P.preisregel || 'festpreis';
@@ -1109,16 +1166,25 @@
   // Ohne Treiber, aber mit gesetztem Fixanteil folgt der variable Teil linear der Menge der zugeordneten Preisbausteine (nach Anteil
   // gewichtet). Ohne beides gilt die Position als fix.
   function kostenFaktor(x, v, plan, scen, j) {
-    if (!v || scen === plan) return 1;
-    if (!v.treiber) {
-      if (typeof v.fix !== 'number' || v.fix >= 1 || !v.anteile) return 1;
-      var sa = 0, sr = 0;
-      Object.keys(v.anteile).forEach(function (id) {
-        var a = num(v.anteile[id]), m0 = num((plan[id] || {})[j]);
-        if (a > 0 && m0 > 0) { sa += a; sr += a * (scen ? num((scen[id] || {})[j]) / m0 : 0); }
-      });
-      return sa > 0 ? v.fix + (1 - v.fix) * sr / sa : 1;
-    }
+    if (scen === plan) return 1;
+    // Verbrauch je Einheit (Nr. 80) folgt der Menge seines Preisbausteins; mindestens die vereinbarte Abnahme (Nr. 81)
+    if (x.folgt) { var p0 = num((plan[x.folgt] || {})[j]); return p0 > 0 ? (scen ? num((scen[x.folgt] || {})[j]) / p0 : 0) : 1; }
+    if (!v) return 1;
+    var f = treiberFaktor(x, v, plan, scen, j);
+    return x.mindestKosten && x.kosten[j] > 0 ? Math.max(f, Math.min(1, num(x.mindestKosten[j]) / x.kosten[j])) : f;
+  }
+  // Ohne Treiber: der variable Teil folgt linear der Menge
+  function fixanteilFaktor(v, plan, scen, j) {
+    if (typeof v.fix !== 'number' || v.fix >= 1 || !v.anteile) return 1;
+    var sa = 0, sr = 0;
+    Object.keys(v.anteile).forEach(function (id) {
+      var a = num(v.anteile[id]), m0 = num((plan[id] || {})[j]);
+      if (a > 0 && m0 > 0) { sa += a; sr += a * (scen ? num((scen[id] || {})[j]) / m0 : 0); }
+    });
+    return sa > 0 ? v.fix + (1 - v.fix) * sr / sa : 1;
+  }
+  function treiberFaktor(x, v, plan, scen, j) {
+    if (!v.treiber) return fixanteilFaktor(v, plan, scen, j);
     if (!x.ressource) return 1;
     var d0 = 0, d1 = 0;
     Object.keys(v.treiber).forEach(function (id) { var w = num(v.treiber[id]); d0 += w * num((plan[id] || {})[j]); if (scen) d1 += w * num((scen[id] || {})[j]); });
@@ -1161,18 +1227,20 @@
   // Basis sind die Preisbausteine im Laufzeitumsatz ohne automatischen Einmalpreis, gerechnet mit der Planmenge: Geschlüsselte
   // Kosten wandern bei anderen Mengen nicht mit (keine Proportionalisierung fixer Kosten); den variablen Teil steuert der Fixanteil.
   // Ein Jahr ohne Basis nimmt die Anteile über die Laufzeit.
-  var SCHLUESSEL = ['personal', 'kosten'];
+  var SCHLUESSEL = ['personal', 'kosten', 'stunden'];
+  function sammle(b, wert, a, ziel) { Object.keys(a).forEach(function (id) { if (ziel[id]) b[id] = (b[id] || 0) + wert * a[id]; }); }
   function geschluesselt(v) { return !!v && (!!v.schluessel || !!v.wie); }
   function schluesselAnteile(ach, alle, vt, liste, plan) {
-    var K = {}, basis = { personal: {}, kosten: {} }, ziel = {};
+    var K = {}, basis = { personal: {}, kosten: {}, stunden: {} }, ziel = {};
     if (!alle.some(function (x) { return geschluesselt(vt[x.id]); })) return K;
     liste.forEach(function (p) { if (p.imLaufzeitumsatz && !p.auto) ziel[p.id] = 1; });
     ach.jahre.forEach(function (j) {
-      var bp = basis.personal[j] = {}, bk = basis.kosten[j] = {};
+      var bp = basis.personal[j] = {}, bk = basis.kosten[j] = {}, bs = basis.stunden[j] = {};
       alle.forEach(function (x) {
         var v = vt[x.id]; if (!v || geschluesselt(v) || !x.kosten[j]) return;
-        var a = anteileJahr(v, plan, j), pers = x.typ === 'personal' || x.typ === 'fremdpersonal';   // direkte Löhne, ohne Overhead
-        Object.keys(a).forEach(function (id) { if (!ziel[id]) return; var k = x.kosten[j] * a[id]; bk[id] = (bk[id] || 0) + k; if (pers) bp[id] = (bp[id] || 0) + k; });
+        var a = anteileJahr(v, plan, j), direkt = x.typ === 'personal' || x.typ === 'fremdpersonal';   // direkte Löhne, ohne Overhead
+        sammle(bk, x.kosten[j], a, ziel);
+        if (direkt) { sammle(bp, x.kosten[j], a, ziel); sammle(bs, einsatzstunden(x, j, ach), a, ziel); }
       });
     });
     function norm(m) { var s = 0, o = {}; Object.keys(m).forEach(function (id) { if (m[id] > 0) s += m[id]; }); if (s > 0) Object.keys(m).forEach(function (id) { if (m[id] > 0) o[id] = m[id] / s; }); return o; }
@@ -1197,6 +1265,11 @@
     return K;
   }
 
+  // Teil der Kosten, der bei Menge 0 bliebe
+  function fixeKosten(x, v, plan, j, kosten) {
+    if (typeof v.fix === 'number' && !x.folgt) return v.fix * x.kosten[j];
+    return v.treiber || x.folgt ? x.kosten[j] * kostenFaktor(x, v, plan, null, j) : kosten;
+  }
   function cbd(P, ach, alle, vt, liste, plan, scen, detail) {
     var A = {}, rest = [], K = schluesselAnteile(ach, alle, vt, liste, plan);
     liste.forEach(function (p) { A[p.id] = {}; ach.jahre.forEach(function (j) { A[p.id][j] = leer(); if (detail) A[p.id][j].pos = {}; }); });
@@ -1206,7 +1279,7 @@
         var ve = v && K[x.id] ? { fix: v.fix, anteile: K[x.id][j] } : v;   // geschlüsselt: aufgelöste Anteile des Jahres
         var kf = ve ? kostenFaktor(x, ve, plan, scen, j) : 1, kosten = x.kosten[j] * kf;
         if (!kosten) return;
-        var fix = !ve ? kosten : (typeof ve.fix === 'number' ? ve.fix * x.kosten[j] : (ve.treiber ? x.kosten[j] * kostenFaktor(x, ve, plan, null, j) : kosten));
+        var fix = ve ? fixeKosten(x, ve, plan, j, kosten) : kosten;
         var s = saetzeX(P, x, j), z = zuschlag(kosten, s), zf = zuschlag(fix, s), a = ve ? anteileJahr(ve, scen, j) : {}, summe = 0;
         var pers = x.block === 'personal' || x.block === 'fremdpersonal', res = x.ressource ? num(x.ressource[j]) * kf : 0, fest = nichtIndexiert(x);
         Object.keys(a).forEach(function (id) {
@@ -1734,6 +1807,8 @@
     if (pr.fehler.length) return { gesperrt: true, fehler: pr.fehler, hinweise: pr.hinweise };
     var ach = zeitachse(P.zeitraum.sop, P.zeitraum.eop, !!o.excel), ctx = { excel: !!o.excel, excelVersion: o.excelVersion || '6.1', jahre: ach.jahre, vorjahr: {}, fremdGeschaetzt: [], ohneSteuerfrei: [], ohneArbeitszeit: [], gegenprobe: {}, mengen: o.mengen || null, vertragsMonate: o.vertragsMonate || null }, hinweise = pr.hinweise.slice();
     if (ctx.excel && ['6.0', '6.1'].indexOf(ctx.excelVersion) < 0) hinweise.push('Excel-Modus: Version ' + ctx.excelVersion + ' unbekannt, gerechnet wie V6.1');
+    var PE = P;   // Eingaben vor den Indizes: Der Optionszeitraum löst sie für seine Jahre neu auf
+    P = eingabenWirksam(P, ach, ctx);
     var kal = kalender(P, ach.jahre, ctx);
     // mehr Abwesenheit als Arbeitstage: produktive Stunden wären null oder negativ, alle Kosten je Stunde sinnlos
     var leer = ach.jahre.filter(function (j) { return !(kal[j].anwesenheit > 0); });
@@ -1749,9 +1824,9 @@
     });
     if (!num(jahresWert(k.feiertage, ach.jahre[0], 0))) hinweise.push('Keine Feiertage hinterlegt: Bundesland/Land fehlt, die Anwesenheit ist zu hoch');
     ctx.anlauf = anlaufKurve(P, ach, ctx);
-    ctx.saison = saisonKontext(P, ach, ctx);
-    var pers = personal(P, ach, kal, schicht, ctx), sp = spitzen(P, ach, kal, pers, ctx), oh = overhead(P, ach, ctx), cx = capex(P, ach, ctx), pos = positionen(P, ach, ctx), imp = implementierung(P, ach, ctx, kal, pers, hinweise);
-    var umlauf = ctx.excel ? [] : kapitalbindung(o.umlaufZinsen, ach.jahre), alle = [].concat(pers, oh, cx, pos, imp, umlauf);
+    ctx.saison = saisonKontext(P, ach, ctx); ctx.kal = kal; ctx.massnahmen = massnahmenKontext(P, ach, ctx);
+    var pers = personal(P, ach, kal, schicht, ctx), sp = spitzen(P, ach, kal, pers, ctx), oh = overhead(P, ach, ctx), cx = capex(P, ach, ctx), pos = positionen(P, ach, ctx, pers), imp = implementierung(P, ach, ctx, kal, pers, hinweise);
+    var umlauf = ctx.excel ? [] : kapitalbindung(o.umlaufZinsen, ach.jahre), mnk = massnahmenZeile(P, ach, ctx), alle = [].concat(pers, oh, cx, pos, imp, umlauf, mnk);
     // R8, Nr. 60: Nutzungsdauer gegen Vertrag und Verwertung
     if (!ctx.excel) hinweise.push.apply(hinweise, capexHinweise(P, ach, cx));
     // R10: Anlauf auf FTE oder Stunden aus der Übergabe; enthält die Planung im Prozesszeitentool den Anlauf schon, zählt er doppelt
@@ -1865,9 +1940,9 @@
       var rote = KT.ueberleitung.zeilen.filter(function (z) { return z.ampel === 'rot'; }).length;
       if (rote) hinweise.push('Überleitung: ' + rote + (rote === 1 ? ' rote Zeile sperrt' : ' rote Zeilen sperren') + ' die Freigabe');
     }
-    return { jahre: ach.jahre, monate: ach.monate, laufzeitMonate: ach.laufzeitMonate, kalender: kal, schicht: schicht, personal: pers, overhead: oh, capex: cx, positionen: pos, implementierung: imp, kapitalbindung: umlauf,
+    return { jahre: ach.jahre, monate: ach.monate, laufzeitMonate: ach.laufzeitMonate, kalender: kal, schicht: schicht, personal: pers, overhead: oh, capex: cx, positionen: pos, implementierung: imp, kapitalbindung: umlauf, massnahmen: mnk,
       bloecke: bloecke, gv: gv, oto: oto, kostentraeger: KT.liste, laufzeitumsatz: KT.laufzeitumsatz, ueberleitung: KT.ueberleitung, cbd: KT.cbd, szenario: KT.szenario, verteilungSchluessel: KT.schluessel,
-      saetzeAbweichungen: satzAbweichungen(P, ach, alle), regiesaetze: regiesaetze(P, ach, alle), option: ctx.excel || o.ohneOption ? null : optionszeitraum(P, ach, KT),
+      saetzeAbweichungen: satzAbweichungen(P, ach, alle), regiesaetze: regiesaetze(P, ach, alle), option: ctx.excel || o.ohneOption ? null : optionszeitraum(PE, ach, KT),
       anlauf: anlaufErgebnis(ctx.anlauf, pers, ach), spitze: sp, preise: preise, hinweise: hinweise, fehler: [], gesperrt: false };
   }
   // Mehrkosten des Anlaufs: Kosten des direkten Personals × (1 − 1 / Faktor) je Jahr
@@ -1992,7 +2067,7 @@
     o = o || {}; return preisIndex(P, zeitachse(P.zeitraum.sop, P.zeitraum.eop, !!o.excel), regel, personalanteil, festanteil);
   }
 
-  var API = { STAFFEL_ARTEN: ST.ARTEN, STAFFEL_PERIODEN: ST.PERIODEN, RUNDUNG: RUNDUNG, rundePreis: rundePreis, staffelUmsatz: staffelUmsatz, ANLAUF_VORGABE: ANLAUF_VORGABE, SPITZE_ARTEN: SPITZE_ARTEN, SPITZE_VORGABE: SPITZE_VORGABE, monatsGewichte: monatsGewichte, rechne: rechneMitUmlauf, pruefe: pruefe, saetze: saetze, satzArt: satzArt, wirkungSaetze: wirkungSaetze, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
+  var API = { wirksam: KZ.wirksam, BEZUG_VERBRAUCH: BEZUG_VERBRAUCH, SCHLUESSEL: SCHLUESSEL, STAFFEL_ARTEN: ST.ARTEN, STAFFEL_PERIODEN: ST.PERIODEN, RUNDUNG: RUNDUNG, rundePreis: rundePreis, staffelUmsatz: staffelUmsatz, ANLAUF_VORGABE: ANLAUF_VORGABE, SPITZE_ARTEN: SPITZE_ARTEN, SPITZE_VORGABE: SPITZE_VORGABE, monatsGewichte: monatsGewichte, rechne: rechneMitUmlauf, pruefe: pruefe, saetze: saetze, satzArt: satzArt, wirkungSaetze: wirkungSaetze, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
     STELLEN_GRENZE: STELLEN_GRENZE, SV_GRENZE_STUNDE: SV_GRENZE_STUNDE, hoechstsatz3b: hoechstsatz3b, BLOECKE: BLOECKE, ARTEN: ARTEN, STATUS: STATUS, REGELN: REGELN, HERKUNFT: HERKUNFT, BEDARF: BEDARF, PAUSE: PAUSE, GEGENPROBE_TOLERANZ: GEGENPROBE_TOLERANZ, bedarfVon: bedarfVon, AUSWEIS: AUSWEIS, KOSTENARTEN: KOSTENARTEN,
     VERRECHNUNG: VERRECHNUNG, POS_BLOECKE: POS_BLOECKE, OPEX_ARTEN: OPEX_ARTEN, VERWERTUNG: VERWERTUNG, BEZUG: BEZUG, verwertungVon: verwertungVon, SATZ_FELDER: SATZ_FELDER, MARGEN: MARGEN, KRANK_VORGABE: KRANK_VORGABE, einmaligVon: einmaligVon };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALK = API;

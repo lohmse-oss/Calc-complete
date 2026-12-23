@@ -892,3 +892,6 @@ td.kurz-t { width: 40%; max-width: 0; overflow: hidden; text-overflow: ellipsis;
 table.guv td, table.guv th { white-space: nowrap; }
 .nl-weg { margin: 10px 0 0; }
 @media print { .fa-legende { display: none; } }
+#werteregister table.tb { --txt-max: none; }
+#werteregister table.tb th { white-space: nowrap; }
+#werteregister td.kurz-t { max-width: 0; }

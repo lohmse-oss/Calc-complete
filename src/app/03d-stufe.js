@@ -29,6 +29,8 @@
     satzPosition: function (P) { return ['personal', 'overhead', 'capex', 'positionen'].some(function (l) { return (P[l] || []).some(function (x) { return hatWert(x.saetze); }); }); },
     option: function (P) { return hatWert((P.zeitraum || {}).optionBis); },
     baender: function (P) { return (P.preise || []).some(function (p) { return hatWert(p.baender); }); },
+    abrechnung: function (P) { return (P.personal || []).some(function (f) { return hatWert(f.abrechnung); }); },
+    massnahmen: function (P) { return hatWert(P.massnahmen); },
     staffel: function (P) { return (P.preise || []).some(function (p) { return hatWert(p.staffel); }); },
     lose: function (P) {
       return hatWert(P.lose) || ['personal', 'overhead', 'capex', 'positionen', 'preise'].some(function (l) { return (P[l] || []).some(function (x) { return hatWert(x.los); }); });
@@ -36,7 +38,7 @@
     saison: function (P) { return (P.preise || []).some(function (p) { return Array.isArray(p.saison); }) || hatWert(P.spitze); }
   };
   // Schritte, die Light ausblendet (mit der Funktion, die sie trägt)
-  var LIGHT_SCHRITTE = { schicht: 'schicht', sopro: 'sopro', varianten: 'varianten' };
+  var LIGHT_SCHRITTE = { schicht: 'schicht', sopro: 'sopro', varianten: 'varianten', massnahmen: 'massnahmen' };
   function genutzt(k) { return !!S.P && !!LIGHT[k] && LIGHT[k](S.P); }
   function zeige(k) { return !istLight() || genutzt(k); }
   function lightMarke(k) {

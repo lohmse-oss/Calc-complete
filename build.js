@@ -39,11 +39,13 @@ function baue() {
   const parts = {
     '/*__STYLE__*/': rd('src/style.css'),
     '/*__STAFFEL__*/': safe(rd('src/staffel.js')),
+    '/*__KOSTENZ__*/': safe(rd('src/kosten-zusatz.js')),
     '/*__KERN__*/': safe(rd('src/kalk-kern.js')),
     '/*__SCHEMA__*/': safe(rd('src/schema.js')),
     '/*__ANNAHMEN__*/': safe(rd('src/annahmen.js')),
     '/*__GUV__*/': safe(rd('src/plan-guv.js')),
     '/*__ZIELE__*/': safe(rd('src/ziele.js')),
+    '/*__WERTE__*/': safe(rd('src/werteregister.js')),
     '/*__PREISV__*/': safe(rd('src/preisvorschlag.js')),
     '/*__VARIANTEN__*/': safe(rd('src/varianten.js')),
     '/*__UEBERNAHME__*/': safe(rd('src/uebernahme.js')),

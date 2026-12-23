@@ -21,7 +21,7 @@ const BERICHT = process.argv.includes('--bericht');
 let n = 0;
 const befunde = [], hinweise = [];
 function ok(cond, text) { n++; if (!cond) befunde.push(text); }
-const VIEWS = ['projekt', 'kalender', 'schicht', 'preise', 'personal', 'overhead', 'capex', 'opex', 'miete', 'fremd', 'sopro', 'sachkosten', 'lohnkosten', 'ziele', 'impl',
+const VIEWS = ['projekt', 'kalender', 'schicht', 'preise', 'personal', 'overhead', 'capex', 'opex', 'miete', 'fremd', 'sopro', 'sachkosten', 'lohnkosten', 'ziele', 'vorschlaege', 'werte', 'massnahmen', 'impl',
   'zuschlaege', 'verteilung', 'preisblatt', 'risiko', 'varianten', 'pruefung', 'summary', 'staende', 'angebot', 'uebernahme', 'start'];
 
 // Im Browser: Hilfen für den Feld-Durchlauf (synchron, echte Ereignisse)

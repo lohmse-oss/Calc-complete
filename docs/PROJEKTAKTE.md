@@ -248,6 +248,18 @@ Lohnkette des direkten Personals.
 | `lohn.svAG` | Zahl ≥ 0 |  |  | Sozialversicherung Arbeitgeber |
 | `lohn.lohnnebengemeinkosten` | Zahl ≥ 0 |  |  | Lohnnebengemeinkosten |
 | `lohn.uvAG` | Zahl ≥ 0 |  |  | davon Unfallversicherung: zählt auch auf steuerfreie Zuschläge |
+| `lohn.beitraege` | Objekt |  |  | Beitragsregelwerk der Sozialversicherung für Land und Gesellschaft (Nr. 85); ersetzt svAG und uvAG. Ohne Bestandteile gilt svAG als Grobannahme |
+| `lohn.beitraege.land` | Text |  |  | Land |
+| `lohn.beitraege.gesellschaft` | Text |  |  | Gesellschaft |
+| `lohn.beitraege.quelle` | Text |  |  | Quelle |
+| `lohn.beitraege.stand` | Datum JJJJ-MM-TT |  |  | Stand der Quelle |
+| `lohn.beitraege.gueltigAb` | Datum JJJJ-MM-TT |  |  | gültig ab |
+| `lohn.beitraege.gueltigBis` | Datum JJJJ-MM-TT |  |  | gültig bis |
+| `lohn.beitraege.bestandteile` | Liste |  |  | Bestandteile des Arbeitgeberbeitrags |
+| `lohn.beitraege.bestandteile[].name` | Text |  |  | Bezeichnung, z. B. Rentenversicherung |
+| `lohn.beitraege.bestandteile[].satz` | Zahl ≥ 0 |  |  | Beitragssatz des Arbeitgebers |
+| `lohn.beitraege.bestandteile[].grenzeJahr` | Zahl ≥ 0 oder je Jahr |  |  | Beitragsbemessungsgrenze je Jahr in €; wirkt auf Jahresgehälter des indirekten Personals |
+| `lohn.beitraege.bestandteile[].aufSteuerfrei` | ja/nein |  |  | auch auf steuerfreie Zuschläge (Unfallversicherung) |
 | `lohn.abwesenheitBasis` | Auswahl: voll, grundlohn |  |  | Basis der bezahlten Abwesenheit: ohne Angabe Grundlohn, Schichtzuschlag und Prämien (Lohnausfallprinzip); grundlohn wie V6.1 |
 | `lohn.pause` | Auswahl: unbezahlt, bezahlt, bezahltOhneZuschlag |  |  | Bezahlung der Pause für Funktionen, deren Bedarf aus den Personenstunden des Prozesszeitentools rechnet (Nr. 58): ohne Angabe unbezahlt; bezahlt: die Pausenstunden zählen zur bezahlten Zeit, mit Schichtzuschlag; bezahltOhneZuschlag: ebenso, der Schichtzuschlag gilt nur für die Arbeitsstunden |
 
@@ -341,7 +353,7 @@ Direktes Personal: Eigenpersonal mit Lohnkette oder Fremdpersonal mit Stundensat
 | `personal[].schichtzuschlagSteuerfrei` | Zahl oder Zahl je Jahr |  |  | steuerfreier Teil des Schichtzuschlags je Jahr nach § 3b EStG (sonst aus dem Schichtmodell) (nur bei herkunft eigen) |
 | `personal[].stunden` | Zahl ≥ 0 oder je Jahr |  |  | Einsatz- bzw. Abdeckungsstunden je Jahr |
 | `personal[].pausenStunden` | Zahl ≥ 0 oder je Jahr |  |  | Pausenstunden je Jahr aus dem Prozesszeitentool (Übergabe ohne Tarif); sie liegen außerhalb der Einsatzstunden und zählen nur bei bezahlter Pause (`lohn.pause`) zur bezahlten Zeit (nur bei herkunft eigen) |
-| `personal[].zeitarten` | je Jahr |  |  | Einsatzstunden je Jahr und Zeitart aus dem Prozesszeitentool (Übergabe ohne Tarif, Nr. 67); Summe = Einsatzstunden, nur zur Anzeige (nur bei herkunft eigen) |
+| `personal[].zeitarten` | je Jahr |  |  | Einsatzstunden je Jahr und Zeitart aus dem Prozesszeitentool (Übergabe ohne Tarif, Nr. 67); Summe = Einsatzstunden; beim Fremdpersonal Grundlage der vereinbarten Zuschläge (Nr. 81), sonst nur zur Anzeige |
 | `personal[].zeitarten.*.werktag` | Zahl ≥ 0 |  |  | Werktag, Tag |
 | `personal[].zeitarten.*.werktagNacht` | Zahl ≥ 0 |  |  | Werktag, Nacht |
 | `personal[].zeitarten.*.samstag` | Zahl ≥ 0 |  |  | Samstag, Tag |
@@ -353,6 +365,17 @@ Direktes Personal: Eigenpersonal mit Lohnkette oder Fremdpersonal mit Stundensat
 | `personal[].stundensatz` | Zahl ≥ 0 oder je Jahr |  |  | Stundensatz des Dienstleisters (nur bei herkunft fremd) |
 | `personal[].steigerung` | Zahl oder Zahl je Jahr |  |  | Steigerung des Stundensatzes (nur bei herkunft fremd) |
 | `personal[].zuschlag` | Zahl ≥ 0 |  |  | Zuschlag auf den Stundensatz (Steuerung, indirektes Personal des Dienstleisters) (nur bei herkunft fremd) |
+| `personal[].abrechnung` | Objekt |  |  | Vereinbarung zur Abrechnung mit dem Dienstleister (Nr. 81); ohne Angabe werden die geplanten Einsatzstunden abgerechnet (nur bei herkunft fremd) |
+| `personal[].abrechnung.einsatzdauer` | Zahl ≥ 0 |  |  | geplante Dauer eines Einsatzes in Stunden |
+| `personal[].abrechnung.mindestdauer` | Zahl ≥ 0 |  |  | Mindestbuchung je Einsatz in Stunden |
+| `personal[].abrechnung.pause` | Zahl ≥ 0 |  |  | vergütete Pause je Einsatz in Stunden |
+| `personal[].abrechnung.rundung` | Zahl ≥ 0 |  |  | Abrechnungseinheit in Stunden; angefangene Einheiten zählen voll |
+| `personal[].abrechnung.mindestJahr` | Zahl ≥ 0 |  |  | Mindestabnahme in Stunden je vollem Jahr |
+| `personal[].abrechnung.zuschlaege` | Objekt |  |  | Zuschläge auf den Stundensatz nach Zeitart; treffen mehrere zusammen, gilt der höhere |
+| `personal[].abrechnung.zuschlaege.nacht` | Zahl ≥ 0 |  |  | Nacht |
+| `personal[].abrechnung.zuschlaege.samstag` | Zahl ≥ 0 |  |  | Samstag |
+| `personal[].abrechnung.zuschlaege.sonntag` | Zahl ≥ 0 |  |  | Sonntag |
+| `personal[].abrechnung.zuschlaege.feiertag` | Zahl ≥ 0 |  |  | Feiertag |
 | `personal[].dienstleister` | Text |  |  | Dienstleister (nur bei herkunft fremd) |
 | `personal[].los` | Text |  | `lose` | Los oder Bereich (Kennung aus `lose`) |
 | `personal[].bereiche` | Liste |  |  | Bereiche aus dem Prozesszeitentool |
@@ -387,6 +410,8 @@ Indirekte Personalkosten (Standortteam).
 | `overhead[].jahresgehalt` | Zahl ≥ 0 |  |  | Jahresgehalt |
 | `overhead[].zuschlag` | Zahl ≥ 0 |  |  | Zuschlag auf das Gehalt |
 | `overhead[].fte` | Zahl ≥ 0 oder je Jahr |  |  | FTE, ein Wert oder je Jahr |
+| `overhead[].zulageFrei` | Zahl ≥ 0 |  |  | Zulagen ohne Beitrag zur Sozialversicherung je Stelle und Jahr in € |
+| `overhead[].vertreten` | ja/nein |  |  | Funktion wird bei Abwesenheit vertreten (Nr. 82); nur dann kostet die Abwesenheit zusätzlich |
 | `overhead[].los` | Text |  | `lose` | Los oder Bereich (Kennung aus `lose`) |
 | `overhead[].saetze` | Objekt |  |  | Zuschlagssätze dieser Kostenposition; ein fehlender Satz gilt wie der Kostenblock (Nr. 26) |
 | `overhead[].saetze.gewinn` | Zahl ≥ 0 oder je Jahr |  |  | Gewinn, Anteil im Hundert, eine Zahl oder je Jahr |
@@ -466,7 +491,9 @@ Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse.
 | `positionen[].art` | Auswahl: leasing, verbrauch |  |  | Art bei OPEX (Leasing zählt in den OtO-Wert „Leasing p. a.“) (nur bei block opex) |
 | `positionen[].preisMonat` | Zahl ≥ 0 |  |  | Preis je Einheit und Bezug (Standard je Monat) |
 | `positionen[].menge` | Zahl ≥ 0 oder je Jahr |  |  | Menge im Bezug, ein Wert oder je Jahr; bei Bezug jahr die Menge eines vollen Jahres |
-| `positionen[].bezug` | Auswahl: monat, jahr, einmalig |  |  | Bezug von Preis und Menge (Nr. 61): monat (Standard), jahr, einmalig |
+| `positionen[].bezug` | Auswahl: monat, jahr, einmalig, leistung, nutzung, ereignis, pauschal |  |  | Berechnungsart (Nr. 61, 80): monat (Standard), jahr, einmalig, leistung (Verbrauch je Einheit eines Preisbausteins), nutzung (je Einsatzstunde einer Funktion), ereignis (Anzahl im Projektjahr), pauschal (Betrag über den Vertrag) |
+| `positionen[].bezugsgroesse` | Text |  |  | Kennung des Preisbausteins (leistung) oder der Funktion (nutzung) |
+| `positionen[].index` | Text |  | `indizes` | Preisindex dieser Position (Nr. 84); ohne Angabe der Index des Kostenblocks |
 | `positionen[].jahr` | ganze Zahl |  |  | Jahr der einmaligen Kosten; ohne Angabe das erste |
 | `positionen[].inflation` | ja/nein |  |  | Preis steigt mit der Inflation |
 | `positionen[].vorlaufMonate` | Zahl ≥ 0 |  |  | Monate vor SOP in der Projektierungsphase (höchstens die Monate des Blocks) |
@@ -600,11 +627,12 @@ Verteilung je Kostenposition (Kennung) auf die Preisbausteine; `implementierung`
 | `verteilung.*.anteile` | je Preisbaustein |  | `preise` | feste Anteile je Preisbaustein |
 | `verteilung.*.treiber` | je Preisbaustein |  | `preise` | Gewicht je Preisbaustein (z. B. Stunden je Einheit) |
 | `verteilung.*.korrektur` | je Preisbaustein |  | `preise` | Korrektur von Hand je Preisbaustein |
-| `verteilung.*.schluessel` | Auswahl: personal, kosten |  |  | Schlüssel für Gemeinkosten statt fester Anteile: `personal` im Verhältnis der Personalkosten, `kosten` der direkt verteilten Kosten je Preisbaustein (je Jahr, aus der Planverteilung) |
+| `verteilung.*.schluessel` | Auswahl: personal, kosten, stunden |  |  | Schlüssel für Gemeinkosten statt fester Anteile: `personal` im Verhältnis der Personalkosten, `stunden` der betreuten Einsatzstunden, `kosten` der direkt verteilten Kosten je Preisbaustein (je Jahr, aus der Planverteilung) |
 | `verteilung.*.wie` | Text |  | `kostenposition` | Verteilt wie die genannte Kostenposition (Kennung), z. B. Stapler wie Staplerfahrer |
 | `verteilung.*.fix` | Zahl 0–1 |  |  | Fixanteil als gesetzte Übersteuerung |
 | `verteilung.*.mindest` | Zahl ≥ 0 |  |  | Mindestbesetzung der Ressource |
 | `verteilung.*.stufe` | Zahl ≥ 0 |  |  | Stufe der Ressource (Rundung) |
+| `verteilung.*.begruendung` | Text |  |  | Begründung des Schlüssels, bei indirektem Personal auf mehrere Preisbausteine erwartet (Nr. 82) |
 | `verteilung.*.quelle` | Text |  |  | Herkunft: `prozesszeitentool` für den Vorschlag der Übernahme (eine neue Übernahme ersetzt ihn), ohne Angabe von Hand |
 
 ### `preisregel`
@@ -640,6 +668,82 @@ Kostenausweis im Format des Kunden (CBD, Open Book).
 | `kundenformat.saetze` | je Kategorie |  |  | Sätze des Kunden je Kategorie |
 | `kundenformat.begruendungen` | je Kategorie |  |  | Begründung der Differenz je Kategorie |
 | `kundenformat.ohneZuordnung` | Text |  |  | Kategorie für Kosten ohne Zuordnung |
+
+### `massnahmen`
+
+Maßnahmen zur Produktivität (Nr. 83); Kosten sinken nur in ganzen Stufen.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `massnahmen` | Liste |  |  | Maßnahmen zur Produktivität (Nr. 83); Kosten sinken nur in ganzen Stufen |
+| `massnahmen[].id` | Text | ja |  | Kennung |
+| `massnahmen[].name` | Text |  |  | Bezeichnung |
+| `massnahmen[].ziel` | Text |  | `kostenposition` | Funktion, deren Bedarf sinkt |
+| `massnahmen[].ausgangswert` | Zahl ≥ 0 |  |  | Bedarf ohne Maßnahme bei der Bewertung: Brutto-FTE, beim Fremdpersonal Stunden je Jahr |
+| `massnahmen[].beginn` | Datum JJJJ-MM-TT |  |  | Beginn der Wirkung; ohne Angabe ab SOP |
+| `massnahmen[].wirkung` | Zahl ≥ 0 |  |  | Minderung des Bedarfs: Brutto-FTE, beim Fremdpersonal Stunden je Jahr |
+| `massnahmen[].stufe` | Zahl ≥ 0 |  |  | Stufe, in der Kosten sinken; ohne Angabe eine ganze Stelle, beim Fremdpersonal jede Stunde |
+| `massnahmen[].imPzt` | ja/nein |  |  | Wirkung steckt schon in der Planung des Prozesszeitentools; sie wird gezeigt, aber nicht noch einmal abgezogen |
+| `massnahmen[].einmalkosten` | Zahl ≥ 0 |  |  | Einmalkosten in € |
+| `massnahmen[].quelle` | Text |  |  | Beleg der Wirkung; ohne Angabe eine vorläufige Annahme |
+
+### `indizes`
+
+Preisindizes (Nr. 84).
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `indizes` | Liste |  |  | Preisindizes (Nr. 84) |
+| `indizes[].id` | Text | ja |  | Kennung |
+| `indizes[].name` | Text |  |  | Bezeichnung |
+| `indizes[].quelle` | Text |  |  | Quelle |
+| `indizes[].bezugsjahr` | ganze Zahl |  |  | Bezugsjahr der Quelle |
+| `indizes[].werte` | Zahl oder Zahl je Jahr |  |  | Veränderung zum Vorjahr, ein Satz oder je Jahr; fehlende Jahre wie das Jahr davor |
+| `indizes[].freigabe` | Objekt |  |  | Freigabe |
+| `indizes[].freigabe.von` | Text |  |  | freigegeben durch |
+| `indizes[].freigabe.datum` | Datum JJJJ-MM-TT |  |  | Datum |
+
+### `indexZuordnung`
+
+Index je Kostenart: lohn, overhead, fremdpersonal, opex, miete, fremd, sopro.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `indexZuordnung` | je Kostenart |  |  | Index je Kostenart: lohn, overhead, fremdpersonal, opex, miete, fremd, sopro |
+
+### `werteregister`
+
+Nachweis zentraler Werte (Nr. 86).
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `werteregister` | je Pfad |  |  | Nachweis zentraler Werte (Nr. 86) |
+| `werteregister.*.wert` | Liste (frei) |  |  | nachgewiesener Wert; ändert er sich, gilt der Nachweis nicht mehr |
+| `werteregister.*.quelle` | Text |  |  | Quelle |
+| `werteregister.*.stand` | Text |  |  | Stand der Quelle |
+| `werteregister.*.gueltigBis` | Text |  |  | gültig bis |
+| `werteregister.*.von` | Text |  |  | geprüft durch |
+| `werteregister.*.datum` | Text |  |  | geprüft am |
+
+### `wertVorschlaege`
+
+Vorschläge für zentrale Werte (Nr. 86); wirksam erst nach Freigabe.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `wertVorschlaege` | Liste |  |  | Vorschläge für zentrale Werte (Nr. 86); wirksam erst nach Freigabe |
+| `wertVorschlaege[].id` | Text | ja |  | Kennung |
+| `wertVorschlaege[].pfad` | Text |  |  | Pfad des Werts in der Projektakte |
+| `wertVorschlaege[].wert` | Zahl |  |  | vorgeschlagener Wert |
+| `wertVorschlaege[].quelle` | Text |  |  | Quelle |
+| `wertVorschlaege[].stand` | Text |  |  | Stand der Quelle |
+| `wertVorschlaege[].gueltigBis` | Text |  |  | gültig bis |
+| `wertVorschlaege[].begruendung` | Text |  |  | Begründung |
+| `wertVorschlaege[].herkunft` | Auswahl: ki, hand |  |  | Herkunft |
+| `wertVorschlaege[].status` | Auswahl: offen, freigegeben, abgelehnt |  |  | Status |
+| `wertVorschlaege[].von` | Text |  |  | entschieden durch |
+| `wertVorschlaege[].datum` | Text |  |  | entschieden am |
+| `wertVorschlaege[].vorher` | Liste (frei) |  |  | Wert vor der Freigabe |
 
 ### `zielvorgaben`
 

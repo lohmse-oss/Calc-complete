@@ -165,6 +165,13 @@
     });
     return o;
   }
+  // Indizes (Nr. 84) ersetzen Steigerung und Inflation; der Parameter verschiebt deshalb auch die Indizes der betroffenen Kostenarten
+  function schiebeIndex(c, arten, v) {
+    var ids = {}, Z = c.indexZuordnung || {};
+    arten.forEach(function (a) { if (Z[a]) ids[Z[a]] = 1; });
+    if (arten.indexOf('opex') >= 0) (c.positionen || []).forEach(function (q) { if (q.index) ids[q.index] = 1; });
+    (c.indizes || []).forEach(function (x) { if (ids[x.id]) x.werte = addiere(x.werte, v); });
+  }
   function wende(c, m, p, v, B) {
     var t = p.id.split('.');
     if (t[0] === 'menge') {
@@ -174,9 +181,11 @@
       var L = c.lohn = c.lohn || {};
       L.steigerungStandard = addiere(L.steigerungStandard, v); L.steigerungOverhead = addiere(L.steigerungOverhead, v);
       Object.keys(L.steigerung || {}).forEach(function (lg) { L.steigerung[lg] = addiere(L.steigerung[lg], v); });
+      schiebeIndex(c, ['lohn', 'overhead'], v);
       if (c.preisformel && c.preisformel.lohnsteigerung !== undefined) c.preisformel.lohnsteigerung = addiere(c.preisformel.lohnsteigerung, v);
     } else if (p.id === 'inflation') {
       c.kalender = c.kalender || {}; c.kalender.inflation = addiere(c.kalender.inflation, v);
+      schiebeIndex(c, ['opex', 'miete', 'fremd', 'sopro'], v);
       if (c.preisformel && c.preisformel.inflation !== undefined) c.preisformel.inflation = addiere(c.preisformel.inflation, v);
     } else if (p.id === 'krankheit') {
       var kr0 = krankheitPlan(c); c.kalender = c.kalender || {}; c.kalender.krankheit = v;

@@ -4,7 +4,7 @@
    * Die Teildateien src/app/NN-*.js teilen sich diesen Gültigkeitsbereich (build.js fügt sie zusammen).
    * Rechnen: window.PZKALK (src/kalk-kern.js), Prüfen und Datei: window.PZKALKSCHEMA (src/schema.js). */
   var K = window.PZKALK, SC = window.PZKALKSCHEMA, V = window.PZKALKV, RS = window.PZKALKRISIKO, MC = window.PZKALKMC, SD = window.PZKALKSTAMM, GR = window.PZKALKGROB, ZF = window.PZZAHL,
-    AN = window.PZKALKAN, GV = window.PZKALKGUV, ZI = window.PZKALKZIEL, ST = window.PZKALKST, PG = window.PZKALKPV;
+    AN = window.PZKALKAN, GV = window.PZKALKGUV, ZI = window.PZKALKZIEL, ST = window.PZKALKST, PG = window.PZKALKPV, KZ = window.PZKALKKZ, WR = window.PZKALKWR;
   // Schalter: Stammdaten je Gesellschaft sind technisch vorgesehen (src/stammdaten.js), aber noch nicht zur Nutzung freigegeben
   // (docs/OFFENE-PUNKTE.md). Nur der Oberflächentest schaltet sie über window.KALK_TEST.stammdaten ein.
   var FUNKTIONEN = { stammdaten: !!(window.KALK_TEST && window.KALK_TEST.stammdaten) };
