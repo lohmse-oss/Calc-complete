@@ -281,9 +281,11 @@ input[type=text][data-tip], textarea[data-tip] { cursor: text; }
 @media print { .tipp, .tipp-text, .tipp-kasten, .ks-streifen, .reiter { display: none !important; } }
 .feld input[type=text], .feld input[type=date], .feld select, .feld textarea, input.zelle, select.zelle { height: 30px; padding: 0 8px; border: 1px solid var(--rand); border-radius: 6px; background-color: var(--feld); color: var(--text); min-width: 0; width: 100%; }
 td input.zelle, td select.zelle { border-color: var(--rand-zelle); border-radius: 4px; }
+/* gesperrt (vom Leitstand oder aus einer Rechnung): graue Fläche ohne Feldrand, der Wert bleibt lesbar */
+.feld input[type]:disabled, .feld select:disabled, .feld textarea:disabled, td input.zelle:disabled, td select.zelle:disabled { background-color: var(--flaeche); border-color: var(--line); color: var(--muted); opacity: 1; }
 .feld textarea { height: auto; min-height: 56px; padding: 6px 8px; resize: vertical; }
 .feld input.num, input.zelle.num { text-align: right; font-variant-numeric: tabular-nums; }
-.feld input:hover, .feld select:hover, .feld textarea:hover, input.zelle:hover, select.zelle:hover { border-color: var(--stark); }
+.feld input:hover:enabled, .feld select:hover:enabled, .feld textarea:hover:enabled, input.zelle:hover:enabled, select.zelle:hover:enabled { border-color: var(--stark); }
 .feld input:focus, .feld select:focus, input.zelle:focus, select.zelle:focus, .feld textarea:focus { border-color: var(--fokus); box-shadow: none; outline: 1px solid var(--fokus); outline-offset: 0; }
 .feld input.fehl, input.zelle.fehl { border: 2px solid var(--c-err); background-color: var(--feld); }
 .einheit { position: relative; display: flex; }
