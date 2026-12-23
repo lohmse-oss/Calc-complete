@@ -57,7 +57,7 @@ function ok(cond, text) { assert.ok(cond, text); n++; }
   // ── Gerät ohne Preis, nicht machbare Lagerplanung ──
   const U = JSON.parse(JSON.stringify(ULP));
   U.machbarkeit = { machbar: false, gruende: [{ code: 'X', text: 'Halle zu klein' }], plaetze: { regal: { benoetigt: 500, vorhanden: 380, fehlend: 120 }, block: { benoetigt: 0, vorhanden: 0, fehlend: 0 } } };
-  U.hinweise = ['Anzahl der Flurförderzeuge fehlt'];
+  U.hinweise = ['Anzahl der Flurförderzeuge fehlt', 'Miete der Halle ist nicht angegeben (0 €/m²); die Kalkulation übernimmt nur die Fläche'];
   const L = UE.uebernimmLager(await pg.evaluate(() => window.KALK_TEST.S.P), U, { zeit: '2026-12-23T08:00:00.000Z' }).projekt;
   L.positionen.push({ id: 'g1', name: 'Handscanner', block: 'opex', art: 'leasing', menge: 4, pzt: 'eq-1' });
   await setze('Object.keys(P).forEach((k) => delete P[k]); Object.assign(P, JSON.parse(' + JSON.stringify(JSON.stringify(L)) + '));'); await geh('pruefung');
@@ -66,7 +66,10 @@ function ok(cond, text) { assert.ok(cond, text); n++; }
   ok(b.some((c) => c.a === 'gelb' && /Lagerplanung.* nicht machbar.*Regal: 120 von 500 Plätzen fehlen; Halle zu klein/.test(c.t)), 'nicht machbar mit Gründen in den Prüfungen');
   ok(b.some((c) => /Hinweise des Lagerplaners.*Anzahl der Flurförderzeuge fehlt/.test(c.t)), 'Hinweise des Lagerplaners in den Prüfungen');
   await geh('uebernahme');
-  ok(/nicht machbar/.test(await pg.textContent('#main .quelle:has-text("Lagerplaner")')) && /1 Hinweis/.test(await pg.textContent('#main .cards')), 'Karte Lagerplaner zeigt Machbarkeit und Hinweise');
+  ok(/nicht machbar/.test(await pg.textContent('#main .quelle:has-text("Lagerplaner")')) && /2 Hinweise/.test(await pg.textContent('#main .cards')), 'Karte Lagerplaner zeigt Machbarkeit und Hinweise');
+  const miete = async (wert) => { await setze('P.positionen.filter((x) => x.lp && x.block === "miete").forEach((x) => { x.preisMonat = ' + wert + '; });'); await geh('pruefung'); return pg.evaluate(() => window.KALK_TEST.S.pruef.map((c) => c.text).filter((t) => /Hinweise des Lagerplaners/.test(t)).join()); };
+  const ohne = await miete('undefined'), mit = await miete('5');
+  ok(/Miete der Halle/.test(ohne) && !/Miete der Halle/.test(mit) && /Anzahl der Flurförderzeuge fehlt/.test(mit), 'Hinweis auf die Miete entfällt, sobald die Kalkulation sie führt');
 
   ok(fehler.length === 0, 'keine Fehler in der Konsole ' + fehler.join(' | '));
   await browser.close();

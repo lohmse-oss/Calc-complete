@@ -169,9 +169,17 @@
     var so = q.standorte || {}, ks = Object.keys(so);
     return ks.length ? ks.map(function (k) { return { name: so[k].name || k, st: so[k] }; }) : [{ name: '', st: q }];
   }
+  // Hinweis des Lagerplaners, den die Kalkulation schon erledigt hat: Miete eingetragen, Anzahl des Fahrzeugs bekannt
+  function lagerHinweisErledigt(t) {
+    var L = (S.P.positionen || []).concat(S.P.capex || []), m = /^Anzahl der Flurförderzeuge „(.+?)“ fehlt/.exec(t);
+    if (m) return L.some(function (x) { return x.lp && x.name === m[1] && x.menge > 0; });
+    if (!/^Miete der Halle ist nicht angegeben/.test(t)) return false;
+    var M = L.filter(function (x) { return x.lp && x.block === 'miete'; });
+    return M.length > 0 && M.every(function (x) { return x.preisMonat > 0; });
+  }
   function lagerPruefungen(add) {
     lagerStaende().forEach(function (o) {
-      var wo = o.name ? ' ' + o.name : '', m = o.st.machbarkeit, h = o.st.hinweise || [];
+      var wo = o.name ? ' ' + o.name : '', m = o.st.machbarkeit, h = (o.st.hinweise || []).filter(function (t) { return !lagerHinweisErledigt(t); });
       if (m && m.machbar === false) add('gelb', 'Lagerplanung' + wo + ' nicht machbar, alle Werte vorläufig: ' + UE.machbarkeitText(m), 'uebernahme', 'Abgleich', {});
       if (h.length) add('gelb', 'Hinweise des Lagerplaners' + wo + ': ' + h.join('; '), 'uebernahme', 'Abgleich', {});
     });
@@ -417,11 +425,11 @@
     });
     return out;
   }
-  var KOPF_TEXT = { 'kopf.name': 'Projekt', 'kopf.kunde': 'Kunde', 'kopf.standort': 'Standort', 'kopf.nummer': 'Angebotsnummer' };
-  // Übrige Änderungen der Akte; die Projektkennung ist nur für die Werkzeuge
+  var PFAD_TEXT = { 'kalender.kundenAT': 'Arbeitstage des Kunden je Jahr', 'kopf.name': 'Projekt', 'kopf.kunde': 'Kunde', 'kopf.standort': 'Standort', 'kopf.nummer': 'Angebotsnummer' };
+  // Übrige Änderungen der Akte; Projektkennung und Merker des Abgleichs sind nur für die Werkzeuge
   function ueRest(a) {
     var alt = ueWert('', a.alt), neu = ueWert('', a.neu);
-    return a.pfad === 'kopf.kennung' || alt === neu ? '' : (KOPF_TEXT[a.pfad] || a.pfad) + ': ' + alt + ' → ' + neu;
+    return /^kopf\.kennung$|(^|\.)abgleich(\.|$)/.test(a.pfad) || alt === neu ? '' : (PFAD_TEXT[a.pfad] || a.pfad) + ': ' + alt + ' → ' + neu;
   }
   function ueWert(f, v) { return v === undefined ? '–' : (typeof v === 'object' && v !== null && !Array.isArray(v) && !Object.keys(v).every(function (k) { return /^\d{4}$/.test(k); }) ? '…' : feldWert(f, v)); }
   function ueKurz(liste, x) {

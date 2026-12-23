@@ -41,7 +41,7 @@
     h += '</div><p class="hinweis tt">Festpreis: ein Preis über die Laufzeit. Preis je Jahr: eigener Preis für jedes Jahr. Gleitklausel: Basispreis × (Festanteil + Personalanteil × Lohnindex + Rest × Inflationsindex), als Kostenelementeklausel nur für Kosten, die tatsächlich steigen. Kundenformel: nur der Personalanteil gleitet, abzüglich Produktivitätsabschlag.</p></div>';
     h += '<div class="card"><h3>Freigabe und Währung</h3><div class="felder">' +
       feld('zielmarge', 'Zielmarge (EBITA vom Umsatz)', 'pct', { erkl: 'Wert der Gesellschaft, nach Risikozuschlag und vor kalkulatorischen Zinsen; verglichen wird mit Zielmarge + Risikoanteil. Preise unter der Kalkulation gibt die Vertriebsleitung frei, solange sie gehalten wird' }) +
-      feld('gpMindest', 'Mindest-GP-Marge im Walkaway', 'pct', { platzhalter: 'Stammdaten', erkl: 'Gross Profit = EBITA + HV + BU, vom Umsatz ohne Verhandlung; darunter gibt die Geschäftsführung frei' }) +
+      feld('gpMindest', 'Mindest-GP-Marge im Walkaway', 'pct', { platzhalter: 'Gesellschaft', erkl: 'Gross Profit = EBITA + HV + BU, vom Umsatz ohne Verhandlung; darunter gibt die Geschäftsführung frei' }) +
       feld('stammdatenStand', 'Stand der Stammdaten', 'text', { platzhalter: 'z. B. 2026-12' }) +
       feld('angebot.waehrung', 'Angebotswährung', 'text', { platzhalter: 'EUR' }) + feld('angebot.kurs', 'Kurs (Einheiten je €)', 'zahl', { platzhalter: '1' }) + '</div></div>';
     h += '</div>';

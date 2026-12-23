@@ -69,7 +69,7 @@
   }
   var INFO_HINWEISE = [/wie Vorjahr übernommen$/, /^Anlauf wirkt nicht auf Funktionen aus dem Prozesszeitentool/, /^Fixanteil von Hand gesetzt/, /^Überleitung: /, /^Einsatzstunden des Fremdpersonals aus FTE geschätzt/];
   function gpPruefung(P, add) {
-    if (typeof P.gpMindest !== 'number') add('info', 'Mindest-GP-Marge fehlt: Der Walkaway wird nicht geprüft; der Wert steht in den Stammdaten der Gesellschaft', 'projekt', 'Regel', { feld: 'gpMindest' });
+    if (typeof P.gpMindest !== 'number') add('info', 'Mindest-GP-Marge fehlt: Der Walkaway wird nicht geprüft; Wert der Gesellschaft unter Projekt & Zeitraum eintragen', 'projekt', 'Regel', { feld: 'gpMindest' });
   }
   function pruefungen() {
     var P = S.P, out = [], R = S.R;
