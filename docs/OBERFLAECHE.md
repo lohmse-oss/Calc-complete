@@ -112,6 +112,6 @@ Für selten geänderte Werte, die viel Breite kosten, etwa Jahresreihen. Die Zel
 | Werkzeug | Abweichung |
 |---|---|
 | Kalkulation | Ohne Logo und Firmennamen, Schrift Arial. Bereiche als nummerierte Seitenleiste, Kennzahlen rechts; Hauptaktion *Speichern* |
-| Lagerplaner | Arbeitsfläche noch blau mit weißer Schrift (Werte in `src/style.css`); die weiße Fläche folgt. Hallenplan ist ein weißes Blatt. Seitenleiste mit Gruppen |
+| Lagerplaner | Arbeitsfläche noch blau mit weißer Schrift (Werte in `src/style.css`); die weiße Fläche folgt. Hallenplan ist ein weißes Blatt. Seitenleiste mit Gruppen. Schnellplanung ist ein eigener Eintrag erster Ebene zwischen Start und Eingabe-Assistent, mit Schrittleiste wie im Assistenten; auf der Startseite ist sie die Hauptaktion, bis der Eingabe-Assistent abgeschlossen ist, „Eingabe-Assistent starten“ steht als normaler Knopf daneben |
 | Leitstand | Reiter statt Stationen; kein Datei-Menü, Dateien stehen in der Projektmappe |
 | Prozesszeitentool 3 | Stationen im Kopf statt Seitenleiste |
