@@ -54,7 +54,7 @@ Monte-Carlo-Simulation.
 
 **Oberfläche:** `dist/kalkulationstool.html` im Browser öffnen (Doppelklick genügt), dann „Beispiel öffnen“ oder „Neue
 Kalkulation“. Gespeichert wird als Datei; bis dahin hält der Browser einen Entwurf. Übergaben der Planungswerkzeuge lädt
-*Datei › Übergabe übernehmen …* (zum Ausprobieren: `test/daten/lp-uebergabe-beispiel.json`, `test/daten/pzt-uebergabe-beispiel.json`).
+*Datei › Importieren › Übergabe übernehmen …* (zum Ausprobieren: `test/daten/lp-uebergabe-beispiel.json`, `test/daten/pzt-uebergabe-beispiel.json`).
 
 ```bash
 npm test           # Rechenkern, Schema, Referenzfälle

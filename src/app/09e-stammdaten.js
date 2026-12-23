@@ -3,9 +3,9 @@
    * Anwenden (leere Felder füllen oder alle überschreiben), Mietnebenkosten aus dem Referenzsatz, Richtwerte aus der Historie. */
   function stammMenue() {
     if (!FUNKTIONEN.stammdaten) return;
-    var m = $('#dd-datei .dd-menu'); if (!m || $('[data-act="sd-laden"]', m)) return;
-    m.insertAdjacentHTML('beforeend', '<hr class="dd-sep"><button type="button" role="menuitem" data-act="sd-laden"><b>Stammdaten laden …</b><span>Sätze, Lohn und Kalender der Gesellschaft (.json)</span></button>' +
-      '<button type="button" role="menuitem" data-act="sd-vorlage"><b>Stammdaten-Vorlage</b><span>Werte dieses Projekts als Vorlage für das Controlling</span></button>');
+    if ($('[data-act="sd-laden"]', $('#dd-datei'))) return;
+    $('#dd-import').insertAdjacentHTML('beforeend', '<button type="button" role="menuitem" data-act="sd-laden"><b>Stammdaten laden …</b><span>Sätze, Lohn und Kalender der Gesellschaft (.json)</span></button>');
+    $('#dd-export').insertAdjacentHTML('beforeend', '<button type="button" role="menuitem" data-act="sd-vorlage"><b>Stammdaten-Vorlage</b><span>Werte dieses Projekts als Vorlage für das Controlling</span></button>');
   }
   function stammRichtwerte() {
     if (!FUNKTIONEN.stammdaten || !S.stamm || !ok()) return '';

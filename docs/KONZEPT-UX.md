@@ -254,7 +254,7 @@ Neuladen, CSV-Export, kein seitliches Scrollen bei 1280, 1024 und 390 px.
 ## 7 Umsetzung Stufe 3: Übernahme und Abgleich
 
 **Weg der Daten.** Prozesszeitentool und Lagerplaner speichern je eine Übergabe als Datei („JSON für die Kalkulation“). Die
-Kalkulation lädt sie über *Datei › Übergabe übernehmen …*, den Knopf in Schritt 2 oder durch Ziehen auf das Fenster. Sie
+Kalkulation lädt sie über *Datei › Importieren › Übergabe übernehmen …*, den Knopf in Schritt 2 oder durch Ziehen auf das Fenster. Sie
 erkennt die Datei an der Kennung (`pzt-uebergabe`, `lp-uebergabe`); auch *Öffnen* ersetzt dann nicht die Kalkulation, sondern
 übernimmt. Ohne offene Kalkulation legt sie eine neue an, mit der Laufzeit aus der Übergabe. Rechenregeln der Übernahme:
 KONZEPT-RECHENKERN.md, Abschnitt 7.

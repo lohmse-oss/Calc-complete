@@ -36,7 +36,7 @@ Prozessplaner ── pzt-uebergabe (FTE, Abdeckungsstunden, Arbeitszeit je Kopf,
 Prozesszeitentool 3 ── pzt-uebergabe v2 (Köpfe, Personenstunden, Netto-FTE, Zeitstruktur, Anteile je Preisbaustein, Geräte; ohne Tarif) ──▶ Kalkulation
 ```
 
-Die Kalkulation ist der Integrator; sie liest beide Übergaben in *Datei › Übergabe übernehmen …*
+Die Kalkulation ist der Integrator; sie liest beide Übergaben in *Datei › Importieren › Übergabe übernehmen …*
 (Schritt *2 Übernahme & Abgleich*).
 
 ## 4 Bestehende Formate (bereits umgesetzt und getestet)
@@ -113,7 +113,7 @@ Kalkulation liest dieses Format nicht.
 | `lager` / `kennwerte` / `hinweise` | Stellplätze, Bestand, Tagesmengen; Kennwerte und Warnungen des Lagerplaners |
 
 Export im Lagerplaner (Menü oder Karte *Wegestrecken*: *Layout für das Prozesszeitentool*), Import im Prozesszeitentool 3
-(*Datei › Layout aus dem Lagerplaner laden …*). Der Fahrzeugtyp wandert als `ffzTyp` über die Geräte des Prozesszeitentools in die `pzt-uebergabe`; daran erkennt
+(*Datei › Importieren › Layout aus dem Lagerplaner laden …*). Der Fahrzeugtyp wandert als `ffzTyp` über die Geräte des Prozesszeitentools in die `pzt-uebergabe`; daran erkennt
 die Kalkulation, dass ein Gerät schon aus dem Lagerplaner kommt (Nr. 51).
 
 ## 5a Projektmappe: Ablage der Übergaben (seit 18.12.2026, ENTSCHEIDUNGEN Nr. 52)

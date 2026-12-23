@@ -319,7 +319,7 @@ function seiteHilfen() {
     // CSV: Text, den Excel als Formel läse, wird entschärft
     const J3 = JSON.parse(gespeichert), P3 = J3.projekt || J3; P3.preise[0].name = '=HYPERLINK("http://x","y")'; P3.preise[1].name = '@SUMME(1)';
     await oeffne('formel.calc.json', JSON.stringify(J3)); await schliesse(true);
-    await pg.click('#dd-export summary');
+    await pg.click('#dd-datei summary'); await pg.click('[aria-controls="dd-export"]');
     const [dlc] = await Promise.all([pg.waitForEvent('download'), pg.click('#dd-export [data-act="csv-preisblatt"]')]);
     const csvText = fs.readFileSync(await dlc.path(), 'utf8');
     ok(csvText.includes("'=HYPERLINK") && csvText.includes("'@SUMME") && !/(^|;)"?=HYPERLINK/m.test(csvText), 'CSV: Formeln in Namen entschärft');

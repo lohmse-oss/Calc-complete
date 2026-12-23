@@ -30,26 +30,29 @@
   <span class="spacer"></span>
   <span class="saved" id="saved"></span>
   <button class="hb hb-main" data-act="save" id="btn-save" type="button" aria-label="Speichern" title="Kalkulation als Datei speichern (.calc.json, Strg+S)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3"/><path d="M8 21v-7h8v7"/></svg> <span class="hb-text">Speichern</span></button>
-  <details class="dd" id="dd-export">
-    <summary class="hb" aria-haspopup="menu" title="Export: Preisblatt, Kostenausweis, Druck">Export ▾</summary>
-    <div class="dd-menu" role="menu">
-      <button type="button" role="menuitem" data-act="csv-preisblatt"><b>Preisblatt (CSV)</b><span>Preise, Mengen und Umsatz je Preisbaustein, für Excel</span></button>
-      <button type="button" role="menuitem" data-act="csv-cbd"><b>Kostenausweis CBD (CSV)</b><span>Kostenträger × Kostenposition × Jahr mit Zuschlägen</span></button>
-      <hr class="dd-sep">
-      <button type="button" role="menuitem" data-act="drucken"><b>Drucken …</b><span>aktuelle Ansicht, auch als PDF</span></button>
-    </div>
-  </details>
   <details class="dd" id="dd-datei">
-    <summary class="hb" aria-haspopup="menu" title="Datei: Neu, Öffnen, Speichern, Übergabe übernehmen, Beispiel">Datei ▾</summary>
+    <summary class="hb" aria-haspopup="menu" title="Neu, Öffnen, Speichern, Projektmappe, Import und Export">Datei ▾</summary>
     <div class="dd-menu" role="menu">
-      <button type="button" role="menuitem" data-act="neu"><b>Neu</b><span>leere Kalkulation</span></button>
+      <button type="button" role="menuitem" data-act="neu"><b>Neue Kalkulation</b><span>leer beginnen</span></button>
       <button type="button" role="menuitem" data-act="oeffnen"><b>Öffnen …</b><span>Kalkulation aus Datei (.calc.json)</span></button>
-      <button type="button" role="menuitem" data-act="save"><b>Speichern …</b><span>Kalkulation als Datei herunterladen</span></button>
+      <button type="button" role="menuitem" data-act="save"><b>Speichern</b><span>als Datei (.calc.json)</span></button>
       <hr class="dd-sep">
-      <button type="button" role="menuitem" data-act="ue-laden"><b>Übergabe übernehmen …</b><span>aus Prozesszeitentool oder Lagerplaner (.json)</span></button>
       <button type="button" role="menuitem" data-act="mappe-oeffnen"><b>Projektmappe …</b><span>gemeinsamer Ordner mit den Ständen der Planungswerkzeuge</span></button>
       <hr class="dd-sep">
-      <button type="button" role="menuitem" data-act="beispiel"><b>Beispiel öffnen</b><span>Referenzfall A: Lager mit drei Preisbausteinen</span></button>
+      <button type="button" role="menuitem" class="dd-kopf" data-act="dd-gruppe" aria-expanded="false" aria-controls="dd-import"><b>Importieren</b></button>
+      <div class="dd-gruppe" id="dd-import" role="group" aria-label="Importieren" hidden>
+        <button type="button" role="menuitem" data-act="ue-laden"><b>Übergabe übernehmen …</b><span>aus Prozesszeitentool oder Lagerplaner (.json)</span></button>
+        <button type="button" role="menuitem" data-act="pb-import"><b>Preisbausteine aus Excel oder CSV …</b><span>Preisbausteine und Mengen</span></button>
+      </div>
+      <button type="button" role="menuitem" class="dd-kopf" data-act="dd-gruppe" aria-expanded="false" aria-controls="dd-export"><b>Exportieren</b></button>
+      <div class="dd-gruppe" id="dd-export" role="group" aria-label="Exportieren" hidden>
+        <button type="button" role="menuitem" data-act="csv-preisblatt"><b>Preisblatt (CSV)</b><span>Preise, Mengen und Umsatz je Preisbaustein, für Excel</span></button>
+        <button type="button" role="menuitem" data-act="csv-cbd"><b>Kostenausweis CBD (CSV)</b><span>Kostenträger × Kostenposition × Jahr mit Zuschlägen</span></button>
+        <button type="button" role="menuitem" data-act="drucken"><b>Drucken …</b><span>aktuelle Ansicht, auch als PDF</span></button>
+      </div>
+      <hr class="dd-sep">
+      <button type="button" role="menuitem" data-act="beispiel"><b>Beispiel laden</b><span>Referenzfall A: Lager mit drei Preisbausteinen</span></button>
+      <button type="button" role="menuitem" data-act="hilfe"><b>Hilfe</b><span>Bedienung und Tasten</span></button>
     </div>
   </details>
   <button class="hb ico" data-act="hilfe" id="btn-hilfe" type="button" aria-label="Hilfe" title="Hilfe und Bedienung"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></button>

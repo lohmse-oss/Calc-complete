@@ -16,7 +16,7 @@ Dann erscheinen im Menü *Datei* „Stammdaten laden …“ und „Stammdaten-Vo
 Referenzsatz und in der *Management-Summary* die Richtwerte früherer Angebote. Ein eingefrorener Stand vermerkt den Stand der
 Stammdaten.
 
-**Ausgangspunkt für das Controlling:** *Datei › Stammdaten-Vorlage* (eingeschaltet) oder `PZKALKSTAMM.vorlage(projekt)` schreibt
+**Ausgangspunkt für das Controlling:** *Datei › Exportieren › Stammdaten-Vorlage* (eingeschaltet) oder `PZKALKSTAMM.vorlage(projekt)` schreibt
 die Werte eines Projekts im Format der Stammdaten; die Felder stehen in `src/stammdaten.js` (FELDER).
 
 | Wert | Woher | Wirkung bis dahin |

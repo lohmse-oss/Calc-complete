@@ -96,6 +96,7 @@
   // Fokus, den eine Aktion für nach dem Zeichnen bestellt hat: Reiter (Pfeiltasten) oder Feld („Gehe zu“)
   function fokusAuftrag(main) {
     if (S.fokusReiter) { var rt = main.querySelector('.reiter [data-go="' + S.fokusReiter + '"]'); S.fokusReiter = null; if (rt) rt.focus({ preventScroll: true }); }
+    if (S.fokusZeile) { var fz = S.fokusZeile; S.fokusZeile = null; zeilenFokusSetzen(fz[0], fz[1], fz[2]); }
     if (S.fokusNach) { var ziel = fokusZiel(S.fokusNach); S.fokusNach = null; if (ziel) { ziel.focus({ preventScroll: true }); ziel.scrollIntoView({ block: 'center' }); } }
   }
   // „Gehe zu“ (U4): das Feld der Prüfung; fehlt es (z. B. Wert je Jahr), das nächste Feld darüber im Pfad, sonst das Detail der Auswahl
@@ -467,7 +468,7 @@
     $$('details.dd[open]').forEach(function (d) { if (!d.contains(e.target)) d.open = false; });
     if (!e.target.closest('.qs')) $('#qs-pop').hidden = true;
     if (!t) return;
-    if (t.closest('.dd-menu')) { var dd = t.closest('details.dd'); if (dd) dd.open = false; }
+    if (t.closest('.dd-menu') && t.getAttribute('data-act') !== 'dd-gruppe') { var dd = t.closest('details.dd'); if (dd) dd.open = false; }
     if (t.hasAttribute('data-go')) {
       // Eingabefeld in einer Zeile, die zur Position führt (U19): der Klick gilt dem Feld
       if (t.tagName === 'TR' && e.target.closest('input, select, textarea, label')) return;

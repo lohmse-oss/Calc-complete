@@ -1323,6 +1323,18 @@ Aus dem Live-Test: Prüfungen ließen sich nicht als geklärt vermerken, und der
   jede mit ihren Änderungen. Die Startseite nennt neue Stände zuerst; letzter Meilenstein ist das Ergebnis im Leitstand.
 - **Technik:** `src/pzt/pruefvermerke.js` (Kopie), `src/app/09h-abhaken.js`, `src/app/09i-ablauf.js`, `test/mappe-ui-test.js`.
 
+### 66 Gleiche Bedienung wie im Prozesszeitentool
+
+Aus dem Live-Test: Löschen ging nur im Detail, Duplizieren gar nicht, und Menüs und Knöpfe waren je Werkzeug anders.
+
+- **Zeilenknöpfe ↑ ↓ ⧉ ✕** in Preisbausteinen, Personal, Overhead, Investitionen und Monatspositionen. Auf der Zeile: Alt+↑/↓
+  verschiebt, Strg+D dupliziert, Entf entfernt. In einem Feld gelten die Tasten des Felds; im Detail blättert Alt+↑/↓ wie bisher.
+- **Kopie:** direkt unter dem Original, mit seiner Verteilung, aber ohne Verknüpfung zu den Planungswerkzeugen. Eine Übernahme gleicht
+  weiter nur das Original ab. Ein kopierter Preisbaustein trägt noch keine Kosten, sonst würden sie doppelt verteilt.
+- **Entfernen** fragt nur bei Preisbausteinen nach (sie nehmen Anteile der Verteilung mit); sonst genügt Rückgängig.
+- **Datei-Menü** mit zweiter Ebene: *Importieren* und *Exportieren*. Der eigene Knopf „Export“ entfällt.
+- **Technik:** `src/app/07b-zeilen.js`, `src/app/03g-menue.js`, `test/bedienung-test.js`; `tools/pzt-sync.js` gleicht auch das Datumsfeld ab.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

@@ -142,6 +142,9 @@ details.dd:not([open]) > .dd-menu { display: none; }
 .dd-menu button:focus-visible { background: var(--hover); outline: 2px solid var(--fokus); outline-offset: -3px; box-shadow: inset 0 0 0 1px var(--brand); }
 .dd-menu button b { display: block; font-weight: 700; }
 .dd-menu button span { display: block; font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+.dd-menu .dd-kopf { display: flex; justify-content: space-between; align-items: center; } .dd-kopf::after { content: "▸"; color: var(--muted); } .dd-kopf[aria-expanded="true"]::after { content: "▾"; }
+.dd-gruppe { margin-left: 10px; padding-left: 6px; border-left: 2px solid var(--line); } .dd-gruppe[hidden] { display: none; }
+.dd-menu { max-height: calc(100vh - 70px); overflow-y: auto; }
 .dd-sep { border: 0; border-top: 1px solid var(--line); margin: 4px; }
 
 .shell { flex: 1; min-height: 0; display: flex; overflow: hidden; }
@@ -336,6 +339,10 @@ table.tb { border-collapse: separate; border-spacing: 0; width: 100%; font-varia
 table.tb th { position: sticky; top: 0; z-index: 1; padding: 7px 10px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-brand); background: var(--kopfzeile); border-bottom: 1px solid var(--rand); text-align: left; vertical-align: bottom; white-space: nowrap; hyphens: manual; overflow-wrap: normal; }
 table.tb td { padding: 7px 10px; border-bottom: 1px solid var(--zeile); vertical-align: middle; white-space: nowrap; }
 table.tb td.z, table.tb th.z { text-align: right; white-space: nowrap; }
+table.tb td.zk { text-align: right; padding: 2px 6px; } td.zk .ib { width: 24px; height: 26px; } td.zk .ib:disabled { opacity: .35; cursor: default; }
+/* rollt eine Tabelle, bleiben die Zeilenknöpfe sichtbar */
+table.tb tbody tr.wahl td.zk { position: sticky; right: 0; background: var(--card); } table.tb tbody tr.wahl:hover td.zk { background: var(--hover); } table.tb tbody tr.sel td.zk { background: var(--gewaehlt); }
+@media print { .zk { display: none; } }
 table.tb td.c, table.tb th.c { text-align: center; }
 table.tb tbody tr:last-child td { border-bottom: 0; }
 table.tb tbody tr.wahl { cursor: pointer; }
@@ -635,19 +642,23 @@ main { container: haupt / inline-size; }
   table.tb th, table.tb td { padding-left: 6px; padding-right: 6px; }
 }
 /* bis 1.000 px Hauptbreite brechen Tabellenköpfe an Wortgrenzen um, statt die Tabelle seitlich scrollen zu lassen (Block 6d) */
-@container haupt (max-width: 1000px) { table.tb th, table.tb th.z { white-space: normal; } table.tb { --txt-max: 130px; } }
+@container haupt (max-width: 1080px) { table.tb th, table.tb th.z { white-space: normal; } td.zk .ib { width: 22px; } table.tb { --txt-max: 130px; } }
 /* Abnahme 1.366 px mit offener Kennzahlenspalte: engere Zellen, Herkunft am Namen statt in eigener Spalte */
 .hk-eng { display: none; }
+/* schmal: Zeilenknöpfe 2 × 2 */
+@container haupt (max-width: 990px) { table.tb td.zk { width: 48px; min-width: 48px; padding: 1px 2px; white-space: normal; line-height: 0; } td.zk .ib { height: 20px; } }
 @container haupt (max-width: 860px) {
-  table.tb th, table.tb td { padding-left: 6px; padding-right: 6px; }
+  table.tb th.z, table.tb td.z { padding-left: 3px; padding-right: 3px; }
+  table.tb th, table.tb td { padding-left: 4px; padding-right: 4px; }
   table.tb th.hk, table.tb td.hk { display: none; }
   table.tb .hk-eng { display: inline; }
   table.tb input.zelle.kurz { width: 72px; }
 }
-@container haupt (max-width: 780px) {
+@container haupt (max-width: 790px) {
   .cards { grid-template-columns: minmax(0, 1fr); }
   table.tb th { white-space: normal; }
-  table.tb th, table.tb td { padding-left: 6px; padding-right: 6px; }
+  table.tb th, table.tb td { padding-left: 4px; padding-right: 4px; }
+  table.tb td.zk { padding: 1px 2px; }
   table.matrix td.wahl select { max-width: 96px; }
   table.matrix td.satz, table.matrix th.z { padding-left: 3px; padding-right: 3px; }
   table.vt td.ant input, table.vt td.ant .sl { width: 58px; min-width: 58px; }
@@ -888,26 +899,29 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
   <span class="spacer"></span>
   <span class="saved" id="saved"></span>
   <button class="hb hb-main" data-act="save" id="btn-save" type="button" aria-label="Speichern" title="Kalkulation als Datei speichern (.calc.json, Strg+S)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3"/><path d="M8 21v-7h8v7"/></svg> <span class="hb-text">Speichern</span></button>
-  <details class="dd" id="dd-export">
-    <summary class="hb" aria-haspopup="menu" title="Export: Preisblatt, Kostenausweis, Druck">Export ▾</summary>
-    <div class="dd-menu" role="menu">
-      <button type="button" role="menuitem" data-act="csv-preisblatt"><b>Preisblatt (CSV)</b><span>Preise, Mengen und Umsatz je Preisbaustein, für Excel</span></button>
-      <button type="button" role="menuitem" data-act="csv-cbd"><b>Kostenausweis CBD (CSV)</b><span>Kostenträger × Kostenposition × Jahr mit Zuschlägen</span></button>
-      <hr class="dd-sep">
-      <button type="button" role="menuitem" data-act="drucken"><b>Drucken …</b><span>aktuelle Ansicht, auch als PDF</span></button>
-    </div>
-  </details>
   <details class="dd" id="dd-datei">
-    <summary class="hb" aria-haspopup="menu" title="Datei: Neu, Öffnen, Speichern, Übergabe übernehmen, Beispiel">Datei ▾</summary>
+    <summary class="hb" aria-haspopup="menu" title="Neu, Öffnen, Speichern, Projektmappe, Import und Export">Datei ▾</summary>
     <div class="dd-menu" role="menu">
-      <button type="button" role="menuitem" data-act="neu"><b>Neu</b><span>leere Kalkulation</span></button>
+      <button type="button" role="menuitem" data-act="neu"><b>Neue Kalkulation</b><span>leer beginnen</span></button>
       <button type="button" role="menuitem" data-act="oeffnen"><b>Öffnen …</b><span>Kalkulation aus Datei (.calc.json)</span></button>
-      <button type="button" role="menuitem" data-act="save"><b>Speichern …</b><span>Kalkulation als Datei herunterladen</span></button>
+      <button type="button" role="menuitem" data-act="save"><b>Speichern</b><span>als Datei (.calc.json)</span></button>
       <hr class="dd-sep">
-      <button type="button" role="menuitem" data-act="ue-laden"><b>Übergabe übernehmen …</b><span>aus Prozesszeitentool oder Lagerplaner (.json)</span></button>
       <button type="button" role="menuitem" data-act="mappe-oeffnen"><b>Projektmappe …</b><span>gemeinsamer Ordner mit den Ständen der Planungswerkzeuge</span></button>
       <hr class="dd-sep">
-      <button type="button" role="menuitem" data-act="beispiel"><b>Beispiel öffnen</b><span>Referenzfall A: Lager mit drei Preisbausteinen</span></button>
+      <button type="button" role="menuitem" class="dd-kopf" data-act="dd-gruppe" aria-expanded="false" aria-controls="dd-import"><b>Importieren</b></button>
+      <div class="dd-gruppe" id="dd-import" role="group" aria-label="Importieren" hidden>
+        <button type="button" role="menuitem" data-act="ue-laden"><b>Übergabe übernehmen …</b><span>aus Prozesszeitentool oder Lagerplaner (.json)</span></button>
+        <button type="button" role="menuitem" data-act="pb-import"><b>Preisbausteine aus Excel oder CSV …</b><span>Preisbausteine und Mengen</span></button>
+      </div>
+      <button type="button" role="menuitem" class="dd-kopf" data-act="dd-gruppe" aria-expanded="false" aria-controls="dd-export"><b>Exportieren</b></button>
+      <div class="dd-gruppe" id="dd-export" role="group" aria-label="Exportieren" hidden>
+        <button type="button" role="menuitem" data-act="csv-preisblatt"><b>Preisblatt (CSV)</b><span>Preise, Mengen und Umsatz je Preisbaustein, für Excel</span></button>
+        <button type="button" role="menuitem" data-act="csv-cbd"><b>Kostenausweis CBD (CSV)</b><span>Kostenträger × Kostenposition × Jahr mit Zuschlägen</span></button>
+        <button type="button" role="menuitem" data-act="drucken"><b>Drucken …</b><span>aktuelle Ansicht, auch als PDF</span></button>
+      </div>
+      <hr class="dd-sep">
+      <button type="button" role="menuitem" data-act="beispiel"><b>Beispiel laden</b><span>Referenzfall A: Lager mit drei Preisbausteinen</span></button>
+      <button type="button" role="menuitem" data-act="hilfe"><b>Hilfe</b><span>Bedienung und Tasten</span></button>
     </div>
   </details>
   <button class="hb ico" data-act="hilfe" id="btn-hilfe" type="button" aria-label="Hilfe" title="Hilfe und Bedienung"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></button>
@@ -8204,6 +8218,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
   // Fokus, den eine Aktion für nach dem Zeichnen bestellt hat: Reiter (Pfeiltasten) oder Feld („Gehe zu“)
   function fokusAuftrag(main) {
     if (S.fokusReiter) { var rt = main.querySelector('.reiter [data-go="' + S.fokusReiter + '"]'); S.fokusReiter = null; if (rt) rt.focus({ preventScroll: true }); }
+    if (S.fokusZeile) { var fz = S.fokusZeile; S.fokusZeile = null; zeilenFokusSetzen(fz[0], fz[1], fz[2]); }
     if (S.fokusNach) { var ziel = fokusZiel(S.fokusNach); S.fokusNach = null; if (ziel) { ziel.focus({ preventScroll: true }); ziel.scrollIntoView({ block: 'center' }); } }
   }
   // „Gehe zu“ (U4): das Feld der Prüfung; fehlt es (z. B. Wert je Jahr), das nächste Feld darüber im Pfad, sonst das Detail der Auswahl
@@ -8575,7 +8590,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     $$('details.dd[open]').forEach(function (d) { if (!d.contains(e.target)) d.open = false; });
     if (!e.target.closest('.qs')) $('#qs-pop').hidden = true;
     if (!t) return;
-    if (t.closest('.dd-menu')) { var dd = t.closest('details.dd'); if (dd) dd.open = false; }
+    if (t.closest('.dd-menu') && t.getAttribute('data-act') !== 'dd-gruppe') { var dd = t.closest('details.dd'); if (dd) dd.open = false; }
     if (t.hasAttribute('data-go')) {
       // Eingabefeld in einer Zeile, die zur Position führt (U19): der Klick gilt dem Feld
       if (t.tagName === 'TR' && e.target.closest('input, select, textarea, label')) return;
@@ -9167,6 +9182,44 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     }
   });
 
+  /* Datei-Menü mit zweiter Ebene (Importieren, Exportieren), gleich aufgebaut wie im Prozesszeitentool (ENTSCHEIDUNGEN Nr. 66).
+     Eine Gruppe klappt im Menü auf; es ist höchstens eine offen. Tasten: ↑ ↓ Pos1 Ende wandern, → öffnet, ← schließt, Esc schließt das Menü. */
+  function menueGruppe(knopf, auf) {
+    $$('[data-act="dd-gruppe"]', knopf.closest('.dd-menu')).forEach(function (b) {
+      var offen = b === knopf && auf;
+      b.setAttribute('aria-expanded', String(offen)); $('#' + b.getAttribute('aria-controls')).hidden = !offen;
+    });
+  }
+  AKTIONEN['dd-gruppe'] = function (t) { menueGruppe(t, t.getAttribute('aria-expanded') !== 'true'); };
+  function menueKnoepfe(dd) { return $$('.dd-menu button', dd).filter(function (b) { return !b.disabled && !b.closest('[hidden]'); }); }
+  // ← in einer Gruppe führt auf ihren Kopf zurück und klappt sie zu
+  function menueQuer(el, auf) {
+    var inhalt = el.closest('.dd-gruppe'), kopf = inhalt ? $('[aria-controls="' + inhalt.id + '"]') : el;
+    if (kopf.getAttribute('data-act') !== 'dd-gruppe' || (auf && inhalt)) return;
+    menueGruppe(kopf, auf); kopf.focus();
+  }
+  function menueSchritt(dd, el, taste) {
+    var b = menueKnoepfe(dd), i = b.indexOf(el), ziel = { ArrowDown: i + 1, ArrowUp: i < 0 ? b.length - 1 : i - 1, Home: 0, End: b.length - 1 }[taste];
+    dd.open = true; b[(ziel + b.length) % b.length].focus();
+  }
+  function menueTaste(e) {
+    var dd = e.target.closest ? e.target.closest('#dd-datei') : null;
+    if (!dd || e.altKey || e.ctrlKey || e.metaKey) return;
+    var imMenue = !!e.target.closest('.dd-menu');
+    if (['ArrowDown', 'ArrowUp', 'Home', 'End'].indexOf(e.key) >= 0) menueSchritt(dd, e.target, e.key);
+    else if (imMenue && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) menueQuer(e.target, e.key === 'ArrowRight');
+    else if (e.key === 'Escape' && dd.open) { dd.open = false; $('summary', dd).focus(); }
+    else return;
+    e.preventDefault(); e.stopPropagation();
+  }
+  // beim Öffnen beginnt das Menü zugeklappt
+  function menueEinrichten() {
+    var dd = $('#dd-datei');
+    dd.addEventListener('keydown', menueTaste);
+    dd.addEventListener('toggle', function () { if (!dd.open) $$('[data-act="dd-gruppe"]', dd).forEach(function (b) { menueGruppe(b, false); }); });
+  }
+  menueEinrichten();
+
   /* Startseite (Hero, Arbeitsablauf, Rechenschema, Verfahrensanweisung), Seite „Über“ und Hilfe. */
   // U18: Reiter eines gebündelten Schritts (Kalender, Lohn & Schicht; Personal & Overhead; Sachkosten & Investitionen)
   function reiter(r) {
@@ -9338,7 +9391,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
       '<li><b>Werte je Jahr</b> (Verlaufszeile): Ein leeres Feld gilt wie das Vorjahr, der blass vorgeschlagene Wert ist der geltende. Abweichungen sind fett mit Eckmarke.</li>' +
       '<li><b>Zahlen</b> im deutschen Format eingeben, z. B. <code>1.234,5</code>; Prozentfelder in Prozent (<code>6</code> = 6 %).</li>' +
       '<li><b>Kennzahlen</b> rechts rechnen bei jeder Eingabe neu; ein Klick springt in den zuständigen Schritt.</li>' +
-      '<li><b>Tasten</b>: <code>/</code> Suche (eine Zahl springt zum Schritt) · <code>F8</code> nächster Befund (<code>Umschalt+F8</code> voriger) · <code>Alt+↑</code>/<code>Alt+↓</code> vorige/nächste Position im Detail · <code>Strg+Z</code> Rückgängig · <code>Strg+Umschalt+Z</code> Wiederholen · <code>Strg+S</code> Speichern · <code>Alt+N</code> neuer Eintrag in der Ansicht · <code>Strg+R</code> nach rechts ausfüllen · <code>Strg+D</code> von oben übernehmen · <code>Strg+V</code> Bereich aus Excel einfügen · Enter übernimmt eine Eingabe und geht zum nächsten Feld · im Jahresraster Pfeiltasten zwischen Zellen.</li>' +
+      '<li><b>Tasten</b>: <code>/</code> Suche (eine Zahl springt zum Schritt) · <code>F8</code> nächster Befund (<code>Umschalt+F8</code> voriger) · <code>Alt+↑</code>/<code>Alt+↓</code> verschiebt die Zeile, im Detail vorige/nächste Position · auf der Zeile <code>Strg+D</code> dupliziert, <code>Entf</code> entfernt · <code>Strg+Z</code> Rückgängig · <code>Strg+Umschalt+Z</code> Wiederholen · <code>Strg+S</code> Speichern · <code>Alt+N</code> neuer Eintrag in der Ansicht · <code>Strg+R</code> nach rechts ausfüllen · <code>Strg+D</code> von oben übernehmen · <code>Strg+V</code> Bereich aus Excel einfügen · Enter übernimmt eine Eingabe und geht zum nächsten Feld · im Jahresraster Pfeiltasten zwischen Zellen.</li>' +
       '<li><b>Speichern</b> lädt die Kalkulation als Datei herunter. Bis dahin hält der Browser einen Entwurf.</li></ul>');
   };
 
@@ -9609,7 +9662,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
   /* Preisbausteine & Mengen. Tabelle mit Mengen je Jahr, Detail mit allen Feldern des Bausteins. */
   function ktVon(id) { return ok() ? S.R.kostentraeger.filter(function (p) { return p.id === id; })[0] : null; }
   function wahlZeile(view, id, sel, zellen, cls) {
-    return '<tr class="wahl' + (sel === id ? ' sel' : '') + (cls ? ' ' + cls : '') + '" data-act="sel" data-view="' + view + '" data-id="' + esc(id) + '" data-toggle tabindex="0" aria-selected="' + (sel === id) + '">' + zellen + '</tr>';
+    return '<tr class="wahl' + (sel === id ? ' sel' : '') + (cls ? ' ' + cls : '') + '" data-act="sel" data-view="' + view + '" data-id="' + esc(id) + '" data-toggle tabindex="0" aria-selected="' + (sel === id) + '">' + zellen + zeilenKnoepfe(view, id) + '</tr>';
   }
   // Tastatur: Enter/Leertaste auf einer wählbaren Zeile
   document.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('tr.wahl')) { e.preventDefault(); e.target.click(); } });
@@ -9621,7 +9674,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     if (rasterAn('preise')) return h + rasterKarte('preise');
     var zeigJahre = js.length <= 6;
     h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th>Abrechnung</th><th>Status</th>' +
-      (zeigJahre ? js.map(function (j) { return '<th class="z">Menge ' + j + '</th>'; }).join('') : '<th>Mengen</th>') + '<th class="z">Preis</th><th class="z">Umsatz</th></tr></thead><tbody>';
+      (zeigJahre ? js.map(function (j) { return '<th class="z">Menge ' + j + '</th>'; }).join('') : '<th>Mengen</th>') + '<th class="z">Preis</th><th class="z">Umsatz</th>' + ZK_KOPF + '</tr></thead><tbody>';
     liste.forEach(function (p, i) {
       var kt = ktVon(p.id), q = kt ? kt.quelle : (p.preisVonHand !== undefined ? 'hand' : 'kalkulation');
       var getr = kt && !kt.imLaufzeitumsatz ? ' <span class="chip gelb">' + esc({ abruf: 'Abruf', unverbindlich: 'unverbindlich', alternative: 'Alternative', option: 'Option' }[kt.getrennt] || kt.getrennt) + '</span>' : '';
@@ -9633,10 +9686,10 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     // automatisch angelegter Einmalpreis der Implementierung
     if (R) R.kostentraeger.filter(function (p) { return p.auto; }).forEach(function (p) {
       h += '<tr><td class="name">' + esc(p.name) + '<span class="sub">automatisch aus ' + schritt('impl') + '</span></td><td>einmalig</td><td>Planmenge</td>' + (zeigJahre ? js.map(function (j) { return '<td class="z">' + zahl(p.mengen[j]) + '</td>'; }).join('') : '<td></td>') +
-        '<td class="z">' + euroPreis(p.preis, p) + '</td><td class="z">' + euro(p.umsatz) + '</td></tr>';
+        '<td class="z">' + euroPreis(p.preis, p) + '</td><td class="z">' + euro(p.umsatz) + '</td><td></td></tr>';
     });
-    if (!liste.length) h += '<tr><td colspan="' + (5 + (zeigJahre ? js.length : 1)) + '" class="leer-text">Noch kein Preisbaustein. Bausteine kommen aus dem PCF-Katalog bzw. dem Mengengerüst des Kunden: „Import …“ übernimmt sie mit Mengen aus Excel oder CSV.</td></tr>';
-    h += '</tbody>' + (R ? '<tfoot><tr><td colspan="' + (3 + (zeigJahre ? js.length : 1)) + '">Laufzeitumsatz (Preis × Planmenge)</td><td></td><td class="z">' + euro(R.laufzeitumsatz.angebot) + '</td></tr></tfoot>' : '') + '</table></div>' +
+    if (!liste.length) h += '<tr><td colspan="' + (6 + (zeigJahre ? js.length : 1)) + '" class="leer-text">Noch kein Preisbaustein. Bausteine kommen aus dem PCF-Katalog bzw. dem Mengengerüst des Kunden: „Import …“ übernimmt sie mit Mengen aus Excel oder CSV.</td></tr>';
+    h += '</tbody>' + (R ? '<tfoot><tr><td colspan="' + (3 + (zeigJahre ? js.length : 1)) + '">Laufzeitumsatz (Preis × Planmenge)</td><td></td><td class="z">' + euro(R.laufzeitumsatz.angebot) + '</td><td></td></tr></tfoot>' : '') + '</table></div>' +
       '<p class="hinweis tt">Mengen je Jahr direkt in der Tabelle; leer heißt wie Vorjahr. Ein Bereich aus Excel (Bausteine × Jahre) lässt sich mit Strg+V ab dem ersten Feld einfügen. Zeile wählen für alle Felder des Bausteins. Ohne Merkmal ist der Preis kalkuliert: aus Kosten, Zuschlägen und Verteilung (' + schritt('verteilung') + ').</p></div>';
     var i = liste.findIndex(function (p) { return p.id === sel; });
     if (i >= 0) h += pbDetail(i);
@@ -9856,7 +9909,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     var h = ansichtKopf(REG_BY.personal, 'Funktionen mit Schichtmodell, Lohnkette und Kosten je Jahr.',
       rasterSchalter('personal') + '<button type="button" class="btn" data-act="pers-neu" data-h="fremd">+ Fremdpersonal</button><button type="button" class="btn" data-act="pers-neu">+ Funktion</button>');
     if (rasterAn('personal')) return h + rasterKarte('personal');
-    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Funktion</th><th>LG / Dienstleister</th><th>Schicht</th><th class="z">FTE netto ' + (jv || '') + '</th><th class="z">Brutto ' + (jv || '') + '</th><th class="z">€/h ' + (jv || '') + '</th><th class="z">' + kostenKopf() + '</th><th class="hk">Herkunft</th></tr></thead><tbody>';
+    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Funktion</th><th>LG / Dienstleister</th><th>Schicht</th><th class="z">FTE netto ' + (jv || '') + '</th><th class="z">Brutto ' + (jv || '') + '</th><th class="z">€/h ' + (jv || '') + '</th><th class="z">' + kostenKopf() + '</th><th class="hk">Herkunft</th>' + ZK_KOPF + '</tr></thead><tbody>';
     var lgWerte = Object.keys((P.lohn || {}).tarif || {}).map(function (lg) { return [lg, 'LG ' + lg]; });
     liste.forEach(function (f, i) {
       var r = rVon('personal', f.id), z = r && r.jahre[jv], fremd = f.herkunft === 'fremd';
@@ -9866,10 +9919,10 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
         '<td class="z">' + (z ? (fremd ? zahl(z.stunden, 0) + ' h' : zahl(z.fteNetto, 2)) : '–') + (nettoWechsel ? '<span class="sub">' + esc(verlaufKurz(f.fteNetto, 'zahl')) + '</span>' : '') + '</td>' +
         '<td class="z">' + (z && !fremd ? zahl(z.fteBrutto, 2) : '–') + '</td><td class="z">' + (r ? euro(r.stundensatz[jv], 2) : '–') + '</td><td class="z">' + kostenText(r) + '</td><td class="hk">' + herkunftKnopf('personal', f) + '</td>');
     });
-    if (!liste.length) h += '<tr><td colspan="8" class="leer-text">Noch keine Funktion. Mit Planung kommen Funktionen und FTE aus dem Prozesszeitentool.</td></tr>';
+    if (!liste.length) h += '<tr><td colspan="9" class="leer-text">Noch keine Funktion. Mit Planung kommen Funktionen und FTE aus dem Prozesszeitentool.</td></tr>';
     var R = ok() ? S.R : null;
     h += '</tbody>' + (R && liste.length ? '<tfoot><tr><td colspan="3">Summe</td><td class="z">' + zahl(summe(R.personal.map(function (r) { return r.jahre[jv] && r.jahre[jv].fteNetto; })), 2) + '</td><td class="z">' +
-      zahl(summe(R.personal.map(function (r) { return r.jahre[jv] && r.jahre[jv].fteBrutto; })), 2) + '</td><td></td><td class="z">' + euro(summeKosten(R.personal)) + '</td><td></td></tr></tfoot>' : '') + '</table></div>' +
+      zahl(summe(R.personal.map(function (r) { return r.jahre[jv] && r.jahre[jv].fteBrutto; })), 2) + '</td><td></td><td class="z">' + euro(summeKosten(R.personal)) + '</td><td colspan="2"></td></tr></tfoot>' : '') + '</table></div>' +
       '<p class="hinweis tt" data-an="LG / Dienstleister">LG = Lohngruppe. Der Bedarf je Funktion kommt aus dem Prozesszeitentool, aus Brutto-FTE (Köpfe), aus FTE netto mit Bruttofaktor oder aus Einsatzstunden; „wie Vorjahr“ ist der Standard. Zeile wählen für Bedarf, Lohnkette und Rechenweg; das Jahr wählt die Kopfzeile.</p></div>';
     if (zeige('saison')) h += spitzenKarte(P, R);
     var i = liste.findIndex(function (f) { return f.id === sel; });
@@ -9997,13 +10050,13 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     var P = S.P, liste = P.overhead || [], sel = S.sel.overhead, jv = jahrSicht(), R = ok() ? S.R : null;
     var h = ansichtKopf(REG_BY.overhead, 'Standortteam mit Jahresgehalt, Zuschlag und FTE je Jahr.', rasterSchalter('overhead') + '<button type="button" class="btn" data-act="oh-neu">+ Funktion</button>');
     if (rasterAn('overhead')) return h + rasterKarte('overhead');
-    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Funktion</th><th class="z">Jahresgehalt</th><th class="z">Zuschlag</th><th class="z">FTE ' + (jv || '') + '</th><th class="z">' + kostenKopf() + '</th></tr></thead><tbody>';
+    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Funktion</th><th class="z">Jahresgehalt</th><th class="z">Zuschlag</th><th class="z">FTE ' + (jv || '') + '</th><th class="z">' + kostenKopf() + '</th>' + ZK_KOPF + '</tr></thead><tbody>';
     liste.forEach(function (f) {
       var r = rVon('overhead', f.id);
       h += wahlZeile('overhead', f.id, sel, '<td class="name">' + esc(f.name || f.id) + satzChip(f) + rwChip(f) + '</td><td class="z">' + euro(f.jahresgehalt) + '</td><td class="z">' + pct(f.zuschlag || 0) + '</td><td class="z">' + (r ? zahl(r.ressource[jv], 2) : '–') + '</td><td class="z">' + kostenText(r) + '</td>');
     });
-    if (!liste.length) h += '<tr><td colspan="5" class="leer-text">Noch kein Overhead.</td></tr>';
-    h += '</tbody>' + (R && liste.length ? '<tfoot><tr><td colspan="3">Summe</td><td class="z">' + zahl(summe(R.overhead.map(function (r) { return r.ressource[jv]; })), 2) + '</td><td class="z">' + euro(summeKosten(R.overhead)) + '</td></tr></tfoot>' : '') + '</table></div></div>';
+    if (!liste.length) h += '<tr><td colspan="6" class="leer-text">Noch kein Overhead.</td></tr>';
+    h += '</tbody>' + (R && liste.length ? '<tfoot><tr><td colspan="3">Summe</td><td class="z">' + zahl(summe(R.overhead.map(function (r) { return r.ressource[jv]; })), 2) + '</td><td class="z">' + euro(summeKosten(R.overhead)) + '</td><td></td></tr></tfoot>' : '') + '</table></div></div>';
     var i = liste.findIndex(function (f) { return f.id === sel; });
     if (i >= 0) {
       var f = liste[i], b = ['overhead', i], r = rVon('overhead', f.id), L = P.lohn || {};
@@ -10027,14 +10080,14 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     var h = ansichtKopf(REG_BY.capex, 'Wertverzehr im Vertrag, dazu Zinsen auf das gebundene Kapital und Wartung.', '<button type="button" class="btn" data-act="cx-neu">+ Investition</button>');
     h += '<div class="card"><h3>Kapital</h3><div class="felder eng">' + feld('kapital.zins', 'Kalkulatorischer Zins', 'pct') + feld('kapital.wartung', 'Wartung vom Anschaffungswert je Jahr', 'pct') +
       feld('kapital.gwgGrenze', 'GWG-Grenze (Stückpreis)', 'euro', { platzhalter: '1.000', dez: 0 }) + '</div></div>';
-    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Investition</th><th>Kategorie</th><th class="z" title="Stückpreis">Preis</th><th class="z">Menge</th><th class="z">Wert</th><th title="Nutzungsdauer in Monaten; ohne Angabe die Jahre der Abschreibung im Vertrag">Nutzung</th><th class="z">Restwert</th><th class="c">Zinsen</th><th class="z">' + kostenKopf() + '</th><th class="hk">Herkunft</th></tr></thead><tbody>';
+    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Investition</th><th>Kategorie</th><th class="z" title="Stückpreis">Preis</th><th class="z">Menge</th><th class="z">Wert</th><th title="Nutzungsdauer in Monaten; ohne Angabe die Jahre der Abschreibung im Vertrag">Nutzung</th><th class="z">Restwert</th><th class="c">Zinsen</th><th class="z">' + kostenKopf() + '</th><th class="hk">Herkunft</th>' + ZK_KOPF + '</tr></thead><tbody>';
     liste.forEach(function (c) {
       var r = rVon('capex', c.id);
       h += wahlZeile('capex', c.id, sel, '<td class="name">' + esc(c.name || c.id) + satzChip(c) + hkEng(c) + (c.preis <= gwg ? '<span class="sub">GWG</span>' : '') + '</td><td>' + esc(c.kategorie || '–') + '</td><td class="z">' + euro(c.preis) + '</td><td class="z">' + zahl(c.menge === undefined ? 1 : c.menge) + '</td>' +
         '<td class="z">' + euro((c.preis || 0) * (c.menge === undefined ? 1 : c.menge)) + '</td><td' + cxNutzungTitel(c) + '>' + esc(cxNutzung(c)) + '</td><td class="z">' + euro(K.verwertungVon(c) === 'verkauf' ? c.restwert : 0) + '</td><td class="c">' + (c.zinsen ? '✓' : '') + '</td><td class="z">' + kostenText(r) + '</td><td class="hk">' + herkunftKnopf('capex', c) + '</td>');
     });
-    if (!liste.length) h += '<tr><td colspan="10" class="leer-text">Noch keine Investition.</td></tr>';
-    h += '</tbody>' + (R && liste.length ? '<tfoot><tr><td colspan="4">Summe</td><td class="z">' + euro(summe(liste.map(function (c) { return (c.preis || 0) * (c.menge === undefined ? 1 : c.menge); }))) + '</td><td colspan="3"></td><td class="z">' + euro(summeKosten(R.capex)) + '</td><td></td></tr></tfoot>' : '') + '</table></div></div>';
+    if (!liste.length) h += '<tr><td colspan="11" class="leer-text">Noch keine Investition.</td></tr>';
+    h += '</tbody>' + (R && liste.length ? '<tfoot><tr><td colspan="4">Summe</td><td class="z">' + euro(summe(liste.map(function (c) { return (c.preis || 0) * (c.menge === undefined ? 1 : c.menge); }))) + '</td><td colspan="3"></td><td class="z">' + euro(summeKosten(R.capex)) + '</td><td colspan="2"></td></tr></tfoot>' : '') + '</table></div></div>';
     var i = liste.findIndex(function (c) { return c.id === sel; });
     if (i >= 0) {
       var c = liste[i], b = ['capex', i], r = rVon('capex', c.id), jo = js.map(function (j) { return [j, String(j)]; });
@@ -10116,15 +10169,15 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     var h = ansichtKopf(REG_BY[block], { opex: 'Leasing und Verbräuche als Preis × Menge.', miete: 'Flächen als Preis × Menge, z. B. m² × Mietpreis.', fremd: 'Leistungen Dritter als Preis × Menge.', sopro: 'Sonderprozesse mit eigenen Sätzen.' }[block],
       rasterSchalter(block) + '<button type="button" class="btn" data-act="pos-neu" data-block="' + block + '">+ Position</button>');
     if (rasterAn(block)) return h + rasterKarte(block);
-    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Position</th>' + (opex ? '<th>Art</th>' : '') + '<th class="z">Preis</th><th title="Bezug von Preis und Menge">Bezug</th><th class="z">Menge ' + (jv || '') + '</th><th class="c">Inflation</th>' + (vorlauf ? '<th class="z">Vorlauf</th>' : '') + '<th class="z">' + kostenKopf() + '</th><th class="hk">Herkunft</th></tr></thead><tbody>';
+    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Position</th>' + (opex ? '<th>Art</th>' : '') + '<th class="z">Preis</th><th title="Bezug von Preis und Menge">Bezug</th><th class="z">Menge ' + (jv || '') + '</th><th class="c">Inflation</th>' + (vorlauf ? '<th class="z">Vorlauf</th>' : '') + '<th class="z">' + kostenKopf() + '</th><th class="hk">Herkunft</th>' + ZK_KOPF + '</tr></thead><tbody>';
     liste.forEach(function (o) {
       var x = o.x, r = rVon('positionen', x.id);
       h += wahlZeile(block, x.id, sel, '<td class="name">' + esc(x.name || x.id) + satzChip(x) + hkEng(x) + '</td>' + (opex ? '<td>' + esc(TEXTE.opexArt[x.art] || '–') + '</td>' : '') + '<td class="z">' + euro(x.preisMonat, 2) + '</td><td>' + esc(posBezug(x)) + '</td><td class="z">' + (r ? zahl(r.ressource[jv], 2).replace(/,00$/, '') : '–') + '</td>' +
         '<td class="c">' + (x.inflation ? '✓' : '') + '</td>' + (vorlauf ? '<td class="z">' + (x.vorlaufMonate !== undefined ? zahl(x.vorlaufMonate, 1) + ' Mon.' : '<span class="dim">Standard</span>') + '</td>' : '') + '<td class="z">' + kostenText(r) + '</td><td class="hk">' + herkunftKnopf('positionen', x) + '</td>');
     });
-    if (!liste.length) h += '<tr><td colspan="' + (7 + (opex ? 1 : 0) + (vorlauf ? 1 : 0)) + '" class="leer-text">Noch keine Position.</td></tr>';
+    if (!liste.length) h += '<tr><td colspan="' + (8 + (opex ? 1 : 0) + (vorlauf ? 1 : 0)) + '" class="leer-text">Noch keine Position.</td></tr>';
     var rs = R ? R.positionen.filter(function (x) { return x.block === block; }) : [];
-    h += '</tbody>' + (R && liste.length ? '<tfoot><tr><td colspan="' + (5 + (opex ? 1 : 0) + (vorlauf ? 1 : 0)) + '">Summe</td><td class="z">' + euro(summeKosten(rs)) + '</td><td></td></tr></tfoot>' : '') + '</table></div>' +
+    h += '</tbody>' + (R && liste.length ? '<tfoot><tr><td colspan="' + (5 + (opex ? 1 : 0) + (vorlauf ? 1 : 0)) + '">Summe</td><td class="z">' + euro(summeKosten(rs)) + '</td><td colspan="2"></td></tr></tfoot>' : '') + '</table></div>' +
       (vorlauf ? '<p class="hinweis tt" data-an="Vorlauf">Vorlauf: Monate vor SOP in der Projektierungsphase; „Standard“ sind die Monate aus ' + schritt('impl') + '.</p>' : '') + '</div>';
     var o = liste.filter(function (y) { return y.x.id === sel; })[0];
     if (o) {
@@ -10368,6 +10421,98 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     }, 'Zuschlagswerk angelegt');
   };
   AKTIONEN['zw-weg'] = function () { aendere(function (P) { delete P.zuschlagswerk; }, 'Zuschlagswerk entfernt'); };
+
+  /* Zeilenknöpfe ↑ ↓ ⧉ ✕ in den Tabellen mit wählbaren Zeilen (Personal, Overhead, Sachkosten, Preisbausteine): gleiche Zeichen,
+     Reihenfolge und Kürzel wie im Prozesszeitentool und im Leitstand (ENTSCHEIDUNGEN Nr. 66).
+     Tasten auf einer Zeile: Alt+↑/↓ verschiebt, Strg+D dupliziert, Entf entfernt. In Feldern gelten die Tasten des Felds. */
+  var ZEILEN = {
+    personal: { liste: 'personal', wort: 'Funktion', weg: 'pers-weg', neu: 'p' }, overhead: { liste: 'overhead', wort: 'Funktion', weg: 'oh-weg', neu: 'oh' },
+    capex: { liste: 'capex', wort: 'Investition', weg: 'cx-weg', neu: 'cx' }, preise: { liste: 'preise', wort: 'Preisbaustein', weg: 'pb-weg', neu: 'pb' },
+    opex: { liste: 'positionen', wort: 'Position', weg: 'pos-weg', neu: 'op', block: 'opex' }, miete: { liste: 'positionen', wort: 'Position', weg: 'pos-weg', neu: 'mi', block: 'miete' },
+    fremd: { liste: 'positionen', wort: 'Position', weg: 'pos-weg', neu: 'fr', block: 'fremd' }, sopro: { liste: 'positionen', wort: 'Position', weg: 'pos-weg', neu: 'sp', block: 'sopro' }
+  };
+  var ZK_KOPF = '<th class="zk"><span class="sr-only">Aktionen</span></th>';
+  // Zeile einer Ansicht: Regel z, Platz i in ihrer Liste, Plätze p der sichtbaren Zeilen (Monatspositionen liegen über alle Blöcke in einer Liste), Rang n darin
+  function zeilenOrt(view, id) {
+    var z = ZEILEN[view], l = z ? S.P[z.liste] || [] : [], p = [], i = -1;
+    l.forEach(function (x, k) { if (!z.block || x.block === z.block) p.push(k); if (String(x.id) === String(id)) i = k; });
+    return { z: z, i: i, p: p, n: p.indexOf(i), x: l[i] };
+  }
+  function zeilenKnoepfe(view, id) {
+    var o = zeilenOrt(view, id); if (!o.x) return '';
+    var name = o.z.wort + ' ' + (o.x.name || o.x.id);
+    function k(zeichen, wort, act, aus) {
+      return '<button type="button" class="ib' + (act === 'z-weg' ? ' weg' : '') + '" data-act="' + act + '" data-view="' + view + '" data-id="' + esc(id) + '"' + (aus ? ' disabled' : '') + ' title="' + wort + '" aria-label="' + esc(wort.split(' (')[0] + ': ' + name) + '">' + zeichen + '</button>';
+    }
+    return '<td class="zk">' + k('↑', 'Nach oben (Alt+↑)', 'z-hoch', o.n <= 0) + k('↓', 'Nach unten (Alt+↓)', 'z-runter', o.n >= o.p.length - 1) + k('⧉', 'Duplizieren (Strg+D)', 'z-kopie') + k('✕', 'Entfernen (Entf)', 'z-weg') + '</td>';
+  }
+  // Fokus nach dem Neuzeichnen (bestellt über S.fokusZeile): der benutzte Knopf, am Rand der andere Pfeil, sonst die Zeile
+  function zeilenFokus(view, id, act) { S.fokusZeile = [view, id, act]; }
+  function zeilenFokusSetzen(view, id, act) {
+    var tr = $$('#main tr.wahl[data-id]').filter(function (r) { return r.getAttribute('data-id') === String(id) && r.getAttribute('data-view') === view; })[0]; if (!tr) return;
+    var b = act ? $('[data-act="' + act + '"]', tr) : null;
+    if (b && b.disabled) b = $('[data-act="' + (act === 'z-hoch' ? 'z-runter' : 'z-hoch') + '"]', tr);
+    (b || tr).focus({ preventScroll: true }); (b || tr).scrollIntoView({ block: 'nearest' });
+  }
+  function zeileSchieben(view, id, r, act) {
+    var o = zeilenOrt(view, id), j = o.p[o.n + r];
+    if (o.n < 0 || j === undefined) { melde(r < 0 ? 'Steht schon oben.' : 'Steht schon unten.'); return; }
+    aendere(function (P) { var l = P[o.z.liste], x = l[o.i]; l[o.i] = l[j]; l[j] = x; }, o.z.wort + ' ' + (o.x.name || id) + ' verschoben');
+    zeilenFokus(view, id, act);
+  }
+  function kopieName(name, vergeben) {
+    var n = 1, neu = name + ' (Kopie)';
+    while (vergeben.indexOf(neu) >= 0) { n++; neu = name + ' (Kopie ' + n + ')'; }
+    return neu;
+  }
+  // Kopie ohne Verknüpfung zu den Planungswerkzeugen: Eine Übernahme gleicht weiter nur das Original ab
+  var KOPIE_OHNE = ['pzt', 'funktionPzt', 'quelleFte', 'lp', 'lpStandort', 'ls', 'abgleich', 'uebersteuert'];
+  function zeilenKopie(z, x) {
+    var vonPzt = z.liste === 'personal' && K.bedarfVon(x) === 'pzt', k = {};
+    Object.keys(x).forEach(function (f) {
+      if (KOPIE_OHNE.indexOf(f) >= 0 || (vonPzt && f === 'arbeitszeit') || (x.gruppe && f === 'aktiv')) return;   // in einer Alternativgruppe bleibt das Original aktiv
+      k[f] = JSON.parse(JSON.stringify(x[f]));
+    });
+    if (vonPzt) k.bedarf = 'brutto';
+    k.id = neueId(z.neu, z.liste === 'preise' ? ['preise'] : undefined);
+    k.name = kopieName(x.name || x.id, S.P[z.liste].map(function (y) { return y.name; }));
+    return k;
+  }
+  function zeileKopieren(view, id) {
+    var o = zeilenOrt(view, id); if (!o.x) return;
+    var z = o.z, name = o.x.name || o.x.id, k = zeilenKopie(z, o.x), v = z.liste === 'preise' ? null : (S.P.verteilung || {})[o.x.id];
+    S.sel[view] = k.id; S.fokusNach = z.liste + '.' + (o.i + 1) + '.name';
+    aendere(function (P) { P[z.liste].splice(o.i + 1, 0, k); if (v) P.verteilung[k.id] = JSON.parse(JSON.stringify(v)); }, z.wort + ' ' + name + ' dupliziert');
+    melde('„' + name + '“ dupliziert' + (z.liste === 'preise' ? '; die Kopie trägt noch keine Kosten (' + REG_BY.verteilung.titel + ')' : v ? ', mit seiner Verteilung' : ''));
+  }
+  // derselbe Weg wie „Löschen“ im Detail; danach steht der Fokus auf der Nachbarzeile
+  function zeileWeg(view, id) {
+    var o = zeilenOrt(view, id), j = o.p[o.n + 1] === undefined ? o.p[o.n - 1] : o.p[o.n + 1], nachbar = j === undefined ? null : S.P[o.z.liste][j].id;
+    if (!o.x) return;
+    AKTIONEN[o.z.weg]({ getAttribute: function () { return String(o.i); } });
+    if (nachbar !== null && !$('#dlg').open) zeilenFokus(view, nachbar);
+  }
+  function ausKnopf(fn) { return function (t) { fn(t.getAttribute('data-view'), t.getAttribute('data-id')); }; }
+  AKTIONEN['z-hoch'] = ausKnopf(function (v, id) { zeileSchieben(v, id, -1, 'z-hoch'); });
+  AKTIONEN['z-runter'] = ausKnopf(function (v, id) { zeileSchieben(v, id, 1, 'z-runter'); });
+  AKTIONEN['z-kopie'] = ausKnopf(zeileKopieren);
+  AKTIONEN['z-weg'] = ausKnopf(zeileWeg);
+  // Aktion zur Taste, sonst null
+  function zeilenTaste(e) {
+    var strg = e.ctrlKey || e.metaKey, act = e.target.getAttribute('data-act');
+    if (e.shiftKey) return null;
+    if (e.altKey && !strg && e.key === 'ArrowUp') return function (v, id) { zeileSchieben(v, id, -1, act); };
+    if (e.altKey && !strg && e.key === 'ArrowDown') return function (v, id) { zeileSchieben(v, id, 1, act); };
+    if (strg && !e.altKey && e.key.toLowerCase() === 'd') return zeileKopieren;
+    return e.key === 'Delete' && !strg && !e.altKey ? zeileWeg : null;
+  }
+  document.addEventListener('keydown', function (e) {
+    var tr = e.target.closest ? e.target.closest('tr.wahl[data-id]') : null, v = tr ? tr.getAttribute('data-view') : null;
+    if (!ZEILEN[v] || $('#dlg').open || !(e.target === tr || e.target.closest('td.zk'))) return;
+    var fn = zeilenTaste(e); if (!fn) return;
+    e.preventDefault(); e.stopPropagation();
+    fn(v, tr.getAttribute('data-id'));
+  }, true);
 
   /* Zuschläge (Satzmatrix, Wasserfall), Verteilung auf Preisbausteine, Preisblatt mit Preis-Mengen-Kurve. */
 
@@ -12229,9 +12374,9 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
    * Anwenden (leere Felder füllen oder alle überschreiben), Mietnebenkosten aus dem Referenzsatz, Richtwerte aus der Historie. */
   function stammMenue() {
     if (!FUNKTIONEN.stammdaten) return;
-    var m = $('#dd-datei .dd-menu'); if (!m || $('[data-act="sd-laden"]', m)) return;
-    m.insertAdjacentHTML('beforeend', '<hr class="dd-sep"><button type="button" role="menuitem" data-act="sd-laden"><b>Stammdaten laden …</b><span>Sätze, Lohn und Kalender der Gesellschaft (.json)</span></button>' +
-      '<button type="button" role="menuitem" data-act="sd-vorlage"><b>Stammdaten-Vorlage</b><span>Werte dieses Projekts als Vorlage für das Controlling</span></button>');
+    if ($('[data-act="sd-laden"]', $('#dd-datei'))) return;
+    $('#dd-import').insertAdjacentHTML('beforeend', '<button type="button" role="menuitem" data-act="sd-laden"><b>Stammdaten laden …</b><span>Sätze, Lohn und Kalender der Gesellschaft (.json)</span></button>');
+    $('#dd-export').insertAdjacentHTML('beforeend', '<button type="button" role="menuitem" data-act="sd-vorlage"><b>Stammdaten-Vorlage</b><span>Werte dieses Projekts als Vorlage für das Controlling</span></button>');
   }
   function stammRichtwerte() {
     if (!FUNKTIONEN.stammdaten || !S.stamm || !ok()) return '';

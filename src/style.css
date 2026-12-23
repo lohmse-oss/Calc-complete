@@ -136,6 +136,9 @@ details.dd:not([open]) > .dd-menu { display: none; }
 .dd-menu button:focus-visible { background: var(--hover); outline: 2px solid var(--fokus); outline-offset: -3px; box-shadow: inset 0 0 0 1px var(--brand); }
 .dd-menu button b { display: block; font-weight: 700; }
 .dd-menu button span { display: block; font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+.dd-menu .dd-kopf { display: flex; justify-content: space-between; align-items: center; } .dd-kopf::after { content: "▸"; color: var(--muted); } .dd-kopf[aria-expanded="true"]::after { content: "▾"; }
+.dd-gruppe { margin-left: 10px; padding-left: 6px; border-left: 2px solid var(--line); } .dd-gruppe[hidden] { display: none; }
+.dd-menu { max-height: calc(100vh - 70px); overflow-y: auto; }
 .dd-sep { border: 0; border-top: 1px solid var(--line); margin: 4px; }
 
 .shell { flex: 1; min-height: 0; display: flex; overflow: hidden; }
@@ -330,6 +333,10 @@ table.tb { border-collapse: separate; border-spacing: 0; width: 100%; font-varia
 table.tb th { position: sticky; top: 0; z-index: 1; padding: 7px 10px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-brand); background: var(--kopfzeile); border-bottom: 1px solid var(--rand); text-align: left; vertical-align: bottom; white-space: nowrap; hyphens: manual; overflow-wrap: normal; }
 table.tb td { padding: 7px 10px; border-bottom: 1px solid var(--zeile); vertical-align: middle; white-space: nowrap; }
 table.tb td.z, table.tb th.z { text-align: right; white-space: nowrap; }
+table.tb td.zk { text-align: right; padding: 2px 6px; } td.zk .ib { width: 24px; height: 26px; } td.zk .ib:disabled { opacity: .35; cursor: default; }
+/* rollt eine Tabelle, bleiben die Zeilenknöpfe sichtbar */
+table.tb tbody tr.wahl td.zk { position: sticky; right: 0; background: var(--card); } table.tb tbody tr.wahl:hover td.zk { background: var(--hover); } table.tb tbody tr.sel td.zk { background: var(--gewaehlt); }
+@media print { .zk { display: none; } }
 table.tb td.c, table.tb th.c { text-align: center; }
 table.tb tbody tr:last-child td { border-bottom: 0; }
 table.tb tbody tr.wahl { cursor: pointer; }
@@ -629,19 +636,23 @@ main { container: haupt / inline-size; }
   table.tb th, table.tb td { padding-left: 6px; padding-right: 6px; }
 }
 /* bis 1.000 px Hauptbreite brechen Tabellenköpfe an Wortgrenzen um, statt die Tabelle seitlich scrollen zu lassen (Block 6d) */
-@container haupt (max-width: 1000px) { table.tb th, table.tb th.z { white-space: normal; } table.tb { --txt-max: 130px; } }
+@container haupt (max-width: 1080px) { table.tb th, table.tb th.z { white-space: normal; } td.zk .ib { width: 22px; } table.tb { --txt-max: 130px; } }
 /* Abnahme 1.366 px mit offener Kennzahlenspalte: engere Zellen, Herkunft am Namen statt in eigener Spalte */
 .hk-eng { display: none; }
+/* schmal: Zeilenknöpfe 2 × 2 */
+@container haupt (max-width: 990px) { table.tb td.zk { width: 48px; min-width: 48px; padding: 1px 2px; white-space: normal; line-height: 0; } td.zk .ib { height: 20px; } }
 @container haupt (max-width: 860px) {
-  table.tb th, table.tb td { padding-left: 6px; padding-right: 6px; }
+  table.tb th.z, table.tb td.z { padding-left: 3px; padding-right: 3px; }
+  table.tb th, table.tb td { padding-left: 4px; padding-right: 4px; }
   table.tb th.hk, table.tb td.hk { display: none; }
   table.tb .hk-eng { display: inline; }
   table.tb input.zelle.kurz { width: 72px; }
 }
-@container haupt (max-width: 780px) {
+@container haupt (max-width: 790px) {
   .cards { grid-template-columns: minmax(0, 1fr); }
   table.tb th { white-space: normal; }
-  table.tb th, table.tb td { padding-left: 6px; padding-right: 6px; }
+  table.tb th, table.tb td { padding-left: 4px; padding-right: 4px; }
+  table.tb td.zk { padding: 1px 2px; }
   table.matrix td.wahl select { max-width: 96px; }
   table.matrix td.satz, table.matrix th.z { padding-left: 3px; padding-right: 3px; }
   table.vt td.ant input, table.vt td.ant .sl { width: 58px; min-width: 58px; }
