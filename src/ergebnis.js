@@ -15,7 +15,7 @@
   function rund(v, n) { v = zahl(v); if (v === null) return null; var f = Math.pow(10, n === undefined ? 2 : n); return Math.round(v * f) / f; }
   function jeJahr(m, jahre, n) { var o = {}; jahre.forEach(function (j) { if (m && zahl(m[j]) !== null) o[j] = rund(m[j], n); }); return o; }
   function kopie(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
-  function werte(w) { return { umsatz: rund(w.umsatz), grossProfit: rund(w.grossProfit), ebita: rund(w.ebita), ebitaMarge: rund(w.ebitaMarge, 4) }; }
+  function werte(w) { return { umsatz: rund(w.umsatz), grossProfit: rund(w.grossProfit), ebita: rund(w.ebita), ebitaMarge: rund(w.ebitaMarge, 4), gpMarge: rund(w.gpMarge, 4) }; }
 
   function kopf(P, R) {
     var k = P.kopf || {}, Z = P.zeitraum || {}, A = P.angebot || {}, o = {};
@@ -23,6 +23,8 @@
     o.sop = Z.sop; o.eop = Z.eop; o.laufzeitMonate = rund(R.laufzeitMonate, 1);
     o.preisregel = P.preisregel || 'festpreis'; o.waehrung = A.waehrung || 'EUR'; o.kurs = zahl(A.kurs) || 1;
     if (zahl(P.zielmarge) !== null) o.zielmarge = P.zielmarge;
+    if (zahl(P.zielmarge) !== null) o.zielmargeWirksam = rund(R.ueberleitung.zielWirksam, 4);
+    if (zahl(P.gpMindest) !== null) o.gpMindest = P.gpMindest;
     return o;
   }
   function oto(O) {
@@ -33,12 +35,12 @@
   function laufzeit(R) {
     var U = R.ueberleitung;
     return { umsatz: rund(R.laufzeitumsatz.angebot), umsatzWalkaway: rund(R.laufzeitumsatz.walkaway), selbstkosten: rund(U.selbstkosten),
-      risiko: rund(U.risiko), umlagen: rund(U.umlagen), ebita: rund(U.ebita), marge: rund(U.marge, 4) };
+      risiko: rund(U.risiko), umlagen: rund(U.umlagen), ebita: rund(U.ebita), marge: rund(U.marge, 4), grossProfit: rund(U.grossProfit), gpMarge: rund(U.gpMarge, 4) };
   }
   function jahre(R) {
     return R.jahre.map(function (j) {
       var m = R.ueberleitung.margeJahr[j] || {};
-      return { jahr: j, monate: rund(R.monate[j], 2), umsatz: rund(m.umsatz), selbstkosten: rund(m.selbstkosten), risiko: rund(m.risiko), umlagen: rund(m.umlagen), ebita: rund(m.ebita), marge: rund(m.marge, 4) };
+      return { jahr: j, monate: rund(R.monate[j], 2), umsatz: rund(m.umsatz), selbstkosten: rund(m.selbstkosten), risiko: rund(m.risiko), umlagen: rund(m.umlagen), ebita: rund(m.ebita), marge: rund(m.marge, 4), grossProfit: rund(m.grossProfit), gpMarge: rund(m.gpMarge, 4) };
     });
   }
   function preise(R) {

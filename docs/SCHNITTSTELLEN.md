@@ -149,7 +149,7 @@ Nur Jahresmengen; Monats- und Schichtprofile bleiben im Prozesszeitentool. Über
 
 **`kalk-ergebnis` Version 1** (Kalkulation → Leitstand, seit 18.12.2026, ENTSCHEIDUNGEN Nr. 56): `projekt` (`name`, `kunde`,
 `standort`, `nummer`, `bearbeiter`, `sop`, `eop`, `laufzeitMonate`, `preisregel`, `waehrung`, `kurs`, `zielmarge`), `stufe`
-(`stufe`, `grund` der Überleitung), `oto` (`angebot` und `walkaway` je `umsatz`, `grossProfit`, `ebita`, `ebitaMarge`; `invest`,
+(`stufe`, `grund` der Überleitung), `oto` (`angebot` und `walkaway` je `umsatz`, `grossProfit`, `ebita`, `ebitaMarge`, `gpMarge`; `invest`,
 `gwg`, `leasing`, `fte` {`direkt`, `indirekt`, `gesamt`}, `nettoStunden`, `umsatzJeFte`, `vollkostenStundensatz`), `laufzeit`
 (`umsatz`, `umsatzWalkaway`, `selbstkosten`, `risiko`, `umlagen`, `ebita`, `marge`), `jahre[]` (`jahr`, `monate`, `umsatz`,
 `selbstkosten`, `risiko`, `umlagen`, `ebita`, `marge`), `preise[]` (`id`, `name`, `einheit`, `preise` und `mengen` je Jahr,

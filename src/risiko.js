@@ -232,11 +232,13 @@
     for (var i = 0; i < baender.length; i++) if (f >= baender[i].von - 1e-9 && f <= baender[i].bis + 1e-9) return baender[i];
     return null;
   }
+  // ebita, marge: nach Risikozuschlag. Die Simulation rechnet das eingetretene Risiko als Kosten; ihr Plan ist das Ergebnis, wenn der
+  // Zuschlag ganz verbraucht wird. Damit gilt hier die Zielmarge der Gesellschaft unverändert (Nr. 6)
   function basis(P) {
     var R0 = K.rechne(P);
     if (R0.gesperrt) return { gesperrt: true, fehler: R0.fehler };
-    var jahre = R0.jahre, lzu0 = R0.laufzeitumsatz.angebot, uml0 = 0, ris0 = 0, kost0 = 0, plan = {};
-    jahre.forEach(function (j) { K.BLOECKE.forEach(function (b) { uml0 += R0.bloecke[b][j].umlagen; ris0 += R0.bloecke[b][j].risiko; kost0 += R0.bloecke[b][j].kosten; }); });
+    var jahre = R0.jahre, lzu0 = R0.laufzeitumsatz.angebot, uml0 = R0.ueberleitung.umlagen, ris0 = 0, kost0 = 0, plan = {};
+    jahre.forEach(function (j) { K.BLOECKE.forEach(function (b) { ris0 += R0.bloecke[b][j].risiko; kost0 += R0.bloecke[b][j].kosten; }); });
     R0.kostentraeger.forEach(function (p) { plan[p.id] = p.mengen; });
     var pb = R0.kostentraeger.filter(function (p) { return p.imLaufzeitumsatz; }).map(function (p) {
       var sM = 0, sU = 0, bd = Array.isArray(p.baender) && p.baender.length ? p.baender : null;
@@ -247,7 +249,7 @@
         I0: p.preisregel === 'gleitklausel' || p.preisregel === 'kunde' ? K.preisIndex(P, p.preisregel, p.personalanteil, p.festanteil) : null };
     });
     return { P: P, js: JSON.stringify(P), R0: R0, jahre: jahre, laufzeitumsatz: lzu0, umlagen: uml0, umlagenQuote: lzu0 ? uml0 / lzu0 : 0, risiko: ris0,
-      selbstkosten: kost0 - num(R0.ueberleitung.zinsen), ebita: R0.ueberleitung.ebita, marge: R0.ueberleitung.marge, plan: plan, pb: pb };
+      selbstkosten: kost0 - num(R0.ueberleitung.zinsen), ebita: R0.ueberleitung.ebita - ris0, marge: lzu0 ? (R0.ueberleitung.ebita - ris0) / lzu0 : null, plan: plan, pb: pb };
   }
   function lauf(B, params, werte, an) {
     var c = JSON.parse(B.js), m = {}, extra = 0;

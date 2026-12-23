@@ -29,6 +29,7 @@
   var FELDER = [
     { pfad: 'saetze.standard', art: 'objekt', label: 'Standardsätze der Gesellschaft' },
     { pfad: 'zielmarge', art: 'satz', label: 'Zielmarge' },
+    { pfad: 'gpMindest', art: 'satz', label: 'Mindest-GP-Marge im Walkaway' },
     { pfad: 'risikoschwelle', art: 'satz', label: 'Schwelle der Risikoprüfung' },
     { pfad: 'lohn.tarif', art: 'objekt', label: 'Tarif je Lohngruppe' },
     { pfad: 'lohn.steigerung', art: 'objekt', label: 'Lohnsteigerung je Lohngruppe' },
@@ -65,6 +66,10 @@
   }
 
   // ───────────── Prüfung ─────────────
+  function margenHinweise(S, hinweise) {
+    if (leer(S.gpMindest)) hinweise.push('gpMindest fehlt: Der Walkaway wird nicht gegen eine Mindest-GP-Marge geprüft');
+    if (leer(S.zielmarge)) hinweise.push('zielmarge fehlt: Freigabe ohne Zielmarge nur durch die Geschäftsführung');
+  }
   function pruefe(S) {
     var fehler = [], hinweise = [];
     if (!istObj(S)) return { ok: false, fehler: ['Keine Stammdaten (kein Objekt)'], hinweise: hinweise };
@@ -93,7 +98,7 @@
       Object.keys(st).forEach(function (f) { if (K.SATZ_FELDER.indexOf(f) < 0) fehler.push('saetze.standard.' + f + ': unbekannter Satz'); });
       if (K.SATZ_FELDER.some(function (f) { return leer(st[f]); })) hinweise.push('saetze.standard: nicht alle sechs Sätze gesetzt (' + K.SATZ_FELDER.filter(function (f) { return leer(st[f]); }).join(', ') + ')');
     } else hinweise.push('saetze fehlt: Standardsätze der Gesellschaft');
-    if (leer(S.zielmarge)) hinweise.push('zielmarge fehlt: Freigabe ohne Zielmarge nur durch die Geschäftsführung');
+    margenHinweise(S, hinweise);
     (Array.isArray(S.mietnebenkosten) ? S.mietnebenkosten : []).forEach(function (m, i) {
       if (!istObj(m) || leer(m.name)) fehler.push('mietnebenkosten[' + i + ']: Bezeichnung fehlt');
       else if (!zahl(m.satz) || m.satz < 0) fehler.push('mietnebenkosten[' + i + '] (' + m.name + '): Satz in €/m² und Monat fehlt');

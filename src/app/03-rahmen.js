@@ -209,7 +209,7 @@
     var agS = summe(ag.map(function (x) { return x[1]; })), agM = agS ? summe(ag.map(function (x) { return x[0] * x[1]; })) / agS : null;
     var rot = U.zeilen.filter(function (z) { return z.ampel === 'rot'; }), luecke = -summe(rot.map(function (z) { return z.betrag; }));
     return { angebot: L.angebot, walkaway: L.walkaway, pa: L.angebot / lzJ, spanne: L.angebot - L.walkaway, marge: U.marge, margeW: U.margeWalkaway, ebita: U.ebita,
-      ziel: P.zielmarge, freigabe: U.freigabe, kosten: kosten, kostenSicht: S.jahr === 'lz' ? kosten : kostenJahr(+S.jahr, R), fteB: fteB, fteN: fteN, ag: agM, jahrFte: j0,
+      ziel: U.zielWirksam, zielRoh: P.zielmarge, gp: U.gpMarge, gpW: U.gpMargeWalkaway, gpMin: P.gpMindest, gpUnter: U.gpUnterschritten, freigabe: U.freigabe, kosten: kosten, kostenSicht: S.jahr === 'lz' ? kosten : kostenJahr(+S.jahr, R), fteB: fteB, fteN: fteN, ag: agM, jahrFte: j0,
       jahrDa: js.indexOf(j0) >= 0, luecke: luecke, rot: rot.length, kalkuliert: U.kalkuliert };
   }
 
@@ -245,6 +245,10 @@
   }
   var FREIGABE = { regulaer: 'regulär', vertriebsleitung: 'Vertriebsleitung', geschaeftsfuehrung: 'Geschäftsführung', gesperrt: 'gesperrt' };
   // Der Zustand der Marge steht auch als Wort im Tooltip, nicht nur in der Markierung
+  function gpFarbe(k) { return k.gpUnter ? 'amber' : ''; }
+  function gpZustand(k) { return !istZahl(k.gpMin) ? 'Mindestwert nicht gesetzt' : k.gpUnter ? 'unter ' + pct(k.gpMin) + ', Freigabe nötig' : 'mindestens ' + pct(k.gpMin); }
+  function gpTitel(k) { return 'Gross Profit = EBITA + HV + BU, vom angebotenen Umsatz; Walkaway ' + pct(k.gpW) + ' (' + gpZustand(k) + ')'; }
+  function zielTitel(k) { return istZahl(k.zielRoh) ? 'Zielmarge der Gesellschaft ' + pct(k.zielRoh) + ' + Risikozuschlag ' + pct(k.ziel - k.zielRoh) + ' vom Umsatz; das EBITA zieht den Risikozuschlag nicht ab' : 'Zielmarge der Gesellschaft fehlt'; }
   function margeZustandWort(farbe) { return { red: ' – negativ', amber: ' – unter der Zielmarge', green: ' – Zielmarge erreicht' }[farbe] || ''; }
   // Kennzahlenstreifen über dem Arbeitsbereich bei eingeklappter Spalte (U17)
   function streifenHtml(k, D, farbeM, B, bk, anz) {
@@ -252,6 +256,7 @@
     return '<div class="ks-streifen" role="region" aria-label="Kennzahlen">' +
       '<button type="button" class="kst" data-go="preisblatt" title="Laufzeitumsatz: Preise × Planmengen ' + esc(euro(k.angebot)) + '"><span class="l">Angebot</span><b>' + euroK(k.angebot) + '</b>' + D('angebot') + '</button>' +
       '<button type="button" class="kst" data-go="zuschlaege" title="EBITA vom Laufzeitumsatz' + (istZahl(k.ziel) ? ', Zielmarge ' + esc(pct(k.ziel)) : '') + margeWort + '"><span class="l">EBITA</span><b class="' + farbeM + '">' + pct(k.marge) + '</b>' + D('marge', 'pp') + '</button>' +
+      '<button type="button" class="kst" data-go="zuschlaege" title="' + esc(gpTitel(k)) + '"><span class="l">GP</span><b class="' + gpFarbe(k) + '">' + pct(k.gp) + '</b></button>' +
       '<button type="button" class="kst" data-go="pruefung" title="' + esc(k.freigabe.grund || '') + '"><span class="l">Freigabe</span><b class="' + (k.freigabe.stufe === 'gesperrt' ? 'red' : (k.freigabe.stufe === 'regulaer' ? 'green' : 'amber')) + '">' + esc(FREIGABE[k.freigabe.stufe] || k.freigabe.stufe) + '</b></button>' +
       (k.luecke > 0.5 ? '<button type="button" class="kst" data-go="verteilung"><span class="l">Nicht in Preisen</span><b class="red">' + euroK(k.luecke) + '</b></button>' : '') +
       (B ? '<button type="button" class="kst vgl" data-act="vgl-zeigen"' + (B.fehlt || !bk ? ' disabled' : '') + ' title="' + esc(B.fehlt || 'Abweichung zu ' + B.titel) + '"><span class="l">Abweichung</span><b>' + (B.fehlt ? '–' : !bk ? 'nicht rechenbar' : anz ? anz + ' geändert' : 'unverändert') + '</b></button>' : '') +
@@ -283,8 +288,10 @@
       zelle('Walkaway', euroK(k.walkaway), { go: 'zuschlaege', s: 'Spanne ' + euroK(k.spanne), titel: 'Umsatz ohne Verhandlungsaufschlag ' + euro(k.walkaway), d: D('walkaway') }));
     h += '<h3 class="ks-group">Marge</h3>' + paar(zelle('EBITA', pct(k.marge), { farbe: farbeM, go: 'zuschlaege', s: euroK(k.ebita), titel: 'EBITA vom Laufzeitumsatz (mit Verhandlungsaufschlag)' + margeWort, d: D('marge', 'pp') }),
       zelle('Walkaway', pct(k.margeW), { go: 'zuschlaege', s: 'EBITA ohne Verhandlung', d: D('margeW', 'pp') }));
+    h += paar(zelle('GP-Marge', pct(k.gp), { go: 'zuschlaege', s: 'EBITA + HV + BU', titel: gpTitel(k), d: D('gp', 'pp') }),
+      zelle('GP Walkaway', pct(k.gpW), { farbe: gpFarbe(k), go: 'projekt', s: gpZustand(k), titel: gpTitel(k), d: D('gpW', 'pp') }));
     var fgAlt = bk && bk.freigabe.stufe !== k.freigabe.stufe ? '<span class="d">vorher ' + esc(FREIGABE[bk.freigabe.stufe] || bk.freigabe.stufe) + '</span>' : '';
-    h += paar(zelle('Zielmarge', istZahl(k.ziel) ? pct(k.ziel) : '–', { farbe: istZahl(k.ziel) ? '' : 'amber', go: 'projekt', s: istZahl(k.ziel) ? (k.marge >= k.ziel ? 'gehalten' : 'unterschritten um ' + pct(k.ziel - k.marge)) : 'nicht gesetzt' }),
+    h += paar(zelle('Zielmarge', istZahl(k.ziel) ? pct(k.ziel) : '–', { farbe: istZahl(k.ziel) ? '' : 'amber', go: 'projekt', titel: zielTitel(k), s: istZahl(k.ziel) ? (k.marge >= k.ziel ? 'gehalten' : 'unterschritten um ' + pct(k.ziel - k.marge)) : 'nicht gesetzt' }),
       zelle('Freigabe', esc(FREIGABE[k.freigabe.stufe] || k.freigabe.stufe), { farbe: k.freigabe.stufe === 'gesperrt' ? 'red' : (k.freigabe.stufe === 'regulaer' ? 'green' : 'amber'), go: 'pruefung', s: esc(k.freigabe.grund), titel: k.freigabe.grund, d: fgAlt }));
     h += '<h3 class="ks-group">Kosten · ' + (S.jahr === 'lz' ? 'Laufzeit' : S.jahr) + '</h3>' + paar(zelle('Selbstkosten', euroK(k.kostenSicht), { go: 'zuschlaege', d: D('kostenSicht') }),
       zelle('FTE brutto', zahl(k.fteB, 2), { go: 'personal', s: k.jahrFte + ' · netto ' + zahl(k.fteN, 2), d: Dj('fteB', 'fte') }));

@@ -60,7 +60,8 @@ ok(RS.grundlage(vor.map((p, i) => Object.assign({}, p, { quelle: 'nachkalkulatio
 
 // ── 3 Bewertung bei festem Angebot ──
 const R0 = K.rechne(PA), B = RS.basis(PA), L0 = RS.lauf(B, vor, basiswerte(vor), []);
-near(L0.ergebnis, R0.ueberleitung.ebita + B.risiko, 'ohne Schwankung: Ergebnis = EBITA + Risiko des Plans', 1e-3);
+near(L0.ergebnis, R0.ueberleitung.ebita, 'ohne Schwankung: Ergebnis = EBITA des Plans', 1e-3);
+near(B.ebita, R0.ueberleitung.ebita - R0.ueberleitung.risiko, 'Plan der Simulation = EBITA nach verbrauchtem Risikozuschlag', 1e-6);
 near(L0.umsatz, R0.laufzeitumsatz.angebot, 'ohne Schwankung: Umsatz = Laufzeitumsatz', 1e-3);
 const kt = (id) => R0.kostentraeger.find((p) => p.id === id);
 const L9 = laufMit(PA, { 'menge.alle': 0.9 });
@@ -155,7 +156,7 @@ ok(km.ziel.wert > 0.93 && km.ziel.wert < 0.945 && km.verlust.wert < km.ziel.wert
 near(laufMit(PA, { 'menge.alle': km.verlust.wert }).marge, 0, 'Kipppunkt Verlust: Marge null', 1e-6);
 const ki = KP.zeilen.find((z) => z.id === 'inflation'), kk = KP.zeilen.find((z) => z.id === 'krankheit'), kp = KP.zeilen.find((z) => z.id === 'personal');
 ok(ki.kritisch === 'oben' && ki.ziel.wert === null && ki.ziel.jenseits === 0.1 && !ki.ziel.inSpanne, 'Inflation: kein Kipppunkt bis +10 Pp');
-ok(kp.kritisch === 'oben' && kp.ziel.wert > 1 && !kp.ziel.inSpanne && Math.abs(kk.ziel.abstand - (kk.ziel.wert - PA.kalender.krankheit)) < 1e-9, 'Personal und Krankheit: kritisch nach oben');
+ok(kp.kritisch === 'oben' && kp.ziel.wert > 1.07 && kp.ziel.wert < 1.075 && Math.abs(kk.ziel.abstand - (kk.ziel.wert - PA.kalender.krankheit)) < 1e-9, 'Personal und Krankheit: kritisch nach oben');
 const KP0 = RS.kipppunkte(fallA((P) => { delete P.zielmarge; })), KP2 = RS.kipppunkte(PA, { zielmarge: 0.2 });
 ok(KP0.zeilen.every((z) => z.ziel === null) && KP0.hinweise.some((h) => /Kipppunkte nur für die Gewinnschwelle/.test(h)), 'ohne Zielmarge nur die Gewinnschwelle');
 ok(KP2.zeilen.filter((z) => z.ziel).every((z) => z.ziel.bereits) && KP2.hinweise.some((h) => /liegt schon unter der Zielmarge/.test(h)), 'Zielmarge über der Planmarge: bereits verfehlt');

@@ -180,11 +180,19 @@ Zuschlagssätze: `standard` und je Kostenblock; ein fehlender Satz gilt wie der 
 
 ### `zielmarge`
 
-Zielmarge (EBITA vor kalkulatorischen Zinsen, vom Umsatz) der Gesellschaft für die Freigabe.
+Zielmarge (EBITA vor kalkulatorischen Zinsen und nach Risikozuschlag, vom Umsatz) der Gesellschaft für die Freigabe; verglichen wird mit Zielmarge + Risikoanteil am Umsatz (Nr. 6).
 
 | Feld | Typ | Pflicht | Verweis | Erklärung |
 |---|---|---|---|---|
-| `zielmarge` | Zahl ≥ 0 |  |  | Zielmarge (EBITA vor kalkulatorischen Zinsen, vom Umsatz) der Gesellschaft für die Freigabe |
+| `zielmarge` | Zahl ≥ 0 |  |  | Zielmarge (EBITA vor kalkulatorischen Zinsen und nach Risikozuschlag, vom Umsatz) der Gesellschaft für die Freigabe; verglichen wird mit Zielmarge + Risikoanteil am Umsatz (Nr. 6) |
+
+### `gpMindest`
+
+Mindest-GP-Marge im Walkaway (GP = EBITA + HV + BU, vom Umsatz) der Gesellschaft; darunter Freigabe der Geschäftsführung (Nr. 11).
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `gpMindest` | Zahl ≥ 0 |  |  | Mindest-GP-Marge im Walkaway (GP = EBITA + HV + BU, vom Umsatz) der Gesellschaft; darunter Freigabe der Geschäftsführung (Nr. 11) |
 
 ### `abruf`
 
@@ -397,9 +405,11 @@ Investitionen.
 | `capex[].preis` | Zahl ≥ 0 |  |  | Stückpreis |
 | `capex[].menge` | Zahl ≥ 0 |  |  | Menge |
 | `capex[].vonJahr` | ganze Zahl | ja |  | erstes Jahr der Abschreibung |
-| `capex[].bisJahr` | ganze Zahl | ja |  | letztes Jahr der Abschreibung |
+| `capex[].bisJahr` | ganze Zahl |  |  | letztes Jahr der Abschreibung; entfällt mit Nutzungsdauer |
+| `capex[].nutzungsdauer` | Zahl ≥ 0 |  |  | wirtschaftliche Nutzungsdauer in Monaten (Nr. 60); ohne Angabe Abschreibung über vonJahr bis bisJahr im Vertrag |
+| `capex[].verwertung` | Auswahl: weiter, verkauf, keine |  |  | Was nach dem Einsatz geschieht: weiter (Weiterverwendung, nur Wertverzehr im Vertrag), verkauf (Verkauf oder Rücknahme zum Restwert), keine (Vertrag trägt alles); ohne Angabe aus Restwert und Nutzungsdauer |
 | `capex[].einsatzBisJahr` | ganze Zahl |  |  | Einsatz bis zu diesem Jahr; ohne Angabe bis zum Ende des Projekts, auch über die Abschreibung hinaus (Nr. 17) |
-| `capex[].restwert` | Zahl ≥ 0 |  |  | Restwert am Ende |
+| `capex[].restwert` | Zahl ≥ 0 |  |  | Nettoerlös bei Verkauf oder Rücknahme am Ende des Einsatzes, nach Kosten der Verwertung |
 | `capex[].zinsen` | ja/nein |  |  | kalkulatorische Zinsen rechnen |
 | `capex[].los` | Text |  | `lose` | Los oder Bereich (Kennung aus `lose`) |
 | `capex[].saetze` | Objekt |  |  | Zuschlagssätze dieser Kostenposition; ein fehlender Satz gilt wie der Kostenblock (Nr. 26) |
@@ -431,8 +441,10 @@ Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse.
 | `positionen[].name` | Text |  |  | Bezeichnung |
 | `positionen[].block` | Auswahl: opex, fremd, miete, sopro | ja |  | Kostenblock |
 | `positionen[].art` | Auswahl: leasing, verbrauch |  |  | Art bei OPEX (Leasing zählt in den OtO-Wert „Leasing p. a.“) (nur bei block opex) |
-| `positionen[].preisMonat` | Zahl ≥ 0 |  |  | Preis je Monat |
-| `positionen[].menge` | Zahl ≥ 0 oder je Jahr |  |  | Menge, ein Wert oder je Jahr |
+| `positionen[].preisMonat` | Zahl ≥ 0 |  |  | Preis je Einheit und Bezug (Standard je Monat) |
+| `positionen[].menge` | Zahl ≥ 0 oder je Jahr |  |  | Menge im Bezug, ein Wert oder je Jahr; bei Bezug jahr die Menge eines vollen Jahres |
+| `positionen[].bezug` | Auswahl: monat, jahr, einmalig |  |  | Bezug von Preis und Menge (Nr. 61): monat (Standard), jahr, einmalig |
+| `positionen[].jahr` | ganze Zahl |  |  | Jahr der einmaligen Kosten; ohne Angabe das erste |
 | `positionen[].inflation` | ja/nein |  |  | Preis steigt mit der Inflation |
 | `positionen[].vorlaufMonate` | Zahl ≥ 0 |  |  | Monate vor SOP in der Projektierungsphase (höchstens die Monate des Blocks) |
 | `positionen[].los` | Text |  | `lose` | Los oder Bereich (Kennung aus `lose`) |
@@ -482,7 +494,7 @@ Projektierungsphase und Implementierung.
 | `implementierung.umlage` | Auswahl: jahr1, laufzeit |  |  | Umlage der Kosten: erstes Jahr oder anteilig über die Laufzeit |
 | `implementierung.verrechnung` | Auswahl: einmalpreis, umlage, keine |  |  | Verrechnung: Einmalpreis, Umlage auf die Preise oder keine (mit Begründung) |
 | `implementierung.begruendung` | Text |  |  | Begründung, wenn nicht verrechnet wird |
-| `implementierung.zinsen` | ja/nein |  |  | Zinsen der Vorfinanzierung bei Umlage auf die laufenden Preise (Kapitalzins, Annuität über die Laufzeit); ohne Angabe ja |
+| `implementierung.zinsen` | ja/nein |  |  | entfallen seit 23.12.2026 (keine Vorfinanzierungszinsen, Nr. 20); ältere Dateien, ohne Wirkung |
 | `implementierung.team` | Liste |  |  | Implementierungsteams |
 | `implementierung.team[].name` | Text |  |  | Bezeichnung |
 | `implementierung.team[].team` | Auswahl: standort, anlauf |  |  | Standortteam oder Anlaufteam |
@@ -610,6 +622,7 @@ Abdeckung der Saisonspitze des eigenen Personals (ENTSCHEIDUNGEN Nr. 32); Vorgab
 | `spitze.art` | Auswahl: fremd, ueberstunden, befristet |  |  | Abdeckung der Spitze: Fremdpersonal zum Stundensatz, Überstunden mit Zuschlag, befristete Einstellung |
 | `spitze.stundensatz` | Zahl ≥ 0 |  |  | Stundensatz des Fremdpersonals für die Spitze (steigt wie der Tarif der Lohngruppe) |
 | `spitze.zuschlag` | Zahl ≥ 0 |  |  | Überstundenzuschlag vom Grundlohn, ohne Angabe 25 % |
+| `spitze.auchPzt` | ja/nein |  |  | Saisonprofil auch auf FTE und Stunden aus dem Prozesszeitentool (Nr. 62); ohne Angabe nicht, die Planung gilt dort als vollständig |
 | `spitze.lohngruppen` | je Lohngruppe |  |  | Regel je Lohngruppe, übersteuert die Vorgabe |
 | `spitze.lohngruppen.*.art` | Auswahl: fremd, ueberstunden, befristet |  |  | Abdeckung der Spitze: Fremdpersonal zum Stundensatz, Überstunden mit Zuschlag, befristete Einstellung |
 | `spitze.lohngruppen.*.stundensatz` | Zahl ≥ 0 |  |  | Stundensatz des Fremdpersonals für die Spitze (steigt wie der Tarif der Lohngruppe) |

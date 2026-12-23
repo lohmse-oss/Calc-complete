@@ -84,7 +84,8 @@ for (let n = 0; n < N; n++) {
   const sj = Object.values(R.laufzeitumsatz.jeJahr).reduce((a, b) => a + b, 0);
   if (!nah(sj, U, tol)) befund(name, was, 'Σ Jahre ' + sj + ' ≠ Laufzeitumsatz ' + U);
   if (!nah(ue.laufzeitumsatz, U, tol)) befund(name, was, 'Überleitung nennt anderen Umsatz');
-  if (!nah(ue.ebita, U - ue.selbstkosten - ue.risiko - ue.umlagen, tol)) befund(name, was, 'EBITA ≠ Umsatz − Selbstkosten − Risiko − Umlagen (' + (ue.ebita - (U - ue.selbstkosten - ue.risiko - ue.umlagen)) + ')');
+  if (!nah(ue.ebita, U - ue.selbstkosten - ue.umlagen, tol)) befund(name, was, 'EBITA ≠ Umsatz − Selbstkosten − Umlagen (' + (ue.ebita - (U - ue.selbstkosten - ue.umlagen)) + ')');
+  if (!nah(ue.grossProfit, ue.ebita + ue.hv + ue.bu, tol) || !nah(ue.grossProfit, U - ue.selbstkosten - ue.nl, tol)) befund(name, was, 'GP ≠ EBITA + HV + BU oder ≠ Umsatz − Selbstkosten − NL');
   if (Math.abs(U) > 1 && ue.marge !== null && !nah(ue.marge, ue.ebita / U, 1e-9)) befund(name, was, 'Marge ≠ EBITA ÷ Umsatz');
   if (R.laufzeitumsatz.walkaway > U + tol) befund(name, was, 'Walkaway ' + R.laufzeitumsatz.walkaway + ' > Angebot ' + U);
   if (JSON.stringify(K.rechne(P).laufzeitumsatz) !== JSON.stringify(R.laufzeitumsatz)) befund(name, was, 'zweite Rechnung anders');

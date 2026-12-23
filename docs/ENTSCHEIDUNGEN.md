@@ -40,7 +40,7 @@ vorgelegt und entschieden wurden.
 | 17 | Wartung | Prozentsatz vom Anschaffungswert je Jahr |
 | 18 | Kunden-Arbeitstage | künftig aus Prozesszeitentool und Abdeckungsplaner; bis dahin ein Wert je Projekt |
 | 19 | Projektierungsphase | Startmonat je Position |
-| 20 | Vorfinanzierung der Implementierung | bei Umlage auf die laufenden Preise Zinsen mit dem Kapitalzins; je Angebot abschaltbar |
+| 20 | Vorfinanzierung der Implementierung | entfällt seit 23.12.2026: keine Zinsen auf Projektierung und Anlauf |
 | 21 | Gleitklausel | Kostenelementeklausel mit Festanteil aus der Kostenstruktur; Abrufstunden gleiten mit dem Lohn |
 | 22 | Nachkommastellen | Preise unter 10 € mit vier Stellen, sonst zwei; je Angebot und Preisbaustein übersteuerbar |
 | 23 | Schichtzuschläge (V1) | Zuschläge und Prämien in der bezahlten Abwesenheit; keine Sozialversicherung auf den steuerfreien Teil, Sätze nach § 3b EStG |
@@ -55,7 +55,7 @@ und `src/schema.js`.
 - **Umgesetzt:** E1, E2, E3, E8 sowie Nr. 1–9, 11, 13–17 und 19–25.
 - **Prüfung des Rechenkerns (10.12.2026):** zwei Fehler behoben, ohne Entscheidung, weil die Regel eindeutig ist: Ein Tarif je
   Jahr aus der Projektakte gilt in seinem Jahr (bisher las der Kern nur das Startjahr), und die kalkulatorischen Zinsen verzinsen
-  den Restwert mit, der bis zum Ende gebunden bleibt (Annuität auf Anschaffungswert − Barwert des Restwerts). Der Excel-Modus
+  den Restwert mit, der bis zum Ende gebunden bleibt (seit 23.12.2026 als Zinsen auf das gebundene Kapital, Nr. 60). Der Excel-Modus
   rechnet beides wie die V6.1.
 - **Nr. 6:** Kipppunkte und Tornado stehen vor der Simulation. Die Simulation prüft den Risikosatz, urteilt aber erst mit Spannen
   aus der Nachkalkulation. Die Schwelle und die Spannen sind offene Werte.
@@ -156,6 +156,12 @@ Fall A ist der Referenzfall aus der V6.1, gegen den der Kern geprüft ist (`test
 - **Verworfen:** Risikozuschlag direkt aus der Simulation ableiten; Pauschalsatz ohne Prüfung; Urteil auf Grundlage
   unbelegter Spannen.
 
+- **Geändert am 23.12.2026 (E5, K15):** Der Risikozuschlag ist Preisbestandteil und kein Aufwand; das EBITA zieht ihn nicht mehr ab.
+  Die Zielmarge der Gesellschaft gilt unverändert nach Risikozuschlag. Verglichen wird das EBITA deshalb mit Zielmarge +
+  Risikoanteil am Umsatz („wirksame Zielmarge“). So ändert die neue Darstellung die Freigabe nicht. Wird der Wert der Gesellschaft
+  später ohne Risikozuschlag vorgegeben, ist diese Addition zu streichen, sonst zählt der Risikosatz doppelt.
+  Die Simulation rechnet das eingetretene Risiko als Kosten und misst weiter an der Zielmarge der Gesellschaft.
+
 ### 7 Target Costing
 
 - **Entscheidung:** entfällt. Zielpreise der Kunden liegen nie vor. Das Werkzeug rechnet nur von unten nach oben.
@@ -205,6 +211,10 @@ Fall A ist der Referenzfall aus der V6.1, gegen den der Kern geprüft ist (`test
 - **Beleg:** Im Preisblatt zu P2 haben Wareneingang und Warenausgang denselben Preis, obwohl die Kalkulation sie verschieden rechnet.
 
 ## C. Umfang und Betrieb
+
+- **Ergänzt am 23.12.2026 (K12-E03):** Gross Profit = EBITA + HV + BU; GP-Marge = GP ÷ angebotener Umsatz, im Kopf, je Jahr und in
+  den OtO-Werten. Liegt die GP-Marge im Walkaway unter dem Mindestwert der Gesellschaft (`gpMindest`), gibt die Geschäftsführung
+  frei, auch ohne Preise unter der Kalkulation. Der Wert steht in den Stammdaten und nicht im Code; ohne Wert meldet die Prüfung es.
 
 ### 12 Umfang der ersten Version
 
@@ -287,12 +297,11 @@ entschieden und umgesetzt.
 
 ### 20 Vorfinanzierung der Implementierung
 
-- **Entscheidung:** Wird die Implementierung über die laufenden Preise verdient (Verrechnung „Umlage“), trägt sie Zinsen mit dem
-  Kapitalzins, als Annuität über die Laufzeit und damit gleich je Monat, wie die Investitionen (Nr. 2). Je Angebot abschaltbar,
-  etwa wenn der Kunde die Implementierung nach Meilensteinen zahlt.
-- **Verworfen:** ohne Zinsen wie die V6.1.
-- **Beleg:** Fall A mit Umlage: 216.000 € Implementierung über 30 Monate, Zinsen bei 6 % 17.143 € (0,47 % vom Laufzeitumsatz).
-- **Folge:** Der Hinweis zur Umlage nennt den Betrag. Beim Einmalpreis und im Excel-Modus keine Zinsen.
+- **Entscheidung (23.12.2026, mit dem Controlling abgestimmt):** Auf Projektierungs- und Anlaufkosten werden keine
+  Vorfinanzierungszinsen gerechnet oder ausgewiesen, auch nicht bei Umlage auf die laufenden Preise. Zinsen auf Investitionen bleiben (Nr. 60).
+- **Ersetzt:** die Fassung vom Dezember 2026 (Zinsen als Annuität über die Laufzeit, je Angebot abschaltbar).
+- **Beleg:** Fall A mit Umlage: Laufzeitumsatz 3.698.274 € statt 3.719.508 €; die Umlage kostet jetzt so viel wie der Einmalpreis.
+- **Folge:** Das Feld `implementierung.zinsen` aus älteren Dateien hat keine Wirkung. Der Hinweis auf die vorzeitige Kündigung bleibt.
 
 ### 21 Gleitklausel mit Festanteil
 
@@ -388,6 +397,20 @@ Excel-Modus rechnet weiter wie die V6.1.
   (9,64 %).
 - **Folge:** Überleitung, EBITA je Jahr, Wasserfall, OtO-Werte und Risikorechnung (Ergebnis, Kipppunkte, Simulation) rechnen
   vor kalkulatorischen Zinsen. Die Oberfläche nennt den Betrag der Zinsen als Hinweis. Der Excel-Modus rechnet wie MGMT nach Zinsen.
+
+- **Geändert am 23.12.2026 (E7, K11-E01, K15):** EBITA = Laufzeitumsatz − (Selbstkosten − kalkulatorische Zinsen) − Umlagen. HV, BU und
+  NL sind Sätze vom tatsächlich angebotenen Umsatz: Ein Nachlass senkt sie mit, der Verhandlungsaufschlag erhöht sie. Je Preisbaustein
+  gilt der Mischsatz seiner Kosten, ohne zugeordnete Kosten der Standardsatz.
+- **Vorher und nachher** (gleiche Eingaben; Umsatz ändert sich nur durch die Zinsen nach Nr. 60):
+
+  | Fall | EBITA vorher | nachher | Umlagen vorher | nachher | GP-Marge Angebot | Walkaway |
+  |---|---|---|---|---|---|---|
+  | A | 363.914 € (9,84 %) | 386.606 € (10,45 %) | 337.307 € | 351.315 € | 17,95 % | 14,61 % |
+  | B | 549.395 € (9,82 %) | 583.072 € (10,42 %) | 510.395 € | 531.639 € | 17,92 % | 14,58 % |
+  | C | 2.015.938 € (23,75 %) | 1.956.543 € (23,05 %) | 550.700 € | 678.933 € | 30,55 % | 25,32 % |
+
+  Ohne Risikoabzug allein stiege Fall A auf 10,84 %; die Umlagen auf den Verhandlungsaufschlag nehmen davon 0,38 Prozentpunkte zurück.
+  Der Excel-Modus rechnet unverändert wie die V6.1.
 
 ## G. Zuschläge individualisierbar wie im COCKPIT (11.12.2026)
 
@@ -1243,11 +1266,36 @@ Dateiformate und Übergaben bleiben unverändert.
 - **Absicherung:** `test/gestaltung-test.js` (Grundfläche bei hellem und dunklem Systemschema, kein Logo und kein Firmenname,
   Schriftfolge, Tooltip, Statuswörter, gekürzte Zellen, Druck), Teil von `npm run test:ui`. Kontrast der Schrift mindestens 4,5:1.
 
+### 60 Investitionen: Nutzungsdauer, Verwertung und Zinsen auf gebundenes Kapital
+
+- **Entscheidung (23.12.2026, E8, CAP-E01 bis E06):** Die Nutzungsdauer in Monaten ist ein eigenes Feld. Drei Fälle nach dem Einsatz:
+  - **Weiterverwendung:** Der Vertrag trägt Anschaffungswert ÷ Nutzungsdauer × Monate im Einsatz.
+  - **Verkauf oder Rücknahme:** Anschaffungswert − Nettoerlös, verteilt über den Einsatz. Der Erlös bleibt bis dahin gebunden.
+  - **Keine Weiterverwendung:** Der Vertrag trägt den ganzen Wert.
+- **Zinsen:** gebundenes Kapital × Jahreszins ÷ 12, je Monat auf den Mittelwert aus Anfangs- und Endbestand; angebrochene Monate anteilig.
+  Der Zins ist ein nominaler Jahreszins. Die Annuität gilt nur noch im Excel-Modus.
+- **Ältere Dateien:** ohne Nutzungsdauer verteilt sich der Wert wie bisher auf die Jahre im Vertrag; mit Restwert gilt „Verkauf“.
+- **Beleg:** 60.000 €, 48 Monate Vertrag, 72 Monate Nutzung, 6 %: 49.600 € bei Weiterverwendung (40.000 € Wertverzehr, 9.600 €
+  Zinsen); über den Vertrag verteilt mit Annuität waren es 67.637 €. Alle Sollwerte in `test/ergebnisrechnung-test.js`.
+
+### 61 Bezug laufender Kosten: je Monat, je Jahr oder einmalig
+
+- **Entscheidung (23.12.2026, OPEX-E01):** Jede Position nennt ihren Bezug am Feld. Je Monat: Preis × Menge × Monate (Standard, wie bisher).
+  Je Jahr: Preis × Jahresmenge, angebrochene Jahre anteilig. Einmalig: Preis × Menge im genannten Jahr, ohne Vorlauf vor SOP.
+- **Grund:** Eine Jahresmenge ergab bisher das Zwölffache.
+- **Nicht umgesetzt:** eine einheitliche Kostenposition ohne Trennung von Investition und Betrieb (OPEX-E02) ist zurückgestellt (E9).
+
+### 62 Saisonprofil und Werte aus dem Prozesszeitentool
+
+- **Entscheidung (23.12.2026):** Ein Saisonprofil am Preisbaustein wirkt nicht auf Funktionen, deren FTE oder Stunden aus dem Prozesszeitentool kommen;
+  die Planung dort gilt als vollständig, wie beim Anlauf. Wer dort ohne Monatsmengen plant, schaltet es unter „Saisonspitzen“ ein.
+  Beide Fälle meldet die Kalkulation.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.
 
-- Zielmarge (Mindest-EBITA, vor kalkulatorischen Zinsen) und Risikosatz je Gesellschaft: Stammdaten von Controlling.
+- Mindest-GP-Marge im Walkaway (`gpMindest`, Nr. 11), Zielmarge (Mindest-EBITA, vor kalkulatorischen Zinsen, nach Risikozuschlag) und Risikosatz je Gesellschaft: Stammdaten von Controlling.
 - Anteil der Unfallversicherung am SV-Satz (`lohn.uvAG`, Nr. 23) je Gesellschaft: Lohnbuchhaltung. Ohne Angabe gilt 0; dann
   rechnet der Kern auch die Unfallversicherung auf den steuerfreien Teil als beitragsfrei (Kosten um wenige Cent je Stunde zu niedrig).
 - Krankheitstage und Sozialversicherung des Overheads je Gesellschaft (Prüfung vom 10.12.2026): Der Standard ist seit 16.12.2026 15 Krankheitstage

@@ -150,21 +150,23 @@
     K.BLOECKE.forEach(function (b) { var x = B[b]; t.kosten += x.kosten; t.umlagen += x.umlagen; t.risiko += x.risiko; t.gewinn += x.gewinn; t.verhandlung += x.verhandlung; t.ohneV += x.umsatzOhneV; t.mitV += x.umsatzMitV; });
     var U = R.ueberleitung, lzu = R.laufzeitumsatz.angebot, diff = lzu - t.mitV, max = Math.max(t.mitV, lzu) * 1.02;
     t.zinsen = U.zinsen || 0;
+    // Umlagen gelten vom angebotenen Umsatz, also auch auf den Verhandlungsaufschlag; der Risikozuschlag zählt nicht als Aufwand
+    var ebitaBei = function (u) { return pct((u - t.kosten + t.zinsen - t.umlagen * (t.ohneV ? u / t.ohneV : 1)) / u); };
     var stufen = [
       { l: 'Selbstkosten', a: 0, w: t.kosten, sum: true },
       { l: '+ Umlagen HV, BU, NL', a: t.kosten, w: t.umlagen },
       { l: '+ Risiko', a: t.kosten + t.umlagen, w: t.risiko },
       { l: '+ Gewinn', a: t.kosten + t.umlagen + t.risiko, w: t.gewinn },
-      { l: '= Walkaway (kalkuliert)', a: 0, w: t.ohneV, sum: true, s: 'EBITA ' + pct((t.ohneV - t.kosten + t.zinsen - t.risiko - t.umlagen) / t.ohneV) },
+      { l: '= Walkaway (kalkuliert)', a: 0, w: t.ohneV, sum: true, s: 'EBITA ' + ebitaBei(t.ohneV) },
       { l: '+ Verhandlung', a: t.ohneV, w: t.verhandlung },
-      { l: '= Angebot (kalkuliert)', a: 0, w: t.mitV, sum: true, s: 'EBITA ' + pct((t.mitV - t.kosten + t.zinsen - t.risiko - t.umlagen) / t.mitV) }
+      { l: '= Angebot (kalkuliert)', a: 0, w: t.mitV, sum: true, s: 'EBITA ' + ebitaBei(t.mitV) }
     ];
     if (Math.abs(diff) >= 1) stufen.push({ l: (diff < 0 ? '− ' : '+ ') + 'Überleitung', a: Math.min(t.mitV, lzu), w: Math.abs(diff), s: 'siehe Prüfungen' });
     stufen.push({ l: '= Laufzeitumsatz (Preis × Menge)', a: 0, w: lzu, sum: true, s: 'EBITA ' + pct(U.marge) });
     h += '<div class="card"><h3>Preisbildung über die Laufzeit</h3><div class="wf" role="table" aria-label="Wasserfall der Preisbildung">' + stufen.map(function (x) {
       return '<div class="zr" role="row"><div class="wl' + (x.sum ? ' sum' : '') + '" role="rowheader">' + esc(x.l) + '</div><div class="wb" role="cell"><i class="' + (x.sum ? 'sum' : '') + '" style="left:' + (x.a / max * 100).toFixed(3) + '%;width:' + Math.max(x.w / max * 100, 0.3).toFixed(3) + '%" tabindex="0" data-dia="' + esc(euro(x.w) + '|' + x.l.replace(/^[=+−] /, '') + (x.sum ? '' : '|' + pct(x.w / t.mitV) + ' vom Angebot')) + '"></i></div>' +
         '<div class="wv' + (x.sum ? ' sum' : '') + '" role="cell">' + euro(x.w) + (x.s ? '<small>' + esc(x.s) + '</small>' : '') + '</div></div>';
-    }).join('') + '</div><p class="hinweis tt">EBITA = Umsatz − Selbstkosten ohne kalkulatorische Zinsen − Risiko − Umlagen. Maßgeblich ist der Laufzeitumsatz aus gerundeten Preisen × Planmengen.' +
+    }).join('') + '</div><p class="hinweis tt">EBITA = Umsatz − Selbstkosten ohne kalkulatorische Zinsen − Umlagen vom angebotenen Umsatz. Gross Profit = EBITA + HV + BU. Der Risikozuschlag ist Preisbestandteil, kein Aufwand. Maßgeblich ist der Laufzeitumsatz aus gerundeten Preisen × Planmengen.' +
       (t.zinsen ? ' Die kalkulatorischen Zinsen (' + euro(t.zinsen) + ') stecken in den Selbstkosten und damit in den Preisen, sind aber keine Aufwendungen und zählen nicht gegen das EBITA.' : '') + '</p></div>';
     // Abrufstunden zu Vollkosten (Nr. 24)
     var AG = U.abrufGemeinkosten || {}, ABR = P.abruf || {}, unter = typeof ABR.gemeinkosten === 'number' && ABR.gemeinkosten < AG.kalkuliert - 1e-9;

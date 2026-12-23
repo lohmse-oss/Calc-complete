@@ -68,6 +68,9 @@
     return m;
   }
   var INFO_HINWEISE = [/wie Vorjahr übernommen$/, /^Anlauf wirkt nicht auf Funktionen aus dem Prozesszeitentool/, /^Fixanteil von Hand gesetzt/, /^Überleitung: /, /^Einsatzstunden des Fremdpersonals aus FTE geschätzt/];
+  function gpPruefung(P, add) {
+    if (typeof P.gpMindest !== 'number') add('info', 'Mindest-GP-Marge fehlt: Der Walkaway wird nicht geprüft; der Wert steht in den Stammdaten der Gesellschaft', 'projekt', 'Regel', { feld: 'gpMindest' });
+  }
   function pruefungen() {
     var P = S.P, out = [], R = S.R;
     if (!P) return out;
@@ -100,6 +103,7 @@
     if (!hatEingaben()) return out;
     if (!(P.preise || []).length) add('gelb', 'Noch kein Preisbaustein: Ohne Preise gibt es keinen Laufzeitumsatz', 'preise', 'Regel');
     if (typeof P.zielmarge !== 'number') add('gelb', 'Zielmarge der Gesellschaft fehlt: Die Freigabe kann Preise unter der Kalkulation nicht einstufen', 'projekt', 'Regel', { feld: 'zielmarge' });
+    gpPruefung(P, add);
     var st = (P.saetze || {}).standard || {};
     if (!K.SATZ_FELDER.some(function (f) { return st[f]; })) add('gelb', 'Standardsätze der Gesellschaft fehlen: Gewinn, Risiko und Umlagen sind 0', 'zuschlaege', 'Regel', { feld: 'saetze.standard.gewinn' });
     // Sozialversicherung des Arbeitgebers: ohne Satz rechnet der Kern mit 0 %. Bewusst keine Vorbelegung, weil die Sätze je Land
@@ -163,8 +167,8 @@
       if (!fg.some(function (s) { return s.pruefsumme === jetzt; })) add('info', 'Der Arbeitsstand weicht vom freigegebenen Stand „' + (fg[fg.length - 1].titel || fg[fg.length - 1].id) + '“ ab; die Angebotsunterlage kommt aus dem Stand', 'staende', 'Abgabe');
     }
     (P.staende || []).forEach(function (s) { if (s.freigabe && !V.freigabeGueltig(s)) add('rot', 'Stand „' + (s.titel || s.id) + '“: Freigabe ungültig, der Stand wurde nach der Freigabe verändert', 'staende', 'Abgabe'); });
-    if (R && !R.gesperrt && R.option && !R.option.fehler && istZahl(P.zielmarge) && R.option.marge !== null && R.option.marge < P.zielmarge)
-      add('gelb', 'Optionszeitraum: EBITA-Marge ' + pct(R.option.marge) + ' unter der Zielmarge ' + pct(P.zielmarge) + '; Preisfortschreibung der Option prüfen', 'summary', 'Regel');
+    if (R && !R.gesperrt && R.option && !R.option.fehler && istZahl(P.zielmarge) && R.option.marge !== null && R.option.marge < R.ueberleitung.zielWirksam)
+      add('gelb', 'Optionszeitraum: EBITA-Marge ' + pct(R.option.marge) + ' unter der Zielmarge ' + pct(R.ueberleitung.zielWirksam) + '; Preisfortschreibung der Option prüfen', 'summary', 'Regel');
     if ((P.positionen || []).some(function (p) { return p.block === 'miete'; })) add('info', 'Lessons Learned: Eine Mietkaution verursacht Avalkosten – als Position unter Betrieb oder Fremdleistungen erfassen, falls vereinbart', 'miete', 'Regel');
     return out;
   }
@@ -226,7 +230,7 @@
     if (R) {
       var f = R.ueberleitung.freigabe;
       h += '<div class="card"><div class="freigabe"><span class="dot ' + (f.stufe === 'gesperrt' ? 'rot' : f.stufe === 'regulaer' ? 'gruen' : 'gelb') + '" style="width:14px;height:14px"></span><div><div class="stufe">Freigabe: ' + esc(FREIGABE[f.stufe] || f.stufe) + '</div><div class="dim">' + esc(f.grund) + '</div></div></div>' +
-        '<p class="hinweis">Regulär: keine Preise unter der Kalkulation. Vertriebsleitung: Preise unter der Kalkulation bei gehaltener Zielmarge. Geschäftsführung: Zielmarge unterschritten oder nicht gesetzt. Gesperrt: Fehlerzeilen in der Überleitung.</p></div>';
+        '<p class="hinweis">Regulär: keine Preise unter der Kalkulation. Vertriebsleitung: Preise unter der Kalkulation bei gehaltener Zielmarge. Geschäftsführung: Zielmarge unterschritten oder nicht gesetzt, oder GP-Marge im Walkaway unter dem Mindestwert. Gesperrt: Fehlerzeilen in der Überleitung.</p></div>';
     }
     var gruppen = [['rot', 'Fehler'], ['gelb', 'Zu prüfen'], ['info', 'Zur Kenntnis']];
     h += '<div class="card"><div class="card-kopf"><h3>Prüfungen</h3><div class="aktionen"><span class="chip ' + (q.stufe === 'rot' ? 'rot' : q.stufe === 'gelb' ? 'gelb' : q.stufe === 'gruen' ? 'ok' : '') + '">' + esc(q.text) + '</span></div></div>';
@@ -245,9 +249,9 @@
         '<tr><td></td><td class="name">Kalkulierter Umsatz (alle Kosten mit Zuschlägen)</td><td class="z">' + euro(U.kalkuliert) + '</td><td></td></tr>' +
         U.zeilen.map(function (z) { return '<tr><td class="c"><span class="dot ' + z.ampel + '"></span></td><td>' + esc(z.text) + '</td><td class="z' + (z.betrag < 0 ? ' neg' : '') + '">' + (OHNE_BETRAG[z.art] ? '–' : (z.betrag > 0 ? '+ ' : '') + euro(z.betrag)) + '</td><td>' + esc(z.begruendung === 'automatisch' ? '' : z.begruendung || '') + '</td></tr>'; }).join('') +
         '</tbody><tfoot><tr><td></td><td>Laufzeitumsatz (Preis × Planmenge)</td><td class="z">' + euro(U.laufzeitumsatz) + '</td><td></td></tr>' +
-        '<tr><td></td><td>EBITA (Laufzeitumsatz − Selbstkosten ohne kalkulatorische Zinsen − Risiko − Umlagen)</td><td class="z">' + euro(U.ebita) + '</td><td>' + pct(U.marge) + ' · ohne Verhandlung ' + pct(U.margeWalkaway) + '</td></tr></tfoot></table></div>' +
-        '<h3 style="margin-top:14px">EBITA je Jahr</h3><div class="tw"><table class="tb"><thead><tr><th>Jahr</th><th class="z">Umsatz</th><th class="z" title="ohne kalkulatorische Zinsen">Selbstkosten</th><th class="z">Risiko</th><th class="z">Umlagen</th><th class="z">EBITA</th><th class="z">Marge</th></tr></thead><tbody>' +
-        R.jahre.map(function (j) { var m = U.margeJahr[j]; return '<tr><td>' + j + '</td><td class="z">' + euro(m.umsatz) + '</td><td class="z">' + euro(m.selbstkosten) + '</td><td class="z">' + euro(m.risiko) + '</td><td class="z">' + euro(m.umlagen) + '</td><td class="z' + (m.ebita < 0 ? ' neg' : '') + '">' + euro(m.ebita) + '</td><td class="z">' + pct(m.marge) + '</td></tr>'; }).join('') +
+        '<tr><td></td><td>EBITA (Laufzeitumsatz − Selbstkosten ohne kalkulatorische Zinsen − Umlagen)</td><td class="z">' + euro(U.ebita) + '</td><td>' + pct(U.marge) + ' · ohne Verhandlung ' + pct(U.margeWalkaway) + '</td></tr><tr><td></td><td>Gross Profit (EBITA + HV + BU)</td><td class="z">' + euro(U.grossProfit) + '</td><td>' + pct(U.gpMarge) + ' · ohne Verhandlung ' + pct(U.gpMargeWalkaway) + '</td></tr></tfoot></table></div>' +
+        '<h3 style="margin-top:14px">EBITA je Jahr</h3><div class="tw"><table class="tb"><thead><tr><th>Jahr</th><th class="z">Umsatz</th><th class="z" title="ohne kalkulatorische Zinsen">Selbstkosten</th><th class="z" title="HV, BU und NL vom angebotenen Umsatz">Umlagen</th><th class="z">EBITA</th><th class="z">Marge</th><th class="z" title="Gross Profit = EBITA + HV + BU">GP</th><th class="z">GP-Marge</th><th class="z" title="Zuschlag im Preis, kein Aufwand">Risiko im Preis</th></tr></thead><tbody>' +
+        R.jahre.map(function (j) { var m = U.margeJahr[j]; return '<tr><td>' + j + '</td><td class="z">' + euro(m.umsatz) + '</td><td class="z">' + euro(m.selbstkosten) + '</td><td class="z">' + euro(m.umlagen) + '</td><td class="z' + (m.ebita < 0 ? ' neg' : '') + '">' + euro(m.ebita) + '</td><td class="z">' + pct(m.marge) + '</td><td class="z">' + euro(m.grossProfit) + '</td><td class="z">' + pct(m.gpMarge) + '</td><td class="z">' + euro(m.risiko) + '</td></tr>'; }).join('') +
         '</tbody></table></div><p class="hinweis tt">Selbstkosten ohne kalkulatorische Zinsen' + (U.zinsen ? ' (' + euro(U.zinsen) + ' über die Laufzeit; sie stecken in den Preisen, sind aber keine Aufwendungen)' : '') + '. Die Implementierung im ersten Jahr drückt dort die Marge; über die Laufzeit gleicht der Einmalpreis sie aus.</p></div>';
     }
     return h;

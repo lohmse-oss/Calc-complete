@@ -142,16 +142,16 @@ der Kalkulation.
 
 **R5 Indirektes Personal:** Kosten = Jahresgehalt × (1 + Steigerung)ⁿ × (1 + Zuschlag) × (1 + SV-AG) × FTE × Monate / 12.
 
-**R6 Investitionen:** Umlage je Monat = Wert / Monate im Abschreibungszeitraum. AfA = Umlage × Monate im Jahr. Endet die
-Abschreibung nach dem Vertrag und fehlt ein Restwert, trägt der Vertrag den ganzen Anschaffungswert; der Kern nennt das als Hinweis
-(Block 5b, R8).
-Wartung = AfA × Wartungssatz (Standard: Anschaffungswert × Satz × Monate im Einsatz / 12, Nr. 17); ROCE = AfA × ROCE-Satz (nur im Excel-Modus); kalkulatorische Zinsen (nur mit Schalter)
-= Annuität × Monate − Tilgung. Standard: Annuität(Zins/12, Monate, Wert − Barwert des Restwerts), Tilgung = AfA − Restwertanteil; der
-Restwert bleibt bis zum Ende gebunden und wird mitverzinst (wie in der Leasingkalkulation). Excel-Modus wie V6.1: Annuität auf den
-vollen Wert, Tilgung = AfA. Restwertanteil = Restwert / Monate × Monate im Jahr.
-**Preisrelevante Kosten** = AfA + Wartung + ROCE − Restwertanteil (Excel-Modus); Standard: AfA + Wartung + Zinsen − Restwertanteil, in Übersicht und Preisen gleich.
+**R6 Investitionen** (ENTSCHEIDUNGEN Nr. 60): Nutzungsdauer in Monaten und Verwertung nach dem Einsatz.
+Weiterverwendung: Wertverzehr = Anschaffungswert ÷ Nutzungsdauer × Monate im Einsatz. Verkauf oder Rücknahme: (Anschaffungswert −
+Nettoerlös) über den Einsatz. Keine Weiterverwendung: ganzer Anschaffungswert im Vertrag. Ohne Nutzungsdauer (ältere Dateien) gelten die
+Jahre der Abschreibung im Vertrag. Zinsen (nur mit Schalter) = je Monat Mittelwert des gebundenen Kapitals × Zins ÷ 12.
+Wartung = Anschaffungswert × Satz × Monate im Einsatz ÷ 12 (Nr. 17). **Preisrelevante Kosten** = Wertverzehr + Wartung + Zinsen.
+Excel-Modus wie V6.1: AfA = Wert ÷ Monate der Abschreibung × Monate im Jahr, Wartung = AfA × Satz, ROCE = AfA × ROCE-Satz, Annuität auf den
+vollen Wert, Tilgung = AfA, Restwertanteil = Restwert ÷ Monate × Monate im Jahr; preisrelevant: AfA + Wartung + ROCE − Restwertanteil.
 
-**R7 Monatspositionen** (Leasing, Verbräuche, Fremdleistung, Miete, Sonderprozesse): Preis je Monat × Menge × Monate;
+**R7 Laufende Positionen** (Leasing, Verbräuche, Fremdleistung, Miete, Sonderprozesse): Bezug je Monat (Preis × Menge × Monate),
+je Jahr (Preis × Jahresmenge × Monate ÷ 12) oder einmalig (Preis × Menge im genannten Jahr), Nr. 61;
 mit Inflation steigt der Preis ab dem zweiten Jahr um den Index des Jahres.
 
 **R8 Implementierung:** Miete und OPEX der Projektierungsphase (Monatskosten × Projektierungsmonate) plus Teams
@@ -159,10 +159,7 @@ mit Inflation steigt der Preis ab dem zweiten Jahr um den Index des Jahres.
 in Monaten vor SOP (`vorlaufMonate`, Nr. 19), höchstens die Monate ihres Blocks; ohne Angabe die Monate des Blocks
 (`monateBlock`), sonst die ganze Projektierungsphase. Beides gilt auch im Excel-Modus: In der Mappe sind die Monate je Block
 (IMP_OPEX!J4, IMP_MIETE!I4) und die Laufzeit je Zeile (IMP_OPEX Spalte G, IMP_MIETE Spalte F) überschreibbar.
-Wird die Implementierung über die laufenden Preise verdient (`verrechnung: 'umlage'`), finanzieren wir sie vor (ENTSCHEIDUNGEN
-Nr. 20): Zinsen = Annuität(Kapitalzins/12, Laufzeitmonate, Implementierung) × Monate − Implementierung ÷ Laufzeitmonate × Monate,
-gleich je Monat, in den Selbstkosten der Implementierung. Abschaltbar mit `zinsen: false` (Zahlung nach Meilensteinen); nicht beim
-Einmalpreis und nicht im Excel-Modus.
+Auch bei Umlage auf die laufenden Preise rechnet der Kern keine Vorfinanzierungszinsen (Nr. 20, Fassung vom 23.12.2026).
 
 **R9 Preisbildung im Hundert** je Position mit den Sätzen ihres Kostenblocks:
 Umsatz ohne Verhandlung = Kosten / (1 − Gewinn − Risiko − HV − BU − NL); Gewinn, Risiko und Umlagen sind die Anteile daran.

@@ -259,19 +259,14 @@ const S_PSv = projekt(); S_PSv.verteilung['fr-reinigung'] = { fix: 0.5, schluess
 const S_RSv = K.rechne(S_PSv, { mengen: { pb1: 2 } }), S_RSv0 = K.rechne(S_PSv, { mengen: {} });
 ok(S_RSv.szenario.selbstkosten > S_RSv0.szenario.selbstkosten + 1, 'Szenario: mit Fixanteil 50 % wächst die geschlüsselte Reinigung mit der Menge');
 
-// ── Implementierung in den laufenden Preisen: Zinsen der Vorfinanzierung (Annuität über die Laufzeit) ──
+// ── Implementierung in den laufenden Preisen: keine Vorfinanzierungszinsen (Nr. 20 in der Fassung vom 23.12.2026) ──
 const I_P = () => { const P = projekt(); P.implementierung.verrechnung = 'umlage'; P.verteilung.implementierung = { fix: 1, anteile: { pb1: 0.5, pb2: 0.5 } }; return P; };
-const I_R = K.rechne(I_P()), I_im = I_R.implementierung[0], I_n = I_R.laufzeitMonate, I_r = 0.06 / 12;
-near(I_im.zinsenSumme, I_n * I_im.gesamt * I_r / (1 - Math.pow(1 + I_r, -I_n)) - I_im.gesamt, 'Umlage: Zinsen = Annuität × Monate − Implementierung');
-near(I_im.zinsen[2028] / 12, I_im.zinsen[2030] / 6, 'Umlage: Zinsen gleich je Monat');
-near(summe(J.map((j) => I_im.kosten[j])), I_im.gesamt + I_im.zinsenSumme, 'Umlage: Zinsen in den Selbstkosten');
-ok(I_R.hinweise.some((h) => /Zinsen der Vorfinanzierung 17\.143 €/.test(h)), 'Hinweis nennt die Zinsen (Fall A: 17.143 €)');
-const I_P0 = I_P(); I_P0.implementierung.zinsen = false;
-const I_R0 = K.rechne(I_P0);
-ok(I_R0.implementierung[0].zinsenSumme === 0 && I_R0.hinweise.some((h) => /ohne Zinsen der Vorfinanzierung/.test(h)), 'Zinsen abschaltbar, mit Hinweis');
-near(I_R.ueberleitung.kalkuliert - I_R0.ueberleitung.kalkuliert, I_im.zinsenSumme / (1 - 0.165) / (1 - 0.04), 'Zinsen erhöhen den kalkulierten Umsatz mit den Zuschlägen im Hundert', 1e-6);
-ok(K.rechne(projekt()).implementierung[0].zinsenSumme === 0, 'Einmalpreis: keine Zinsen');
-ok(K.rechne(I_P(), { excel: true }).implementierung[0].zinsenSumme === 0, 'Excel-Modus: keine Zinsen (V6.1)');
+const I_R = K.rechne(I_P()), I_im = I_R.implementierung[0];
+near(summe(J.map((j) => I_im.kosten[j])), I_im.gesamt, 'Umlage: Selbstkosten = Implementierung, ohne Zinsen');
+near(I_R.ueberleitung.kalkuliert, S.ueberleitung.kalkuliert, 'Umlage kostet so viel wie der Einmalpreis', 1e-6);
+const I_P0 = I_P(); I_P0.implementierung.zinsen = true;
+near(K.rechne(I_P0).ueberleitung.ebita, I_R.ueberleitung.ebita, 'Feld zinsen aus älteren Dateien ohne Wirkung');
+ok(I_R.hinweise.some((h) => /vorzeitiger Kündigung/.test(h)) && !I_R.hinweise.some((h) => /Vorfinanzierung/.test(h)), 'Hinweis auf die Kündigung bleibt, Vorfinanzierung nicht mehr genannt');
 
 // ── Gleitklausel: Festanteil aus der Kostenstruktur (Kostenelementeklausel) ──
 const G_P = () => { const P = projekt(); P.preisregel = 'gleitklausel'; return P; };
@@ -377,13 +372,13 @@ ok(kt(A_E, 'ab-lager').gemeinkosten === 0, 'Excel-Modus: ohne Gemeinkostenzuschl
 const E_U = S.ueberleitung, E_z = summe(S.capex.map((c) => summe(J.map((j) => c.zinsen[j]))));
 near(E_U.zinsen, E_z, 'kalkulatorische Zinsen der Investitionen', 1e-6);
 ok(E_z > 7000 && E_z < 8000, 'Fall A: kalkulatorische Zinsen ' + E_z.toFixed(0) + ' €');
-let E_k = 0, E_r = 0, E_u = 0;
-J.forEach((j) => K.BLOECKE.forEach((b) => { E_k += S.bloecke[b][j].kosten; E_r += S.bloecke[b][j].risiko; E_u += S.bloecke[b][j].umlagen; }));
-near(E_U.ebita, S.laufzeitumsatz.angebot - (E_k - E_z) - E_r - E_u, 'EBITA = Laufzeitumsatz − (Selbstkosten − kalk. Zinsen) − Risiko − Umlagen', 1e-6);
+let E_k = 0, E_w = 0, E_u = 0;
+J.forEach((j) => K.BLOECKE.forEach((b) => { E_k += S.bloecke[b][j].kosten; E_w += S.bloecke[b][j].umsatzOhneV; E_u += S.bloecke[b][j].umlagen; }));
+near(E_U.ebita, S.laufzeitumsatz.angebot - (E_k - E_z) - S.laufzeitumsatz.angebot * E_u / E_w, 'EBITA = Laufzeitumsatz − (Selbstkosten − kalk. Zinsen) − Umlagen vom Angebot', 1e-6);
 near(E_U.selbstkosten, E_k - E_z, 'Selbstkosten der Überleitung ohne kalkulatorische Zinsen', 1e-6);
 near(summe(J.map((j) => S.ueberleitung.margeJahr[j].zinsen)), E_z, 'Zinsen je Jahr', 1e-6);
 const E_I = I_P(), E_RI = K.rechne(E_I);
-near(E_RI.ueberleitung.zinsen, summe(E_RI.capex.map((c) => summe(J.map((j) => c.zinsen[j])))) + E_RI.implementierung[0].zinsenSumme, 'Umlage: Zinsen der Vorfinanzierung zählen nicht gegen das EBITA', 1e-6);
+near(E_RI.ueberleitung.zinsen, summe(E_RI.capex.map((c) => summe(J.map((j) => c.zinsen[j])))), 'Umlage: nur Zinsen auf Investitionen', 1e-6);
 const E_X = K.rechne(projekt(), { excel: true });
 ok(E_X.ueberleitung.zinsen === 0, 'Excel-Modus: EBITA wie MGMT, Zinsen als Kosten');
 // R1: OtO-Werte im Standard wie Laufzeitumsatz und Überleitung, auch mit Preis von Hand, ohne Verrechnung der Implementierung und mit Lücke
@@ -394,8 +389,7 @@ ok(E_X.ueberleitung.zinsen === 0, 'Excel-Modus: EBITA wie MGMT, Zinsen als Koste
     near(R.oto.walkaway.umsatz * lz(R), R.laufzeitumsatz.walkaway, 'R1 ' + was + ': OtO-Walkaway = Laufzeitumsatz ohne Verhandlung', 1e-6);
     near(R.oto.angebot.ebita * lz(R), R.ueberleitung.ebita, 'R1 ' + was + ': OtO-EBITA = Überleitung', 1e-6);
     near(R.oto.walkaway.ebita * lz(R), R.ueberleitung.ebitaWalkaway, 'R1 ' + was + ': OtO-EBITA Walkaway = Überleitung', 1e-6);
-    const hvbu = summe(R.jahre.map((j) => summe(K.BLOECKE.map((b) => R.bloecke[b][j].hv + R.bloecke[b][j].bu))));
-    near(R.oto.angebot.grossProfit * lz(R), R.ueberleitung.ebita + hvbu, 'R1 ' + was + ': Gross Profit = EBITA + Umlagen HV und BU', 1e-6);
+    near(R.oto.angebot.grossProfit * lz(R), R.ueberleitung.ebita + R.laufzeitumsatz.angebot * 0.075, 'R1 ' + was + ': Gross Profit = EBITA + HV und BU vom Angebot', 1e-3);
   };
   otoGleich(S, 'Basis');
   const PH = projekt(); PH.preise[0].preisVonHand = S.kostentraeger[0].preisKalkuliert * 0.9; PH.preise[0].begruendung = 'Test';
@@ -440,9 +434,9 @@ const Z3a = Z_ab(Z3, 'block', 'fremd');
 ok(Z3a.art === 'handling' && Z3a.handling === 0.05, 'Handling in der Abweichung');
 near(Z3a.unterdeckung, summe(J.map((j) => Math.min(0, Z_fr(Z3, j).gewinn))), 'Unterdeckung = Summe der negativen Gewinne', 1e-6);
 ok(Z3a.unterdeckung < -2000, 'Handling 5 % deckt die Umlagen nicht');
-let Z_k = 0, Z_r = 0, Z_u = 0;
-J.forEach((j) => K.BLOECKE.forEach((b) => { Z_k += Z3.bloecke[b][j].kosten; Z_r += Z3.bloecke[b][j].risiko; Z_u += Z3.bloecke[b][j].umlagen; }));
-near(Z3.ueberleitung.ebita, Z3.laufzeitumsatz.angebot - (Z_k - Z3.ueberleitung.zinsen) - Z_r - Z_u, 'Handling: EBITA-Gleichung gilt', 1e-6);
+let Z_k = 0;
+J.forEach((j) => K.BLOECKE.forEach((b) => { Z_k += Z3.bloecke[b][j].kosten; }));
+near(Z3.ueberleitung.ebita, Z3.laufzeitumsatz.angebot - (Z_k - Z3.ueberleitung.zinsen) - Z3.kostentraeger.reduce((t, p) => t + J.reduce((q, j) => q + (p.preise[j] || 0) * p.mengen[j] * (p.umlageSatz[j].hv + p.umlageSatz[j].bu + p.umlageSatz[j].nl), 0), 0), 'Handling: EBITA-Gleichung gilt', 1e-6);
 const Z4 = K.rechne(Z_mit((P) => { P.saetze.fremd = { handling: 0.105 }; }));
 ok(Z_ab(Z4, 'block', 'fremd').unterdeckung === 0 && Z_fr(Z4).gewinn > 0, 'Handling 10,5 % deckt die Umlagen von 9,5 %');
 near(K.saetze(projekt(), 'fremd', 2028).gewinn, 0.06, 'saetze: Block ohne Sätze wie Standard');

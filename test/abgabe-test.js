@@ -83,7 +83,7 @@ function mitRegie(o) {
   near(K.rechne(P2).option.preise.find((p) => p.id === 'pb1').mengen[2031], 30000, 'Mengen je Optionsjahr aus dem Projekt');
   near(O.umsatz, O.preise.reduce((s, p) => s + p.umsatz, 0), 'Umsatz der Option = Summe der Preisbausteine');
   ok(R.preise.some((p) => p.id === 'implementierung') && !O.preise.some((p) => p.id === 'implementierung'), 'Einmalpreis der Implementierung nicht im Optionszeitraum');
-  near(O.ebita, O.umsatz - O.selbstkosten - O.risiko - O.umlagen, 'EBITA der Option');
+  near(O.ebita, O.umsatz - O.selbstkosten - O.umlagen, 'EBITA der Option');
   ok(O.selbstkosten > 0 && O.jeJahr[2031].selbstkosten > 2 * O.jeJahr[2030].selbstkosten * 0.9, 'Kosten der Optionsjahre aus der verlängerten Rechnung');
   ok(O.jeJahr[2031].selbstkosten < 2 * S.ueberleitung.margeJahr[2030].selbstkosten * 1.1, 'Kosten je Optionsjahr in der Größenordnung des letzten Vertragsjahres');
   ok(O.hinweise.some((h) => /Annahme Nr\. 27/.test(h)), 'Annahme als Hinweis');

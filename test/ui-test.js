@@ -42,7 +42,7 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   await pg.click('#main [data-act="beispiel"]'); await pg.waitForTimeout(150);
   let s = await st();
   ok(Math.abs(s.angebot - R.laufzeitumsatz.angebot) < 0.005, 'Laufzeitumsatz der Oberfläche = Rechenkern');
-  ok(Math.abs(R.laufzeitumsatz.angebot - 3698286) < 1, 'Referenzfall A: Laufzeitumsatz 3.698.286 € (Zuschläge in der Abwesenheit, steuerfreie Zuschläge beitragsfrei)');
+  ok(Math.abs(R.laufzeitumsatz.angebot - 3698055) < 1, 'Referenzfall A: Laufzeitumsatz 3.698.055 € (Zuschläge in der Abwesenheit, steuerfreie Zuschläge beitragsfrei)');
   ok((await pg.textContent('#status')).includes('3,70 Mio. €'), 'Kennzahl Angebot angezeigt');
   ok(!s.dirty, 'Beispiel unverändert');
 
@@ -58,7 +58,7 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   }
   await geh('preisblatt');
   const pb = await pg.textContent('#main');
-  ok(pb.includes('16,41 €') && pb.includes('1,6334 €') && pb.includes('16.029,23 €') && pb.includes('269.461,08 €'), 'Preisblatt zeigt die Preise des Referenzfalls');
+  ok(pb.includes('16,41 €') && pb.includes('1,6331 €') && pb.includes('16.029,23 €') && pb.includes('269.461,08 €'), 'Preisblatt zeigt die Preise des Referenzfalls');
   ok((await pg.$$('#main svg.kurve path, #main svg path')).length >= 2, 'Preis-Mengen-Kurve mit zwei Linien');
 
   // Prüfungen: zwei Satzabweichungen ohne Begründung sind gelb; Begründung nimmt sie heraus
@@ -373,14 +373,30 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   zP = await sP();
   ok(!zP.saetze.fremd && JSON.stringify(zP.saetze.opex) === '{"gewinn":0.04}' && !zP.positionen.find((x) => x.id === 'fr-reinigung').saetze && (await st()).undo === uZ, 'Strg+Z nimmt alle Zuschlagsänderungen zurück');
 
-  // Implementierung über die laufenden Preise: Zinsen der Vorfinanzierung, abschaltbar
+  // Implementierung über die laufenden Preise: ohne Zinsen der Vorfinanzierung
   await geh('impl'); await pg.selectOption('#f-implementierung-verrechnung', 'umlage'); await pg.waitForTimeout(150);
-  ok(await pg.isChecked('#f-implementierung-zinsen') && (await pg.textContent('#main')).includes('Zinsen der Vorfinanzierung'), 'Umlage: Zinsen angezeigt und angehakt');
-  ok(await pg.evaluate(() => window.KALK_TEST.S.R.implementierung[0].zinsenSumme > 1000), 'Umlage: Zinsen in den Selbstkosten');
-  await pg.uncheck('#f-implementierung-zinsen'); await pg.waitForTimeout(150);
-  ok(await pg.evaluate(() => window.KALK_TEST.S.P.implementierung.zinsen === false && window.KALK_TEST.S.R.implementierung[0].zinsenSumme === 0), 'Zinsen abgeschaltet');
-  await pg.check('#f-implementierung-zinsen'); await pg.waitForTimeout(150);
-  ok(await pg.evaluate(() => !('zinsen' in window.KALK_TEST.S.P.implementierung) && window.KALK_TEST.S.R.implementierung[0].zinsenSumme > 1000), 'Wieder angehakt: Angabe entfernt, Standard mit Zinsen');
+  ok(!(await pg.$('#f-implementierung-zinsen')) && !(await pg.textContent('#main')).includes('Vorfinanzierung'), 'Umlage: keine Vorfinanzierungszinsen');
+
+  // Investition: Nutzungsdauer und Verwertung; „Abschreibung bis“ und der Nettoerlös erscheinen nur, wenn sie zählen
+  const zeigDetail = async () => { if (!(await pg.$('#main .detail'))) { await pg.click('#main tr.wahl >> nth=0'); await pg.waitForTimeout(150); } };
+  await geh('capex'); await zeigDetail();
+  const cxFeld = (f) => pg.$('#f-capex-0-' + f), cxAlt = await pg.evaluate(() => window.KALK_TEST.S.R.capex[0].kosten[2028]);
+  ok(await cxFeld('bisJahr') && await cxFeld('nutzungsdauer') && await cxFeld('restwert'), 'Investition ohne Nutzungsdauer: Jahre der Abschreibung und Nettoerlös (Restwert gesetzt)');
+  await pg.fill('#f-capex-0-nutzungsdauer', '72'); await pg.press('#f-capex-0-nutzungsdauer', 'Tab'); await pg.selectOption('#f-capex-0-verwertung', 'weiter'); await pg.waitForTimeout(200);
+  ok(!(await cxFeld('bisJahr')) && await pg.evaluate((a) => { const c = window.KALK_TEST.S.R.capex[0]; return c.fall === 'weiter' && c.monate === 72 && c.kosten[2028] < a; }, cxAlt), 'Weiterverwendung mit 72 Monaten: weniger Wertverzehr im Vertrag');
+
+  // Position: Bezug je Monat, je Jahr, einmalig steht am Feld
+  await geh('fremd'); await zeigDetail();
+  const bz = await pg.evaluate(() => [...document.querySelectorAll('#main select')].find((x) => /-bezug$/.test(x.id)).id), pi = bz.replace('-bezug', '');
+  await pg.selectOption('#' + bz, 'jahr'); await pg.waitForTimeout(150);
+  ok(/Menge je Jahr/.test(await pg.textContent('#main .detail')), 'Bezug je Jahr: Menge je Jahr am Feld');
+  await pg.selectOption('#' + bz, 'einmalig'); await pg.waitForTimeout(150); await pg.selectOption('#' + pi + '-jahr', '2029'); await pg.waitForTimeout(150);
+  ok(await pg.evaluate((i) => { const k = window.KALK_TEST.S.R.positionen[i].kosten; return k[2028] === 0 && k[2029] > 0 && k[2030] === 0; }, +pi.split('-').pop()), 'einmalig 2029: Kosten nur in diesem Jahr');
+
+  // Mindest-GP-Marge: Walkaway darunter braucht die Geschäftsführung; GP steht am Rand
+  await geh('projekt'); await pg.fill('#f-gpMindest', '50'); await pg.press('#f-gpMindest', 'Tab'); await pg.waitForTimeout(200);
+  ok(await pg.evaluate(() => window.KALK_TEST.S.R.ueberleitung.gpUnterschritten) && /GP Walkaway/.test(await pg.textContent('body')), 'GP-Marge im Walkaway unter dem Mindestwert erkannt');
+  for (let i = 0; i < 7; i++) { await pg.keyboard.press('Control+z'); await pg.waitForTimeout(100); }
 
   // Neue Kalkulation aus dem Prozesszeitentool: ohne Tarif, Preisbausteine werden angelegt
   await pg.click('#dd-datei summary'); await pg.click('#dd-datei [data-act="neu"]'); await pg.waitForTimeout(120);

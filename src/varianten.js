@@ -112,9 +112,9 @@
   // ───────────── Kennzahlen ─────────────
   function kennzahlen(R) {
     if (!R || R.gesperrt) return { gesperrt: true, fehler: R ? R.fehler : ['kein Ergebnis'] };
-    var jahre = R.jahre, kosten = 0, umlagen = 0, risiko = 0, pers = 0, fteSumme = 0;
+    var jahre = R.jahre, kosten = 0, umlagen = R.ueberleitung.umlagen, risiko = 0, pers = 0, fteSumme = 0;
     jahre.forEach(function (j) {
-      K.BLOECKE.forEach(function (b) { var B = R.bloecke[b][j]; kosten += B.kosten; umlagen += B.umlagen; risiko += B.risiko; if (b === 'personal' || b === 'fremdpersonal') pers += B.kosten; });
+      K.BLOECKE.forEach(function (b) { var B = R.bloecke[b][j]; kosten += B.kosten; risiko += B.risiko; if (b === 'personal' || b === 'fremdpersonal') pers += B.kosten; });
       var fte = 0, h = R.kalender[j].prodStunden * R.monate[j] / 12;
       R.personal.forEach(function (f) { fte += f.typ === 'fremdpersonal' ? (h ? f.ressource[j] / h : 0) : f.ressource[j]; });
       R.overhead.forEach(function (f) { fte += f.ressource[j]; });
@@ -122,7 +122,7 @@
     });
     var lzu = R.laufzeitumsatz.angebot, fte = R.laufzeitMonate ? fteSumme / R.laufzeitMonate : 0, preise = {}, preiseW = {};
     R.kostentraeger.forEach(function (p) { preise[p.id] = p.preis; preiseW[p.id] = p.preisWalkaway; });
-    return { laufzeitumsatz: lzu, walkaway: R.laufzeitumsatz.walkaway, selbstkosten: kosten, ebita: R.ueberleitung.ebita, marge: R.ueberleitung.marge,
+    return { laufzeitumsatz: lzu, walkaway: R.laufzeitumsatz.walkaway, selbstkosten: kosten, ebita: R.ueberleitung.ebita, marge: R.ueberleitung.marge, gpMarge: R.ueberleitung.gpMarge, gpMargeWalkaway: R.ueberleitung.gpMargeWalkaway,
       risiko: risiko, umlagen: umlagen, umlagenQuote: lzu ? umlagen / lzu : null, personalanteil: kosten ? pers / kosten : null, fte: fte,
       umsatzJeFte: fte && R.laufzeitMonate ? lzu / (R.laufzeitMonate / 12) / fte : null, freigabe: R.ueberleitung.freigabe.stufe,
       roteZeilen: R.ueberleitung.zeilen.filter(function (z) { return z.ampel === 'rot'; }).length, preise: preise, preiseWalkaway: preiseW };
