@@ -1,5 +1,5 @@
   /* Rahmen: Arbeitsschritte (Seitenleiste), Kopfzeile, Kennzahlenleiste, Fußzeile, Suche, Menüs und die gemeinsamen Ereignisse.
-   * Gemeinsames Design der drei Werkzeuge: docs/OBERFLAECHE.md im Prozessplaner. */
+   * Gemeinsames Design der drei Werkzeuge: docs/OBERFLAECHE.md. */
   var GRUPPEN = [
     // „Leistung“ ist keine eigene Gruppe mehr: eine Gruppe mit nur einem Eintrag trägt keine eigene Entscheidung (ENTSCHEIDUNGEN Nr. 44)
     { id: 'rahmen', titel: 'Rahmen', zweck: 'Laufzeit, Übergaben der Planungswerkzeuge, Kalender, Lohn und Schichtmodelle und was abgerechnet wird (Preisbausteine mit Mengen je Jahr): die Grundlagen jeder Kostenrechnung' },

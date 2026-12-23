@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kalkulationstool</title>
-<style>/* Kalkulationstool – Oberfläche. Rahmen nach docs/OBERFLAECHE.md im Prozessplaner, Farben nach der gemeinsamen Gestaltung der Werkzeuge
+<style>/* Kalkulationstool – Oberfläche. Rahmen nach docs/OBERFLAECHE.md, Farben nach der gemeinsamen Gestaltung der Werkzeuge
  * (ENTSCHEIDUNGEN Nr. 59 und 64): Kopf, Seitenleiste und Fußzeile blau, Arbeitsfläche weiß, zwei Schriftgewichte.
  * Blau trägt die Bedienung (Überschriften, Tabellenkopf, betonte Knöpfe, Fokus), Orange nur Akzente: aktive Navigation und Reiter,
  * gewählte Zeile, Speichern im Kopf, „Zu prüfen“.
@@ -8640,7 +8640,7 @@ window.addEventListener('change', datumHalte, true);
 window.addEventListener('focusout', function (e) { var el = e.target; if (el && el.tagName === 'INPUT' && el.type === 'date') datumWeiter(el); }, true);
 
   /* Rahmen: Arbeitsschritte (Seitenleiste), Kopfzeile, Kennzahlenleiste, Fußzeile, Suche, Menüs und die gemeinsamen Ereignisse.
-   * Gemeinsames Design der drei Werkzeuge: docs/OBERFLAECHE.md im Prozessplaner. */
+   * Gemeinsames Design der drei Werkzeuge: docs/OBERFLAECHE.md. */
   var GRUPPEN = [
     // „Leistung“ ist keine eigene Gruppe mehr: eine Gruppe mit nur einem Eintrag trägt keine eigene Entscheidung (ENTSCHEIDUNGEN Nr. 44)
     { id: 'rahmen', titel: 'Rahmen', zweck: 'Laufzeit, Übergaben der Planungswerkzeuge, Kalender, Lohn und Schichtmodelle und was abgerechnet wird (Preisbausteine mit Mengen je Jahr): die Grundlagen jeder Kostenrechnung' },

@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path');
 const i = process.argv.indexOf('--pzt'), PZT = path.resolve(i > 0 ? process.argv[i + 1] : path.join(__dirname, '..', '..', 'Prozessplaner'));
 const DATEIEN = ['abdeckung.js', 'feiertage.js', 'mappe.js', 'pruefvermerke.js', 'zahl.js'];
 // Bausteine der Oberfläche liegen in beiden Werkzeugen unter anderem Namen: [im Prozesszeitentool, hier]
-const OBERFLAECHE = [['src/v3/app/02e-datumsfeld.js', 'src/app/02d-datumsfeld.js']];
+const OBERFLAECHE = [['src/v3/app/02e-datumsfeld.js', 'src/app/02d-datumsfeld.js'], ['docs/OBERFLAECHE.md', 'docs/OBERFLAECHE.md']];
 DATEIEN.map((f) => ['src/' + f, 'src/pzt/' + f]).concat(OBERFLAECHE).forEach(([a, f]) => {
   const von = path.join(PZT, a), nach = path.join(__dirname, '..', f);
   if (!fs.existsSync(von)) throw new Error('nicht gefunden: ' + von);

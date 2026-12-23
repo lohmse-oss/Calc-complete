@@ -1,0 +1,117 @@
+# Gemeinsame Oberflächenregeln der Werkzeuge
+
+Gilt für Prozesszeitentool 3, Kalkulation, Lagerplaner und Leitstand. Führend ist die Fassung im Repository Prozessplaner; die anderen
+Repositories führen sie als unveränderte Kopie. Änderungen nur dort, danach verteilen:
+`node tools/oberflaeche.js --schreiben <Ordner der anderen Repositories>` (ohne `--schreiben` nur prüfen).
+
+Wer ein Werkzeug abweichend baut, hält die Abweichung unter *Abweichungen* fest.
+
+## Grundsätze
+
+1. **Kein Register ohne eigene Entscheidung.** Doppelungen werden zusammengeführt. Keine Gruppe mit nur einem Eintrag.
+2. **Reihenfolge nach dem Arbeitsfluss:** Eingabe, Planung, Ergebnis, Analyse. Nummerierte Bereiche sind durchgehend nummeriert.
+3. **Wenig Text.** Erklärungen stehen als Tooltip am Begriff, nicht als Absatz auf dem Bildschirm.
+4. **Schnelle Eingabe wie in Excel:** Tabulator, Enter, Pfeiltasten, Einfügen aus der Zwischenablage, Rückgängig mit Strg+Z.
+5. **Ergebnis neben der Eingabe**, mit Sprung vom Ergebnis zur Stelle der Eingabe.
+6. **Nur die Seite rollt senkrecht**, keine Fläche in der Seite. Ausnahme: Dialoge und lange Auswahllisten.
+
+## Farben
+
+| Rolle | Wert |
+|---|---|
+| Kopf, Leisten, Bedienung (Hauptknopf, Überschrift, Fokus, gedrückt) | `#27348A`, Schrift weiß |
+| Arbeitsfläche, Karte, Feld | `#FFFFFF` |
+| Schrift / zweite Schrift | `#1B1F24` / `#555A6E` |
+| Tabellenkopf, Zeile unter der Maus | `#EEF0F8` |
+| Gesperrtes Feld, ruhige Fläche | `#F3F4FA` |
+| Gewählt, in Ordnung | `#E1E5F4` |
+| Linie / Feldrand | `#D3D7E6` / `#7F87A6` |
+| Akzent: aktive Station, aktiver Reiter, gewählte Zeile, Warnung | `#F29400` |
+| Warnung als Schrift | `#8A5200` |
+| Fehler | `#B42318`, Fläche `#FCEDEB` |
+| Reihen in Grafiken, in dieser Reihenfolge | `#3A4BB8 #A15C00 #0A7FA8 #C2417F #2F7D32 #7A52C7` |
+
+- Orange ist auf Weiß keine Schriftfarbe. Auf blauem Grund darf es auch Hauptknopf und Fokus tragen.
+- Farben stehen als Custom Properties in `:root`. Der Kopf setzt dieselben Namen auf seine Werte für blauen Grund.
+- Ein Schema: Die Einstellung hell oder dunkel des Systems ändert nichts. Gedruckt wird auf weißem Papier.
+- Schrift hat mindestens 4,5:1 Kontrast zur Fläche. Zwei Schriftgewichte: normal und fett.
+- Grafiken tragen ab fünf Reihen ein Kürzel je Reihe.
+
+## Zustände
+
+- Angezeigt werden die Wörter **Fehler**, **Zu prüfen**, **In Ordnung** und **Offen**, dazu **Hinweis** für Meldungen ohne Pflicht.
+- Jeder Zustand hat Form und Wort, nie nur eine Farbe: Fehler rot gefüllt oder ×, Zu prüfen orange Raute, In Ordnung ✓ auf blauem Tonwert,
+  Hinweis Umriss, Offen gestrichelt.
+- Ein leeres Pflichtfeld hat einen gestrichelten Rand, kein Sternchen. Eine Null allein ist kein Fehler.
+- In Dateien und Schnittstellen bleiben die Werte rot, gelb und grün unverändert.
+
+## Kopf
+
+- Links Name des Werkzeugs, dann Projekt; rechts Speicherstand, Suche, Hauptaktion, **Datei ▾** und **?**.
+- **Genau eine Hauptaktion** je Ansicht. Alle anderen Knöpfe haben einen Rahmen oder sind Textknöpfe.
+- Umschalter zeigen ihren Zustand mit `aria-pressed`. Reine Symbolknöpfe tragen einen Namen und einen Tooltip.
+- Bedienelemente sind 32 px hoch, Radius 6 px. Die Kopfzeile bleibt beim Rollen stehen.
+
+## Navigation und lange Seiten
+
+- Der aktive Bereich hat eine orange Markierung und `aria-current`. Bereiche zeigen ihren Zustand als Form.
+- Eine Seite mit vielen Karten hat oben eine haftende Leiste: Register, daneben Sprungmarken ab drei Karten, in einer Zeile.
+- Häufige Funktionen stehen offen an immer gleicher Stelle, seltene unter **⋯**.
+- Der Sprung aus einer Meldung oder der Suche öffnet das richtige Register und setzt den Fokus. Ein verdecktes Register zeigt eine Marke,
+  wenn dort etwas zu prüfen ist.
+
+## Menüs, Datei und Projektmappe
+
+- Datei-Menü, erste Ebene: Neu, Öffnen …, Speichern | Projektmappe … | Importieren ▸, Exportieren ▸ | Beispiel laden, Hilfe.
+- ↑ ↓ wandern, → öffnet eine Gruppe, ← schließt sie, Esc schließt das Menü. Es schließt auch nach der Auswahl und beim Klick daneben.
+- Projektmappe: Knopf **Übernehmen …**, danach **Erneut übernehmen …**; Zustand „neu“ oder „übernommen“.
+- Übergaben tragen Formatname und Version vorn. Neue Felder sind optional, der Empfänger ignoriert unbekannte Felder.
+
+## Tabellen
+
+- **Zellen brechen nicht um.** Lange Texte enden mit „…“, der volle Text steht im Tooltip. Spaltenköpfe höchstens zweizeilig, an Wortgrenzen.
+- Reicht die Breite nicht, rollt die Tabelle seitlich; die Namensspalte bleibt stehen. Zahlen stehen rechts, Einheiten im Spaltenkopf.
+- Ziel ist Arbeiten bei 1.366 px Breite ohne seitliches Rollen in Ergebnissen.
+- Am Zeilenende einer Eingabetabelle: **↑ ↓ ⧉ ✕**, ohne Rahmen, ✕ rot; danach höchstens ein **⋯**. Alt+↑/↓ verschiebt die Zeile, der Fokus
+  bleibt auf ihr.
+- Kopien stehen direkt unter dem Original, heißen „… (Kopie)“ und tragen keine Verknüpfung zu anderen Werkzeugen.
+- **Einfügen aus Excel oder CSV:** Spalten an der Überschrift erkennen, Vorschau mit Zählern, Fehlerzeilen mit Nummer und Grund, ein Schritt
+  in Rückgängig. Vor dem Ersetzen steht, was entfällt. Eine leere Vorlage lässt sich laden.
+
+## Erklärungen als Tooltip
+
+- Der Begriff ist gepunktet unterstrichen. Maus oder Fokus zeigt den Text nach kurzer Verzögerung, Esc schließt.
+- Der Text steht in einem weißen Kasten mit schwarzer Schrift und ist kurz: Bedeutung oder Rechenweg, keine Bedienungsanleitung.
+- Kein Begriff in `<summary>`: Ein Knopf darin wäre ein verschachteltes Bedienelement.
+- Sichtbar bleiben Zahlen, Zustände, Warnungen, Legenden, leere Zustände und die Schritte eines Assistenten.
+
+## Schwebendes Feld
+
+Für selten geänderte Werte, die viel Breite kosten, etwa Jahresreihen. Die Zelle zeigt eine Zusammenfassung mit Knopf.
+
+- Der Knopf hat `aria-haspopup="dialog"` und `aria-expanded`. Enter, Leertaste oder Alt+↓ öffnen, der Fokus steht im ersten Feld.
+- Enter oder „Fertig“ übernimmt, Esc nimmt alle Änderungen seit dem Öffnen zurück, ein Klick daneben schließt. Es ist nur ein Feld offen.
+- Nicht für Werte, die bei der Hauptaufgabe jedes Mal gebraucht werden.
+
+## Geführter Ablauf und Abhaken
+
+- **Nächster Schritt:** genau einer, mit Knopf. Reihenfolge: neue Stände der Mappe, Fehler, offene Arbeitsschritte, Warnungen, Freigabe.
+- **Zurück im Fenster:** Mappe still nachlesen und nur melden, wenn etwas dazugekommen ist. Ein offener Dialog bleibt ungestört.
+- **Alles Neue übernehmen:** die Abgleiche nacheinander („1 von 2“). *Abbrechen* beendet die Folge.
+- **Abhaken:** nur Warnungen und Hinweise, mit Grund und Kürzel. Der Vermerk gilt für genau diesen Text an dieser Stelle. Abgehaktes zählt
+  nicht mit und steht zugeklappt unter „Geprüft“ mit *Wieder öffnen*.
+- Vorgaben zeigen vor dem Übernehmen „aktuell → neu“.
+
+## Prüfen
+
+- Zugänglichkeit mit axe (WCAG 2.1 AA), Bedienung nur mit der Tastatur, Ansicht bei 1.366 und 1.024 px.
+- Bilder für Anleitungen entstehen aus dem Werkzeug selbst.
+
+## Abweichungen
+
+| Werkzeug | Abweichung |
+|---|---|
+| Kalkulation | Ohne Logo und Firmennamen, Schrift Arial. Bereiche als nummerierte Seitenleiste, Kennzahlen rechts; Hauptaktion *Speichern* |
+| Lagerplaner | Arbeitsfläche noch blau mit weißer Schrift (Werte in `src/style.css`); die weiße Fläche folgt. Hallenplan ist ein weißes Blatt. Seitenleiste mit Gruppen |
+| Leitstand | Reiter statt Stationen; kein Datei-Menü, Dateien stehen in der Projektmappe |
+| Prozesszeitentool 3 | Stationen im Kopf statt Seitenleiste |

@@ -1,6 +1,6 @@
 # Kalkulations- und Angebotstool – Phase 0: Bedienkonzept
 
-Stand: Dezember 2026 · Rahmen: [OBERFLAECHE.md](https://github.com/lohmse-oss/Prozessplaner/blob/main/docs/OBERFLAECHE.md) (gemeinsames Design der drei Werkzeuge) · Rechnung: [KONZEPT-RECHENKERN.md](KONZEPT-RECHENKERN.md)
+Stand: Dezember 2026 · Rahmen: [OBERFLAECHE.md](OBERFLAECHE.md) (gemeinsames Design der drei Werkzeuge) · Rechnung: [KONZEPT-RECHENKERN.md](KONZEPT-RECHENKERN.md)
 
 Die Oberfläche bildet **nicht** die Blätter der Excel-Mappe nach. Sie folgt den Fragen, die ein Kalkulator in der Angebotsphase
 beantwortet, und nutzt, was eine HTML-Anwendung kann und Excel nicht: Herkunft und Prüfung jedes Werts, Rechnung im
@@ -197,7 +197,7 @@ Schritt ist die Prüfung mit zwei, drei Kalkulatoren an einem eigenen Projekt mi
 **Aufbau.** Eine Datei, alles eingebettet, ohne Server und ohne Anmeldung: Rechenkern (`src/kalk-kern.js`), Schema
 (`src/schema.js`), Oberfläche (`src/index.html`, `src/style.css`, `src/app/01–10-*.js`) und Referenzfall A als Beispiel.
 `npm run build` baut sie, `npm run verify` prüft, dass die eingecheckte Datei zu den Quellen passt. Der Rahmen folgt dem
-gemeinsamen Rahmen der Werkzeuge (`docs/OBERFLAECHE.md` im Prozessplaner): Kopfzeile mit Speichern als einziger Primäraktion,
+gemeinsamen Rahmen der Werkzeuge (`docs/OBERFLAECHE.md`): Kopfzeile mit Speichern als einziger Primäraktion,
 Navigation links, Kennzahlenleiste rechts (einklappbar), Fußzeile mit Qualitätsstatus. Ein Farbschema: Kopf und Leisten blau, Arbeitsfläche weiß (ENTSCHEIDUNGEN Nr. 59, 64).
 
 **Arbeitsablauf in 17 Schritten** (seit Stufe 3 mit *2 Übernahme & Abgleich*), links nummeriert und in fünf Gruppen:
