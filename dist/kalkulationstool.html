@@ -6259,6 +6259,12 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
   function p2(n) { return (n < 10 ? '0' : '') + n; }
   function key(d) { return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()); }
   function datum(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? utc(+m[1], +m[2] - 1, +m[3]) : null; }
+  // Zeitpunkt eines Datumstextes, je Text einmal gelesen: Ausnahmen werden je Kalendertag verglichen (null = kein Datum)
+  var ZEITPUNKT = new Map();
+  function zeitpunkt(s) {
+    var v = ZEITPUNKT.get(s); if (v !== undefined) return v;
+    var d = datum(s); v = d ? d.getTime() : null; if (ZEITPUNKT.size > 5000) ZEITPUNKT.clear(); ZEITPUNKT.set(s, v); return v;
+  }
   function wochentag(d) { var w = d.getUTCDay(); return w === 0 ? 7 : w; }
   // ISO 8601: Woche beginnt am Montag, KW 1 enthält den ersten Donnerstag. Anfang Januar kann noch KW 52/53, Ende Dezember schon KW 1 sein.
   function isoWoche(d) {
@@ -6293,7 +6299,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
   // Tagprofil eines Datums: Datumsausnahme vor Feiertagsregel vor Wochenprofil; normal = Profil ohne Feiertagsregel (zeigt, was am Feiertag entfällt)
   function tagFuer(regime, d, feier) {
     var k = key(d), ex = regime.ausnahmen || {}, i, a;
-    for (i = (ex.tage || []).length - 1; i >= 0; i--) { a = ex.tage[i]; var von = datum(a.von), bis = datum(a.bis || a.von); if (von && bis && d >= von && d <= bis) return { tag: a.tag === undefined ? null : a.tag, art: 'ausnahme' }; }
+    for (i = (ex.tage || []).length - 1; i >= 0; i--) { a = ex.tage[i]; var von = zeitpunkt(a.von), bis = zeitpunkt(a.bis || a.von); if (von !== null && bis !== null && d >= von && d <= bis) return { tag: a.tag === undefined ? null : a.tag, art: 'ausnahme' }; }
     var f = feier[k], regel = ex.feiertag === undefined ? 'betrieb' : ex.feiertag, wid = wocheFuerKw(regime, isoWoche(d).kw), w = wid && regime.woche && regime.woche[wid], normal = w ? (w.tage || [])[wochentag(d) - 1] || null : null;
     if (f !== undefined && regel !== 'betrieb') return { tag: regel === 'ruhe' ? null : regel, art: 'feiertag', name: f, normal: normal };
     return { tag: normal, art: f !== undefined ? 'feiertagBetrieb' : 'regel', name: f, normal: normal };
