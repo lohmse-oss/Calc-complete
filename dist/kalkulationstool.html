@@ -2852,9 +2852,10 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
   var SCHEMA = objekt('Projektakte der Kalkulation', {
     kopf: objekt('Kopfdaten des Angebots (Anzeige, Dateiname, Summary)', {
       name: T('Bezeichnung des Projekts'), kunde: T('Kunde'), standort: T('Standort'), nummer: T('Angebots- oder Projektnummer'),
-      bearbeiter: T('Bearbeiter der Kalkulation')
+      bearbeiter: T('Bearbeiter der Kalkulation'), kennung: T('Projektkennung des Leitstands, bleibt bei Umbenennung gleich'),
+      frei: feld('bool', 'Projektkopf vom Leitstand gelöst: Projekt, Kunde, Standort und Nummer pflegt die Kalkulation')
     }),
-    quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { leitstand: QUELLSTAND('Leitstand'), prozesszeitentool: QUELLSTAND('Prozesszeitentool', { mengenVariante: T('Variante des Mengengerüsts im Prozesszeitentool, aus der die Übergabe stammt'),
+    quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { leitstand: QUELLSTAND('Leitstand', { kopf: objekt('Projektkopf laut Vorgaben des Leitstands', { name: T('Projekt'), kunde: T('Kunde'), standort: T('Standort'), nummer: T('Nummer') }) }), prozesszeitentool: QUELLSTAND('Prozesszeitentool', { mengenVariante: T('Variante des Mengengerüsts im Prozesszeitentool, aus der die Übergabe stammt'),
       pause: objekt('Pausenregelung der Planung im Prozesszeitentool (Übergabe ohne Tarif)', { regel: feld('wahl', 'gemeinsam: alle pausieren zugleich, die Arbeit ruht; versetzt: die Pause wird abgelöst', { werte: ['gemeinsam', 'versetzt'] }),
         minutenJeSchicht: Z('Pause je Schicht in Minuten', { min: 0 }), schichtzeit: Z('Arbeitszeit je Schicht ohne Pause in Stunden', { min: 0 }) }) }), lagerplaner: QUELLSTAND('Lagerplaner', { nutzung: NUTZUNG, lager: LAGERBASIS, machbarkeit: LAGERSTAND.machbarkeit, hinweise: LAGERSTAND.hinweise,
       standorte: je('Übernahmen je Standort (je Standort eine Planungsdatei); lager ist dann die Summe über die Standorte', { art: 'text', name: 'Standort' },
@@ -4003,7 +4004,8 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
         ['name', 'kunde'].forEach(function (f) { if (U.projekt[f] === null) delete U.projekt[f]; if (U.projekt[f] !== undefined) { var t = text(U.projekt[f]); if (t === undefined) { delete U.projekt[f]; merke('projekt.' + f + ' ohne Text übergangen'); } else U.projekt[f] = t; } });
         if (U.projekt.standort !== undefined) {   // Lagerplaner: Standort { id, name }, Kennung nur Kleinbuchstaben, Ziffern, Bindestrich
           var so = U.projekt.standort, sid = istObj(so) ? text(so.id) : undefined;
-          if (art !== LP || !sid || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(sid)) { delete U.projekt.standort; merke('projekt.standort ohne gültige Kennung übergangen'); }
+          if (art !== LP && text(so) !== undefined) U.projekt.standort = text(so);   // Prozesszeitentool: Standort des Angebots als Text
+          else if (art !== LP || !sid || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(sid)) { delete U.projekt.standort; merke('projekt.standort ohne gültige Kennung übergangen'); }
           else U.projekt.standort = { id: sid, name: text(so.name) || sid };
         }
       }
@@ -4251,6 +4253,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
     U = bereinige(U, QUELLE);
     if (!U || !Array.isArray(U.zeilen)) return { projekt: N, aenderungen: [], hinweise: ['Keine Übergabe des Prozesszeitentools (zeilen fehlen)'], zuordnung: [], konflikte: [], preisbausteine: [], geraete: [] };
     (U._lesehinweise || []).forEach(function (t) { hinweise.push(t); });
+    anderesProjekt(N, U, hinweise);
     var jahreU = (U.jahre || []).map(Number);
     N.personal = N.personal || []; N.verteilung = N.verteilung || {};
     version(U, 'des Prozesszeitentools', hinweise, PZT_VERSION);
@@ -4493,6 +4496,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
     if (!U || !(Array.isArray(U.flaechen) || Array.isArray(U.investitionen) || Array.isArray(U.ffz)))
       return { projekt: N, aenderungen: [], hinweise: ['Keine Übergabe des Lagerplaners (flaechen, investitionen, ffz fehlen)'], zuordnung: [], konflikte: [] };
     (U._lesehinweise || []).forEach(function (t) { hinweise.push(t); });
+    anderesProjekt(N, U, hinweise);
     N.capex = N.capex || []; N.positionen = N.positionen || [];
     version(U, 'des Lagerplaners', hinweise);
     var mh = lagerHinweise(U, hinweise);
@@ -4627,7 +4631,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
   // Der Leitstand führt Preisbausteine (Name, Einheit) und Mengen je Jahr (Aufgabenteilung im Prozesszeitentool, docs/ZUSAMMENARBEIT.md).
   // Übernommen werden die Mengen mit Abgleich: Eine Eingabe der Kalkulation bleibt führend und wird als übersteuert gemeldet.
   // Neue Preisbausteine bekommen Name, Einheit, Mengen und Option; Abrechnungsart, Preise, Status und Name pflegt danach die Kalkulation.
-  // Preisbausteine, die der Leitstand nicht mehr nennt, bleiben (Hinweis). Projektname, Kunde und Laufzeit schreibt die Übernahme nicht.
+  // Preisbausteine, die der Leitstand nicht mehr nennt, bleiben (Hinweis). Der Projektkopf kommt vom Leitstand (Nr. 63), die Laufzeit nicht.
   // Ist ein Preisbaustein mit dem Leitstand verknüpft (ls), liefert das Prozesszeitentool dafür keine Mengen mehr, nur einen Hinweis.
   function mengenFuehrtLeitstand(q, m, hinweise) {
     if (!m) return;
@@ -4665,10 +4669,28 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
     if (w) { var z = L.filter(function (x) { return x.id === w; })[0]; return { q: z || null, wie: z ? 'zuordnung' : null }; }
     return lsFinde(L, b) || lsNeu(N, b);
   }
+  // Projektkopf: Projekt, Kunde, Standort und Nummer gibt der Leitstand vor (Nr. 63), bis der Kopf gelöst ist (kopf.frei).
+  // Die Laufzeit ist eine Eingabe der Kalkulation und bleibt; Abweichungen stehen als Hinweis im Dialog.
+  var LS_KOPF = [['name', 'Projekt'], ['kunde', 'Kunde'], ['standort', 'Standort'], ['nummer', 'Nummer']];
+  function kopfText(v) { return typeof v === 'string' ? v.trim().slice(0, 120) : ''; }
+  function kopfAus(U) {
+    var p = istObj(U.projekt) ? U.projekt : {}, k = {};
+    LS_KOPF.forEach(function (f) { if (kopfText(p[f[0]])) k[f[0]] = kopfText(p[f[0]]); });
+    return k;
+  }
   function lsProjekt(N, U, hinweise) {
-    var p = istObj(U.projekt) ? U.projekt : {}, kopf = N.kopf || {}, z = N.zeitraum || {}, ab = [];
-    [['Projekt', p.name, kopf.name], ['Kunde', p.kunde, kopf.kunde], ['SOP', p.sop, z.sop], ['EOP', p.eop, z.eop]].forEach(function (f) { if (f[1] && f[2] && f[1] !== f[2]) ab.push(f[0] + ' ' + f[1] + ' statt ' + f[2]); });
+    var p = istObj(U.projekt) ? U.projekt : {}, k = kopfAus(U), z = N.zeitraum || {}, ab = [];
+    N.kopf = N.kopf || {};
+    if (N.kopf.frei) LS_KOPF.forEach(function (f) { if (k[f[0]] && N.kopf[f[0]] !== k[f[0]]) ab.push(f[1] + ' ' + k[f[0]] + ' statt ' + (N.kopf[f[0]] || '–')); });
+    else Object.keys(k).forEach(function (f) { N.kopf[f] = k[f]; });
+    if (kopfText(p.kennung)) N.kopf.kennung = kopfText(p.kennung);
+    [['SOP', p.sop, z.sop], ['EOP', p.eop, z.eop]].forEach(function (f) { if (f[1] && f[2] && f[1] !== f[2]) ab.push(f[0] + ' ' + f[1] + ' statt ' + f[2]); });
     if (ab.length) hinweise.push('Projektdaten im Leitstand abweichend (die Kalkulation behält ihre): ' + ab.join(', '));
+  }
+  // Gehört die Datei zu einem anderen Projekt? Verglichen wird die Projektkennung des Leitstands
+  function anderesProjekt(N, U, hinweise) {
+    var a = kopfText((N.kopf || {}).kennung), b = kopfText((istObj(U.projekt) ? U.projekt : {}).kennung);
+    if (a && b && a !== b) hinweise.unshift('Achtung, anderes Projekt: Die Datei gehört laut Projektkennung nicht zu dieser Kalkulation');
   }
   // Einen Preisbaustein der Vorgaben übernehmen: verknüpfen, Einheit beim Anlegen, Mengen mit Abgleich
   function lsBaustein(q, b, jahre, o, protokoll) {
@@ -4694,8 +4716,9 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
     });
     (N.preise || []).forEach(function (x) { if (x.ls && !gesehen[x.id]) hinweise.push((x.name || x.id) + ': nicht mehr in den Vorgaben des Leitstands, bleibt in der Kalkulation'); });
     if (neu.length) hinweise.push((neu.length === 1 ? 'Preisbaustein ' + neu[0] : neu.length + ' Preisbausteine') + ' aus dem Leitstand angelegt' + (neu.length > 1 ? ' (' + neu.join(', ') + ')' : '') + ': Abrechnungsart und Preise fehlen noch');
+    anderesProjekt(N, U, hinweise);
     lsProjekt(N, U, hinweise);
-    vermerke(N, LS, o, { erstellt: typeof U.erstellt === 'string' ? U.erstellt : undefined, freigabe: freigabeAus(U) });
+    vermerke(N, LS, o, { kopf: kopfAus(U), erstellt: typeof U.erstellt === 'string' ? U.erstellt : undefined, freigabe: freigabeAus(U) });
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: [], konflikte: konflikte, preisbausteine: liste };
   }
 
@@ -5854,7 +5877,7 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
 
   function kopf(P, R) {
     var k = P.kopf || {}, Z = P.zeitraum || {}, A = P.angebot || {}, o = {};
-    ['name', 'kunde', 'standort', 'nummer', 'bearbeiter'].forEach(function (f) { if (typeof k[f] === 'string' && k[f]) o[f] = k[f]; });
+    ['name', 'kunde', 'standort', 'nummer', 'kennung', 'bearbeiter'].forEach(function (f) { if (typeof k[f] === 'string' && k[f]) o[f] = k[f]; });
     o.sop = Z.sop; o.eop = Z.eop; o.laufzeitMonate = rund(R.laufzeitMonate, 1);
     o.preisregel = P.preisregel || 'festpreis'; o.waehrung = A.waehrung || 'EUR'; o.kurs = zahl(A.kurs) || 1;
     if (zahl(P.zielmarge) !== null) o.zielmarge = P.zielmarge;
@@ -7017,22 +7040,27 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
  *
  * Regeln der Mappe:
  * - Freigaben liegen in <Mappe>/freigaben/ und werden nie überschrieben. Jede Freigabe ist eine neue Datei
- *   <format>-<JJJJ-MM-TT-hhmmss>[-<Kürzel>].json. In einem synchronisierten Ordner entstehen so keine Schreibkonflikte.
+ *   <Kunde>_<Standort>_<Projekt>_<Werkzeug>_<Inhalt>_<JJJJ-MM-TT-hhmm>.json (dateiName); gleicher Name in derselben Minute: -2, -3.
+ *   Ohne Projektangaben und in Ständen vor dem 23.12.2026: <format>-<JJJJ-MM-TT-hhmmss>[-<Kürzel>].json. Beide bleiben lesbar.
  * - Erkannt wird am Inhalt (Feld format), nicht am Dateinamen. Auch von Hand abgelegte Übergaben zählen, in der Mappe selbst oder in
  *   freigaben/.
  * - Eine Freigabe trägt das Feld freigabe = { zeit (ISO), von (Kürzel), werkzeug }. Es ist optional; Empfänger ignorieren es.
  * - Der neueste Stand eines Formats ist der mit der spätesten Zeit: freigabe.zeit, sonst erstellt, sonst Zeit im Dateinamen, sonst
- *   Änderungszeit der Datei.
+ *   Änderungszeit der Datei. Maßgeblich ist er, solange der Leitstand in seinen Vorgaben (Feld massgeblich) keinen anderen festlegt.
+ * - Der Projektkopf (Feld projekt) kommt vom Leitstand: { name, kunde, standort, nummer, kennung }. Die kennung bleibt gleich, wenn sich
+ *   Namen ändern; die Werkzeuge geben sie weiter. standort ist Text, beim Lagerplaner { id, name }.
  *
  * Dieselbe Datei liegt in vier Repositorys und bleibt gleich: Prozessplaner src/mappe.js (Vorlage), Calc-complete src/pzt/mappe.js,
  * Lagerplaner src/js/00b-mappe.js, Leitstand src/js/00-mappe.js. Die Oberfläche dazu baut jedes Werkzeug selbst.
  *
- * Rein (auch in Node):   stempel, kuerzel, dateiname, mitFreigabe, eintrag, ordne, neueste, wann, FORMATE, ORDNER
+ * Rein (auch in Node):   stempel, kuerzel, dateiName, dateiname, mitFreigabe, eintrag, ordne, neueste, massgeblich, standortText, wann,
+ *                        FORMATE, ORDNER
  * Browser:               kann, waehle, ausDateien, gemerkt, oeffne, lies, schreibe, gibFrei, vergiss, kuerzelLesen, kuerzelSetzen
  */
 (function (root) {
   'use strict';
   var FORMATE = { 'lp-layout': 'Layout des Lagerplaners', 'lp-uebergabe': 'Übergabe des Lagerplaners', 'pzt-uebergabe': 'Übergabe des Prozesszeitentools', 'kalk-ergebnis': 'Ergebnis der Kalkulation', 'ls-vorgaben': 'Vorgaben des Leitstands' };
+  var NAME = { 'lp-layout': ['Lagerplaner', 'Layout'], 'lp-uebergabe': ['Lagerplaner', 'Uebergabe'], 'pzt-uebergabe': ['Prozesszeiten', 'Uebergabe'], 'kalk-ergebnis': ['Kalkulation', 'Ergebnis'], 'ls-vorgaben': ['Leitstand', 'Vorgaben'] };
   var ORDNER = 'freigaben', MAX_DATEIEN = 400, MAX_BYTES = 40e6, DB = 'pz-projektmappe', LS_KUERZEL = 'pz-projektmappe.kuerzel';
   var ERKENNE = /"format"\s*:\s*"(lp-layout|lp-uebergabe|pzt-uebergabe|kalk-ergebnis|ls-vorgaben)"/;
 
@@ -7041,11 +7069,25 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
   function text(v, max) { return typeof v === 'string' ? v.replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, max || 120) : ''; }
   function stempel(d) { return d.getFullYear() + '-' + zwei(d.getMonth() + 1) + '-' + zwei(d.getDate()) + '-' + zwei(d.getHours()) + zwei(d.getMinutes()) + zwei(d.getSeconds()); }
   function ausStempel(name) {
-    var m = /(\d{4})-(\d\d)-(\d\d)-(\d\d)(\d\d)(\d\d)/.exec(String(name || '')); if (!m) return NaN;
-    return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime();
+    var m = /(\d{4})-(\d\d)-(\d\d)-(\d\d)(\d\d)(\d\d)?(?!\d)/.exec(String(name || '')); if (!m) return NaN;
+    return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)).getTime();
   }
   function kuerzel(t) { return String(t || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '').slice(0, 8); }
-  function dateiname(format, zeit, von) { var k = kuerzel(von); return format + '-' + stempel(zeit) + (k ? '-' + k : '') + '.json'; }
+  // Standort als Text; der Lagerplaner führt ihn als { id, name }
+  function standortText(p) { var s = p && p.standort; return text(s && typeof s === 'object' ? s.name || s.id : s); }
+  // Teil eines Dateinamens: ohne Zeichen, die Windows oder SharePoint ablehnen; _ trennt die Teile, innen steht -
+  function teil(t) { return text(t, 60).replace(/[^A-Za-z0-9ÄÖÜäöüß.]+/g, '-').replace(/^[-.]+|[-.]+$/g, '').slice(0, 30).replace(/[-.]+$/, ''); }
+  // Gemeinsamer Dateiname aller Werkzeuge, ohne Endung: Kunde_Standort_Projekt_Werkzeug_Inhalt_JJJJ-MM-TT-hhmm; Fehlendes entfällt
+  function dateiName(projekt, werkzeug, inhalt, zeit) {
+    var p = projekt && typeof projekt === 'object' ? projekt : {};
+    return [p.kunde, standortText(p), p.name, werkzeug, inhalt].map(teil).filter(Boolean).concat([stempel(zeit || new Date()).slice(0, 15)]).join('_');
+  }
+  // Name einer Freigabe; ohne Projektangaben der frühere mit Format und Kürzel
+  function dateiname(format, zeit, von, projekt) {
+    var p = projekt && typeof projekt === 'object' ? projekt : {}, n = NAME[format], k = kuerzel(von);
+    if (n && (teil(p.kunde) || teil(standortText(p)) || teil(p.name))) return dateiName(p, n[0], n[1], zeit) + '.json';
+    return format + '-' + stempel(zeit) + (k ? '-' + k : '') + '.json';
+  }
   // Kopie des Stands mit dem Feld freigabe; der übergebene Stand bleibt unverändert
   function mitFreigabe(daten, f) {
     var k = {}; Object.keys(daten).forEach(function (n) { k[n] = daten[n]; });
@@ -7063,10 +7105,21 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
     if (!isFinite(z)) { z = Number(meta.geaendert) || 0; q = 'datei'; }
     var von = kuerzel(f.von);
     return { pfad: pfad, name: name, format: daten.format, formatVersion: Number(daten.formatVersion) || 1, titel: FORMATE[daten.format], zeit: z, zeitQuelle: q,
-      von: von, werkzeug: text(f.werkzeug, 60), projekt: text(p.name), freigegeben: q === 'freigabe', kennung: daten.format + '|' + z + '|' + von, daten: daten };
+      von: von, werkzeug: text(f.werkzeug, 60), projekt: text(p.name), projektKennung: text(p.kennung, 40), freigegeben: q === 'freigabe', kennung: daten.format + '|' + z + '|' + von, daten: daten };
   }
   function ordne(liste) { return (liste || []).slice().sort(function (a, b) { return b.zeit - a.zeit || (a.pfad < b.pfad ? -1 : a.pfad > b.pfad ? 1 : 0); }); }
   function neueste(liste, format) { var l = ordne(liste).filter(function (e) { return e.format === format; }); return l.length ? l[0] : null; }
+  function standortId(e) { var s = e.daten && e.daten.projekt && e.daten.projekt.standort; return s && typeof s === 'object' ? text(s.id) : ''; }
+  // Maßgeblicher Stand eines Formats (beim Lagerplaner je Standort): der im Leitstand festgelegte, sonst der neueste. Festgelegt wird in den
+  // neuesten Vorgaben: massgeblich = [{ format, standort?, zeit, von }]; fehlt die Datei in der Mappe, gilt der neueste.
+  function massgeblich(liste, format, standort) {
+    var l = ordne(liste).filter(function (e) { return e.format === format && (standort === undefined || standortId(e) === standort); });
+    var v = format === 'ls-vorgaben' ? null : neueste(liste, 'ls-vorgaben'), F = v && Array.isArray(v.daten.massgeblich) ? v.daten.massgeblich : [];
+    var fest = l.filter(function (e) {
+      return F.some(function (f) { return f && f.format === format && text(f.standort) === standortId(e) && Date.parse(f.zeit) === e.zeit && kuerzel(f.von) === e.von; });
+    });
+    return fest[0] || l[0] || null;
+  }
   function wann(ms) { if (!ms) return '–'; var d = new Date(ms); return zwei(d.getDate()) + '.' + zwei(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + zwei(d.getHours()) + ':' + zwei(d.getMinutes()); }
 
   // ---------- Browser: gemerkter Ordner (IndexedDB; nur dort lässt sich ein Ordner des Rechners ablegen) und Kürzel
@@ -7163,13 +7216,13 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
   async function gibFrei(mappe, daten, opt) {
     opt = opt || {};
     var zeit = new Date(), d = mitFreigabe(daten, { zeit: zeit, von: opt.von, werkzeug: opt.werkzeug });
-    var format = opt.format || d.format, name = dateiname(format, zeit, opt.von), inhalt = opt.text ? opt.text(d) : JSON.stringify(d, null, 1) + '\n';
+    var format = opt.format || d.format, name = dateiname(format, zeit, opt.von, d.projekt), inhalt = opt.text ? opt.text(d) : JSON.stringify(d, null, 1) + '\n';
     var r = await schreibe(mappe, name, inhalt);
     r.name = r.ok ? r.pfad.split('/').pop() : name; r.inhalt = inhalt; r.daten = d;
     return r;
   }
 
-  var api = { FORMATE: FORMATE, ORDNER: ORDNER, stempel: stempel, kuerzel: kuerzel, dateiname: dateiname, mitFreigabe: mitFreigabe, eintrag: eintrag, ordne: ordne, neueste: neueste, wann: wann,
+  var api = { FORMATE: FORMATE, ORDNER: ORDNER, stempel: stempel, kuerzel: kuerzel, dateiName: dateiName, dateiname: dateiname, standortText: standortText, mitFreigabe: mitFreigabe, eintrag: eintrag, ordne: ordne, neueste: neueste, massgeblich: massgeblich, wann: wann,
     kann: kann, waehle: waehle, ausDateien: ausDateien, gemerkt: gemerkt, oeffne: oeffne, lies: lies, schreibe: schreibe, gibFrei: gibFrei, vergiss: vergiss, kuerzelLesen: kuerzelLesen, kuerzelSetzen: kuerzelSetzen };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PZMAPPE = api;
@@ -9225,12 +9278,28 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
   };
 
   /* Projekt & Zeitraum, Kalender & Lohn, Schichtmodelle */
+  // Kopfdaten: Was der Leitstand vorgibt, ist gesperrt, bis der Kopf gelöst wird (Nr. 63)
+  function kopfVorgabe() { return ((S.P.quellen || {}).leitstand || {}).kopf || null; }
+  function kopfKarte() {
+    var v = kopfVorgabe(), frei = !!(S.P.kopf || {}).frei, h = '<div class="card" id="kopfdaten"><div class="card-kopf"><h3>Kopfdaten</h3>';
+    function f(k, label, o) {
+      var zu = !!(v && v[k] && !frei);
+      return feld('kopf.' + k, label, 'text', mitO(o, zu ? { ro: true, titel: 'Vom Leitstand vorgegeben. „Lösen“ gibt das Feld frei.' } : {}));
+    }
+    if (v) h += '<div class="aktionen"><span class="chip">' + (frei ? 'vom Leitstand gelöst' : 'vom Leitstand') + '</span><button type="button" class="btn klein" data-act="' + (frei ? 'kopf-sperren' : 'kopf-loesen') + '" title="' +
+      (frei ? 'Setzt Projekt, Kunde, Standort und Nummer der übernommenen Vorgaben wieder ein.' : 'Projekt, Kunde, Standort und Nummer hier ändern. Der Leitstand meldet dann die Abweichung.') + '">' + (frei ? 'Wieder vom Leitstand' : 'Lösen') + '</button></div>';
+    return h + '</div><div class="felder">' + f('name', 'Projekt', { breit: true }) + f('kunde', 'Kunde') + f('standort', 'Standort') + f('nummer', 'Angebotsnummer') + feld('kopf.bearbeiter', 'Bearbeiter', 'text') + '</div></div>';
+  }
+  AKTIONEN['kopf-loesen'] = function () { aendere(function (P) { P.kopf.frei = true; }, 'Kopfdaten vom Leitstand gelöst'); };
+  AKTIONEN['kopf-sperren'] = function () {
+    var v = kopfVorgabe(); if (!v) return;
+    aendere(function (P) { delete P.kopf.frei; Object.keys(v).forEach(function (k) { P.kopf[k] = v[k]; }); }, 'Kopfdaten wieder wie im Leitstand');
+  };
   ANSICHTEN.projekt = function () {
     var P = S.P, R = ok() ? S.R : null, regel = P.preisregel || 'festpreis';
     var h = ansichtKopf(REG_BY.projekt, 'Kopfdaten, Laufzeit und die Regeln, nach denen Preise gebildet und freigegeben werden.');
     h += '<div class="cards">';
-    h += '<div class="card"><h3>Kopfdaten</h3><div class="felder">' + feld('kopf.name', 'Projekt', 'text', { breit: true }) + feld('kopf.kunde', 'Kunde', 'text') +
-      feld('kopf.standort', 'Standort', 'text') + feld('kopf.nummer', 'Angebotsnummer', 'text') + feld('kopf.bearbeiter', 'Bearbeiter', 'text') + '</div></div>';
+    h += kopfKarte();
     var jahrText = R ? R.jahre.map(function (j) { return '<span class="chip">' + j + ' · ' + zahl(R.monate[j], 1) + ' Mon.</span>'; }).join(' ') : '<span class="dim">–</span>';
     h += '<div class="card"><h3>Laufzeit</h3><div class="felder">' + feld('zeitraum.sop', 'Start (SOP)', 'datum') + feld('zeitraum.eop', 'Ende', 'datum') +
       feld('zeitraum.vergabe', 'Vergabe (Information)', 'datum') +
@@ -11260,6 +11329,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
       else if (art === 'prozesszeitentool' && (U.jahre || []).length) P.zeitraum = { sop: U.jahre[0] + '-01-01', eop: U.jahre[U.jahre.length - 1] + '-12-31' };
       if (pj.name) P.kopf.name = pj.name;
       if (pj.kunde) P.kopf.kunde = pj.kunde;
+      ['standort', 'nummer', 'kennung'].forEach(function (f) { if (typeof pj[f] === 'string' && pj[f]) P.kopf[f] = pj[f]; });
       lade(P, { titel: '' }, 'neu');
       melde('Neue Kalkulation für die Übergabe angelegt');
     }
@@ -11387,8 +11457,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
         push('vt', 'Verteilung ' + (y ? y.name || y.id : v[1]) + (ganz && a.neu === undefined ? ' entfernt' : ganz && a.alt === undefined ? ': Vorschlag aus den Stunden je Preisbaustein' : ' angepasst'));
         return;
       }
-      if (ueWert('', a.alt) === ueWert('', a.neu)) return;
-      push('wert', a.pfad + ': ' + ueWert('', a.alt) + ' → ' + ueWert('', a.neu));
+      var t = ueRest(a); if (t) push('wert', t);
     });
     return out;
   }
@@ -11403,6 +11472,12 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
       out.push(m[2] + ': ' + namen.join(', '));
     });
     return out;
+  }
+  var KOPF_TEXT = { 'kopf.name': 'Projekt', 'kopf.kunde': 'Kunde', 'kopf.standort': 'Standort', 'kopf.nummer': 'Angebotsnummer' };
+  // Übrige Änderungen der Akte; die Projektkennung ist nur für die Werkzeuge
+  function ueRest(a) {
+    var alt = ueWert('', a.alt), neu = ueWert('', a.neu);
+    return a.pfad === 'kopf.kennung' || alt === neu ? '' : (KOPF_TEXT[a.pfad] || a.pfad) + ': ' + alt + ' → ' + neu;
   }
   function ueWert(f, v) { return v === undefined ? '–' : (typeof v === 'object' && v !== null && !Array.isArray(v) && !Object.keys(v).every(function (k) { return /^\d{4}$/.test(k); }) ? '…' : feldWert(f, v)); }
   function ueKurz(liste, x) {
@@ -12072,7 +12147,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     var z = [['Nr', 'Leistung', 'Einheit', 'Status', 'Im Laufzeitumsatz'].concat(js.map(function (j) { return 'Preis ' + j; }), js.map(function (j) { return 'Menge ' + j; }))];
     E.preise.forEach(function (p, i) { z.push([i + 1, p.name, p.einheit || '', TEXTE.status[p.status] || p.status, p.imLaufzeitumsatz ? 'ja' : 'nein'].concat(js.map(function (j) { return p.preise[j]; }), js.map(function (j) { return (p.mengen || {})[j]; }))); });
     z.push([], ['', 'Laufzeitumsatz', '', '', '', E.laufzeitumsatz.angebot], ['', E.vermerk]);
-    herunterladen(dateiName(E.entwurf ? '-preisanlage-entwurf.csv' : '-preisanlage.csv'), csv(z), 'text/csv;charset=utf-8');
+    herunterladen(dateiName(E.entwurf ? 'Preisanlage-Entwurf' : 'Preisanlage', '.csv'), csv(z), 'text/csv;charset=utf-8');
     melde('Preisanlage exportiert' + (E.entwurf ? ' (Entwurf)' : ''));
   };
 
@@ -12118,7 +12193,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     },
     'sd-vorlage': function () {
       if (!FUNKTIONEN.stammdaten || !S.P) return;
-      herunterladen(dateiName('-stammdaten-vorlage.json'), JSON.stringify(SD.vorlage(S.P, { stand: new Date().toISOString().slice(0, 7) }), null, 1) + '\n', 'application/json');
+      herunterladen(dateiName('Stammdaten-Vorlage', '.json'), JSON.stringify(SD.vorlage(S.P, { stand: new Date().toISOString().slice(0, 7) }), null, 1) + '\n', 'application/json');
     },
     'sd-nebenkosten': function () {
       var fl = liesZahl(($('#sd-flaeche') || {}).value);
@@ -12255,13 +12330,13 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
   // Neueste Stände der Mappe: Vorgaben des Leitstands, Übergabe des Lagerplaners je Standort, Übergabe des Prozesszeitentools
   function mappeStaende() {
     if (!MAPPE) return [];
-    var L = [], pzt = MP.neueste(MAPPE.eintraege, 'pzt-uebergabe'), ls = MP.neueste(MAPPE.eintraege, 'ls-vorgaben'), so = {};
+    var L = [], pzt = MP.massgeblich(MAPPE.eintraege, 'pzt-uebergabe'), ls = MP.neueste(MAPPE.eintraege, 'ls-vorgaben'), so = {};
     if (ls) L.push(ls);
     function standort(e) { var p = e.daten.projekt, s = p && typeof p === 'object' ? p.standort : null; return s && typeof s === 'object' ? s : {}; }
     MAPPE.eintraege.forEach(function (e) {
       if (e.format !== 'lp-uebergabe') return;
       var k = typeof standort(e).id === 'string' ? standort(e).id : '';
-      if (!so[k]) { so[k] = 1; L.push(e); }
+      if (!so[k]) { so[k] = 1; L.push(MP.massgeblich(MAPPE.eintraege, 'lp-uebergabe', k) || e); }
     });
     if (pzt) L.push(pzt);
     return L.map(function (e, i) {
@@ -12362,7 +12437,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     var L = mappeStaende();
     h += '<span class="chip" data-mappe-ordner="1">Ordner „' + esc(MAPPE.name) + '“' + (MAPPE.handle ? '' : ' · nur gelesen') + '</span>' +
       '<button type="button" class="btn klein" data-act="mappe-neu" title="Liest den Ordner erneut, zum Beispiel nach einer Freigabe der Planung.">Neu einlesen</button>' +
-      '<label class="mappe-kuerzel" title="Kürzel im Dateinamen Ihrer Freigaben, zum Beispiel Ihre Initialen">Kürzel <input type="text" id="mappe-kuerzel" maxlength="8" size="6" value="' + esc(MP.kuerzelLesen()) + '" autocomplete="off"></label>' +
+      '<label class="mappe-kuerzel" title="Steht in Ihren Freigaben, zum Beispiel Ihre Initialen">Kürzel <input type="text" id="mappe-kuerzel" maxlength="8" size="6" value="' + esc(MP.kuerzelLesen()) + '" autocomplete="off"></label>' +
       '<button type="button" class="btn klein" data-act="mappe-waehlen">Anderen Ordner wählen …</button></div></div>';
     h += '<div class="tw"><table class="tb" id="mappe-tab"><thead><tr><th>Stand</th><th>von</th><th>freigegeben</th><th>in der Kalkulation</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
       L.map(function (x) {
@@ -12396,14 +12471,19 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   }
-  function dateiName(endung) { return slug(titel() || 'kalkulation') + endung; }
+  // Gemeinsamer Dateiname aller Werkzeuge: Kunde_Standort_Projekt_Kalkulation_<Inhalt>_JJJJ-MM-TT-hhmm (src/pzt/mappe.js)
+  function dateiName(inhalt, endung) {
+    var k = (S.P && S.P.kopf) || {};
+    return window.PZMAPPE.dateiName({ kunde: k.kunde, standort: k.standort, name: titel() }, 'Kalkulation', inhalt) + endung;
+  }
   function uhrzeit() { return new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); }
 
   function speichern() {
     if (!S.P) { melde('Keine Kalkulation offen'); return; }
     var d = SC.datei(S.P, { titel: titel() });
-    herunterladen(dateiName('.calc.json'), JSON.stringify(d, null, 2), 'application/json');
-    S.meta.gespeichert = d.gespeichert; S.meta.datei = dateiName('.calc.json');
+    var name = dateiName('Projekt', '.calc.json');
+    herunterladen(name, JSON.stringify(d, null, 2), 'application/json');
+    S.meta.gespeichert = d.gespeichert; S.meta.datei = name;
     S.dirty = false; S.gespeichertUm = uhrzeit(); S.gespeichertP = JSON.stringify(S.P);
     entwurfSichern(); zeichneKopf();
     melde('Gespeichert als ' + S.meta.datei);
@@ -12545,7 +12625,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
           .concat(js.map(function (j) { return p.preise[j]; }), js.map(function (j) { return p.mengen[j]; })));
       });
       z.push([], ['', 'Laufzeitumsatz', '', '', '', '', '', '', '', '', '', '', '', R.laufzeitumsatz.angebot]);
-      herunterladen(dateiName('-preisblatt.csv'), csv(z), 'text/csv;charset=utf-8');
+      herunterladen(dateiName('Preisblatt', '.csv'), csv(z), 'text/csv;charset=utf-8');
       melde('Preisblatt exportiert');
     },
     'csv-cbd': function () {
@@ -12556,7 +12636,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
         z.push([r.name, r.los || '', r.jahr, r.imLaufzeitumsatz ? 'ja' : 'nein', r.kategorie, r.kostenartName, r.positionName, r.menge, r.selbstkosten, r.fix, r.gewinn, r.risiko, r.hv, r.bu, r.nl, r.verhandlung,
           r.walkaway, r.kalkuliert, r.umsatz, r.preisanteil, r.ausgewiesen.kosten, r.ausgewiesen.zuschlag]);
       });
-      herunterladen(dateiName('-kostenausweis.csv'), csv(z), 'text/csv;charset=utf-8');
+      herunterladen(dateiName('Kostenausweis', '.csv'), csv(z), 'text/csv;charset=utf-8');
       melde('Kostenausweis exportiert (' + C.zeilen.length + ' Zeilen)');
     },
     drucken: function () { window.print(); }

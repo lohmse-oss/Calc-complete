@@ -76,9 +76,10 @@
   var SCHEMA = objekt('Projektakte der Kalkulation', {
     kopf: objekt('Kopfdaten des Angebots (Anzeige, Dateiname, Summary)', {
       name: T('Bezeichnung des Projekts'), kunde: T('Kunde'), standort: T('Standort'), nummer: T('Angebots- oder Projektnummer'),
-      bearbeiter: T('Bearbeiter der Kalkulation')
+      bearbeiter: T('Bearbeiter der Kalkulation'), kennung: T('Projektkennung des Leitstands, bleibt bei Umbenennung gleich'),
+      frei: feld('bool', 'Projektkopf vom Leitstand gelöst: Projekt, Kunde, Standort und Nummer pflegt die Kalkulation')
     }),
-    quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { leitstand: QUELLSTAND('Leitstand'), prozesszeitentool: QUELLSTAND('Prozesszeitentool', { mengenVariante: T('Variante des Mengengerüsts im Prozesszeitentool, aus der die Übergabe stammt'),
+    quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { leitstand: QUELLSTAND('Leitstand', { kopf: objekt('Projektkopf laut Vorgaben des Leitstands', { name: T('Projekt'), kunde: T('Kunde'), standort: T('Standort'), nummer: T('Nummer') }) }), prozesszeitentool: QUELLSTAND('Prozesszeitentool', { mengenVariante: T('Variante des Mengengerüsts im Prozesszeitentool, aus der die Übergabe stammt'),
       pause: objekt('Pausenregelung der Planung im Prozesszeitentool (Übergabe ohne Tarif)', { regel: feld('wahl', 'gemeinsam: alle pausieren zugleich, die Arbeit ruht; versetzt: die Pause wird abgelöst', { werte: ['gemeinsam', 'versetzt'] }),
         minutenJeSchicht: Z('Pause je Schicht in Minuten', { min: 0 }), schichtzeit: Z('Arbeitszeit je Schicht ohne Pause in Stunden', { min: 0 }) }) }), lagerplaner: QUELLSTAND('Lagerplaner', { nutzung: NUTZUNG, lager: LAGERBASIS, machbarkeit: LAGERSTAND.machbarkeit, hinweise: LAGERSTAND.hinweise,
       standorte: je('Übernahmen je Standort (je Standort eine Planungsdatei); lager ist dann die Summe über die Standorte', { art: 'text', name: 'Standort' },

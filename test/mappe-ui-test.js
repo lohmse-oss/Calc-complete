@@ -84,20 +84,20 @@ function ok(cond, text) { assert.ok(cond, text); n++; }
   await pg.fill('#mappe-kuerzel', 'A. B.'); await pg.press('#mappe-kuerzel', 'Tab'); await pg.waitForTimeout(60);
   ok(await pg.inputValue('#mappe-kuerzel') === 'ab', 'Kürzel wird bereinigt');
   await pg.click('#mappe-karte [data-act="mappe-ergebnis"]'); await staende(pg, 6); await pg.waitForTimeout(150);
-  const namen = await pg.evaluate(() => window.ORDNER._namen('freigaben').filter((x) => /^kalk-ergebnis-/.test(x)));
-  ok(namen.length === 1 && /^kalk-ergebnis-\d{4}-\d\d-\d\d-\d{6}-ab\.json$/.test(namen[0]) && /Ergebnis in die Projektmappe „Projekt Muster“ freigegeben/.test(await pg.textContent('#toast')), 'Freigabe als neue Datei in freigaben/ mit Kürzel (' + namen[0] + ')');
+  const namen = await pg.evaluate(() => window.ORDNER._namen('freigaben').filter((x) => /_Kalkulation_Ergebnis_/.test(x)));
+  ok(namen.length === 1 && /_Kalkulation_Ergebnis_\d{4}-\d\d-\d\d-\d{4}\.json$/.test(namen[0]) && /Ergebnis in die Projektmappe „Projekt Muster“ freigegeben/.test(await pg.textContent('#toast')), 'Freigabe als neue Datei in freigaben/ (' + namen[0] + ')');
   const ER = JSON.parse(await pg.evaluate((n) => window.ORDNER._lies('freigaben/' + n), namen[0]));
   const RR = await pg.evaluate(() => { const R = window.KALK_TEST.S.R; return { u: R.oto.angebot.umsatz, j: R.jahre.length, k: R.kostentraeger.length, lz: R.laufzeitumsatz.angebot }; });
   ok(ER.format === 'kalk-ergebnis' && ER.formatVersion === 1 && ER.freigabe.von === 'ab' && ER.freigabe.werkzeug === 'Kalkulationstool' && Math.abs(ER.oto.angebot.umsatz - RR.u) < 0.01 && Math.abs(ER.laufzeit.umsatz - RR.lz) < 0.01 &&
     ER.jahre.length === RR.j && ER.preise.length === RR.k && ER.quellen.lagerplaner && ER.quellen.prozesszeitentool && !ER.personal && !ER.lohn, 'Inhalt: OtO-Werte, Laufzeit, Jahre, Preise, Stand der Übernahmen; keine Projektakte');
-  ok(/^Ergebnis der Kalkulationfreigaben\/kalk-ergebnis-.*-ab\.json \| ab \| \d\d\.\d\d\.\d{4} \d\d:\d\d \| entspricht dem Arbeitsstand \| Ergebnis freigeben$/.test(await zeile(pg, 'kalk-ergebnis')), 'Karte: Freigabe entspricht dem Arbeitsstand (' + await zeile(pg, 'kalk-ergebnis') + ')');
+  ok(/^Ergebnis der Kalkulationfreigaben\/.*_Kalkulation_Ergebnis_.*\.json \| ab \| \d\d\.\d\d\.\d{4} \d\d:\d\d \| entspricht dem Arbeitsstand \| Ergebnis freigeben$/.test(await zeile(pg, 'kalk-ergebnis')), 'Karte: Freigabe entspricht dem Arbeitsstand (' + await zeile(pg, 'kalk-ergebnis') + ')');
   ok(!(await pg.evaluate(() => window.KALK_TEST.S.pruef.some((p) => /freigegebene Ergebnis/.test(p.text)))), 'keine Prüfung, solange die Freigabe dem Arbeitsstand entspricht');
   await pg.evaluate(() => window.KALK_TEST.aendere((P) => { P.zielmarge = 0.123; }, 'Test')); await pg.waitForTimeout(150);
   ok(/weicht vom Arbeitsstand ab/.test(await zeile(pg, 'kalk-ergebnis')) && await pg.evaluate(() => window.KALK_TEST.S.pruef.some((p) => p.ampel === 'info' && /^Projektmappe: Das freigegebene Ergebnis der Kalkulation \(.*\) entspricht nicht dem Arbeitsstand$/.test(p.text))), 'nach einer Änderung: Karte und Prüfung melden die Abweichung');
   if (process.env.KALK_BILDER) await (await pg.$('#mappe-karte')).screenshot({ path: path.join(process.env.KALK_BILDER, 'kalk-mappe-ergebnis.png') });
   await geh(pg, 'summary');
   await pg.click('#main [data-act="mappe-ergebnis"]'); await staende(pg, 7); await pg.waitForTimeout(120);
-  ok((await pg.evaluate(() => window.ORDNER._namen('freigaben').filter((x) => /^kalk-ergebnis-/.test(x)))).length === 2, 'Management-Summary: zweite Freigabe als weitere Datei, nichts überschrieben');
+  ok((await pg.evaluate(() => window.ORDNER._namen('freigaben').filter((x) => /_Kalkulation_Ergebnis_/.test(x)))).length === 2, 'Management-Summary: zweite Freigabe als weitere Datei, nichts überschrieben');
 
   // ───── 3c. Vorgaben des Leitstands (Nr. 57) ─────
   await geh(pg, 'uebernahme');
@@ -111,6 +111,13 @@ function ok(cond, text) { assert.ok(cond, text); n++; }
   const ls = await pg.evaluate(() => { const P = window.KALK_TEST.S.P; return { q: P.quellen.leitstand, n: P.preise.filter((x) => x.ls).length, ko: P.preise.filter((x) => x.ls === 'pb-ko')[0] }; });
   ok(ls.q.freigabe.von === 'ls' && ls.n === LSV.preisbausteine.length && ls.ko.mengen['2028'] === 1250000, 'Vorgaben übernommen: Preisbausteine verknüpft, Mengen je Jahr, Freigabe vermerkt');
   ok(/\| übernommen \| Erneut übernehmen …$/.test(await zeile(pg, 'ls-vorgaben')), 'Zeile jetzt „übernommen“');
+  await geh(pg, 'projekt');
+  ok(await pg.isDisabled('#f-kopf-standort') && await pg.inputValue('#f-kopf-standort') === 'Hamburg' && await pg.isEnabled('#f-kopf-bearbeiter'), 'Kopfdaten: vom Leitstand vorgegeben und gesperrt');
+  if (process.env.KALK_BILDER) await (await pg.$('#kopfdaten')).screenshot({ path: path.join(process.env.KALK_BILDER, 'kalk-kopfdaten.png') });
+  await pg.click('[data-act="kopf-loesen"]'); await pg.fill('#f-kopf-standort', 'Bremen'); await pg.press('#f-kopf-standort', 'Tab'); await pg.waitForTimeout(80);
+  ok(await pg.evaluate(() => window.KALK_TEST.S.P.kopf.standort) === 'Bremen', 'Lösen gibt die Kopfdaten frei');
+  await pg.click('[data-act="kopf-sperren"]'); await pg.waitForTimeout(80);
+  ok(await pg.isDisabled('#f-kopf-standort') && await pg.inputValue('#f-kopf-standort') === 'Hamburg', 'Wieder vom Leitstand: Werte der Vorgaben, gesperrt');
   ok(fehler.length === 0, 'bis hierher keine Fehler in der Konsole: ' + fehler.slice(0, 2).join(' | '));
   await ctx.close();
 
@@ -136,7 +143,7 @@ function ok(cond, text) { assert.ok(cond, text); n++; }
   await wahl.setFiles(tmp); await staende(pg, 1); await pg.waitForTimeout(120);
   ok(/nur gelesen$/.test(await pg.textContent('[data-mappe-ordner]')) && (await pg.$$('#mappe-tab tbody tr')).length === 2 && /\| kt \|.*\| neu \|/.test(await zeile(pg, 'lp-uebergabe')), 'Dateiauswahl des Ordners: gelesen wird dasselbe (nur die Mappe und freigaben/)');
   const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('#mappe-karte [data-act="mappe-ergebnis"]')]);
-  ok(/^kalk-ergebnis-\d{4}-\d\d-\d\d-\d{6}(-[a-z0-9]+)?\.json$/.test(dl.suggestedFilename()) && /heruntergeladen\. Die Datei in den Unterordner freigaben der Mappe legen/.test(await pg.textContent('#toast')), 'nur gelesen: Freigabe als Download mit Hinweis');
+  ok(/_Kalkulation_Ergebnis_\d{4}-\d\d-\d\d-\d{4}\.json$/.test(dl.suggestedFilename()) && /heruntergeladen\. Die Datei in den Unterordner freigaben der Mappe legen/.test(await pg.textContent('#toast')), 'nur gelesen: Freigabe als Download mit Hinweis');
   await ctx.close(); fs.rmSync(tmp, { recursive: true, force: true });
 
   ok(!fehler.length, 'Keine Fehler in der Konsole: ' + fehler.join(' | '));

@@ -7,7 +7,10 @@
   "name": "Lager Nordhafen",
   "kunde": "Muster AG",
   "sop": "2027-01-01",
-  "eop": "2029-12-31"
+  "eop": "2029-12-31",
+  "standort": "Hamburg",
+  "nummer": "A-2027-014",
+  "kennung": "p-nordhafen"
  },
  "jahre": [
   2027,

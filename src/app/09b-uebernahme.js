@@ -273,6 +273,7 @@
       else if (art === 'prozesszeitentool' && (U.jahre || []).length) P.zeitraum = { sop: U.jahre[0] + '-01-01', eop: U.jahre[U.jahre.length - 1] + '-12-31' };
       if (pj.name) P.kopf.name = pj.name;
       if (pj.kunde) P.kopf.kunde = pj.kunde;
+      ['standort', 'nummer', 'kennung'].forEach(function (f) { if (typeof pj[f] === 'string' && pj[f]) P.kopf[f] = pj[f]; });
       lade(P, { titel: '' }, 'neu');
       melde('Neue Kalkulation für die Übergabe angelegt');
     }
@@ -400,8 +401,7 @@
         push('vt', 'Verteilung ' + (y ? y.name || y.id : v[1]) + (ganz && a.neu === undefined ? ' entfernt' : ganz && a.alt === undefined ? ': Vorschlag aus den Stunden je Preisbaustein' : ' angepasst'));
         return;
       }
-      if (ueWert('', a.alt) === ueWert('', a.neu)) return;
-      push('wert', a.pfad + ': ' + ueWert('', a.alt) + ' → ' + ueWert('', a.neu));
+      var t = ueRest(a); if (t) push('wert', t);
     });
     return out;
   }
@@ -416,6 +416,12 @@
       out.push(m[2] + ': ' + namen.join(', '));
     });
     return out;
+  }
+  var KOPF_TEXT = { 'kopf.name': 'Projekt', 'kopf.kunde': 'Kunde', 'kopf.standort': 'Standort', 'kopf.nummer': 'Angebotsnummer' };
+  // Übrige Änderungen der Akte; die Projektkennung ist nur für die Werkzeuge
+  function ueRest(a) {
+    var alt = ueWert('', a.alt), neu = ueWert('', a.neu);
+    return a.pfad === 'kopf.kennung' || alt === neu ? '' : (KOPF_TEXT[a.pfad] || a.pfad) + ': ' + alt + ' → ' + neu;
   }
   function ueWert(f, v) { return v === undefined ? '–' : (typeof v === 'object' && v !== null && !Array.isArray(v) && !Object.keys(v).every(function (k) { return /^\d{4}$/.test(k); }) ? '…' : feldWert(f, v)); }
   function ueKurz(liste, x) {

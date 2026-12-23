@@ -1190,7 +1190,7 @@ SharePoint-Ordner (Microsoft 365), der Browser Edge; einen Server gibt es nicht.
 - **Eingaben der Kalkulation bleiben führend:** Eine Menge, die in der Kalkulation vom zuletzt Gelieferten abweicht, bleibt bei der
   nächsten Übernahme (Jahr für Jahr) und steht als übersteuert in der Liste; liefert der Leitstand dort inzwischen etwas anderes,
   zeigt der Dialog den Konflikt. Name, Einheit, Abrechnungsart, Preise, Status und Option pflegt die Kalkulation; eine andere
-  Einheit im Leitstand ergibt einen Hinweis. Projektname, Kunde und Laufzeit schreibt die Übernahme nicht (Hinweis bei Abweichung).
+  Einheit im Leitstand ergibt einen Hinweis. Den Projektkopf gibt der Leitstand vor (seit Nr. 63), die Laufzeit nicht (Hinweis bei Abweichung).
 - **Zuordnung:** über `preise[].ls` (Kennung im Leitstand), beim ersten Mal über gleiche Kennung oder gleichen Namen, sonst neu
   angelegt (Name, Einheit, Mengen, Option). Preisbausteine, die der Leitstand nicht mehr nennt, bleiben (Hinweis).
 - **Prozesszeitentool:** Ist ein Preisbaustein mit dem Leitstand verknüpft, übernimmt die Kalkulation dafür keine Mengen mehr aus
@@ -1290,6 +1290,15 @@ Dateiformate und Übergaben bleiben unverändert.
 - **Entscheidung (23.12.2026):** Ein Saisonprofil am Preisbaustein wirkt nicht auf Funktionen, deren FTE oder Stunden aus dem Prozesszeitentool kommen;
   die Planung dort gilt als vollständig, wie beim Anlauf. Wer dort ohne Monatsmengen plant, schaltet es unter „Saisonspitzen“ ein.
   Beide Fälle meldet die Kalkulation.
+
+### 63 Projektkopf vom Leitstand, gemeinsame Dateinamen, maßgeblicher Stand
+
+- **Entscheidung (23.12.2026, ALLE-6, ALLE-7, LS-7):** Projekt, Kunde, Standort und Nummer kommen mit den Vorgaben des Leitstands und sind dann
+  gesperrt. „Lösen“ gibt sie frei (`kopf.frei`), „Wieder vom Leitstand“ setzt sie zurück. Die Laufzeit bleibt eine Eingabe der Kalkulation.
+- **Projektkennung:** `kopf.kennung` kommt vom Leitstand und geht mit in `kalk-ergebnis`. Gehört eine Übergabe zu einer anderen Kennung, steht das
+  als erster Hinweis im Dialog.
+- **Dateinamen:** `Kunde_Standort_Projekt_Kalkulation_Inhalt_JJJJ-MM-TT-hhmm`. Alte Namen bleiben lesbar, erkannt wird am Inhalt.
+- **Maßgeblicher Stand:** Die Projektmappe bietet den Stand an, den der Leitstand festlegt, sonst den neuesten.
 
 ## Noch offen (Werte, keine Grundsatzfragen)
 

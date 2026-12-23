@@ -1,10 +1,26 @@
   /* Projekt & Zeitraum, Kalender & Lohn, Schichtmodelle */
+  // Kopfdaten: Was der Leitstand vorgibt, ist gesperrt, bis der Kopf gelöst wird (Nr. 63)
+  function kopfVorgabe() { return ((S.P.quellen || {}).leitstand || {}).kopf || null; }
+  function kopfKarte() {
+    var v = kopfVorgabe(), frei = !!(S.P.kopf || {}).frei, h = '<div class="card" id="kopfdaten"><div class="card-kopf"><h3>Kopfdaten</h3>';
+    function f(k, label, o) {
+      var zu = !!(v && v[k] && !frei);
+      return feld('kopf.' + k, label, 'text', mitO(o, zu ? { ro: true, titel: 'Vom Leitstand vorgegeben. „Lösen“ gibt das Feld frei.' } : {}));
+    }
+    if (v) h += '<div class="aktionen"><span class="chip">' + (frei ? 'vom Leitstand gelöst' : 'vom Leitstand') + '</span><button type="button" class="btn klein" data-act="' + (frei ? 'kopf-sperren' : 'kopf-loesen') + '" title="' +
+      (frei ? 'Setzt Projekt, Kunde, Standort und Nummer der übernommenen Vorgaben wieder ein.' : 'Projekt, Kunde, Standort und Nummer hier ändern. Der Leitstand meldet dann die Abweichung.') + '">' + (frei ? 'Wieder vom Leitstand' : 'Lösen') + '</button></div>';
+    return h + '</div><div class="felder">' + f('name', 'Projekt', { breit: true }) + f('kunde', 'Kunde') + f('standort', 'Standort') + f('nummer', 'Angebotsnummer') + feld('kopf.bearbeiter', 'Bearbeiter', 'text') + '</div></div>';
+  }
+  AKTIONEN['kopf-loesen'] = function () { aendere(function (P) { P.kopf.frei = true; }, 'Kopfdaten vom Leitstand gelöst'); };
+  AKTIONEN['kopf-sperren'] = function () {
+    var v = kopfVorgabe(); if (!v) return;
+    aendere(function (P) { delete P.kopf.frei; Object.keys(v).forEach(function (k) { P.kopf[k] = v[k]; }); }, 'Kopfdaten wieder wie im Leitstand');
+  };
   ANSICHTEN.projekt = function () {
     var P = S.P, R = ok() ? S.R : null, regel = P.preisregel || 'festpreis';
     var h = ansichtKopf(REG_BY.projekt, 'Kopfdaten, Laufzeit und die Regeln, nach denen Preise gebildet und freigegeben werden.');
     h += '<div class="cards">';
-    h += '<div class="card"><h3>Kopfdaten</h3><div class="felder">' + feld('kopf.name', 'Projekt', 'text', { breit: true }) + feld('kopf.kunde', 'Kunde', 'text') +
-      feld('kopf.standort', 'Standort', 'text') + feld('kopf.nummer', 'Angebotsnummer', 'text') + feld('kopf.bearbeiter', 'Bearbeiter', 'text') + '</div></div>';
+    h += kopfKarte();
     var jahrText = R ? R.jahre.map(function (j) { return '<span class="chip">' + j + ' · ' + zahl(R.monate[j], 1) + ' Mon.</span>'; }).join(' ') : '<span class="dim">–</span>';
     h += '<div class="card"><h3>Laufzeit</h3><div class="felder">' + feld('zeitraum.sop', 'Start (SOP)', 'datum') + feld('zeitraum.eop', 'Ende', 'datum') +
       feld('zeitraum.vergabe', 'Vergabe (Information)', 'datum') +

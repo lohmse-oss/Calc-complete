@@ -369,7 +369,8 @@
         ['name', 'kunde'].forEach(function (f) { if (U.projekt[f] === null) delete U.projekt[f]; if (U.projekt[f] !== undefined) { var t = text(U.projekt[f]); if (t === undefined) { delete U.projekt[f]; merke('projekt.' + f + ' ohne Text übergangen'); } else U.projekt[f] = t; } });
         if (U.projekt.standort !== undefined) {   // Lagerplaner: Standort { id, name }, Kennung nur Kleinbuchstaben, Ziffern, Bindestrich
           var so = U.projekt.standort, sid = istObj(so) ? text(so.id) : undefined;
-          if (art !== LP || !sid || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(sid)) { delete U.projekt.standort; merke('projekt.standort ohne gültige Kennung übergangen'); }
+          if (art !== LP && text(so) !== undefined) U.projekt.standort = text(so);   // Prozesszeitentool: Standort des Angebots als Text
+          else if (art !== LP || !sid || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(sid)) { delete U.projekt.standort; merke('projekt.standort ohne gültige Kennung übergangen'); }
           else U.projekt.standort = { id: sid, name: text(so.name) || sid };
         }
       }
@@ -617,6 +618,7 @@
     U = bereinige(U, QUELLE);
     if (!U || !Array.isArray(U.zeilen)) return { projekt: N, aenderungen: [], hinweise: ['Keine Übergabe des Prozesszeitentools (zeilen fehlen)'], zuordnung: [], konflikte: [], preisbausteine: [], geraete: [] };
     (U._lesehinweise || []).forEach(function (t) { hinweise.push(t); });
+    anderesProjekt(N, U, hinweise);
     var jahreU = (U.jahre || []).map(Number);
     N.personal = N.personal || []; N.verteilung = N.verteilung || {};
     version(U, 'des Prozesszeitentools', hinweise, PZT_VERSION);
@@ -859,6 +861,7 @@
     if (!U || !(Array.isArray(U.flaechen) || Array.isArray(U.investitionen) || Array.isArray(U.ffz)))
       return { projekt: N, aenderungen: [], hinweise: ['Keine Übergabe des Lagerplaners (flaechen, investitionen, ffz fehlen)'], zuordnung: [], konflikte: [] };
     (U._lesehinweise || []).forEach(function (t) { hinweise.push(t); });
+    anderesProjekt(N, U, hinweise);
     N.capex = N.capex || []; N.positionen = N.positionen || [];
     version(U, 'des Lagerplaners', hinweise);
     var mh = lagerHinweise(U, hinweise);
@@ -993,7 +996,7 @@
   // Der Leitstand führt Preisbausteine (Name, Einheit) und Mengen je Jahr (Aufgabenteilung im Prozesszeitentool, docs/ZUSAMMENARBEIT.md).
   // Übernommen werden die Mengen mit Abgleich: Eine Eingabe der Kalkulation bleibt führend und wird als übersteuert gemeldet.
   // Neue Preisbausteine bekommen Name, Einheit, Mengen und Option; Abrechnungsart, Preise, Status und Name pflegt danach die Kalkulation.
-  // Preisbausteine, die der Leitstand nicht mehr nennt, bleiben (Hinweis). Projektname, Kunde und Laufzeit schreibt die Übernahme nicht.
+  // Preisbausteine, die der Leitstand nicht mehr nennt, bleiben (Hinweis). Der Projektkopf kommt vom Leitstand (Nr. 63), die Laufzeit nicht.
   // Ist ein Preisbaustein mit dem Leitstand verknüpft (ls), liefert das Prozesszeitentool dafür keine Mengen mehr, nur einen Hinweis.
   function mengenFuehrtLeitstand(q, m, hinweise) {
     if (!m) return;
@@ -1031,10 +1034,28 @@
     if (w) { var z = L.filter(function (x) { return x.id === w; })[0]; return { q: z || null, wie: z ? 'zuordnung' : null }; }
     return lsFinde(L, b) || lsNeu(N, b);
   }
+  // Projektkopf: Projekt, Kunde, Standort und Nummer gibt der Leitstand vor (Nr. 63), bis der Kopf gelöst ist (kopf.frei).
+  // Die Laufzeit ist eine Eingabe der Kalkulation und bleibt; Abweichungen stehen als Hinweis im Dialog.
+  var LS_KOPF = [['name', 'Projekt'], ['kunde', 'Kunde'], ['standort', 'Standort'], ['nummer', 'Nummer']];
+  function kopfText(v) { return typeof v === 'string' ? v.trim().slice(0, 120) : ''; }
+  function kopfAus(U) {
+    var p = istObj(U.projekt) ? U.projekt : {}, k = {};
+    LS_KOPF.forEach(function (f) { if (kopfText(p[f[0]])) k[f[0]] = kopfText(p[f[0]]); });
+    return k;
+  }
   function lsProjekt(N, U, hinweise) {
-    var p = istObj(U.projekt) ? U.projekt : {}, kopf = N.kopf || {}, z = N.zeitraum || {}, ab = [];
-    [['Projekt', p.name, kopf.name], ['Kunde', p.kunde, kopf.kunde], ['SOP', p.sop, z.sop], ['EOP', p.eop, z.eop]].forEach(function (f) { if (f[1] && f[2] && f[1] !== f[2]) ab.push(f[0] + ' ' + f[1] + ' statt ' + f[2]); });
+    var p = istObj(U.projekt) ? U.projekt : {}, k = kopfAus(U), z = N.zeitraum || {}, ab = [];
+    N.kopf = N.kopf || {};
+    if (N.kopf.frei) LS_KOPF.forEach(function (f) { if (k[f[0]] && N.kopf[f[0]] !== k[f[0]]) ab.push(f[1] + ' ' + k[f[0]] + ' statt ' + (N.kopf[f[0]] || '–')); });
+    else Object.keys(k).forEach(function (f) { N.kopf[f] = k[f]; });
+    if (kopfText(p.kennung)) N.kopf.kennung = kopfText(p.kennung);
+    [['SOP', p.sop, z.sop], ['EOP', p.eop, z.eop]].forEach(function (f) { if (f[1] && f[2] && f[1] !== f[2]) ab.push(f[0] + ' ' + f[1] + ' statt ' + f[2]); });
     if (ab.length) hinweise.push('Projektdaten im Leitstand abweichend (die Kalkulation behält ihre): ' + ab.join(', '));
+  }
+  // Gehört die Datei zu einem anderen Projekt? Verglichen wird die Projektkennung des Leitstands
+  function anderesProjekt(N, U, hinweise) {
+    var a = kopfText((N.kopf || {}).kennung), b = kopfText((istObj(U.projekt) ? U.projekt : {}).kennung);
+    if (a && b && a !== b) hinweise.unshift('Achtung, anderes Projekt: Die Datei gehört laut Projektkennung nicht zu dieser Kalkulation');
   }
   // Einen Preisbaustein der Vorgaben übernehmen: verknüpfen, Einheit beim Anlegen, Mengen mit Abgleich
   function lsBaustein(q, b, jahre, o, protokoll) {
@@ -1060,8 +1081,9 @@
     });
     (N.preise || []).forEach(function (x) { if (x.ls && !gesehen[x.id]) hinweise.push((x.name || x.id) + ': nicht mehr in den Vorgaben des Leitstands, bleibt in der Kalkulation'); });
     if (neu.length) hinweise.push((neu.length === 1 ? 'Preisbaustein ' + neu[0] : neu.length + ' Preisbausteine') + ' aus dem Leitstand angelegt' + (neu.length > 1 ? ' (' + neu.join(', ') + ')' : '') + ': Abrechnungsart und Preise fehlen noch');
+    anderesProjekt(N, U, hinweise);
     lsProjekt(N, U, hinweise);
-    vermerke(N, LS, o, { erstellt: typeof U.erstellt === 'string' ? U.erstellt : undefined, freigabe: freigabeAus(U) });
+    vermerke(N, LS, o, { kopf: kopfAus(U), erstellt: typeof U.erstellt === 'string' ? U.erstellt : undefined, freigabe: freigabeAus(U) });
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: [], konflikte: konflikte, preisbausteine: liste };
   }
 

@@ -29,7 +29,16 @@ ok(we && we.id === 'pb1' && r.preisbausteine[0].wie === 'name', 'gleicher Name: 
 ok(we.mengen['2029'] === 420000 && we.abgleich.werte.mengen['2028'] === 400000, 'Mengen je Jahr aus den Vorgaben, Stand der Lieferung gemerkt');
 ok(ko && va && ko.einheit === 'Position' && va.mengen['2027'] === 300000 && r.preisbausteine.filter((b) => b.wie === 'neu').length === 2, 'neue Preisbausteine mit Einheit und Mengen angelegt');
 ok(hat(r, /aus dem Leitstand angelegt.*Abrechnungsart und Preise fehlen/) && hat(r, /Projektdaten im Leitstand abweichend/), 'Hinweise: neue Bausteine, abweichende Projektdaten');
-ok(r.projekt.zeitraum.sop === P.zeitraum.sop && r.projekt.kopf === P.kopf, 'Projektdaten und Laufzeit bleiben die der Kalkulation');
+ok(r.projekt.zeitraum.sop === P.zeitraum.sop && r.projekt.kopf.name === D.projekt.name && r.projekt.kopf.standort === 'Hamburg' && r.projekt.kopf.nummer === 'A-2027-014' && r.projekt.kopf.kennung === 'p-nordhafen', 'Projektkopf vom Leitstand (Nr. 63), Laufzeit bleibt die der Kalkulation');
+{
+  const F = copy(r.projekt); F.kopf.frei = true; F.kopf.kunde = 'Eigener Name';
+  const f = UE.uebernimmLeitstand(F, D, O);
+  ok(f.projekt.kopf.kunde === 'Eigener Name' && hat(f, /Kunde Muster AG statt Eigener Name/), 'gelöster Projektkopf bleibt, Abweichung als Hinweis');
+  const X = copy(D); X.projekt.kennung = 'p-anderes';
+  ok(/^Achtung, anderes Projekt/.test(UE.uebernimmLeitstand(r.projekt, X, O).hinweise[0]) && !hat(r, /anderes Projekt/), 'andere Projektkennung: erster Hinweis im Dialog');
+  const pz = UE.bereinige({ format: 'pzt-uebergabe', formatVersion: 2, zeilen: [], projekt: { name: 'P', standort: 'Hamburg', kennung: 'p-1' } });
+  ok(pz.projekt.standort === 'Hamburg' && !(pz._lesehinweise || []).length, 'Prozesszeitentool: Standort als Text ohne Lesehinweis');
+}
 ok(r.projekt.quellen.leitstand.freigabe.von === 'ls' && r.projekt.quellen.leitstand.uebernommen === O.zeit, 'Stand der Übernahme vermerkt');
 ok(UE.standZu(r.projekt, D) === 'uebernommen' && UE.standZu(r.projekt, Object.assign(copy(D), { freigabe: { zeit: '2026-12-18T12:00:00.000Z', von: 'ls' } })) === 'neu', 'Projektmappe: dieselbe Freigabe übernommen, eine jüngere neu');
 ok(SC.pruefe(r.projekt).fehler.length === 0, 'Projektakte gültig ' + JSON.stringify(SC.pruefe(r.projekt).fehler).slice(0, 300));

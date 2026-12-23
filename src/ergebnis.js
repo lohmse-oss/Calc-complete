@@ -19,7 +19,7 @@
 
   function kopf(P, R) {
     var k = P.kopf || {}, Z = P.zeitraum || {}, A = P.angebot || {}, o = {};
-    ['name', 'kunde', 'standort', 'nummer', 'bearbeiter'].forEach(function (f) { if (typeof k[f] === 'string' && k[f]) o[f] = k[f]; });
+    ['name', 'kunde', 'standort', 'nummer', 'kennung', 'bearbeiter'].forEach(function (f) { if (typeof k[f] === 'string' && k[f]) o[f] = k[f]; });
     o.sop = Z.sop; o.eop = Z.eop; o.laufzeitMonate = rund(R.laufzeitMonate, 1);
     o.preisregel = P.preisregel || 'festpreis'; o.waehrung = A.waehrung || 'EUR'; o.kurs = zahl(A.kurs) || 1;
     if (zahl(P.zielmarge) !== null) o.zielmarge = P.zielmarge;

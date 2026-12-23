@@ -45,13 +45,13 @@ const j = (x) => JSON.stringify(x);
   // ---------- 4. Freigeben ----------
   const g = await M.gibFrei(mappe, U, { von: 'ml', werkzeug: 'Prozesszeitentool 3' });
   const namen = O._namen('freigaben');
-  check(g.ok && /^freigaben\/pzt-uebergabe-\d{4}-\d\d-\d\d-\d{6}-ml\.json$/.test(g.pfad) && namen.length === 3 && O._lies(g.pfad) === g.inhalt && JSON.parse(g.inhalt).freigabe.von === 'ml' && O._fragen === 1, 'Freigabe als neue Datei in freigaben/, Schreibrecht erst jetzt erfragt');
+  check(g.ok && /^freigaben\/Muster_Prozesszeiten_Uebergabe_\d{4}-\d\d-\d\d-\d{4}\.json$/.test(g.pfad) && namen.length === 3 && O._lies(g.pfad) === g.inhalt && JSON.parse(g.inhalt).freigabe.von === 'ml' && O._fragen === 1, 'Freigabe als neue Datei in freigaben/, Schreibrecht erst jetzt erfragt');
   const zwei = await M.schreibe(mappe, g.name, 'x'), drei = await M.schreibe(mappe, g.name, 'y');
   check(zwei.ok && zwei.pfad === g.pfad.replace('.json', '-2.json') && drei.pfad === g.pfad.replace('.json', '-3.json') && O._lies(g.pfad) === g.inhalt, 'gleicher Name: neue Datei mit -2, -3; nichts wird überschrieben');
   const gT = await M.gibFrei(mappe, { zeilen: [] }, { von: 'ml', format: 'pzt-uebergabe', text: (d) => 'T' + j(d) });
   check(gT.ok && /^T\{"zeilen":\[\],"freigabe":/.test(O._lies(gT.pfad)) && /^pzt-uebergabe-/.test(gT.name), 'eigene Serialisierung und Format für den Namen');
   const nein = fakeOrdner('gesperrt', {}, { ablehnen: true }), gN = await M.gibFrei({ name: 'gesperrt', handle: nein }, U, { von: 'ml' });
-  check(!gN.ok && gN.grund === 'recht' && nein._namen('').length === 0 && /pzt-uebergabe-.*-ml\.json/.test(gN.name) && JSON.parse(gN.inhalt).freigabe, 'Schreibrecht abgelehnt: nichts geschrieben, Inhalt und Name für den Download');
+  check(!gN.ok && gN.grund === 'recht' && nein._namen('').length === 0 && /Muster_Prozesszeiten_Uebergabe_.*\.json/.test(gN.name) && JSON.parse(gN.inhalt).freigabe, 'Schreibrecht abgelehnt: nichts geschrieben, Inhalt und Name für den Download');
   const gO = await M.gibFrei({ name: 'x', handle: null, dateien: [] }, U, {});
   check(!gO.ok && gO.grund === 'kein-ordner' && typeof gO.inhalt === 'string', 'Mappe aus der Dateiauswahl: Freigabe geht als Download');
   const nach = await M.lies(mappe);

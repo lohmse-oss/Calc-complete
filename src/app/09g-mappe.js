@@ -11,13 +11,13 @@
   // Neueste Stände der Mappe: Vorgaben des Leitstands, Übergabe des Lagerplaners je Standort, Übergabe des Prozesszeitentools
   function mappeStaende() {
     if (!MAPPE) return [];
-    var L = [], pzt = MP.neueste(MAPPE.eintraege, 'pzt-uebergabe'), ls = MP.neueste(MAPPE.eintraege, 'ls-vorgaben'), so = {};
+    var L = [], pzt = MP.massgeblich(MAPPE.eintraege, 'pzt-uebergabe'), ls = MP.neueste(MAPPE.eintraege, 'ls-vorgaben'), so = {};
     if (ls) L.push(ls);
     function standort(e) { var p = e.daten.projekt, s = p && typeof p === 'object' ? p.standort : null; return s && typeof s === 'object' ? s : {}; }
     MAPPE.eintraege.forEach(function (e) {
       if (e.format !== 'lp-uebergabe') return;
       var k = typeof standort(e).id === 'string' ? standort(e).id : '';
-      if (!so[k]) { so[k] = 1; L.push(e); }
+      if (!so[k]) { so[k] = 1; L.push(MP.massgeblich(MAPPE.eintraege, 'lp-uebergabe', k) || e); }
     });
     if (pzt) L.push(pzt);
     return L.map(function (e, i) {
@@ -118,7 +118,7 @@
     var L = mappeStaende();
     h += '<span class="chip" data-mappe-ordner="1">Ordner „' + esc(MAPPE.name) + '“' + (MAPPE.handle ? '' : ' · nur gelesen') + '</span>' +
       '<button type="button" class="btn klein" data-act="mappe-neu" title="Liest den Ordner erneut, zum Beispiel nach einer Freigabe der Planung.">Neu einlesen</button>' +
-      '<label class="mappe-kuerzel" title="Kürzel im Dateinamen Ihrer Freigaben, zum Beispiel Ihre Initialen">Kürzel <input type="text" id="mappe-kuerzel" maxlength="8" size="6" value="' + esc(MP.kuerzelLesen()) + '" autocomplete="off"></label>' +
+      '<label class="mappe-kuerzel" title="Steht in Ihren Freigaben, zum Beispiel Ihre Initialen">Kürzel <input type="text" id="mappe-kuerzel" maxlength="8" size="6" value="' + esc(MP.kuerzelLesen()) + '" autocomplete="off"></label>' +
       '<button type="button" class="btn klein" data-act="mappe-waehlen">Anderen Ordner wählen …</button></div></div>';
     h += '<div class="tw"><table class="tb" id="mappe-tab"><thead><tr><th>Stand</th><th>von</th><th>freigegeben</th><th>in der Kalkulation</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
       L.map(function (x) {

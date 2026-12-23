@@ -40,7 +40,7 @@
     },
     'sd-vorlage': function () {
       if (!FUNKTIONEN.stammdaten || !S.P) return;
-      herunterladen(dateiName('-stammdaten-vorlage.json'), JSON.stringify(SD.vorlage(S.P, { stand: new Date().toISOString().slice(0, 7) }), null, 1) + '\n', 'application/json');
+      herunterladen(dateiName('Stammdaten-Vorlage', '.json'), JSON.stringify(SD.vorlage(S.P, { stand: new Date().toISOString().slice(0, 7) }), null, 1) + '\n', 'application/json');
     },
     'sd-nebenkosten': function () {
       var fl = liesZahl(($('#sd-flaeche') || {}).value);

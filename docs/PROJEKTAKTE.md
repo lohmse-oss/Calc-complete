@@ -37,6 +37,8 @@ Kopfdaten des Angebots (Anzeige, Dateiname, Summary).
 | `kopf.standort` | Text |  |  | Standort |
 | `kopf.nummer` | Text |  |  | Angebots- oder Projektnummer |
 | `kopf.bearbeiter` | Text |  |  | Bearbeiter der Kalkulation |
+| `kopf.kennung` | Text |  |  | Projektkennung des Leitstands, bleibt bei Umbenennung gleich |
+| `kopf.frei` | ja/nein |  |  | Projektkopf vom Leitstand gelöst: Projekt, Kunde, Standort und Nummer pflegt die Kalkulation |
 
 ### `quellen`
 
@@ -53,6 +55,11 @@ Stand der Übernahmen aus den Planungswerkzeugen.
 | `quellen.leitstand.freigabe` | Objekt |  |  | Freigabe in der Projektmappe, aus der die Übernahme stammt |
 | `quellen.leitstand.freigabe.zeit` | Text |  |  | Zeitpunkt der Freigabe |
 | `quellen.leitstand.freigabe.von` | Text |  |  | Kürzel der Person, die freigegeben hat |
+| `quellen.leitstand.kopf` | Objekt |  |  | Projektkopf laut Vorgaben des Leitstands |
+| `quellen.leitstand.kopf.name` | Text |  |  | Projekt |
+| `quellen.leitstand.kopf.kunde` | Text |  |  | Kunde |
+| `quellen.leitstand.kopf.standort` | Text |  |  | Standort |
+| `quellen.leitstand.kopf.nummer` | Text |  |  | Nummer |
 | `quellen.prozesszeitentool` | Objekt |  |  | Letzte Übernahme aus dem Prozesszeitentool |
 | `quellen.prozesszeitentool.uebernommen` | Text |  |  | Zeitpunkt der Übernahme |
 | `quellen.prozesszeitentool.datei` | Text |  |  | Dateiname |

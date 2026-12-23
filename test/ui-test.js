@@ -100,7 +100,7 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
 
   // Speichern → Datei → Öffnen ergibt dieselbe Projektakte
   const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('#btn-save')]);
-  ok(/^referenzfall-a\.calc\.json$/.test(dl.suggestedFilename()), 'Dateiname aus der Projektbezeichnung');
+  ok(/Referenzfall-A.*_Kalkulation_Projekt_\d{4}-\d\d-\d\d-\d{4}\.calc\.json$/.test(dl.suggestedFilename()), 'Dateiname aus der Projektbezeichnung');
   const datei = fs.readFileSync(await dl.path(), 'utf8'), L = S.lies(datei);
   ok(L.projekt && !L.fehler.length, 'Gespeicherte Datei ist eine gültige Projektakte');
   const imBrowser = await pg.evaluate(() => JSON.stringify(window.KALK_TEST.S.P));

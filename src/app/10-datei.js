@@ -6,14 +6,19 @@
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   }
-  function dateiName(endung) { return slug(titel() || 'kalkulation') + endung; }
+  // Gemeinsamer Dateiname aller Werkzeuge: Kunde_Standort_Projekt_Kalkulation_<Inhalt>_JJJJ-MM-TT-hhmm (src/pzt/mappe.js)
+  function dateiName(inhalt, endung) {
+    var k = (S.P && S.P.kopf) || {};
+    return window.PZMAPPE.dateiName({ kunde: k.kunde, standort: k.standort, name: titel() }, 'Kalkulation', inhalt) + endung;
+  }
   function uhrzeit() { return new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); }
 
   function speichern() {
     if (!S.P) { melde('Keine Kalkulation offen'); return; }
     var d = SC.datei(S.P, { titel: titel() });
-    herunterladen(dateiName('.calc.json'), JSON.stringify(d, null, 2), 'application/json');
-    S.meta.gespeichert = d.gespeichert; S.meta.datei = dateiName('.calc.json');
+    var name = dateiName('Projekt', '.calc.json');
+    herunterladen(name, JSON.stringify(d, null, 2), 'application/json');
+    S.meta.gespeichert = d.gespeichert; S.meta.datei = name;
     S.dirty = false; S.gespeichertUm = uhrzeit(); S.gespeichertP = JSON.stringify(S.P);
     entwurfSichern(); zeichneKopf();
     melde('Gespeichert als ' + S.meta.datei);
@@ -155,7 +160,7 @@
           .concat(js.map(function (j) { return p.preise[j]; }), js.map(function (j) { return p.mengen[j]; })));
       });
       z.push([], ['', 'Laufzeitumsatz', '', '', '', '', '', '', '', '', '', '', '', R.laufzeitumsatz.angebot]);
-      herunterladen(dateiName('-preisblatt.csv'), csv(z), 'text/csv;charset=utf-8');
+      herunterladen(dateiName('Preisblatt', '.csv'), csv(z), 'text/csv;charset=utf-8');
       melde('Preisblatt exportiert');
     },
     'csv-cbd': function () {
@@ -166,7 +171,7 @@
         z.push([r.name, r.los || '', r.jahr, r.imLaufzeitumsatz ? 'ja' : 'nein', r.kategorie, r.kostenartName, r.positionName, r.menge, r.selbstkosten, r.fix, r.gewinn, r.risiko, r.hv, r.bu, r.nl, r.verhandlung,
           r.walkaway, r.kalkuliert, r.umsatz, r.preisanteil, r.ausgewiesen.kosten, r.ausgewiesen.zuschlag]);
       });
-      herunterladen(dateiName('-kostenausweis.csv'), csv(z), 'text/csv;charset=utf-8');
+      herunterladen(dateiName('Kostenausweis', '.csv'), csv(z), 'text/csv;charset=utf-8');
       melde('Kostenausweis exportiert (' + C.zeilen.length + ' Zeilen)');
     },
     drucken: function () { window.print(); }
