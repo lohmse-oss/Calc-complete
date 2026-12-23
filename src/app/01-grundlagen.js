@@ -88,7 +88,7 @@
   function rechnen() {
     S.pr = SC.pruefe(S.P);
     try { S.R = K.rechne(S.P); } catch (e) { S.R = { gesperrt: true, fehler: ['Rechenkern: ' + e.message], hinweise: [] }; }
-    S.pruef = pruefungen(); S.pruefFeld = feldKarte(S.pruef);
+    pruefenNeu();
   }
   function ok() { return S.R && !S.R.gesperrt; }
   function jahre() { return ok() ? S.R.jahre : jahreAusZeitraum(); }
@@ -168,9 +168,11 @@
 
   // ───── Meldungen ─────
   var toastT = null;
-  function melde(text) {
-    var t = $('#toast'); t.textContent = text; t.classList.add('an');
-    clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('an'); }, 3200);
+  // melde(text, aktion): aktion = { text, act } setzt einen Knopf daneben (AKTIONEN); die Meldung steht dann länger
+  function melde(text, aktion) {
+    var t = $('#toast'); t.textContent = text; t.classList.add('an'); t.classList.toggle('mit-aktion', !!aktion);
+    if (aktion) t.insertAdjacentHTML('beforeend', ' <button type="button" class="btn klein" data-act="' + aktion.act + '">' + esc(aktion.text) + '</button>');
+    clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('an'); }, aktion ? 8000 : 3200);
   }
   // Dialog: frage(titel, html, knöpfe) → Promise mit dem Wert des gewählten Knopfs (Esc: null)
   function frage(kopf, html, knoepfe) {

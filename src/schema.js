@@ -330,6 +330,10 @@
       }))
     }),
     stammdatenStand: T('Stand der Stammdaten, mit dem gerechnet wird'),
+    pruefvermerke: liste('Abgehakte Prüfungen (src/pzt/pruefvermerke.js): gelten, solange die Prüfung denselben Text hat', objekt('Vermerk', {
+      stufe: T('Stufe der Prüfung (gelb, info)'), text: T('Text der Prüfung', { pflicht: true }), ort: T('Arbeitsschritt und Kennung des Eintrags'),
+      grund: T('Grund', { pflicht: true }), von: T('Kürzel der Person'), zeit: T('Zeitpunkt (ISO)', { pflicht: true })
+    })),
     varianten: liste('Varianten als Änderung gegenüber der Basis (src/varianten.js)', objekt('Variante', {
       name: T('Bezeichnung', { pflicht: true }), patch: feld('roh', 'Änderung gegenüber der Basis (Format wie src/delta.js im Prozessplaner)', { art: 'objekt' }),
       hebel: feld('roh', 'Hebel, aus denen die Variante entstand (Oberfläche: Mengen, Tarif, Inflation, Gewinn, Verhandlung, Personal, Miete)', { art: 'objekt' })

@@ -93,7 +93,7 @@
       '<p class="hinweis tt">Der Ausgang zählt nicht zu den Eingaben der Rechnung. Er ist die Grundlage für Richtwerte aus früheren Angeboten und die Nachkalkulation.</p></div>';
     return h;
   };
-  function stripVerwaltung(P) { var o = kopie(P); delete o.varianten; delete o.staende; delete o.ergebnis; return o; }
+  function stripVerwaltung(P) { var o = kopie(P); delete o.varianten; delete o.staende; delete o.ergebnis; delete o.pruefvermerke; return o; }
   function kurzWert(v) { if (v === undefined) return '–'; var s = typeof v === 'string' ? v : JSON.stringify(v); return s.length > 80 ? s.slice(0, 77) + '…' : s; }
   document.addEventListener('change', function (e) {
     var el = e.target, w = el.getAttribute && el.getAttribute('data-stv'); if (!w) return;

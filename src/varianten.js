@@ -22,7 +22,7 @@
   'use strict';
   var eigen = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   var K = root.PZKALK || (typeof require !== 'undefined' ? require('./kalk-kern.js') : null);
-  var VERWALTUNG = ['varianten', 'staende', 'ergebnis'];
+  var VERWALTUNG = ['varianten', 'staende', 'ergebnis', 'pruefvermerke'];
 
   var KENNZAHLEN = [
     { id: 'laufzeitumsatz', label: 'Laufzeitumsatz', einheit: '€' },

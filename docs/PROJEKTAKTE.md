@@ -698,6 +698,20 @@ Stand der Stammdaten, mit dem gerechnet wird.
 |---|---|---|---|---|
 | `stammdatenStand` | Text |  |  | Stand der Stammdaten, mit dem gerechnet wird |
 
+### `pruefvermerke`
+
+Abgehakte Prüfungen (src/pzt/pruefvermerke.js): gelten, solange die Prüfung denselben Text hat.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `pruefvermerke` | Liste |  |  | Abgehakte Prüfungen (src/pzt/pruefvermerke.js): gelten, solange die Prüfung denselben Text hat |
+| `pruefvermerke[].stufe` | Text |  |  | Stufe der Prüfung (gelb, info) |
+| `pruefvermerke[].text` | Text | ja |  | Text der Prüfung |
+| `pruefvermerke[].ort` | Text |  |  | Arbeitsschritt und Kennung des Eintrags |
+| `pruefvermerke[].grund` | Text | ja |  | Grund |
+| `pruefvermerke[].von` | Text |  |  | Kürzel der Person |
+| `pruefvermerke[].zeit` | Text | ja |  | Zeitpunkt (ISO) |
+
 ### `varianten`
 
 Varianten als Änderung gegenüber der Basis (src/varianten.js).

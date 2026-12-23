@@ -7,6 +7,7 @@ Die Dateien in diesem Ordner sind **unveränderte Kopien** aus `Prozessplaner/sr
 | `abdeckung.js` | Betriebszeiten je Tag und Woche, Schichtzuschläge nach Zuschlagswerk, steuerfreier Teil nach § 3b EStG |
 | `feiertage.js` | Feiertage nach Land und Region (derzeit Deutschland, Österreich, Frankreich) |
 | `mappe.js` | Projektmappe: gemeinsamer Ordner mit den freigegebenen Ständen der Werkzeuge (Ordner wählen, lesen, merken, freigeben) |
+| `pruefvermerke.js` | Prüfvermerke: Meldungen abhaken mit Grund und Kürzel, wieder öffnen (Nr. 65) |
 | `zahl.js` | Zahlenfelder: Tausenderpunkte lesen, im Feld rechnen (`12*250`, `12:4`, `+10 %`) |
 
 Die Hilfsrechnung Schichtplan der Kalkulation (`src/schichthilfe.js`) rechnet damit. Die Übernahme der Übergabe ohne Tarif

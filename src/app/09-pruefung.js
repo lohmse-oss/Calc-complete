@@ -213,7 +213,7 @@
     return '<div class="pz ' + c.ampel + '"><span class="dot ' + c.ampel + '"></span><div class="tx">' + esc(c.text) + '<small>' + esc(c.quelle) + (r && r.n ? ' · Schritt ' + r.n + ' ' + r.titel : '') + '</small></div>' +
       '<div class="pz-akt">' + (c.fix ? '<button type="button" class="btn klein prim" data-act="pf-fix" data-i="' + i + '">' + esc(c.fix.text) + '</button>' : '') +
       (geh ? '<button type="button" class="btn klein" data-go="' + c.reg + '"' + (c.sel !== undefined ? ' data-sel="' + esc(c.sel) + '"' : '') + (c.feld ? ' data-feld="' + esc(c.feld) + '"' : '') +
-        ' aria-label="' + esc(sicht + ': ' + kuerze(c.text, 80)) + '">' + sicht + '</button>' : '') + '</div></div>';
+        ' aria-label="' + esc(sicht + ': ' + kuerze(c.text, 80)) + '">' + sicht + '</button>' : '') + hakKnopf([c], 'Abhaken') + '</div></div>';
   }
   function qualitaet() {
     if (!S.P || !hatEingaben()) return { stufe: 'neutral', text: 'Noch keine Eingaben', grund: 'Preisbausteine und Kosten erfassen', anzahl: '' };
@@ -239,10 +239,10 @@
       var cs = S.pruef.filter(function (c) { return c.ampel === g[0]; });
       if (!cs.length) return;
       leer = false;
-      h += '<h3 style="margin:10px 0 6px;font-size:13px">' + esc(g[1]) + ' (' + cs.length + ')</h3><div class="pl">' + cs.map(function (c) { return pruefZeile(c); }).join('') + '</div>';
+      h += '<h3 style="margin:10px 0 6px;font-size:13px">' + esc(g[1]) + ' (' + cs.length + ')</h3>' + pruefListe(cs);
     });
-    if (leer) h += '<p class="leer-text">' + (hatEingaben() ? 'Keine Auffälligkeiten.' : 'Noch keine Eingaben.') + '</p>';
-    h += '</div>';
+    if (leer) h += '<p class="leer-text">' + (hatEingaben() ? 'Keine offenen Prüfungen.' : 'Noch keine Eingaben.') + '</p>';
+    h += '</div>' + geprueftKarte();
     if (R) {
       var U = R.ueberleitung;
       h += '<div class="card"><h3>Überleitung</h3><div class="tw"><table class="tb"><thead><tr><th><span class="sr-only">Status</span></th><th>Position</th><th class="z">Betrag</th><th>Begründung</th></tr></thead><tbody>' +

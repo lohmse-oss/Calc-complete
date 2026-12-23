@@ -73,7 +73,7 @@
       { t: 'Freigabe nach vier Augen', ok: fg.length > 0, go: 'staende', offen: 'Eine zweite Person gibt den Stand frei' },
       { t: 'Angebot aus aktuellem Stand', ok: fg.some(function (x) { return x.pruefsumme === jetzt; }), go: fg.length ? 'angebot' : 'staende',
         offen: fg.length ? 'Der Arbeitsstand weicht vom freigegebenen Stand ab' : 'Angebotsunterlage kommt aus dem freigegebenen Stand' }
-    ];
+    ].concat(meilensteinLeitstand());
   }
   function arbeitsliste() {
     var ms = meilensteine(), erledigt = ms.filter(function (m) { return m.ok; }).length, naechst = ms.filter(function (m) { return !m.ok; })[0];
@@ -86,12 +86,13 @@
       return '<li class="' + (m.ok ? 'ok' : jetzt ? 'jetzt' : '') + '"><span class="dot ' + (m.ok ? 'gruen' : jetzt ? 'gelb' : '') + '" aria-hidden="true"></span><span class="ms-t">' + esc(m.t) +
         '<span class="sr-only">' + (m.ok ? ': erledigt' : jetzt ? ': nächster Schritt' : ': offen') + '</span></span>' + (m.ok && m.erkl ? '<small>' + esc(m.erkl) + '</small>' : '') + '</li>';
     }).join('') + '</ol>';
-    if (naechst) h += '<div class="ms-naechst"><span><b>Nächster Schritt:</b> ' + esc(naechst.offen) + '</span><button type="button" class="btn klein prim" data-go="' + naechst.go + '">' + esc(REG_BY[naechst.go] ? 'Zu ' + REG_BY[naechst.go].titel : 'Weiter') + '</button></div>';
+    var nh = naechsterHinweis(naechst);
+    if (nh) h += '<div class="ms-naechst"><span><b>Nächster Schritt:</b> ' + esc(nh.text) + '</span>' + nh.knopf + '</div>';
     else h += '<p class="hinweis">Alles erledigt: Das Angebot kommt aus dem freigegebenen Stand.</p>';
-    if (rot.length) h += '<h4 class="al-h">Sperrt die Freigabe (' + rot.length + ')</h4><div class="pl">' + rot.map(function (c) { return pruefZeile(c, true); }).join('') + '</div>';
-    if (gelb.length) h += '<h4 class="al-h">Zu prüfen (' + gelb.length + ')</h4><div class="pl">' + gelb.map(function (c) { return pruefZeile(c, true); }).join('') + '</div>';
+    if (rot.length) h += '<h4 class="al-h">Sperrt die Freigabe (' + rot.length + ')</h4>' + pruefListe(rot, true);
+    if (gelb.length) h += '<h4 class="al-h">Zu prüfen (' + gelb.length + ')</h4>' + pruefListe(gelb, true);
     if (!rot.length && !gelb.length) h += '<p class="leer-text">Keine offenen Prüfungen.</p>';
-    if (info.length) h += '<details class="al-info"><summary>Zur Kenntnis (' + info.length + ')</summary><div class="pl">' + info.map(function (c) { return pruefZeile(c, true); }).join('') + '</div></details>';
+    if (info.length) h += '<details class="al-info"><summary>Zur Kenntnis (' + info.length + ')</summary>' + pruefListe(info, true) + '</details>';
     return h + '</div>';
   }
   // Fortschritt je Gruppe für die Navigation (Punkte je Schritt): rot, gelb oder bearbeitet

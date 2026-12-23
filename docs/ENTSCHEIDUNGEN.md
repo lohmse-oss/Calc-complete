@@ -1311,6 +1311,18 @@ Aus dem Live-Test: Die Oberfläche war fast ganz blau. Ersetzt in Nr. 59 den Pun
 - **Zustände:** Fehler rot gefüllt mit ×, in den blauen Leisten weiß gefüllt. Die übrigen Formen bleiben.
 - **Absicherung:** `test/gestaltung-test.js`; Schriftkontrast mindestens 4,5:1 in allen Ansichten.
 
+### 65 Prüfungen abhaken und geführter Ablauf
+
+Aus dem Live-Test: Prüfungen ließen sich nicht als geklärt vermerken, und der Weg zwischen den Werkzeugen war nicht geführt.
+
+- **Abhaken:** „Zu prüfen“ und „Zur Kenntnis“ mit Grund und Kürzel, einzeln oder als Gruppe (ab drei gleichen). Der Vermerk gilt für genau
+  diesen Text am selben Eintrag; ändern sich Werte, ist die Prüfung wieder offen. Ablage: `pruefvermerke` in der Projektakte.
+- **Nicht abhakbar:** Fehler, die Freigabestufe (sie braucht eine zweite Person) und fehlende Begründungen (sie gehören ans Feld).
+- **Ohne Wirkung auf die Rechnung:** Die Vermerke gehören nicht zu den Eingaben; Prüfsumme und Freigabe eines Stands bleiben gültig.
+- **Ablauf:** Beim Zurückkehren in das Fenster wird die Projektmappe nachgelesen. *Alles Neue übernehmen* zeigt die Übernahmen nacheinander,
+  jede mit ihren Änderungen. Die Startseite nennt neue Stände zuerst; letzter Meilenstein ist das Ergebnis im Leitstand.
+- **Technik:** `src/pzt/pruefvermerke.js` (Kopie), `src/app/09h-abhaken.js`, `src/app/09i-ablauf.js`, `test/mappe-ui-test.js`.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

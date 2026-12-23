@@ -6,7 +6,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const i = process.argv.indexOf('--pzt'), PZT = path.resolve(i > 0 ? process.argv[i + 1] : path.join(__dirname, '..', '..', 'Prozessplaner'));
-const DATEIEN = ['abdeckung.js', 'feiertage.js', 'mappe.js', 'zahl.js'];
+const DATEIEN = ['abdeckung.js', 'feiertage.js', 'mappe.js', 'pruefvermerke.js', 'zahl.js'];
 DATEIEN.forEach((f) => {
   const von = path.join(PZT, 'src', f), nach = path.join(__dirname, '..', 'src', 'pzt', f);
   if (!fs.existsSync(von)) throw new Error('nicht gefunden: ' + von);

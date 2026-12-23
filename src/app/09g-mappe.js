@@ -25,7 +25,7 @@
       return { i: i, e: e, quelle: UE.erkenne(e.daten), titel: e.titel + (n ? ' · ' + n : ''), stand: S.P ? UE.standZu(S.P, e.daten) : 'neu' };
     });
   }
-  function mappeGeaendert() { if (S.P) { S.pruef = pruefungen(); S.pruefFeld = feldKarte(S.pruef); } zeichne(); }
+  function mappeGeaendert() { if (S.P) pruefenNeu(); zeichne(); }
   function mappeLesen(laut) {
     if (!MAPPE) return Promise.resolve();
     return MP.lies(MAPPE).then(function (r) { MAPPE.eintraege = r.eintraege; MAPPE.fehler = r.fehler; }, function (e) { MAPPE.eintraege = MAPPE.eintraege || []; MAPPE.fehler = ['Der Ordner ist nicht lesbar: ' + (e && e.message || e)]; })
@@ -46,8 +46,8 @@
     var L = mappeStaende();
     if (!L.length) { frage('Projektmappe „' + MAPPE.name + '“', '<p>In diesem Ordner liegen noch keine Vorgaben des Leitstands und keine Übergabe des Prozesszeitentools oder des Lagerplaners.</p>'); return; }
     frage('Projektmappe „' + MAPPE.name + '“', '<p>Neue Kalkulation aus einem Stand der Mappe beginnen:</p><ul>' + L.map(function (x) { return '<li>' + esc(x.titel) + ' vom ' + esc(MP.wann(x.e.zeit)) + (x.e.von ? ', von ' + esc(x.e.von) : '') + '</li>'; }).join('') + '</ul>',
-      L.map(function (x, i) { return { wert: i, text: x.titel, prim: i === 0 }; }).concat([{ wert: null, text: 'Abbrechen' }]))
-      .then(function (i) { if (i === null || !L[i]) return; S.neuAusUebergabe = true; uebergabe(L[i].e.daten, L[i].e.name); });
+      (L.length > 1 ? [{ wert: 'alle', text: 'Alle nacheinander', prim: true }] : []).concat(L.map(function (x, i) { return { wert: i, text: x.titel, prim: L.length === 1 }; }), [{ wert: null, text: 'Abbrechen' }]))
+      .then(function (i) { if (i === null) return; S.neuAusUebergabe = true; if (i === 'alle') { mappeAllesNeue(); return; } uebergabe(L[i].e.daten, L[i].e.name); });
   }
   AKTIONEN['mappe-waehlen'] = function () { mappeWaehlen(); };
   AKTIONEN['mappe-gemerkt'] = function () {
@@ -116,7 +116,9 @@
         '<p class="leer-text">Noch kein Ordner gewählt.</p></div>';
     }
     var L = mappeStaende();
+    var neue = mappeNeues().length;
     h += '<span class="chip" data-mappe-ordner="1">Ordner „' + esc(MAPPE.name) + '“' + (MAPPE.handle ? '' : ' · nur gelesen') + '</span>' +
+      (neue > 1 ? '<button type="button" class="btn klein prim" data-act="mappe-alles" title="Zeigt nacheinander die Änderungen jedes neuen Stands">Alles Neue übernehmen …</button>' : '') +
       '<button type="button" class="btn klein" data-act="mappe-neu" title="Liest den Ordner erneut, zum Beispiel nach einer Freigabe der Planung.">Neu einlesen</button>' +
       '<label class="mappe-kuerzel" title="Steht in Ihren Freigaben, zum Beispiel Ihre Initialen">Kürzel <input type="text" id="mappe-kuerzel" maxlength="8" size="6" value="' + esc(MP.kuerzelLesen()) + '" autocomplete="off"></label>' +
       '<button type="button" class="btn klein" data-act="mappe-waehlen">Anderen Ordner wählen …</button></div></div>';

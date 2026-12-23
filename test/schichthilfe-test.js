@@ -80,7 +80,7 @@ ok(H.rechne({ schichten: [] }, { jahre: [2027] }).fehler.length === 1, 'ohne Sch
 // ── Kopien des Rechenbausteins: gleich mit dem Prozesszeitentool, wenn es daneben liegt ──
 {
   const pzt = path.join(__dirname, '..', '..', 'Prozessplaner', 'src');
-  if (fs.existsSync(pzt)) ['abdeckung.js', 'feiertage.js', 'mappe.js', 'zahl.js'].forEach((d) => ok(fs.readFileSync(path.join(pzt, d), 'utf8') === fs.readFileSync(path.join(__dirname, '..', 'src', 'pzt', d), 'utf8'), 'src/pzt/' + d + ' gleich dem Prozesszeitentool (node tools/pzt-sync.js)'));
+  if (fs.existsSync(pzt)) ['abdeckung.js', 'feiertage.js', 'mappe.js', 'pruefvermerke.js', 'zahl.js'].forEach((d) => ok(fs.readFileSync(path.join(pzt, d), 'utf8') === fs.readFileSync(path.join(__dirname, '..', 'src', 'pzt', d), 'utf8'), 'src/pzt/' + d + ' gleich dem Prozesszeitentool (node tools/pzt-sync.js)'));
   else console.log('Hinweis: Prozessplaner nicht daneben, Gleichheit der Kopien nicht geprüft');
 }
 

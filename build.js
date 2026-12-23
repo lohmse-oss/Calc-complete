@@ -50,6 +50,7 @@ function baue() {
     '/*__IMPORT__*/': safe(rd('src/tabellen-import.js')),
     '/*__PZFT__*/': safe(rd('src/pzt/feiertage.js')),
     '/*__PZABD__*/': safe(rd('src/pzt/abdeckung.js')),
+    '/*__PZVERMERKE__*/': safe(rd('src/pzt/pruefvermerke.js')),
     '/*__PZMAPPE__*/': safe(rd('src/pzt/mappe.js')),
     '/*__PZZAHL__*/': safe(rd('src/pzt/zahl.js')),
     '/*__SCHICHTHILFE__*/': safe(rd('src/schichthilfe.js')),

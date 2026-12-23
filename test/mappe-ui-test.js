@@ -125,12 +125,63 @@ function ok(cond, text) { assert.ok(cond, text); n++; }
   ({ ctx, pg } = await seite((baum) => { window.ORDNER = window.fakeOrdner('Projekt Muster', baum); window.showDirectoryPicker = async () => window.ORDNER; }, BAUM));
   await pg.evaluate(() => document.querySelector('[data-act="mappe-oeffnen"]').click());
   await staende(pg, 3); await pg.waitForTimeout(200);
-  ok(await pg.evaluate(() => document.querySelector('#dlg').open) && /Neue Kalkulation aus einem Stand der Mappe/.test(await pg.textContent('#dlg')) && (await pg.$$('#dlg .dlg-f button')).length === 3, 'ohne Kalkulation: Auswahl der Stände der Mappe');
-  await pg.click('#dlg .dlg-f button >> nth=1'); await pg.waitForTimeout(250);
+  ok(await pg.evaluate(() => document.querySelector('#dlg').open) && /Neue Kalkulation aus einem Stand der Mappe/.test(await pg.textContent('#dlg')) && (await pg.$$('#dlg .dlg-f button')).length === 4, 'ohne Kalkulation: alle nacheinander oder ein Stand der Mappe');
+  await pg.click('#dlg .dlg-f button >> nth=2'); await pg.waitForTimeout(250);
   ok(/Übernahme aus dem Prozesszeitentool/.test(await pg.textContent('#dlg')), 'gewählter Stand öffnet die Übernahme');
   for (let k = 0; k < (await pg.$$('#dlg input[data-ue-lg]')).length; k++) { await pg.fill('#dlg input[data-ue-lg] >> nth=' + k, '6'); await pg.press('#dlg input[data-ue-lg] >> nth=' + k, 'Tab'); await pg.waitForTimeout(60); }
   await pg.click('#dlg button[value="ok"]'); await pg.waitForTimeout(250);
   ok(await pg.evaluate(() => { const P = window.KALK_TEST.S.P; return !!P && P.kopf.name === 'Beispiel mit Geräten' && P.quellen.prozesszeitentool.freigabe.von === 'ml'; }), 'neue Kalkulation aus dem Stand der Mappe, Freigabe vermerkt');
+  await ctx.close();
+
+  // ───── 4b. Alle Stände nacheinander, neue Stände beim Zurückkehren (Nr. 65) ─────
+  ({ ctx, pg } = await seite((baum) => { window.ORDNER = window.fakeOrdner('Projekt Muster', baum); window.showDirectoryPicker = async () => window.ORDNER; }, BAUM));
+  const nimm = async () => {
+    for (let k = 0; k < (await pg.$$('#dlg input[data-ue-lg]')).length; k++) { await pg.fill('#dlg input[data-ue-lg] >> nth=' + k, '6'); await pg.press('#dlg input[data-ue-lg] >> nth=' + k, 'Tab'); await pg.waitForTimeout(60); }
+    await pg.click('#dlg button[value="ok"]'); await pg.waitForTimeout(250);
+  };
+  await pg.evaluate(() => document.querySelector('[data-act="mappe-oeffnen"]').click()); await staende(pg, 3); await pg.waitForTimeout(200);
+  await pg.click('#dlg .dlg-f button >> nth=0'); await pg.waitForTimeout(250);
+  ok(/Übernahme aus dem Lagerplaner/.test(await pg.textContent('#dlg')) && await pg.getAttribute('#dlg', 'data-folge') === '1 von 2', 'Alle nacheinander: erster Dialog, 1 von 2');
+  await nimm();
+  ok(/Übernahme aus dem Prozesszeitentool/.test(await pg.textContent('#dlg')) && await pg.getAttribute('#dlg', 'data-folge') === '2 von 2', 'Übernehmen führt zum nächsten Stand');
+  await nimm();
+  ok(await pg.evaluate(() => !document.querySelector('#dlg').open && !document.querySelector('#dlg').hasAttribute('data-folge') && ['lagerplaner', 'prozesszeitentool'].every((q) => window.KALK_TEST.S.P.quellen[q])), 'beide Stände übernommen');
+  await geh(pg, 'start');
+  ok(/Ergebnis im Leitstand/.test(await pg.textContent('.ms')) && !(await pg.$('#main [data-act="mappe-alles"]')), 'Startseite: Meilenstein „Ergebnis im Leitstand“, nichts Neues offen');
+  const zurueck = async () => { await pg.evaluate(() => window.dispatchEvent(new Event('focus'))); await pg.waitForTimeout(250); };
+  await pg.evaluate(() => { document.querySelector('#toast').textContent = ''; }); await zurueck();
+  ok(await pg.textContent('#toast') === '', 'Zurückkehren ohne Änderung: keine Meldung');
+  await pg.evaluate((t) => { window.ORDNER._lege('freigaben/pzt-uebergabe-2026-12-20-100000-ml.json', t[0]); window.ORDNER._lege('freigaben/ls-vorgaben-2026-12-20-120000-ls.json', t[1]); }, [frei(PZTG, '2026-12-20T09:00:00Z', 'ml'), JSON.stringify(LSV)]);
+  await zurueck();
+  ok(/Neu in der Projektmappe: .*Leitstand.*Prozesszeitentool/.test(await pg.textContent('#toast')) && /Nächster Schritt:.*Neu in der Projektmappe.*Alles Neue übernehmen/.test(await pg.textContent('.ms-naechst')), 'Zurückkehren: neue Stände gemeldet, Startseite nennt sie als nächsten Schritt');
+  await pg.click('#toast [data-act="mappe-alles"]'); await pg.waitForTimeout(250);
+  ok(/Übernahme aus dem Leitstand/.test(await pg.textContent('#dlg')), 'Knopf in der Meldung öffnet die erste Übernahme');
+  await pg.click('#dlg button[value="abbrechen"]'); await pg.waitForTimeout(250);
+  ok(await pg.evaluate(() => !document.querySelector('#dlg').open), 'Abbrechen beendet die Folge');
+
+  // ───── 4c. Prüfungen abhaken ─────
+  await geh(pg, 'pruefung');
+  const P0 = () => pg.evaluate(() => ({ gelb: window.KALK_TEST.S.pruef.filter((c) => c.ampel === 'gelb').length, n: window.KALK_TEST.S.pruef.length, g: window.KALK_TEST.S.geprueft.length, v: (window.KALK_TEST.S.P.pruefvermerke || []).length, u: JSON.stringify(window.KALK_TEST.S.R) }));
+  const vorHaken = await P0(), wahlZ = '.pz:has-text("Zielmarge der Gesellschaft fehlt")';
+  ok(!(await pg.$('.pz.rot [data-act="pf-haken"]')) && !(await pg.$('.pz:has-text("Freigabe durch die") [data-act="pf-haken"]')), 'Fehler und Freigabestufe sind nicht abhakbar');
+  await pg.click(wahlZ + ' [data-act="pf-haken"]'); await pg.click('#dlg button[value="ok"]');
+  ok(await pg.evaluate(() => document.querySelector('#dlg').open), 'ohne Grund bleibt der Dialog offen');
+  await pg.fill('#hak-grund', 'mit <Controlling> geklärt'); await pg.fill('#hak-kuerzel', 'A. B.'); await pg.press('#hak-kuerzel', 'Enter'); await pg.waitForTimeout(200);
+  let hk = await P0();
+  ok(hk.gelb === vorHaken.gelb - 1 && hk.g === 1 && hk.v === 1 && hk.u === vorHaken.u, 'abgehakt: zählt nicht mehr mit, Rechnung unverändert');
+  await pg.click('details[data-pzg="geprueft"] summary'); await pg.waitForTimeout(60);
+  ok(/Zielmarge der Gesellschaft fehlt.*mit <Controlling> geklärt · ab · /.test(await pg.textContent('details[data-pzg="geprueft"]')), 'Geprüft: Meldung, Grund, Kürzel, Zeit');
+  if (process.env.KALK_BILDER) await pg.screenshot({ path: path.join(process.env.KALK_BILDER, 'kalk-geprueft.png') });
+  await pg.click('[data-act="pf-offen"]'); await pg.waitForTimeout(150); hk = await P0();
+  ok(hk.gelb === vorHaken.gelb && hk.g === 0 && await pg.evaluate(() => !('pruefvermerke' in window.KALK_TEST.S.P)), 'Wieder öffnen stellt die Prüfung zurück');
+  // gleiche Prüfung an mehreren Einträgen: gebündelt, gemeinsam abhaken; anderer Wert öffnet wieder
+  await pg.evaluate(() => window.KALK_TEST.aendere((P) => { [1, 2, 3].forEach((k) => P.capex.push({ id: 'tst' + k, name: 'Testgerät ' + k, lp: 'tst' + k, menge: 1 })); }, 'Test')); await pg.waitForTimeout(150);
+  const gr = '.pz-gruppe.gelb:has-text("Stückpreis fehlt")';
+  ok(/^\d+ × Investition …: Stückpreis fehlt/.test(await pg.textContent(gr + ' summary')), 'gleiche Prüfungen als eine Zeile (' + await pg.textContent(gr + ' summary') + ')');
+  await pg.click(gr + ' summary'); await pg.click(gr + ' > p [data-act="pf-haken"]'); await pg.fill('#hak-grund', 'Preis folgt'); await pg.click('#dlg button[value="ok"]'); await pg.waitForTimeout(200);
+  hk = await P0(); ok(hk.g >= 3 && !(await pg.$(gr)), 'Alle abhaken: ' + hk.g + ' gemeinsam geprüft');
+  await pg.evaluate(() => window.KALK_TEST.aendere((P) => { P.capex.filter((x) => x.id === 'tst1')[0].name = 'Anderes Gerät'; }, 'Test')); await pg.waitForTimeout(150);
+  ok((await P0()).g === hk.g - 1, 'geänderte Meldung ist wieder offen, die übrigen bleiben geprüft');
   await ctx.close();
 
   // ───── 5. Browser ohne Ordnerzugriff: Dateiauswahl des Ordners ─────
