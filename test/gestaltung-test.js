@@ -1,6 +1,6 @@
-/* Gestaltungstest: blaue Gestaltung der Werkzeuge (ENTSCHEIDUNGEN Nr. 59) im Browser (Playwright, Chromium).
+/* Gestaltungstest: gemeinsame Gestaltung der Werkzeuge (ENTSCHEIDUNGEN Nr. 59 und 64) im Browser (Playwright, Chromium).
  *   npm run build && npm run test:gestaltung
- * Prüft: Grundfläche #27348A bei hellem und dunklem Systemschema, keine Marke und kein Bild im HTML, Schriftfolge beginnt mit Arial,
+ * Prüft: weiße Arbeitsfläche mit blauem Kopf und blauer Seitenleiste bei hellem und dunklem Systemschema, keine Marke und kein Bild im HTML, Schriftfolge beginnt mit Arial,
  * Hinweise im weißen Kasten mit schwarzer Schrift, Statuswörter „Fehler / Zu prüfen / In Ordnung“, Druck auf weißem Papier. */
 const path = require('path'), fs = require('fs'), assert = require('assert'), crypto = require('crypto');
 let chromium;
@@ -10,7 +10,7 @@ const DATEI = path.join(__dirname, '..', 'dist', 'kalkulationstool.html'), URL =
 
 let n = 0;
 function ok(cond, text) { assert.ok(cond, text); n++; }
-const BLAU = 'rgb(39, 52, 138)', WEISS = 'rgb(255, 255, 255)', SCHWARZ = 'rgb(0, 0, 0)';
+const BLAU = 'rgb(39, 52, 138)', WEISS = 'rgb(255, 255, 255)', SCHWARZ = 'rgb(0, 0, 0)', DUNKEL = 'rgb(27, 31, 36)';
 
 (async () => {
   const html = fs.readFileSync(DATEI, 'utf8');
@@ -37,10 +37,11 @@ const BLAU = 'rgb(39, 52, 138)', WEISS = 'rgb(255, 255, 255)', SCHWARZ = 'rgb(0,
     await pg.reload();
     const stil = (sel, eig) => pg.evaluate(([s, e]) => getComputedStyle(document.querySelector(s))[e], [sel, eig]);
 
-    ok(await stil('body', 'backgroundColor') === BLAU, schema + ': Grundfläche #27348A');
-    ok(await stil('body', 'color') === WEISS, schema + ': weiße Schrift');
+    ok(await stil('body', 'backgroundColor') === WEISS, schema + ': Arbeitsfläche weiß');
+    for (const s of ['header.top', '.sidebar', '#app-footer']) ok(await stil(s, 'backgroundColor') === BLAU && await stil(s, 'color') !== DUNKEL, schema + ': ' + s + ' blau #27348A mit heller Schrift');
+    ok(await stil('body', 'color') === DUNKEL, schema + ': dunkle Schrift');
     ok(/^Arial, Helvetica, sans-serif$/.test(await stil('body', 'fontFamily')), schema + ': Schriftfolge Arial, Helvetica, sans-serif');
-    ok(await stil('#main', 'backgroundColor') === BLAU || await stil('#main', 'backgroundColor') === 'rgba(0, 0, 0, 0)', schema + ': Arbeitsbereich ohne eigene Fläche');
+    ok(await stil('#main', 'backgroundColor') === WEISS || await stil('#main', 'backgroundColor') === 'rgba(0, 0, 0, 0)', schema + ': Arbeitsbereich ohne eigene Fläche');
     ok((await pg.textContent('#fs-amp')).includes('Noch keine Eingaben'), schema + ': Status ohne Eingaben');
 
     // Hinweis (title) im weißen Kasten mit schwarzer Schrift, kein Browser-Tooltip daneben
@@ -82,7 +83,7 @@ const BLAU = 'rgb(39, 52, 138)', WEISS = 'rgb(255, 255, 255)', SCHWARZ = 'rgb(0,
     ok(await stil('body', 'color') !== WEISS, schema + ': Druckschrift dunkel');
     ok(await stil('header.top', 'display') === 'none', schema + ': Druck ohne Kopfleiste');
     await pg.emulateMedia({ media: 'screen' });
-    ok(await stil('body', 'backgroundColor') === BLAU, schema + ': nach dem Druck wieder blau');
+    ok(await stil('header.top', 'backgroundColor') === BLAU, schema + ': nach dem Druck Kopf wieder blau');
 
     ok(fehler.length === 0, schema + ': keine Fehler in der Konsole ' + JSON.stringify(fehler));
     await ctx.close();

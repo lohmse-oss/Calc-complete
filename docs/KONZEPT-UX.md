@@ -198,7 +198,7 @@ Schritt ist die Prüfung mit zwei, drei Kalkulatoren an einem eigenen Projekt mi
 (`src/schema.js`), Oberfläche (`src/index.html`, `src/style.css`, `src/app/01–10-*.js`) und Referenzfall A als Beispiel.
 `npm run build` baut sie, `npm run verify` prüft, dass die eingecheckte Datei zu den Quellen passt. Der Rahmen folgt dem
 gemeinsamen Rahmen der Werkzeuge (`docs/OBERFLAECHE.md` im Prozessplaner): Kopfzeile mit Speichern als einziger Primäraktion,
-Navigation links, Kennzahlenleiste rechts (einklappbar), Fußzeile mit Qualitätsstatus. Ein Farbschema: blaue Gestaltung der Werkzeuge (ENTSCHEIDUNGEN Nr. 59).
+Navigation links, Kennzahlenleiste rechts (einklappbar), Fußzeile mit Qualitätsstatus. Ein Farbschema: Kopf und Leisten blau, Arbeitsfläche weiß (ENTSCHEIDUNGEN Nr. 59, 64).
 
 **Arbeitsablauf in 17 Schritten** (seit Stufe 3 mit *2 Übernahme & Abgleich*), links nummeriert und in fünf Gruppen:
 

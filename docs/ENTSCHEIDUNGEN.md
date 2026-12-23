@@ -1300,6 +1300,17 @@ Dateiformate und Übergaben bleiben unverändert.
 - **Dateinamen:** `Kunde_Standort_Projekt_Kalkulation_Inhalt_JJJJ-MM-TT-hhmm`. Alte Namen bleiben lesbar, erkannt wird am Inhalt.
 - **Maßgeblicher Stand:** Die Projektmappe bietet den Stand an, den der Leitstand festlegt, sonst den neuesten.
 
+### 64 Weiße Arbeitsfläche
+
+Aus dem Live-Test: Die Oberfläche war fast ganz blau. Ersetzt in Nr. 59 den Punkt *Fläche und Schrift* und die Rolle von Orange.
+
+- **Fläche:** Kopf, Seitenleiste und Fußzeile bleiben blau `#27348A` mit weißer Schrift. Arbeitsfläche, Karten, Kennzahlen, Dialoge und Menüs
+  sind weiß mit dunkler Schrift `#1B1F24`. Technik: Die Leisten setzen dieselben Farbnamen auf ihre Werte für blauen Grund.
+- **Blau trägt die Bedienung:** Überschriften, Tabellenkopf, gedrückte und betonte Knöpfe, Fokus. Orange bleibt für aktive Navigation und
+  Reiter, die gewählte Zeile, Speichern im Kopf und „Zu prüfen“. Als Schrift und Linie auf Weiß gilt Dunkelorange `#8A5200`.
+- **Zustände:** Fehler rot gefüllt mit ×, in den blauen Leisten weiß gefüllt. Die übrigen Formen bleiben.
+- **Absicherung:** `test/gestaltung-test.js`; Schriftkontrast mindestens 4,5:1 in allen Ansichten.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.
