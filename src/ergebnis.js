@@ -2,6 +2,7 @@
  * Der Leitstand zeigt diese Werte an und rechnet sie nicht nach (Aufgabenteilung Nr. 54). Inhalt: Kopf und Laufzeit, OtO-Werte
  * p. a., Laufzeitwerte, Gewinn und Verlust je Jahr, Preise und Mengen je Preisbaustein und Jahr, Personal (FTE), Freigabestufe
  * und der Stand der übernommenen Planungen. Keine Projektakte: Tarife, Sätze und Kostenpositionen bleiben in der Kalkulation.
+ * Dazu, was die Kalkulation aus der Planung rechnet (planung): Fläche und Investition des Lagerplaners, Anzahl je Fahrzeugtyp.
  * Beträge in Euro; Angebotswährung und Kurs stehen im Kopf.
  *
  *   ergebnis(P, R, opt) → Objekt     opt = { werkzeug, erstellt (ISO) }; R = Ergebnis von PZKALK.rechne(P), nicht gesperrt
@@ -53,6 +54,24 @@
     });
   }
 
+  // ---------- Übernommene Planung: was die Kalkulation davon rechnet, damit der Leitstand es mit Lagerplaner und Prozesszeitentool vergleicht
+  function hoechster(m) { return zahl(m) !== null ? m : Object.keys(m || {}).reduce(function (x, j) { return Math.max(x, zahl(m[j]) || 0); }, 0); }
+  function ffzTyp(e) { var m = /(?:^|\/)ffz-([^/]+)$/.exec(e.lp || ''); return e.ffzTyp || (m ? m[1] : ''); }
+  function fahrzeuge(L) {
+    var T = {};
+    L.forEach(function (e) { var t = ffzTyp(e); if (!t) return; T[t] = T[t] || { typ: t, name: e.name || t, anzahl: 0 }; T[t].anzahl += hoechster(e.menge); });
+    return Object.keys(T).sort().map(function (t) { T[t].anzahl = rund(T[t].anzahl); return T[t]; });
+  }
+  function planung(P) {
+    var q = P.quellen || {}, C = P.capex || [], M = P.positionen || [], o = {};
+    if (q.lagerplaner) {
+      o.flaecheM2 = rund(M.filter(function (e) { return e.lp && e.block === 'miete' && !/-nk$/.test(e.lp); }).reduce(function (s, e) { return s + hoechster(e.menge); }, 0));   // -nk: Nebenkosten derselben Fläche
+      o.investitionLager = rund(C.filter(function (e) { return e.lp && !ffzTyp(e); }).reduce(function (s, e) { return s + (zahl(e.preis) || 0) * hoechster(e.menge); }, 0));
+    }
+    if (q.lagerplaner || q.prozesszeitentool) o.fahrzeuge = fahrzeuge(C.concat(M));
+    return Object.keys(o).length ? o : null;
+  }
+
   function ergebnis(P, R, opt) {
     opt = opt || {};
     if (!P || !R || R.gesperrt) throw new Error('Die Kalkulation ist gesperrt; erst die roten Prüfungen beheben');
@@ -64,6 +83,7 @@
     d.laufzeit = laufzeit(R);
     d.jahre = jahre(R);
     d.preise = preise(R);
+    var pl = planung(P); if (pl) d.planung = pl;
     if (P.quellen && Object.keys(P.quellen).length) d.quellen = kopie(P.quellen);
     return d;
   }

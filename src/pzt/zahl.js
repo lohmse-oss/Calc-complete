@@ -12,6 +12,8 @@
  * Einheiten
  * - „8 h“ gilt, wenn das Feld Stunden erwartet. Eine Einheit, die nicht zum Feld passt, wird abgelehnt, nicht umgerechnet.
  * - „8 Stück“ gilt in jedem Mengenfeld.
+ * - „8 %“ und „8 €“ werden abgelehnt, wenn das Feld eine Menge ist oder eine andere Einheit nennt. „+10 %“ bleibt der Bezug auf den
+ *   bisherigen Wert, „200*50 %“ eine Rechnung.
  * Anzeige
  * - Der erste Klick in ein Feld markiert den Wert, der zweite setzt die Schreibmarke. Auch nach Tab ist der Wert markiert.
  * - Im Feld mit der Schreibmarke stehen keine Tausenderpunkte (anzeige): Anhängen und Löschen von Ziffern verschiebt sonst die Gruppen.
@@ -147,11 +149,22 @@
     });
     return falsch ? { fehler: '„' + roh + '“: Die Einheit „' + falsch + '“ passt nicht zu diesem Feld.' } : { text: t };
   }
+  // „8 %“ oder „8 €“: Beschriftungen nennen diese Einheiten oft nur als Wort („Quote“, „Preis“). Abgelehnt wird
+  // deshalb nur, wo das Feld erkennbar etwas anderes erwartet.
+  var ZEICHEN = { '%': /%|prozent|quote|anteil|marge|zuschlag|satz|grad|rabatt|faktor|wirkung|verfügbarkeit|auslastung/i, '€': /€|eur|preis|lohn|gehalt|kosten|satz|betrag|miete|rate|wert|umsatz|budget|tarif|pauschale|zulage/i };
+  function zeichenIn(roh) { return roh.indexOf('€') >= 0 ? '€' : /^[\d.,\s]+%$/.test(roh) ? '%' : ''; }   // „%“ in Rechnungen ist ein Rechenzeichen
+  function falschesZeichen(roh, o) {
+    var z = zeichenIn(roh), t = o.einheit, anders;
+    if (!z || (z === '%' && o.prozent)) return null;
+    if (o.menge) anders = !(z === '%' ? /%|prozent/i : /€|euro?(?![a-zäöüß])/i).test(t);
+    else anders = !ZEICHEN[z].test(t) && (einheitenIn(t).length > 0 || ZEICHEN[z === '%' ? '€' : '%'].test(t));
+    return anders ? { fehler: '„' + roh + '“: Die Einheit „' + z + '“ passt nicht zu diesem Feld.' } : null;
+  }
   function feld(text, alt, o) {
     var roh = String(text === null || text === undefined ? '' : text).trim(), r, n;
     if (!roh) return { leer: true };
     if (o && o.einheit !== undefined && !/[a-zäöüß_]\d|[a-zäöüß]{2,}\s*\(/i.test(roh)) {
-      r = ohneEinheit(roh, o.einheit, o.menge); if (r.fehler) return r;
+      r = falschesZeichen(roh, o) || ohneEinheit(roh, o.einheit, o.menge); if (r.fehler) return r;
       roh = r.text;
     }
     r = rechnen(roh, alt, o);

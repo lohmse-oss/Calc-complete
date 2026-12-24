@@ -1480,6 +1480,12 @@ Was die Eingabe schneller macht, ohne Genauigkeit zu kosten, wird gebaut (Regeln
 
 Fehlt eine Angabe in der Übergabe des Lagerplaners (`investitionenFehlen`, `ffz[].anzahlFehlt`), ist das nicht 0: Bestehende Einträge bleiben mit ihrem Wert, der Stand vermerkt die Lücke (`quellen.lagerplaner.fehlt`), und die Prüfungen nennen sie als „Zu prüfen“. Eine 0 ohne Kennzeichen gilt weiter als Angabe.
 
+### 88 Übernommene Planung im Ergebnis (`kalk-ergebnis.planung`)
+
+Lagerplaner, Prozesszeitentool und Kalkulation müssen zusammenpassen; der Leitstand zeigt das in einer Übersicht je Datei und Angabe. Dafür nennt das freigegebene Ergebnis, womit die Kalkulation rechnet: Fläche und Investition der Einträge aus dem Lagerplaner (Menge und Preis der Kalkulation, ohne Flurförderzeuge und Nebenkosten) und die höchste Anzahl je Fahrzeugtyp. Bisher verglich der Leitstand die Investition mit Kauf, geringwertigen Gütern und Leasing zusammen; ein großer Leasingbetrag verdeckte fehlende Regale. Das Feld ist optional, die Formatversion bleibt 1. Eine eigene Eingabe der Kalkulation bleibt führend; der Leitstand meldet nur den Unterschied.
+
+Absicherung: `test/ergebnis-test.js`.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

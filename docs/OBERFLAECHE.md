@@ -71,7 +71,7 @@ Wer ein Werkzeug abweichend baut, hält die Abweichung unter *Abweichungen* fest
 ## Eingabefelder
 
 - **Einheiten tippt niemand:** „7“ im Prozentfeld heißt 7 %. „7 %“, „8 h“ oder „8 Stück“ gelten auch, wenn die Einheit zum Feld passt.
-  Eine andere Einheit wird abgelehnt, nie umgerechnet.
+  Eine andere Einheit wird abgelehnt, nie umgerechnet; das gilt auch für „%“ und „€“. In Rechnungen bleibt „%“ ein Rechenzeichen („+10 %“).
 - Der erste Klick markiert den Wert eines Zahlenfelds, der zweite setzt die Schreibmarke.
 - **Enter** übernimmt und geht weiter: in Tabellen eine Zeile tiefer, sonst ins nächste Eingabefeld; Umschalt+Enter zurück. Bei ungültiger
   Eingabe bleibt der Fokus im Feld.
@@ -126,6 +126,6 @@ Für selten geänderte Werte, die viel Breite kosten, etwa Jahresreihen. Die Zel
 | Werkzeug | Abweichung |
 |---|---|
 | Kalkulation | Ohne Logo und Firmennamen, Schrift Arial. Bereiche als nummerierte Seitenleiste, Kennzahlen rechts; Hauptaktion *Speichern* |
-| Lagerplaner | *Eingabefelder*: Datum, Einheiten, Klick, Enter, Tab und F1 folgen (ALLE-14). Arbeitsfläche noch blau mit weißer Schrift (Werte in `src/style.css`); die weiße Fläche folgt. Hallenplan ist ein weißes Blatt. Seitenleiste mit Gruppen. Schnellplanung ist ein eigener Eintrag erster Ebene zwischen Start und Eingabe-Assistent, mit Schrittleiste wie im Assistenten; auf der Startseite ist sie die Hauptaktion, bis der Eingabe-Assistent abgeschlossen ist, „Eingabe-Assistent starten“ steht als normaler Knopf daneben |
+| Lagerplaner | *Eingabefelder* gelten seit 24.12.2026; Tab überspringt dort auch Schieberegler neben einem Zahlenfeld und die Knöpfe zum Zurücksetzen auf den Standardwert. Arbeitsfläche noch blau mit weißer Schrift (Werte in `src/style.css`); die weiße Fläche folgt. Hallenplan ist ein weißes Blatt. Seitenleiste mit Gruppen. Schnellplanung ist ein eigener Eintrag erster Ebene zwischen Start und Eingabe-Assistent, mit Schrittleiste wie im Assistenten; auf der Startseite ist sie die Hauptaktion, bis der Eingabe-Assistent abgeschlossen ist, „Eingabe-Assistent starten“ steht als normaler Knopf daneben |
 | Leitstand | Reiter statt Stationen; kein Datei-Menü, Dateien stehen in der Projektmappe |
 | Prozesszeitentool 3 | Stationen im Kopf statt Seitenleiste |

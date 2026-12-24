@@ -161,7 +161,8 @@ Nur Jahresmengen; Monats- und Schichtprofile bleiben im Prozesszeitentool. Über
 `gwg`, `leasing`, `fte` {`direkt`, `indirekt`, `gesamt`}, `nettoStunden`, `umsatzJeFte`, `vollkostenStundensatz`), `laufzeit`
 (`umsatz`, `umsatzWalkaway`, `selbstkosten`, `risiko`, `umlagen`, `ebita`, `marge`), `jahre[]` (`jahr`, `monate`, `umsatz`,
 `selbstkosten`, `risiko`, `umlagen`, `ebita`, `marge`), `preise[]` (`id`, `name`, `einheit`, `preise` und `mengen` je Jahr,
-`umsatz`, optional `option`, `imLaufzeitumsatz`), `quellen` wie in der Projektakte. Beträge in Euro, Margen als Anteil. Der
+`umsatz`, optional `option`, `imLaufzeitumsatz`), `planung` (seit 24.12.2026, optional: `flaecheM2` und `investitionLager` aus dem Lagerplaner
+mit den Mengen und Preisen der Kalkulation, `fahrzeuge[]` mit `typ`, `name`, höchster `anzahl`), `quellen` wie in der Projektakte. Beträge in Euro, Margen als Anteil. Der
 Leitstand zeigt an und rechnet nicht nach. Beispiel: `test/daten/kalk-ergebnis-beispiel.json` (`node test/ergebnis-test.js
 --schreiben`).
 

@@ -156,6 +156,9 @@
    "umsatz": 269461.08
   }
  ],
+ "planung": {
+  "fahrzeuge": []
+ },
  "quellen": {
   "prozesszeitentool": {
    "uebernommen": "2026-12-12T10:00:00.000Z",

@@ -26,6 +26,17 @@ ok(d.preise.length === R.kostentraeger.filter((k) => k.aktiv !== false).length &
 ok(d.stufe.stufe === R.ueberleitung.freigabe.stufe && d.quellen.prozesszeitentool.freigabe.von === 'ml', 'Freigabestufe und Stand der Übernahmen');
 ok(['personal', 'lohn', 'saetze', 'capex', 'positionen', 'verteilung', 'freigabe'].every((f) => d[f] === undefined), 'keine Projektakte: Personal, Tarife, Sätze, Kostenpositionen fehlen');
 ok(JSON.stringify(d).length < 40000 && !/NaN|Infinity/.test(JSON.stringify(d)), 'klein und ohne ungültige Zahlen');
+// Übernommene Planung: Fläche, Investition und Fahrzeuge aus den Einträgen des Lagerplaners und des Prozesszeitentools
+{
+  const PL = JSON.parse(JSON.stringify(P)); PL.quellen.lagerplaner = { uebernommen: '2026-12-12T10:00:00.000Z' };
+  PL.capex = [{ id: 'a', name: 'Rahmen', lp: 'bom-frame', preis: 50, menge: 100 }, { id: 'b', name: 'Traverse', lp: 'bom-beam', preis: 20, menge: 200 }, { id: 'c', name: 'Eigene Anschaffung', preis: 9000, menge: 1 }, { id: 'd', name: 'Frontstapler', lp: 'ffz-front', preis: 38000, menge: 2 }];
+  PL.positionen = [{ id: 'e', name: 'Halle', block: 'miete', lp: 'halle', menge: 6000 }, { id: 'f', name: 'Halle Nebenkosten', block: 'miete', lp: 'halle-nk', menge: 6000 }, { id: 'g', name: 'Büro', block: 'miete', menge: 80 },
+    { id: 'h', name: 'Schubmaststapler', block: 'opex', lp: 'nord/ffz-schubmast', menge: { 2027: 4, 2028: 6 } }, { id: 'i', name: 'Schubmaststapler Süd', block: 'opex', pzt: 'x', ffzTyp: 'schubmast', menge: 1 }, { id: 'j', name: 'Handscanner', block: 'opex', pzt: 'y', menge: 30 }];
+  const pl = ERG.ergebnis(PL, R).planung;
+  ok(pl.flaecheM2 === 6000 && pl.investitionLager === 9000, 'Planung: Fläche ohne Nebenkosten und eigene Fläche, Investition ohne Fahrzeuge und eigene Anschaffung');
+  ok(JSON.stringify(pl.fahrzeuge) === JSON.stringify([{ typ: 'front', name: 'Frontstapler', anzahl: 2 }, { typ: 'schubmast', name: 'Schubmaststapler', anzahl: 7 }]), 'Planung: höchste Anzahl je Fahrzeugtyp, Geräte ohne Typ zählen nicht');
+  ok(d.planung.flaecheM2 === undefined && Array.isArray(d.planung.fahrzeuge), 'Planung ohne Lagerplaner: nur Fahrzeuge');
+}
 // Vergleich ohne Zeitangaben
 const d2 = ERG.ergebnis(P, R, { werkzeug: 'Kalkulationstool 0.3.0', erstellt: '2026-12-19T08:00:00.000Z' });
 const frei = M.mitFreigabe(d, { zeit: new Date('2026-12-18T12:00:00Z'), von: 'kt', werkzeug: 'Kalkulationstool' });
