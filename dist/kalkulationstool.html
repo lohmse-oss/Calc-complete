@@ -3392,8 +3392,8 @@ table.guv td, table.guv th { white-space: nowrap; }
   var NUTZUNG = objekt('Nutzungsszenario der Lagerplanung', { id: T('Kennung des Szenarios (warehouse, crossdock, production, spares, ecom)'), name: T('Bezeichnung'),
     abweichungen: liste('Eingaben, die von den Prämissen des Szenarios abweichen', T('Abweichung')) });
 
-  // Palettenplätze und mittlerer Bestand des Lagerplaners: Basis des Preisbausteins Lagerung (Palettenplatz × Monat)
-  var LAGERBASIS = objekt('Lagerbasis der Lagerplanung', { stellplaetze: feld('zahl', 'Palettenplätze (Kapazität)', { min: 0 }), bestand: feld('zahl', 'Mittlerer Bestand in Paletten', { min: 0 }) });
+  // Palettenplätze und Bestand des Lagerplaners: Basis des Preisbausteins Lagerung (belegter Palettenplatz × Monat, Nr. 89)
+  var LAGERBASIS = objekt('Lagerbasis der Lagerplanung', { stellplaetze: feld('zahl', 'Palettenplätze (Kapazität)', { min: 0 }), bestand: feld('zahl', 'Bestand in Paletten, für den das Lager ausgelegt ist (Höchstbestand)', { min: 0 }), bestandMittel: feld('zahl', 'Mittelbestand in Paletten; fehlt, wenn der Lagerplaner keinen Spitzenfaktor nennt', { min: 0 }) });
   // Machbarkeit und Hinweise der Übergabe: nur vermerkt und angezeigt (Prüfungen, Übernahme & Abgleich)
   var PLATZBEDARF = function (t) { return objekt(t, { benoetigt: feld('zahl', 'benötigte Plätze'), vorhanden: feld('zahl', 'vorhandene Plätze'), fehlend: feld('zahl', 'fehlende Plätze') }); };
   var LAGERSTAND = { machbarkeit: objekt('Ergebnis der Machbarkeitsprüfung im Lagerplaner', { machbar: feld('bool', 'Planung im Modell machbar'),
@@ -4817,7 +4817,7 @@ table.guv td, table.guv th { white-space: nowrap; }
  * Lagerplaner: Eingabe ist die Datei „JSON für die Kalkulation“ (src/js/10b-kalk-uebergabe.js im Lagerplaner, Format lp-uebergabe):
  *   { flaechen: [{ id, name, m2, mieteM2Monat }], investitionen: [{ id, name, menge, einheit, preis, kategorie }],
  *     ffz: [{ id, typ, name, anzahl, beschaffung: 'kauf' | 'miete' | 'leasing', laufzeitMonate, preis? (Kauf), preisMonat? (Miete/Leasing) }],
- *     lager?: { stellplaetze, bestand }, summeInvestition, hinweise }   preis/preisMonat sind Richtwerte, nur ohne eigenen Preis eingesetzt
+ *     lager?: { stellplaetze, bestand (Höchstbestand), spitzenfaktorBestand? }, summeInvestition, hinweise }   preis/preisMonat sind Richtwerte, nur ohne eigenen Preis eingesetzt
  *   uebernimmLager(P, U, o) → { projekt, aenderungen, hinweise, zuordnung, konflikte }    P bleibt unverändert
  *     o.zuordnung = { Kennung im Lagerplaner: Kennung in der Kalkulation }   bestehende Einträge verknüpfen
  *   Fläche → Monatsposition Miete: Menge = m², Preis je Monat = Miete je m² (führend nur, wenn der Lagerplaner eine Miete nennt).
@@ -5095,10 +5095,28 @@ table.guv td, table.guv th { white-space: nowrap; }
     Object.keys(LP_LISTEN).forEach(function (l) { eintraege(l, LP_LISTEN[l]); });
     if (U.preisstand !== undefined && !(istObj(U.preisstand) && (U.preisstand.datum === undefined || typeof U.preisstand.datum === 'string'))) { delete U.preisstand; merke('„preisstand“ ohne Aufbau übergangen'); }
     if (U.erstellt !== undefined && typeof U.erstellt !== 'string') { delete U.erstellt; merke('„erstellt“ ohne Text übergangen'); }
-    if (U.lager !== undefined) {   // optional: Palettenplätze und mittlerer Bestand (Basis für einen Preisbaustein Lagerung)
+    if (U.lager !== undefined) {   // optional: Palettenplätze, Höchstbestand und Spitzenfaktor (Basis für einen Preisbaustein Lagerung)
       if (!istObj(U.lager)) { delete U.lager; merke('„lager“ ohne Aufbau übergangen'); }
       else ['stellplaetze', 'bestand'].forEach(function (f) { var v = U.lager[f]; if (v === undefined) return; if (!ok(v) || v < 0) { delete U.lager[f]; merke('lager.' + f + ' ohne Zahl übergangen'); } else U.lager[f] = glatt(v); });
+      if (istObj(U.lager) && U.lager.spitzenfaktorBestand !== undefined && !(ok(U.lager.spitzenfaktorBestand) && U.lager.spitzenfaktorBestand >= 1)) { delete U.lager.spitzenfaktorBestand; merke('lager.spitzenfaktorBestand ohne Zahl ab 1 übergangen'); }
     }
+  }
+  // Lagerbasis (Nr. 89): bestand ist der Höchstbestand des Lagerplaners. Mit Spitzenfaktor steht der Mittelbestand als bestandMittel dabei;
+  // ohne ihn ist der Mittelbestand nicht bekannt, das Feld fehlt dann.
+  function lagerbasis(l) {
+    if (!l || !(ok(l.stellplaetze) || ok(l.bestand))) return undefined;
+    var b = { stellplaetze: l.stellplaetze, bestand: l.bestand };
+    if (l.bestand > 0 && l.spitzenfaktorBestand > 1) b.bestandMittel = Math.round(l.bestand / l.spitzenfaktorBestand);
+    return b;
+  }
+  function lagerSumme(L) {   // über alle Standorte; nennt ein Standort keinen Mittelbestand, zählt dort sein Bestand
+    var s = { stellplaetze: 0, bestand: 0 }, mittel = 0, da = false;
+    L.filter(Boolean).forEach(function (l) {
+      s.stellplaetze += l.stellplaetze || 0; s.bestand += l.bestand || 0;
+      da = da || l.bestandMittel > 0; mittel += l.bestandMittel || l.bestand || 0;
+    });
+    if (da) s.bestandMittel = mittel;
+    return s.stellplaetze > 0 || s.bestand > 0 ? s : undefined;
   }
   function bereinige(U0, alsArt) {
     if (!istObj(U0)) return U0;
@@ -5770,17 +5788,14 @@ table.guv td, table.guv th { white-space: nowrap; }
     var nu = nutzungAus(U), vorNu = st ? vorSt[st.id] && vorSt[st.id].nutzung : vorQ.nutzung;
     if (nu && vorNu && vorNu.id && vorNu.id !== nu.id) hinweise.push('Nutzungsszenario im Lagerplaner geändert: ' + (vorNu.name || vorNu.id) + ' → ' + nu.name);
     if (nu && nu.abweichungen) hinweise.push('Nutzungsszenario „' + nu.name + '“: ' + nu.abweichungen.length + ' Eingabe' + (nu.abweichungen.length > 1 ? 'n weichen' : ' weicht') + ' von den Prämissen ab (' + nu.abweichungen.join('; ') + ')');
-    var lager = U.lager && (zahlOk(U.lager.stellplaetze) || zahlOk(U.lager.bestand)) ? { stellplaetze: U.lager.stellplaetze, bestand: U.lager.bestand } : undefined;
-    var stand = { erstellt: U.erstellt, preisstand: U.preisstand && U.preisstand.datum, nutzung: nu || undefined, lager: lager, freigabe: freigabeAus(U),
+    var stand = { erstellt: U.erstellt, preisstand: U.preisstand && U.preisstand.datum, nutzung: nu || undefined, lager: lagerbasis(U.lager), freigabe: freigabeAus(U),
       machbarkeit: mh.machbarkeit, hinweise: mh.hinweise, fehlt: fehltAus(U) };
     if (st) {   // je Standort vermerken; die Lagerbasis ist die Summe über alle Standorte
       var alle = {}; Object.keys(vorSt).forEach(function (k) { alle[k] = copy(vorSt[k]); });
       var eigen = { name: st.name }; if (o.zeit) eigen.uebernommen = o.zeit; if (o.datei) eigen.datei = o.datei;
       Object.keys(stand).forEach(function (k) { if (stand[k] !== undefined && stand[k] !== '') eigen[k] = stand[k]; });
       alle[st.id] = eigen;
-      var summe = { stellplaetze: 0, bestand: 0 };
-      Object.keys(alle).forEach(function (k) { var l = alle[k].lager || {}; summe.stellplaetze += ok(l.stellplaetze) ? l.stellplaetze : 0; summe.bestand += ok(l.bestand) ? l.bestand : 0; });
-      stand.lager = summe.stellplaetze > 0 || summe.bestand > 0 ? summe : undefined;
+      stand.lager = lagerSumme(Object.keys(alle).map(function (k) { return alle[k].lager; }));
       stand.standorte = alle;
       if (Object.keys(alle).length > 1) hinweise.push('Lagerplaner: ' + Object.keys(alle).length + ' Standorte übernommen (' + Object.keys(alle).map(function (k) { return alle[k].name || k; }).join(', ') + ')');
     }
@@ -12852,23 +12867,40 @@ document.addEventListener('keydown', function (e) {
     }, ids.length + (ids.length === 1 ? ' Kostenposition' : ' Kostenpositionen') + ' verteilt: ' + text);
   };
   // Lagerkosten verursachungsgerecht: Fläche, Regal und Lagertechnik hängen an den Palettenplätzen, nicht an den Personalkosten.
-  // Mit der Lagerbasis des Lagerplaners lässt sich ein Preisbaustein Lagerung (Palettenplatz × Monat) anlegen.
+  // Mit der Lagerbasis des Lagerplaners lässt sich ein Preisbaustein Lagerung (belegter Palettenplatz × Monat) anlegen. Menge ist der
+  // Mittelbestand (Nr. 89): Bezahlt wird, was im Mittel belegt ist; die Kosten der freien Plätze stecken im Preis.
   var LAGER_PB = 'lp-lagerung';
   function vtLagerBasis() { var q = ((S.P.quellen || {}).lagerplaner || {}).lager; return q && (q.stellplaetze > 0 || q.bestand > 0) ? q : null; }
+  function vtLagerMittel(q) { return q.bestandMittel || q.bestand || 0; }
+  function vtLagerMengen(basis) {
+    var Z = S.P.zeitraum || {}, m = {}, ach = Z.sop && Z.eop ? K.zeitachse(Z.sop, Z.eop) : null;
+    if (ach) ach.jahre.forEach(function (j) { m[j] = Math.round(basis * ach.monate[j]); });
+    return ach ? m : null;
+  }
+  // Früher angelegte Bausteine rechnen mit den Stellplätzen: nur dann umstellen lassen, eigene Mengen bleiben unangetastet
+  function vtLagerAlt(q, pb) {
+    var m = q.stellplaetze > 0 && vtLagerMittel(q) > 0 && vtLagerMengen(q.stellplaetze), J = Object.keys(m || {});
+    return vtLagerMittel(q) !== q.stellplaetze && J.length > 0 && J.every(function (j) { return (pb.mengen || {})[j] === m[j]; });
+  }
+  function vtLagerKarte(text, tipp, knopf, act) {
+    return '<div class="card vt-lager"><b>Lagerkosten aus dem Lagerplaner</b> <span class="dim" title="' + tipp + '">' + text + '</span>' +
+      (act ? ' <button type="button" class="btn klein" data-act="' + act + '">' + knopf + '</button>' : '') + '</div>';
+  }
+  function vtLagerText(q) { return zahl(vtLagerMittel(q), 0) + ' Paletten ' + (q.bestandMittel ? 'Mittelbestand' : 'Bestand, ohne Spitzenfaktor im Lagerplaner'); }
   function vtLagerLeiste() {
-    var q = vtLagerBasis(), lpPos = (S.P.capex || []).concat(S.P.positionen || []).filter(function (x) { return x.lp; });
-    if (!q || !lpPos.length || (S.P.preise || []).some(function (p) { return p.id === LAGER_PB; })) return '';
-    return '<div class="card vt-lager"><b>Lagerkosten aus dem Lagerplaner</b> <span class="dim">Nach Personalkosten verteilt, landen Miete, Regale und Stapler auch in Kommissionierung und Versand. ' +
-      'Verursachungsgerecht ist ein eigener Preisbaustein je Palettenplatz und Monat (' + zahl(q.stellplaetze || q.bestand, 0) + (q.stellplaetze ? ' Palettenplätze' : ' Paletten mittlerer Bestand') + ').</span> ' +
-      '<button type="button" class="btn klein" data-act="vt-lager-pb">Preisbaustein Lagerung anlegen und Lagerkosten zuordnen</button></div>';
+    var q = vtLagerBasis(), pb = (S.P.preise || []).filter(function (p) { return p.id === LAGER_PB; })[0];
+    if (!q || !(S.P.capex || []).concat(S.P.positionen || []).some(function (x) { return x.lp; })) return '';
+    if (pb) return !vtLagerAlt(q, pb) ? '' : vtLagerKarte('Der Preisbaustein Lagerung rechnet mit ' + zahl(q.stellplaetze, 0) + ' Stellplätzen statt ' + vtLagerText(q) + '.',
+      'Bezahlt der Kunde je belegtem Platz, ist der Umsatz mit allen Stellplätzen zu hoch.', 'Auf Mittelbestand umstellen', 'vt-lager-mittel');
+    if (!vtLagerMittel(q)) return vtLagerKarte('Der Lagerplaner nennt keinen Bestand. Preisbaustein Lagerung von Hand anlegen.', 'Die Menge ist der Mittelbestand in Paletten × Monate.');
+    return vtLagerKarte('Eigener Preisbaustein je belegtem Palettenplatz und Monat (' + vtLagerText(q) + ').',
+      'Nach Personalkosten verteilt, landen Miete, Regale und Stapler auch in Kommissionierung und Versand. Zahlt der Kunde eine fest vorgehaltene Kapazität, die Menge von Hand auf die Stellplätze setzen.', 'Preisbaustein Lagerung anlegen und Lagerkosten zuordnen', 'vt-lager-pb');
   }
   AKTIONEN['vt-lager-pb'] = function () {
-    var q = vtLagerBasis(), Z = S.P.zeitraum || {};
-    if (!q || !Z.sop || !Z.eop) { melde('Lagerbasis oder Zeitraum fehlt'); return; }
-    var ach = K.zeitachse(Z.sop, Z.eop), basis = q.stellplaetze || q.bestand, n = 0;
+    var q = vtLagerBasis(), m = q && vtLagerMittel(q) > 0 && vtLagerMengen(vtLagerMittel(q)), n = 0;
+    if (!m) { melde('Bestand des Lagerplaners oder Zeitraum fehlt'); return; }
     aendere(function (P) {
-      var m = {}; ach.jahre.forEach(function (j) { m[j] = Math.round(basis * ach.monate[j]); });
-      (P.preise = P.preise || []).push({ id: LAGER_PB, name: 'Lagerung je Palettenplatz und Monat', einheit: 'Palettenplatz × Monat', mengen: m });
+      (P.preise = P.preise || []).push({ id: LAGER_PB, name: 'Lagerung je belegtem Palettenplatz und Monat', einheit: 'Palettenplatz × Monat', mengen: m });
       // Fläche (Miete, Nebenkosten), Regal und Stapler für die Lagerung aus dem Lagerplaner ganz auf die Lagerung; Mitgänger-FFZ (WE/WA) bleiben offen
       P.verteilung = P.verteilung || {};
       (P.capex || []).concat(P.positionen || []).forEach(function (x) {
@@ -12877,7 +12909,16 @@ document.addEventListener('keydown', function (e) {
         P.verteilung[x.id] = { anteile: {} }; P.verteilung[x.id].anteile[LAGER_PB] = 1; n++;
       });
     }, 'Preisbaustein Lagerung angelegt');
-    melde('Preisbaustein Lagerung angelegt (' + basis + (q.stellplaetze ? ' Palettenplätze' : ' Paletten') + ' × Monate); ' + n + ' Lagerkosten zugeordnet');
+    melde('Preisbaustein Lagerung angelegt (' + vtLagerText(q) + ' × Monate); ' + n + ' Lagerkosten zugeordnet');
+  };
+  AKTIONEN['vt-lager-mittel'] = function () {
+    var q = vtLagerBasis(), m = q && vtLagerMengen(vtLagerMittel(q));
+    if (!m) { melde('Bestand des Lagerplaners oder Zeitraum fehlt'); return; }
+    aendere(function (P) {
+      var pb = P.preise.filter(function (p) { return p.id === LAGER_PB; })[0]; pb.mengen = m;
+      if (pb.name === 'Lagerung je Palettenplatz und Monat') pb.name = 'Lagerung je belegtem Palettenplatz und Monat';
+    }, 'Preisbaustein Lagerung auf Mittelbestand umgestellt');
+    melde('Preisbaustein Lagerung rechnet jetzt mit ' + vtLagerText(q));
   };
   AKTIONEN['vt-loesen'] = function (t) {
     var id = t.getAttribute('data-id'), r = ok() && S.R.verteilungSchluessel && S.R.verteilungSchluessel[id];

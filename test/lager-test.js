@@ -200,6 +200,11 @@ ok(UE.uebernimmLager(projekt(), {}).hinweise[0] === 'Keine Übergabe des Lagerpl
   const U2 = JSON.parse(JSON.stringify(U)); U2.ffz.forEach((f) => { f.preisMonat = 500; });
   ok(UE.uebernimmLager(P2, U2, {}).projekt.positionen.filter((x) => x.art === 'leasing' && x.lp).every((x) => x.preisMonat === 1000 && !x.richtwert), 'Leasing: Preis der Kalkulation bleibt, Richtwert nur ohne Preis');
   ok(R.projekt.quellen.lagerplaner.lager.stellplaetze === 1518 && R.projekt.quellen.lagerplaner.lager.bestand === 814, 'Lagerbasis: vermerkt');
+  ok(R.projekt.quellen.lagerplaner.lager.bestandMittel === undefined, 'Lagerbasis: ohne Spitzenfaktor kein erfundener Mittelbestand');
+  const mitF = (f) => { const x = JSON.parse(JSON.stringify(U)); x.lager.spitzenfaktorBestand = f; return UE.uebernimmLager(projekt(), x, {}); };
+  ok(mitF(1.2).projekt.quellen.lagerplaner.lager.bestandMittel === 678 && mitF(1.2).projekt.quellen.lagerplaner.lager.bestand === 814, 'Lagerbasis: Mittelbestand = Bestand ÷ Spitzenfaktor');
+  schemaOk(mitF(1.2).projekt, 'Lagerbasis mit Mittelbestand: Projektakte nach Schema gültig');
+  ok(['x', 0, 0.5].every((f) => mitF(f).projekt.quellen.lagerplaner.lager.bestandMittel === undefined && mitF(f).hinweise.some((h) => /spitzenfaktorBestand ohne Zahl ab 1/.test(h))), 'Lagerbasis: unbrauchbarer Spitzenfaktor übergangen und benannt');
   schemaOk(R.projekt, 'Lagerbasis, Nebenkosten, Richtwert: Projektakte nach Schema gültig');
   const U3 = JSON.parse(JSON.stringify(U0)); delete U3.flaechen[0].nebenkostenM2Monat; U3.flaechen[0].mieteM2Monat = 5.5;
   ok(UE.uebernimmLager(projekt(), U3, {}).hinweise.some((h) => /ohne Nebenkosten/.test(h)), 'Nebenkosten: Hinweis, wenn sie fehlen');
@@ -230,6 +235,8 @@ ok(UE.uebernimmLager(projekt(), {}).hinweise[0] === 'Keine Übergabe des Lagerpl
   near(NB.capex.filter((c) => c.lp).reduce((s, c) => s + c.preis * c.menge, 0), 2 * U0.summeInvestition, 'Zwei Standorte: Investitionen addieren sich', 0.1);
   const q = NB.quellen.lagerplaner;
   ok(q.standorte['standort-a'].datei === 'a.json' && q.standorte['standort-b'].datei === 'b.json' && q.standorte['standort-b'].name === 'Standort B', 'Zwei Standorte: Stand je Standort vermerkt');
+  const UB2 = JSON.parse(JSON.stringify(UB)); UB2.lager.spitzenfaktorBestand = 1.5;
+  ok(q.lager.bestandMittel === undefined && UE.uebernimmLager(RA.projekt, UB2, {}).projekt.quellen.lagerplaner.lager.bestandMittel === 1000, 'Zwei Standorte: Mittelbestand als Summe, ohne Spitzenfaktor zählt der Bestand');
   ok(q.lager.stellplaetze === 1700 && q.lager.bestand === 1100, 'Zwei Standorte: Lagerbasis = Summe der Standorte');
   ok(RB.hinweise.some((h) => /2 Standorte übernommen \(Standort A, Standort B\)/.test(h)), 'Zwei Standorte: Hinweis nennt beide');
   // Erneute Übergabe von A ohne eine Investition: nur A verliert sie, B bleibt

@@ -64,7 +64,7 @@
  * Lagerplaner: Eingabe ist die Datei „JSON für die Kalkulation“ (src/js/10b-kalk-uebergabe.js im Lagerplaner, Format lp-uebergabe):
  *   { flaechen: [{ id, name, m2, mieteM2Monat }], investitionen: [{ id, name, menge, einheit, preis, kategorie }],
  *     ffz: [{ id, typ, name, anzahl, beschaffung: 'kauf' | 'miete' | 'leasing', laufzeitMonate, preis? (Kauf), preisMonat? (Miete/Leasing) }],
- *     lager?: { stellplaetze, bestand }, summeInvestition, hinweise }   preis/preisMonat sind Richtwerte, nur ohne eigenen Preis eingesetzt
+ *     lager?: { stellplaetze, bestand (Höchstbestand), spitzenfaktorBestand? }, summeInvestition, hinweise }   preis/preisMonat sind Richtwerte, nur ohne eigenen Preis eingesetzt
  *   uebernimmLager(P, U, o) → { projekt, aenderungen, hinweise, zuordnung, konflikte }    P bleibt unverändert
  *     o.zuordnung = { Kennung im Lagerplaner: Kennung in der Kalkulation }   bestehende Einträge verknüpfen
  *   Fläche → Monatsposition Miete: Menge = m², Preis je Monat = Miete je m² (führend nur, wenn der Lagerplaner eine Miete nennt).
@@ -342,10 +342,28 @@
     Object.keys(LP_LISTEN).forEach(function (l) { eintraege(l, LP_LISTEN[l]); });
     if (U.preisstand !== undefined && !(istObj(U.preisstand) && (U.preisstand.datum === undefined || typeof U.preisstand.datum === 'string'))) { delete U.preisstand; merke('„preisstand“ ohne Aufbau übergangen'); }
     if (U.erstellt !== undefined && typeof U.erstellt !== 'string') { delete U.erstellt; merke('„erstellt“ ohne Text übergangen'); }
-    if (U.lager !== undefined) {   // optional: Palettenplätze und mittlerer Bestand (Basis für einen Preisbaustein Lagerung)
+    if (U.lager !== undefined) {   // optional: Palettenplätze, Höchstbestand und Spitzenfaktor (Basis für einen Preisbaustein Lagerung)
       if (!istObj(U.lager)) { delete U.lager; merke('„lager“ ohne Aufbau übergangen'); }
       else ['stellplaetze', 'bestand'].forEach(function (f) { var v = U.lager[f]; if (v === undefined) return; if (!ok(v) || v < 0) { delete U.lager[f]; merke('lager.' + f + ' ohne Zahl übergangen'); } else U.lager[f] = glatt(v); });
+      if (istObj(U.lager) && U.lager.spitzenfaktorBestand !== undefined && !(ok(U.lager.spitzenfaktorBestand) && U.lager.spitzenfaktorBestand >= 1)) { delete U.lager.spitzenfaktorBestand; merke('lager.spitzenfaktorBestand ohne Zahl ab 1 übergangen'); }
     }
+  }
+  // Lagerbasis (Nr. 89): bestand ist der Höchstbestand des Lagerplaners. Mit Spitzenfaktor steht der Mittelbestand als bestandMittel dabei;
+  // ohne ihn ist der Mittelbestand nicht bekannt, das Feld fehlt dann.
+  function lagerbasis(l) {
+    if (!l || !(ok(l.stellplaetze) || ok(l.bestand))) return undefined;
+    var b = { stellplaetze: l.stellplaetze, bestand: l.bestand };
+    if (l.bestand > 0 && l.spitzenfaktorBestand > 1) b.bestandMittel = Math.round(l.bestand / l.spitzenfaktorBestand);
+    return b;
+  }
+  function lagerSumme(L) {   // über alle Standorte; nennt ein Standort keinen Mittelbestand, zählt dort sein Bestand
+    var s = { stellplaetze: 0, bestand: 0 }, mittel = 0, da = false;
+    L.filter(Boolean).forEach(function (l) {
+      s.stellplaetze += l.stellplaetze || 0; s.bestand += l.bestand || 0;
+      da = da || l.bestandMittel > 0; mittel += l.bestandMittel || l.bestand || 0;
+    });
+    if (da) s.bestandMittel = mittel;
+    return s.stellplaetze > 0 || s.bestand > 0 ? s : undefined;
   }
   function bereinige(U0, alsArt) {
     if (!istObj(U0)) return U0;
@@ -1017,17 +1035,14 @@
     var nu = nutzungAus(U), vorNu = st ? vorSt[st.id] && vorSt[st.id].nutzung : vorQ.nutzung;
     if (nu && vorNu && vorNu.id && vorNu.id !== nu.id) hinweise.push('Nutzungsszenario im Lagerplaner geändert: ' + (vorNu.name || vorNu.id) + ' → ' + nu.name);
     if (nu && nu.abweichungen) hinweise.push('Nutzungsszenario „' + nu.name + '“: ' + nu.abweichungen.length + ' Eingabe' + (nu.abweichungen.length > 1 ? 'n weichen' : ' weicht') + ' von den Prämissen ab (' + nu.abweichungen.join('; ') + ')');
-    var lager = U.lager && (zahlOk(U.lager.stellplaetze) || zahlOk(U.lager.bestand)) ? { stellplaetze: U.lager.stellplaetze, bestand: U.lager.bestand } : undefined;
-    var stand = { erstellt: U.erstellt, preisstand: U.preisstand && U.preisstand.datum, nutzung: nu || undefined, lager: lager, freigabe: freigabeAus(U),
+    var stand = { erstellt: U.erstellt, preisstand: U.preisstand && U.preisstand.datum, nutzung: nu || undefined, lager: lagerbasis(U.lager), freigabe: freigabeAus(U),
       machbarkeit: mh.machbarkeit, hinweise: mh.hinweise, fehlt: fehltAus(U) };
     if (st) {   // je Standort vermerken; die Lagerbasis ist die Summe über alle Standorte
       var alle = {}; Object.keys(vorSt).forEach(function (k) { alle[k] = copy(vorSt[k]); });
       var eigen = { name: st.name }; if (o.zeit) eigen.uebernommen = o.zeit; if (o.datei) eigen.datei = o.datei;
       Object.keys(stand).forEach(function (k) { if (stand[k] !== undefined && stand[k] !== '') eigen[k] = stand[k]; });
       alle[st.id] = eigen;
-      var summe = { stellplaetze: 0, bestand: 0 };
-      Object.keys(alle).forEach(function (k) { var l = alle[k].lager || {}; summe.stellplaetze += ok(l.stellplaetze) ? l.stellplaetze : 0; summe.bestand += ok(l.bestand) ? l.bestand : 0; });
-      stand.lager = summe.stellplaetze > 0 || summe.bestand > 0 ? summe : undefined;
+      stand.lager = lagerSumme(Object.keys(alle).map(function (k) { return alle[k].lager; }));
       stand.standorte = alle;
       if (Object.keys(alle).length > 1) hinweise.push('Lagerplaner: ' + Object.keys(alle).length + ' Standorte übernommen (' + Object.keys(alle).map(function (k) { return alle[k].name || k; }).join(', ') + ')');
     }

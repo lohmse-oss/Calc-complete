@@ -879,7 +879,7 @@ aber nicht vorbelegt.
 - **Nebenkosten der Halle:** Liefert der Lagerplaner `nebenkostenM2Monat`, legt die Übernahme je Fläche eine eigene Position
   `<Fläche>-nk` an. Fehlen sie, gibt es einen Hinweis.
 - **Lagerung als eigener Preisbaustein:** Die Verteilung bietet „Lagerplatz/Lagergeld als eigener Preisbaustein“ an
-  (Baustein `lp-lagerung`). Dafür liefert der Lagerplaner `lager { stellplaetze, bestand }`. Außerdem lässt sich eine Position
+  (Baustein `lp-lagerung`; Menge seit Nr. 89 der Mittelbestand). Dafür liefert der Lagerplaner `lager { stellplaetze, bestand }`. Außerdem lässt sich eine Position
   über die Optionsgruppe „ganz auf einen Preisbaustein“ vollständig einem Baustein zuweisen.
 - **Lohngruppe aus der Übergabe:** Das Prozesszeitentool liefert je Qualifikation `lohngruppe`. Die Übernahme ordnet die
   Lohngruppe zu und legt einen fehlenden Tarifeintrag ohne Stundensatz an (Hinweis „Stundensatz fehlt“). Die Lohngruppe lässt sich
@@ -1485,6 +1485,14 @@ Fehlt eine Angabe in der Übergabe des Lagerplaners (`investitionenFehlen`, `ffz
 Lagerplaner, Prozesszeitentool und Kalkulation müssen zusammenpassen; der Leitstand zeigt das in einer Übersicht je Datei und Angabe. Dafür nennt das freigegebene Ergebnis, womit die Kalkulation rechnet: Fläche und Investition der Einträge aus dem Lagerplaner (Menge und Preis der Kalkulation, ohne Flurförderzeuge und Nebenkosten) und die höchste Anzahl je Fahrzeugtyp. Bisher verglich der Leitstand die Investition mit Kauf, geringwertigen Gütern und Leasing zusammen; ein großer Leasingbetrag verdeckte fehlende Regale. Das Feld ist optional, die Formatversion bleibt 1. Eine eigene Eingabe der Kalkulation bleibt führend; der Leitstand meldet nur den Unterschied.
 
 Absicherung: `test/ergebnis-test.js`.
+
+### 89 Lagergeld nach Mittelbestand
+
+Der Preisbaustein Lagerung (`lp-lagerung`, Abschnitt K) rechnet mit dem Mittelbestand × Monate, nicht mehr mit den Stellplätzen (Festlegung des Auftraggebers, 24.12.2026). Bezahlt wird, was im Mittel belegt ist; die Kosten der freien Plätze stecken im Preis. Fläche und Regale bleiben auf den Höchstbestand ausgelegt.
+
+Mittelbestand = `lager.bestand ÷ lager.spitzenfaktorBestand` des Lagerplaners, vermerkt als `quellen.lagerplaner.lager.bestandMittel`. Ohne Spitzenfaktor zählt der Bestand, die Oberfläche sagt das dazu. Bestehende Bausteine mit den Stellplätzen als Menge ändern sich nicht von selbst; die Verteilung bietet die Umstellung an. Zahlt der Kunde eine feste Kapazität, wird die Menge von Hand gesetzt.
+
+Absicherung: `test/lager-test.js`, `test/lagergeld-ui-test.js`.
 
 ## Noch offen (Werte, keine Grundsatzfragen)
 

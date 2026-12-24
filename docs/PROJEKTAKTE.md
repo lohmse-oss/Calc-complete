@@ -90,7 +90,8 @@ Stand der Übernahmen aus den Planungswerkzeugen.
 | `quellen.lagerplaner.nutzung.abweichungen` | Liste |  |  | Eingaben, die von den Prämissen des Szenarios abweichen |
 | `quellen.lagerplaner.lager` | Objekt |  |  | Lagerbasis der Lagerplanung |
 | `quellen.lagerplaner.lager.stellplaetze` | Zahl ≥ 0 |  |  | Palettenplätze (Kapazität) |
-| `quellen.lagerplaner.lager.bestand` | Zahl ≥ 0 |  |  | Mittlerer Bestand in Paletten |
+| `quellen.lagerplaner.lager.bestand` | Zahl ≥ 0 |  |  | Bestand in Paletten, für den das Lager ausgelegt ist (Höchstbestand) |
+| `quellen.lagerplaner.lager.bestandMittel` | Zahl ≥ 0 |  |  | Mittelbestand in Paletten; fehlt, wenn der Lagerplaner keinen Spitzenfaktor nennt |
 | `quellen.lagerplaner.machbarkeit` | Objekt |  |  | Ergebnis der Machbarkeitsprüfung im Lagerplaner |
 | `quellen.lagerplaner.machbarkeit.machbar` | ja/nein |  |  | Planung im Modell machbar |
 | `quellen.lagerplaner.machbarkeit.gruende` | Liste |  |  | harte Konflikte |
@@ -122,7 +123,8 @@ Stand der Übernahmen aus den Planungswerkzeugen.
 | `quellen.lagerplaner.standorte.*.nutzung.abweichungen` | Liste |  |  | Eingaben, die von den Prämissen des Szenarios abweichen |
 | `quellen.lagerplaner.standorte.*.lager` | Objekt |  |  | Lagerbasis der Lagerplanung |
 | `quellen.lagerplaner.standorte.*.lager.stellplaetze` | Zahl ≥ 0 |  |  | Palettenplätze (Kapazität) |
-| `quellen.lagerplaner.standorte.*.lager.bestand` | Zahl ≥ 0 |  |  | Mittlerer Bestand in Paletten |
+| `quellen.lagerplaner.standorte.*.lager.bestand` | Zahl ≥ 0 |  |  | Bestand in Paletten, für den das Lager ausgelegt ist (Höchstbestand) |
+| `quellen.lagerplaner.standorte.*.lager.bestandMittel` | Zahl ≥ 0 |  |  | Mittelbestand in Paletten; fehlt, wenn der Lagerplaner keinen Spitzenfaktor nennt |
 | `quellen.lagerplaner.standorte.*.machbarkeit` | Objekt |  |  | Ergebnis der Machbarkeitsprüfung im Lagerplaner |
 | `quellen.lagerplaner.standorte.*.machbarkeit.machbar` | ja/nein |  |  | Planung im Modell machbar |
 | `quellen.lagerplaner.standorte.*.machbarkeit.gruende` | Liste |  |  | harte Konflikte |

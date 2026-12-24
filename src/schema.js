@@ -64,8 +64,8 @@
   var NUTZUNG = objekt('Nutzungsszenario der Lagerplanung', { id: T('Kennung des Szenarios (warehouse, crossdock, production, spares, ecom)'), name: T('Bezeichnung'),
     abweichungen: liste('Eingaben, die von den Prämissen des Szenarios abweichen', T('Abweichung')) });
 
-  // Palettenplätze und mittlerer Bestand des Lagerplaners: Basis des Preisbausteins Lagerung (Palettenplatz × Monat)
-  var LAGERBASIS = objekt('Lagerbasis der Lagerplanung', { stellplaetze: feld('zahl', 'Palettenplätze (Kapazität)', { min: 0 }), bestand: feld('zahl', 'Mittlerer Bestand in Paletten', { min: 0 }) });
+  // Palettenplätze und Bestand des Lagerplaners: Basis des Preisbausteins Lagerung (belegter Palettenplatz × Monat, Nr. 89)
+  var LAGERBASIS = objekt('Lagerbasis der Lagerplanung', { stellplaetze: feld('zahl', 'Palettenplätze (Kapazität)', { min: 0 }), bestand: feld('zahl', 'Bestand in Paletten, für den das Lager ausgelegt ist (Höchstbestand)', { min: 0 }), bestandMittel: feld('zahl', 'Mittelbestand in Paletten; fehlt, wenn der Lagerplaner keinen Spitzenfaktor nennt', { min: 0 }) });
   // Machbarkeit und Hinweise der Übergabe: nur vermerkt und angezeigt (Prüfungen, Übernahme & Abgleich)
   var PLATZBEDARF = function (t) { return objekt(t, { benoetigt: feld('zahl', 'benötigte Plätze'), vorhanden: feld('zahl', 'vorhandene Plätze'), fehlend: feld('zahl', 'fehlende Plätze') }); };
   var LAGERSTAND = { machbarkeit: objekt('Ergebnis der Machbarkeitsprüfung im Lagerplaner', { machbar: feld('bool', 'Planung im Modell machbar'),

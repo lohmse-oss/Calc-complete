@@ -339,23 +339,40 @@
     }, ids.length + (ids.length === 1 ? ' Kostenposition' : ' Kostenpositionen') + ' verteilt: ' + text);
   };
   // Lagerkosten verursachungsgerecht: Fläche, Regal und Lagertechnik hängen an den Palettenplätzen, nicht an den Personalkosten.
-  // Mit der Lagerbasis des Lagerplaners lässt sich ein Preisbaustein Lagerung (Palettenplatz × Monat) anlegen.
+  // Mit der Lagerbasis des Lagerplaners lässt sich ein Preisbaustein Lagerung (belegter Palettenplatz × Monat) anlegen. Menge ist der
+  // Mittelbestand (Nr. 89): Bezahlt wird, was im Mittel belegt ist; die Kosten der freien Plätze stecken im Preis.
   var LAGER_PB = 'lp-lagerung';
   function vtLagerBasis() { var q = ((S.P.quellen || {}).lagerplaner || {}).lager; return q && (q.stellplaetze > 0 || q.bestand > 0) ? q : null; }
+  function vtLagerMittel(q) { return q.bestandMittel || q.bestand || 0; }
+  function vtLagerMengen(basis) {
+    var Z = S.P.zeitraum || {}, m = {}, ach = Z.sop && Z.eop ? K.zeitachse(Z.sop, Z.eop) : null;
+    if (ach) ach.jahre.forEach(function (j) { m[j] = Math.round(basis * ach.monate[j]); });
+    return ach ? m : null;
+  }
+  // Früher angelegte Bausteine rechnen mit den Stellplätzen: nur dann umstellen lassen, eigene Mengen bleiben unangetastet
+  function vtLagerAlt(q, pb) {
+    var m = q.stellplaetze > 0 && vtLagerMittel(q) > 0 && vtLagerMengen(q.stellplaetze), J = Object.keys(m || {});
+    return vtLagerMittel(q) !== q.stellplaetze && J.length > 0 && J.every(function (j) { return (pb.mengen || {})[j] === m[j]; });
+  }
+  function vtLagerKarte(text, tipp, knopf, act) {
+    return '<div class="card vt-lager"><b>Lagerkosten aus dem Lagerplaner</b> <span class="dim" title="' + tipp + '">' + text + '</span>' +
+      (act ? ' <button type="button" class="btn klein" data-act="' + act + '">' + knopf + '</button>' : '') + '</div>';
+  }
+  function vtLagerText(q) { return zahl(vtLagerMittel(q), 0) + ' Paletten ' + (q.bestandMittel ? 'Mittelbestand' : 'Bestand, ohne Spitzenfaktor im Lagerplaner'); }
   function vtLagerLeiste() {
-    var q = vtLagerBasis(), lpPos = (S.P.capex || []).concat(S.P.positionen || []).filter(function (x) { return x.lp; });
-    if (!q || !lpPos.length || (S.P.preise || []).some(function (p) { return p.id === LAGER_PB; })) return '';
-    return '<div class="card vt-lager"><b>Lagerkosten aus dem Lagerplaner</b> <span class="dim">Nach Personalkosten verteilt, landen Miete, Regale und Stapler auch in Kommissionierung und Versand. ' +
-      'Verursachungsgerecht ist ein eigener Preisbaustein je Palettenplatz und Monat (' + zahl(q.stellplaetze || q.bestand, 0) + (q.stellplaetze ? ' Palettenplätze' : ' Paletten mittlerer Bestand') + ').</span> ' +
-      '<button type="button" class="btn klein" data-act="vt-lager-pb">Preisbaustein Lagerung anlegen und Lagerkosten zuordnen</button></div>';
+    var q = vtLagerBasis(), pb = (S.P.preise || []).filter(function (p) { return p.id === LAGER_PB; })[0];
+    if (!q || !(S.P.capex || []).concat(S.P.positionen || []).some(function (x) { return x.lp; })) return '';
+    if (pb) return !vtLagerAlt(q, pb) ? '' : vtLagerKarte('Der Preisbaustein Lagerung rechnet mit ' + zahl(q.stellplaetze, 0) + ' Stellplätzen statt ' + vtLagerText(q) + '.',
+      'Bezahlt der Kunde je belegtem Platz, ist der Umsatz mit allen Stellplätzen zu hoch.', 'Auf Mittelbestand umstellen', 'vt-lager-mittel');
+    if (!vtLagerMittel(q)) return vtLagerKarte('Der Lagerplaner nennt keinen Bestand. Preisbaustein Lagerung von Hand anlegen.', 'Die Menge ist der Mittelbestand in Paletten × Monate.');
+    return vtLagerKarte('Eigener Preisbaustein je belegtem Palettenplatz und Monat (' + vtLagerText(q) + ').',
+      'Nach Personalkosten verteilt, landen Miete, Regale und Stapler auch in Kommissionierung und Versand. Zahlt der Kunde eine fest vorgehaltene Kapazität, die Menge von Hand auf die Stellplätze setzen.', 'Preisbaustein Lagerung anlegen und Lagerkosten zuordnen', 'vt-lager-pb');
   }
   AKTIONEN['vt-lager-pb'] = function () {
-    var q = vtLagerBasis(), Z = S.P.zeitraum || {};
-    if (!q || !Z.sop || !Z.eop) { melde('Lagerbasis oder Zeitraum fehlt'); return; }
-    var ach = K.zeitachse(Z.sop, Z.eop), basis = q.stellplaetze || q.bestand, n = 0;
+    var q = vtLagerBasis(), m = q && vtLagerMittel(q) > 0 && vtLagerMengen(vtLagerMittel(q)), n = 0;
+    if (!m) { melde('Bestand des Lagerplaners oder Zeitraum fehlt'); return; }
     aendere(function (P) {
-      var m = {}; ach.jahre.forEach(function (j) { m[j] = Math.round(basis * ach.monate[j]); });
-      (P.preise = P.preise || []).push({ id: LAGER_PB, name: 'Lagerung je Palettenplatz und Monat', einheit: 'Palettenplatz × Monat', mengen: m });
+      (P.preise = P.preise || []).push({ id: LAGER_PB, name: 'Lagerung je belegtem Palettenplatz und Monat', einheit: 'Palettenplatz × Monat', mengen: m });
       // Fläche (Miete, Nebenkosten), Regal und Stapler für die Lagerung aus dem Lagerplaner ganz auf die Lagerung; Mitgänger-FFZ (WE/WA) bleiben offen
       P.verteilung = P.verteilung || {};
       (P.capex || []).concat(P.positionen || []).forEach(function (x) {
@@ -364,7 +381,16 @@
         P.verteilung[x.id] = { anteile: {} }; P.verteilung[x.id].anteile[LAGER_PB] = 1; n++;
       });
     }, 'Preisbaustein Lagerung angelegt');
-    melde('Preisbaustein Lagerung angelegt (' + basis + (q.stellplaetze ? ' Palettenplätze' : ' Paletten') + ' × Monate); ' + n + ' Lagerkosten zugeordnet');
+    melde('Preisbaustein Lagerung angelegt (' + vtLagerText(q) + ' × Monate); ' + n + ' Lagerkosten zugeordnet');
+  };
+  AKTIONEN['vt-lager-mittel'] = function () {
+    var q = vtLagerBasis(), m = q && vtLagerMengen(vtLagerMittel(q));
+    if (!m) { melde('Bestand des Lagerplaners oder Zeitraum fehlt'); return; }
+    aendere(function (P) {
+      var pb = P.preise.filter(function (p) { return p.id === LAGER_PB; })[0]; pb.mengen = m;
+      if (pb.name === 'Lagerung je Palettenplatz und Monat') pb.name = 'Lagerung je belegtem Palettenplatz und Monat';
+    }, 'Preisbaustein Lagerung auf Mittelbestand umgestellt');
+    melde('Preisbaustein Lagerung rechnet jetzt mit ' + vtLagerText(q));
   };
   AKTIONEN['vt-loesen'] = function (t) {
     var id = t.getAttribute('data-id'), r = ok() && S.R.verteilungSchluessel && S.R.verteilungSchluessel[id];
