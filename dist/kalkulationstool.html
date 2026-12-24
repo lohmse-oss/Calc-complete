@@ -3398,7 +3398,8 @@ table.guv td, table.guv th { white-space: nowrap; }
   var PLATZBEDARF = function (t) { return objekt(t, { benoetigt: feld('zahl', 'benötigte Plätze'), vorhanden: feld('zahl', 'vorhandene Plätze'), fehlend: feld('zahl', 'fehlende Plätze') }); };
   var LAGERSTAND = { machbarkeit: objekt('Ergebnis der Machbarkeitsprüfung im Lagerplaner', { machbar: feld('bool', 'Planung im Modell machbar'),
     gruende: liste('harte Konflikte', T('Grund')), plaetze: objekt('Plätze je Lagerart', { regal: PLATZBEDARF('Regal'), block: PLATZBEDARF('Block') }) }),
-    hinweise: liste('Hinweise des Lagerplaners aus der Übergabe', T('Hinweis')) };
+    hinweise: liste('Hinweise des Lagerplaners aus der Übergabe', T('Hinweis')),
+    fehlt: objekt('Angaben, die im Lagerplaner fehlen (nicht 0)', { investitionen: feld('bool', 'Investitionen fehlen, weil es kein machbares Layout gibt'), ffz: liste('Flurförderzeuge ohne eingetragene Anzahl', T('Gerät')) }) };
   var SATZBLOCK = mit({}, SATZFELDER); SATZBLOCK.handling = HANDLING; SATZBLOCK.begruendung = T('Begründung der Abweichung vom Standard (Satzmatrix)');
 
   var SCHEMA = objekt('Projektakte der Kalkulation', {
@@ -3410,9 +3411,9 @@ table.guv td, table.guv th { white-space: nowrap; }
     quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { leitstand: QUELLSTAND('Leitstand', { kopf: objekt('Projektkopf laut Vorgaben des Leitstands', { name: T('Projekt'), kunde: T('Kunde'), standort: T('Standort'), nummer: T('Nummer') }) }), prozesszeitentool: QUELLSTAND('Prozesszeitentool', { mengenVariante: T('Variante des Mengengerüsts im Prozesszeitentool, aus der die Übergabe stammt'),
       pause: objekt('Pausenregelung der Planung im Prozesszeitentool (Übergabe ohne Tarif)', { regel: feld('wahl', 'gemeinsam: alle pausieren zugleich, die Arbeit ruht; versetzt: die Pause wird abgelöst', { werte: ['gemeinsam', 'versetzt'] }),
         minutenJeSchicht: Z('Pause je Schicht in Minuten', { min: 0 }), schichtzeit: Z('Arbeitszeit je Schicht ohne Pause in Stunden', { min: 0 }) }),
-      betrieb: objekt('Land und Region der Feiertage in der Planung, Vorschlag für den Kalender (Nr. 68)', { land: T('Land (Kürzel)'), region: T('Region bzw. Bundesland (Kürzel)') }) }), lagerplaner: QUELLSTAND('Lagerplaner', { nutzung: NUTZUNG, lager: LAGERBASIS, machbarkeit: LAGERSTAND.machbarkeit, hinweise: LAGERSTAND.hinweise,
+      betrieb: objekt('Land und Region der Feiertage in der Planung, Vorschlag für den Kalender (Nr. 68)', { land: T('Land (Kürzel)'), region: T('Region bzw. Bundesland (Kürzel)') }) }), lagerplaner: QUELLSTAND('Lagerplaner', { nutzung: NUTZUNG, lager: LAGERBASIS, machbarkeit: LAGERSTAND.machbarkeit, hinweise: LAGERSTAND.hinweise, fehlt: LAGERSTAND.fehlt,
       standorte: je('Übernahmen je Standort (je Standort eine Planungsdatei); lager ist dann die Summe über die Standorte', { art: 'text', name: 'Standort' },
-        QUELLSTAND('Lagerplaner für einen Standort', { name: T('Name des Standorts'), nutzung: NUTZUNG, lager: LAGERBASIS, machbarkeit: LAGERSTAND.machbarkeit, hinweise: LAGERSTAND.hinweise })) }) }),
+        QUELLSTAND('Lagerplaner für einen Standort', { name: T('Name des Standorts'), nutzung: NUTZUNG, lager: LAGERBASIS, machbarkeit: LAGERSTAND.machbarkeit, hinweise: LAGERSTAND.hinweise, fehlt: LAGERSTAND.fehlt })) }) }),
     zeitraum: objekt('Laufzeit des Angebots', {
       sop: feld('datum', 'Start der Produktion (Start of Production)', { pflicht: true }),
       eop: feld('datum', 'Ende der Laufzeit (End of Production)', { pflicht: true }),
@@ -4978,6 +4979,21 @@ table.guv td, table.guv th { white-space: nowrap; }
       .map(function (x) { var q = p[x[0]]; return x[1] + ': ' + q.fehlend + ' von ' + q.benoetigt + ' Plätzen fehlen'; });
     return t.concat(m.gruende || []).join('; ') || 'ohne Angabe von Gründen';
   }
+  // Fehlende Angaben (optional): investitionenFehlen = ohne machbares Layout keine Stückliste, ffz[].anzahlFehlt = nicht eingetragen.
+  // Die Zahlen stehen dann auf 0; eine 0 ohne Kennzeichen ist eine Angabe („wird nicht gebraucht“).
+  function fehltAus(U) {
+    var f = {}, L = (U.ffz || []).filter(function (x) { return x.anzahlFehlt === true && !(x.anzahl > 0); }).map(function (x) { return x.name || x.id; });
+    if (U.investitionenFehlen === true) f.investitionen = true;
+    if (L.length) f.ffz = L;
+    return Object.keys(f).length ? f : undefined;
+  }
+  function vomStandort(e, stId) { return !!e.lp && (e.lpStandort || '') === stId; }
+  function istFfzEintrag(e) { return /(?:^|\/)ffz-/.test(e.lp || ''); }
+  // Eintrag, über den die Übergabe nichts aussagt: Er bleibt mit seinem bisherigen Wert, statt als entfallen zu gelten
+  function angabeFehlt(U, liste, e, schluessel) {
+    if (istFfzEintrag(e)) return (U.ffz || []).some(function (f) { return f.anzahlFehlt === true && !(f.anzahl > 0) && schluessel(f.id) === e.lp; });
+    return liste === 'capex' && U.investitionenFehlen === true;
+  }
   function lagerHinweise(U, hinweise) {
     var m = machbarkeitAus(U), h = (U.hinweise || []).slice(0, 50);
     if (m && !m.machbar) hinweise.push('Lagerplanung nicht machbar, alle Werte vorläufig: ' + machbarkeitText(m));
@@ -5741,7 +5757,8 @@ table.guv td, table.guv th { white-space: nowrap; }
     // Einträge, die der Lagerplaner nicht mehr liefert
     ['capex', 'positionen'].forEach(function (l) {
       N[l] = N[l].filter(function (e) {
-        if (!e.lp || genutzt[e.id] || (e.lpStandort || '') !== stId) return true;   // andere Standorte bleiben
+        if (genutzt[e.id] || !vomStandort(e, stId)) return true;   // andere Standorte bleiben
+        if (angabeFehlt(U, l, e, schluessel)) { hinweise.push((e.name || e.id) + ': Angabe fehlt im Lagerplaner, der bisherige Wert bleibt; prüfen'); return true; }
         if (e.pzt) { delete e.lp; delete e.lpStandort; hinweise.push((e.name || e.id) + ': kommt nicht mehr aus dem Lagerplaner' + (st ? ' (' + st.name + ')' : '') + ' und bleibt als Gerät des Prozesszeitentools'); return true; }
         hinweise.push((e.name || e.id) + ': kommt nicht mehr aus dem Lagerplaner' + (st ? ' (' + st.name + ')' : '') + ' und wurde entfernt');
         if (N.verteilung && N.verteilung[e.id]) delete N.verteilung[e.id];
@@ -5755,7 +5772,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     if (nu && nu.abweichungen) hinweise.push('Nutzungsszenario „' + nu.name + '“: ' + nu.abweichungen.length + ' Eingabe' + (nu.abweichungen.length > 1 ? 'n weichen' : ' weicht') + ' von den Prämissen ab (' + nu.abweichungen.join('; ') + ')');
     var lager = U.lager && (zahlOk(U.lager.stellplaetze) || zahlOk(U.lager.bestand)) ? { stellplaetze: U.lager.stellplaetze, bestand: U.lager.bestand } : undefined;
     var stand = { erstellt: U.erstellt, preisstand: U.preisstand && U.preisstand.datum, nutzung: nu || undefined, lager: lager, freigabe: freigabeAus(U),
-      machbarkeit: mh.machbarkeit, hinweise: mh.hinweise };
+      machbarkeit: mh.machbarkeit, hinweise: mh.hinweise, fehlt: fehltAus(U) };
     if (st) {   // je Standort vermerken; die Lagerbasis ist die Summe über alle Standorte
       var alle = {}; Object.keys(vorSt).forEach(function (k) { alle[k] = copy(vorSt[k]); });
       var eigen = { name: st.name }; if (o.zeit) eigen.uebernommen = o.zeit; if (o.datei) eigen.datei = o.datei;
@@ -8545,7 +8562,11 @@ table.guv td, table.guv th { white-space: nowrap; }
  * - „12*250“, „12:4“, „(3+4)*2“, auch mit × · ÷ / und führendem „=“.
  * - „+10 %“, „-5 %“, „*1,1“, „/2“, „:2“ beziehen sich auf den bisherigen Wert. „-5“ bleibt eine negative Zahl.
  * - „=“ mit Namen darin ist eine Formel des Prozesszeitentools und keine Rechnung (Ergebnis null).
+ * Einheiten
+ * - „8 h“ gilt, wenn das Feld Stunden erwartet. Eine Einheit, die nicht zum Feld passt, wird abgelehnt, nicht umgerechnet.
+ * - „8 Stück“ gilt in jedem Mengenfeld.
  * Anzeige
+ * - Der erste Klick in ein Feld markiert den Wert, der zweite setzt die Schreibmarke. Auch nach Tab ist der Wert markiert.
  * - Im Feld mit der Schreibmarke stehen keine Tausenderpunkte (anzeige): Anhängen und Löschen von Ziffern verschiebt sonst die Gruppen.
  *
  * Dieselbe Datei liegt in mehreren Repositorys und bleibt gleich: Prozessplaner src/zahl.js (Vorlage), Calc-complete src/pzt/zahl.js,
@@ -8556,6 +8577,8 @@ table.guv td, table.guv th { white-space: nowrap; }
  *                                              prozent: Feld in Prozent, „%“ in der Rechnung ist nur die Einheit
  *                                              relativ: false = „+10 %“ gilt nicht als Bezug auf den bisherigen Wert
  * feld(text, alt, opt)                         { leer } | { wert, gerechnet? } | { fehler }   Lesen und Rechnen in einem Schritt
+ *                                              opt.einheit: Beschriftung des Felds, darin steht die Einheit („in Stunden“)
+ * umfeld(el)                                   Beschriftung eines Felds im Browser: aria-label, label, Spaltenkopf, Text daneben
  * anzeige(fenster, auswahl)                    Tausenderpunkte beim Betreten des Felds ausblenden, beim Verlassen wieder zeigen
  */
 (function (root) {
@@ -8647,9 +8670,43 @@ table.guv td, table.guv th { white-space: nowrap; }
     var r = ausdruck(t, o);
     return r.fehler !== undefined ? { fehler: r.fehler || texte.keine } : { wert: rund(r.wert) };
   }
+  // ---------- Einheiten: [Größe, Schreibweisen …]; Einheiten derselben Größe werden nie verwechselt
+  var EINHEITEN = { h: ['zeit', 'h', 'std', 'stunde', 'stunden'], min: ['zeit', 'min', 'minute', 'minuten'], s: ['zeit', 's', 'sek', 'sec', 'sekunde', 'sekunden'],
+    tag: ['dauer', 'tag', 'tage', 'tagen', 'at'], woche: ['dauer', 'woche', 'wochen'], monat: ['dauer', 'mon', 'monat', 'monate', 'monaten'], jahr: ['dauer', 'jahr', 'jahre', 'jahren'],
+    m: ['weg', 'm', 'meter', 'metern'], cm: ['weg', 'cm'], mm: ['weg', 'mm'], km: ['weg', 'km'], m2: ['fläche', 'm²', 'm2', 'qm'], m3: ['raum', 'm³', 'm3', 'cbm'],
+    kmh: ['tempo', 'km/h'], mmin: ['tempo', 'm/min'], ms: ['tempo', 'm/s'], kg: ['gewicht', 'kg'], t: ['gewicht', 't', 'tonnen'],
+    stk: ['stück', 'stk', 'stck', 'stück', 'st'], fte: ['köpfe', 'fte'], ma: ['köpfe', 'ma', 'köpfe', 'pers', 'personen'] };
+  var WORT = /[a-zäöüß]+[²³23]?(?:\/(?:h|min|s)(?![a-zäöüß]))?/gi;
+  function einheitVon(wort) {
+    var w = wort.length === 1 ? wort : wort.toLowerCase(), k;   // „m“ und „h“ nur klein: „MA M“ nennt keine Meter
+    for (k in EINHEITEN) if (EINHEITEN[k].indexOf(w, 1) > 0) return k;
+    return null;
+  }
+  // Einheiten in einer Beschriftung; was hinter „je“, „pro“ oder „/“ steht, ist der Bezug und nicht die Einheit
+  function einheitenIn(text) {
+    var t = String(text || '').replace(/(^|[^a-zäöüß])(je|pro)\s+[^\s,;:()]+/gi, '$1 '), L = [], m;
+    WORT.lastIndex = 0;
+    while ((m = WORT.exec(t))) { var k = t.charAt(m.index - 1) === '/' ? null : einheitVon(m[0]); if (k && L.indexOf(k) < 0) L.push(k); }
+    return L;
+  }
+  function passt(k, L) { return L.indexOf(k) >= 0 && L.every(function (x) { return x === k || EINHEITEN[x][0] !== EINHEITEN[k][0]; }); }
+  // „7,5 h + 0,5 h“ → „7,5+0,5“; { text } | { fehler }. Unbekannte Wörter bleiben stehen (Formel oder keine Zahl).
+  function ohneEinheit(roh, beschriftung, menge) {
+    var L = null, falsch = null, t = roh.replace(/([\d)])\s*([a-zäöüß]+[²³23]?(?:\/(?:h|min|s)(?![a-zäöüß]))?)\.?(?=\s*(?:[+\-−–*×·\/÷:)]|$))/gi, function (alles, z, wort) {
+      var k = einheitVon(wort); if (!k) return alles;
+      L = L || einheitenIn(beschriftung);
+      if (!passt(k, L) && !(menge && k === 'stk')) falsch = falsch || wort;
+      return z;
+    });
+    return falsch ? { fehler: '„' + roh + '“: Die Einheit „' + falsch + '“ passt nicht zu diesem Feld.' } : { text: t };
+  }
   function feld(text, alt, o) {
     var roh = String(text === null || text === undefined ? '' : text).trim(), r, n;
     if (!roh) return { leer: true };
+    if (o && o.einheit !== undefined && !/[a-zäöüß_]\d|[a-zäöüß]{2,}\s*\(/i.test(roh)) {
+      r = ohneEinheit(roh, o.einheit, o.menge); if (r.fehler) return r;
+      roh = r.text;
+    }
     r = rechnen(roh, alt, o);
     if (r) return r.fehler ? r : { wert: r.wert, gerechnet: true };
     n = lesen(roh, o);
@@ -8660,15 +8717,44 @@ table.guv td, table.guv th { white-space: nowrap; }
 
   // ---------- Anzeige im Browser
   // Der Wert wechselt nur die Schreibweise: ohne Änderung steht beim Verlassen wieder derselbe Text, ein change-Ereignis entsteht nicht.
+  function textOhneErklaerung(el) {
+    if (!el) return '';
+    if (el.nodeType === 3) return el.textContent;
+    if (el.nodeType !== 1 || /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) || el.getAttribute('role') === 'tooltip') return '';
+    return Array.prototype.map.call(el.childNodes, textOhneErklaerung).join(' ');
+  }
+  function spaltenkopf(el) {
+    var td = el.closest('td, th'), tab = td && td.closest('table'), kopf = tab && tab.tHead && tab.tHead.rows[tab.tHead.rows.length - 1], x = 0, i, c;
+    if (!kopf) return '';
+    for (c = td.previousElementSibling; c; c = c.previousElementSibling) x += c.colSpan || 1;
+    for (i = 0; i < kopf.cells.length; i++) { x -= kopf.cells[i].colSpan || 1; if (x < 0) return textOhneErklaerung(kopf.cells[i]); }
+    return '';
+  }
+  function umfeld(el) {
+    var T = [el.getAttribute('data-einheit') || '', el.getAttribute('aria-label') || '', spaltenkopf(el)], p = el.parentElement;
+    Array.prototype.forEach.call(el.labels || [], function (l) { T.push(textOhneErklaerung(l)); });
+    if (p && p.querySelectorAll('input, select').length === 1) T.push(textOhneErklaerung(p));
+    return T.join(' ; ');
+  }
+  function markiere(el) { try { el.select(); } catch (e) { /* Feldart ohne Markierung */ } }
   function anzeige(fenster, auswahl) {
+    var maus = null;
+    function istFeld(el) { return !!(el && el.matches && el.matches(auswahl) && !el.readOnly); }
+    fenster.addEventListener('mousedown', function (e) { maus = istFeld(e.target) && e.target !== document.activeElement ? e.target : null; }, true);
+    // Nur ein Klick ohne Ziehen markiert: Wer mit der Maus einen Teil auswählt, behält ihn
+    fenster.addEventListener('click', function (e) {
+      var el = maus; maus = null;
+      if (el && el === e.target && el === document.activeElement && el.selectionStart === el.selectionEnd) markiere(el);
+    }, true);
     fenster.addEventListener('focusin', function (e) {
-      var el = e.target; if (!el || !el.matches || !el.matches(auswahl) || el.readOnly) return;
+      var el = e.target; if (!istFeld(el)) return;
       el._zahlText = null;
       if (!GRUPPIERT.test(el.value)) return;
-      var roh = el.value.replace(/\./g, '');
+      var roh = el.value.replace(/\./g, ''), ganz = el.selectionStart === 0 && el.selectionEnd === el.value.length;
       el._zahlText = el.value; el._zahlRoh = roh;
       if (el.defaultValue === el.value) el.defaultValue = roh;   // Werkzeuge erkennen „unverändert“ am Vorgabewert
       el.value = roh;
+      if (ganz && maus !== el) markiere(el);
     }, true);
     fenster.addEventListener('focusout', function (e) {
       var el = e.target; if (!el || !el._zahlText) return;
@@ -8678,7 +8764,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     }, true);
   }
 
-  var api = { lesen: lesen, rechnen: rechnen, feld: feld, anzeige: anzeige };
+  var api = { lesen: lesen, rechnen: rechnen, feld: feld, umfeld: umfeld, anzeige: anzeige };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PZZAHL = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -8980,7 +9066,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       knoepfe.map(function (k, i) { return '<button class="btn' + (k.prim ? ' prim' : '') + '" value="' + i + '">' + esc(k.text) + '</button>'; }).join('') + '</div></form>';
     return new Promise(function (res) {
       d.onclose = function () { var i = d.returnValue; res(i !== '' && knoepfe[+i] ? knoepfe[+i].wert : null); };
-      d.returnValue = ''; d.showModal();
+      d.returnValue = ''; d.showModal(); erklDialog(d);
       var p = d.querySelector('.btn.prim'); if (p) p.focus();
     });
   }
@@ -9026,7 +9112,7 @@ table.guv td, table.guv th { white-space: nowrap; }
   // Erläuterung als ⓘ neben der Beschriftung (U9, Nr. 38): sichtbar beim Zeigen und bei Tastaturfokus, Esc schließt,
   // Klick hält sie offen (Touch). Die Eingabe bindet den Text über aria-describedby an.
   function tipp(tid, text, label) {
-    return '<button type="button" class="tipp" aria-label="Erläuterung zu ' + esc(label) + '" aria-describedby="' + tid + '" aria-expanded="false">i</button>' +
+    return '<button type="button" class="tipp" tabindex="-1" aria-label="Erläuterung zu ' + esc(label) + '" aria-describedby="' + tid + '" aria-expanded="false">i</button>' +
       '<span class="tipp-text" role="tooltip" id="' + tid + '">' + text + '</span>';
   }
   // Erklärtexte am Begriff (Nr. 42): Ein Hinweis mit Klasse „tt“ wird nach dem Zeichnen zum Tooltip an einem Begriff.
@@ -9053,7 +9139,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       if (!tn) { p.classList.remove('tt'); return; }
       var id = 'bg-' + (++bgNr), w = document.createElement('span'), roh = tn.textContent, m = roh.match(/^(\s*)([\s\S]*?)(\s*)$/);
       w.className = 'bgw';
-      w.innerHTML = '<button type="button" class="tipp begriff" aria-describedby="' + id + '" aria-expanded="false">' + esc(m[2]) + '</button>' +
+      w.innerHTML = '<button type="button" class="tipp begriff" tabindex="-1" aria-describedby="' + id + '" aria-expanded="false">' + esc(m[2]) + '</button>' +
         '<span class="tipp-text" role="tooltip" id="' + id + '"><span class="abs">' + p.innerHTML + '</span></span>';
       if (m[1]) z.insertBefore(document.createTextNode(m[1]), tn);
       z.insertBefore(w, tn);
@@ -9354,29 +9440,164 @@ table.guv td, table.guv th { white-space: nowrap; }
     titelTippUebernimm();
   })();
 
-// Datumsfelder: Chrome und Edge melden beim Tippen nach jeder Ziffer ein fertiges Datum (input und change). Übernimmt das
-// Werkzeug den Wert sofort und zeichnet neu, springt die Eingabe zurück in den Tag – ein Jahr wie 2035 lässt sich nicht tippen.
-// Solange im Feld getippt wird, halten wir input und change zurück und geben sie beim Verlassen oder mit Enter einmal weiter.
-// Die Wahl im Kalender (Maus) geht sofort durch. Gleiche Datei: Prozesszeitentool 2.x und 3, Kalkulationstool.
-var DATUM_OFFEN = null;
+// Datumsfelder: schnell tippen, nie ein falsches Jahr. Gleiche Datei in Prozesszeitentool 3, Kalkulationstool und Leitstand.
+// - Chrome und Edge melden beim Tippen nach jeder Ziffer ein fertiges Datum (input und change). Übernimmt das Werkzeug den Wert sofort
+//   und zeichnet neu, springt die Eingabe zurück in den Tag. Solange getippt wird, halten wir beides zurück und geben es beim
+//   Verlassen oder mit Enter einmal weiter. Die Wahl im Kalender (Maus) geht sofort durch.
+// - „1.4.28“, „1/4/2028“ und „1.4.“ (Jahr bleibt): Der Browser überliest den Punkt. Beim ersten Trennzeichen wird das Feld deshalb zum
+//   Textfeld und beim Verlassen wieder zum Datumsfeld. Nur Ziffern („01042028“, „010428“) liest der Browser selbst.
+// - Jahre mit zwei Stellen liegen ab 2000. Was kein Datum zwischen 1900 und 2199 ist, wird gemeldet, und der alte Wert bleibt.
+// - Einfügen liest dieselben Schreibweisen und 2028-04-01.
+function datumFeld(el) { return !!(el && el.tagName === 'INPUT' && (el.type === 'date' || el._datumText)); }
 // Nicht über document.activeElement prüfen: Während change steht der Fokus in Chrome formal auf body.
-function datumGetippt(el) { return !!(el && el.tagName === 'INPUT' && el.type === 'date' && el._datumTippt); }
-function datumHalte(e) { if (e.isTrusted && datumGetippt(e.target)) { DATUM_OFFEN = e.target; e.stopImmediatePropagation(); } }
-function datumWeiter(el) {
-  el._datumTippt = false;
-  if (DATUM_OFFEN !== el) return;
-  DATUM_OFFEN = null;
+function datumGetippt(el) { return datumFeld(el) && !!(el._datumTippt || el._datumText); }
+function datumIso(j, m, t) {
+  if (j < 100) j += 2000;
+  var d = new Date(Date.UTC(j, m - 1, t));
+  if (j < 1900 || j > 2199 || d.getUTCMonth() !== m - 1 || d.getUTCDate() !== t) return null;
+  return d.toISOString().slice(0, 10);
+}
+// Getipptes oder eingefügtes Datum → 'JJJJ-MM-TT' | null; alt: bisheriges Datum für ein weggelassenes Jahr
+function datumLesen(text, alt) {
+  var t = String(text || '').replace(/\s/g, ''), m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
+  if (m) return datumIso(+m[1], +m[2], +m[3]);
+  m = /^(\d{1,2})[.,\/-](\d{1,2})(?:[.,\/-](\d{2}|\d{4})?)?$/.exec(t) || /^(\d{2})(\d{2})(\d{2}|\d{4})$/.exec(t);
+  if (!m) return null;
+  if (!m[3] && !alt) return null;
+  return datumIso(m[3] ? +m[3] : +alt.slice(0, 4), +m[2], +m[1]);
+}
+// Je Werkzeug gibt es eine der beiden Meldungen
+function datumMelden(text) {
+  if (typeof melde === 'function') melde(text); else if (typeof meldung === 'function') meldung(text, 'fehler');   // eslint-disable-line no-undef
+}
+function datumUmbau(el, typ, wert) {
+  var aktiv = document.activeElement === el;
+  el._datumUmbau = true; el.type = typ; el.value = wert;
+  if (aktiv && document.activeElement !== el) el.focus({ preventScroll: true });
+  el._datumUmbau = false;
+}
+function datumAlsText(el, text) {
+  el._datumText = true; datumUmbau(el, 'text', text);
+  el.setSelectionRange(text.length, text.length);
+}
+function datumZurueck(el, wert) { el._datumText = false; datumUmbau(el, 'date', wert); }
+// Wert des Felds nach dem Tippen: gültiges Datum, '' (geleert) oder null (kein Datum)
+function datumWert(el) {
+  if (el._datumText) return el.value.trim() ? datumLesen(el.value, el._datumAlt) : '';
+  if (el.validity && el.validity.badInput) return null;
+  var t = el.value.split('-');
+  return el.value ? datumIso(+t[0], +t[1], +t[2]) : '';
+}
+function datumSetzen(el, wert) {
+  if (el._datumText) datumZurueck(el, wert); else if (el.value !== wert || !wert) el.value = wert;
+  el._datumTippt = false; el._datumZiffern = '';
+}
+function datumSenden(el) {
+  el._datumAlt = el.value;
   el.dispatchEvent(new Event('input', { bubbles: true }));
   el.dispatchEvent(new Event('change', { bubbles: true }));
 }
-window.addEventListener('keydown', function (e) {
-  var el = e.target; if (!el || el.tagName !== 'INPUT' || el.type !== 'date') return;
-  if (e.key === 'Enter') datumWeiter(el);
-  else if (e.key !== 'Tab' && e.key !== 'Escape') el._datumTippt = true;
-}, true);
+// false: kein gültiges Datum, der alte Wert steht wieder da
+function datumWeiter(el) {
+  if (!datumGetippt(el)) return true;
+  var roh = el._datumText ? el.value.trim() : '', wert = datumWert(el), alt = el._datumAlt || '';
+  datumSetzen(el, wert === null ? alt : wert);
+  if (wert === null) datumMelden((roh ? '„' + roh + '“ ist kein gültiges Datum' : 'Das Datum ist unvollständig oder ungültig') + '. Beispiel: 1.4.28');
+  else if (wert !== alt) datumSenden(el);
+  return wert !== null;
+}
+function datumTaste(e) {
+  var el = e.target; if (!datumFeld(el) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Enter') { if (!datumWeiter(el)) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
+  if (e.key === 'Escape') { if (datumGetippt(el)) datumSetzen(el, el._datumAlt || ''); return; }
+  if (el._datumText || e.key === 'Tab') { el._datumZiffern = null; return; }
+  if (/^[.,\/-]$/.test(e.key) && /^\d{1,2}$/.test(el._datumZiffern || '')) { e.preventDefault(); datumAlsText(el, el._datumZiffern + '.'); return; }
+  el._datumTippt = true;
+  // Nach Pfeil oder Löschen ist offen, in welchem Teil des Datums die Ziffern landen: dann liest nur der Browser
+  if (/^\d$/.test(e.key)) { if (el._datumZiffern !== null) el._datumZiffern = (el._datumZiffern || '') + e.key; }
+  else if (e.key.length > 1 && e.key !== 'Shift') el._datumZiffern = null;
+}
+function datumHalte(e) { if (e.isTrusted && datumGetippt(e.target)) e.stopImmediatePropagation(); }
+function datumEinfuegen(e) {
+  var el = e.target; if (!datumFeld(el) || el.readOnly || el.disabled || !e.clipboardData) return;
+  var text = e.clipboardData.getData('text/plain').trim(), wert = datumLesen(text, el._datumAlt);
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (!wert) { datumMelden('„' + text.slice(0, 30) + '“ ist kein gültiges Datum. Beispiel: 1.4.28'); return; }
+  datumSetzen(el, wert); datumSenden(el);
+}
+window.addEventListener('keydown', datumTaste, true);
 window.addEventListener('input', datumHalte, true);
 window.addEventListener('change', datumHalte, true);
-window.addEventListener('focusout', function (e) { var el = e.target; if (el && el.tagName === 'INPUT' && el.type === 'date') datumWeiter(el); }, true);
+window.addEventListener('paste', datumEinfuegen, true);
+window.addEventListener('mousedown', function (e) { if (datumFeld(e.target) && !e.target._datumText) e.target._datumZiffern = ''; }, true);
+window.addEventListener('focusin', function (e) { var el = e.target; if (datumFeld(el) && !el._datumUmbau) { el._datumAlt = el.value; el._datumZiffern = ''; } }, true);
+window.addEventListener('focusout', function (e) { var el = e.target; if (datumFeld(el) && !el._datumUmbau) datumWeiter(el); }, true);
+
+// F1 zeigt die Erklärung zum Feld. Tab geht nur von Eingabe zu Eingabe: Die Begriffe mit Erklärung (button.tipp) tragen deshalb tabindex="-1".
+// F1 im Feld öffnet die nächstgelegene Erklärung (Beschriftung, Spaltenkopf, Überschrift), F1 und Umschalt+F1 blättern weiter und zurück,
+// Esc führt zurück ins Feld. Gleiche Datei in Prozesszeitentool 3 und Kalkulationstool.
+var ERKL_HERKUNFT = null;
+function erklIst(el) { return !!(el && el.classList && el.classList.contains('tipp')); }
+// Was in einem zugeklappten Block steht, hat eine Fläche, lässt sich aber nicht ansteuern
+function erklSichtbar(e) { return e.checkVisibility ? e.checkVisibility() : e.getClientRects().length > 0; }
+function erklAlle() {
+  var D = document.querySelectorAll('dialog[open]'), wo = D.length ? D[D.length - 1] : document;
+  return Array.prototype.filter.call(wo.querySelectorAll('button.tipp'), function (b) { return erklSichtbar(b); });
+}
+function erklSpaltenkopf(td) {
+  var tab = td.closest('table'), kopf = tab && tab.tHead && tab.tHead.rows[tab.tHead.rows.length - 1], x = 0, i, c;
+  if (!kopf) return null;
+  for (c = td.previousElementSibling; c; c = c.previousElementSibling) x += c.colSpan || 1;
+  for (i = 0; i < kopf.cells.length; i++) { x -= kopf.cells[i].colSpan || 1; if (x < 0) return kopf.cells[i].querySelector('button.tipp'); }
+  return null;
+}
+function erklZu(el) {
+  var L = erklAlle(), n, da, k;
+  function drin(b) { return n.contains(b); }
+  function davor(b) { return b.compareDocumentPosition(el) & 4; }
+  for (n = el; n && n !== document.body; n = n.parentElement) {
+    da = L.filter(drin);
+    if (da.length) return da.filter(davor).pop() || da[0];
+    k = /^T[DH]$/.test(n.tagName) ? erklSpaltenkopf(n) : null; if (k) return k;
+  }
+  return L[0] || null;
+}
+function erklMerke(el) {
+  var a = el && el.getAttribute ? ['data-p', 'data-fk', 'id'].filter(function (x) { return el.getAttribute(x); })[0] : null;
+  return el && el !== document.body ? { el: el, sel: a ? '[' + a + '="' + el.getAttribute(a).replace(/["\\]/g, '\\$&') + '"]' : null } : null;
+}
+function erklFinde(h) { return !h ? null : document.contains(h.el) ? h.el : h.sel ? document.querySelector(h.sel) : null; }
+function erklZeige(b) { if (!b) return; b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest' }); }
+function erklWeiter(b, d) { var L = erklAlle(), i = L.indexOf(b); erklZeige(L[(i + d + L.length) % L.length]); }
+// Das Neuzeichnen nach der Übernahme nimmt der Erklärung den Fokus wieder weg: dann noch einmal zeigen
+function erklBald(ms) {
+  setTimeout(function () {
+    var a = document.activeElement;
+    if (ERKL_HERKUNFT && (!a || a === document.body || a.tagName === 'DIALOG')) erklZeige(erklZu(erklFinde(ERKL_HERKUNFT) || document.body));
+  }, ms);
+}
+// Ein Dialog beginnt im ersten Eingabefeld, nicht auf einer Erklärung, die seinen Inhalt verdeckt. Aufruf nach showModal.
+function erklDialog(d) {
+  if (!erklIst(document.activeElement)) return;
+  var L = Array.prototype.filter.call(d.querySelectorAll('input:not([type=hidden]), select, textarea, button'), function (e) { return !erklIst(e) && !e.disabled && erklSichtbar(e); });
+  var z = L.filter(function (e) { return e.tagName !== 'BUTTON'; })[0] || L[0];
+  if (z) z.focus({ preventScroll: true });
+}
+document.addEventListener('keydown', function (e) {
+  var el = document.activeElement;
+  if (e.key === 'F1' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    e.preventDefault();
+    if (erklIst(el)) { erklWeiter(el, e.shiftKey ? -1 : 1); return; }
+    ERKL_HERKUNFT = erklMerke(el);
+    if (!ERKL_HERKUNFT) { erklZeige(erklAlle()[0]); return; }
+    el.blur();   // eine getippte Eingabe zuerst übernehmen; das Werkzeug zeichnet danach neu
+    [30, 120, 300].forEach(erklBald);
+  } else if (e.key === 'Escape' && erklIst(el) && ERKL_HERKUNFT) {
+    var z = erklFinde(ERKL_HERKUNFT); ERKL_HERKUNFT = null; if (!z) return;
+    e.preventDefault(); e.stopPropagation();
+    z.focus({ preventScroll: true }); if (z.select && z.type === 'text') z.select();
+  }
+}, true);
 
   /* Rahmen: Arbeitsschritte (Seitenleiste), Kopfzeile, Kennzahlenleiste, Fußzeile, Suche, Menüs und die gemeinsamen Ereignisse.
    * Gemeinsames Design der drei Werkzeuge: docs/OBERFLAECHE.md. */
@@ -9453,7 +9674,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     var scroll = main.scrollTop, gleich = main.getAttribute('data-view') === S.view;
     // U12: Was im aktiven Feld getippt, aber noch nicht übernommen ist (schnelle Eingabe, während ein Neuzeichnen ansteht), bleibt erhalten
     // Fokus ohne Pfad und Kennung (Auswahlliste, Knopf): nach dem Neuzeichnen dasselbe Element über seine Position in der Ansicht
-    var FOKUSBAR = 'input, select, textarea, button, a[href], [tabindex]', fkPos = ae && !fk && main.contains(ae) ? Array.prototype.indexOf.call(main.querySelectorAll(FOKUSBAR), ae) : -1;
+    var FOKUSBAR = 'input, select, textarea, button, a[href], summary, [tabindex]', fkPos = ae && main.contains(ae) ? Array.prototype.indexOf.call(main.querySelectorAll(FOKUSBAR), ae) : -1;
     var offen = ae && ae.tagName === 'INPUT' && ae.type === 'text' && main.contains(ae) && ae.value !== ae.defaultValue && ae.uebernommen !== ae.value ? ae.value : null;
     zeichneKopf(); zeichneNav(); zeichneKennzahlen(); zeichneFuss();
     var f = ANSICHTEN[S.view] || ANSICHTEN.start, html;
@@ -9466,17 +9687,25 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     if (NACH_ZEICHNEN[S.view]) NACH_ZEICHNEN[S.view]();
     scrollTabellenErreichbar();
     uePopNachZeichnen(main);   // schwebender Abgleich (09b-uebernahme.js)
+    var el = null;
     if (fk) {
-      var fkSel = '[data-p="' + fk.replace(/"/g, '\\"') + '"]', el = (imPop && main.querySelector('#ue-pop ' + fkSel)) || main.querySelector(fkSel) || document.getElementById(fk);
+      var fkSel = '[data-p="' + fk.replace(/"/g, '\\"') + '"]';
+      el = (imPop && main.querySelector('#ue-pop ' + fkSel)) || main.querySelector(fkSel) || document.getElementById(fk);
       if (el && el !== document.activeElement) {
         if (offen !== null && el.tagName === 'INPUT' && el.type === 'text' && !el.disabled) el.value = offen;
         el.focus({ preventScroll: true }); if (sel && typeof el.setSelectionRange === 'function' && el.type === 'text') try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { /* */ }
       }
     }
-    if (!fk && fkPos >= 0 && gleich) { var ziel0 = main.querySelectorAll(FOKUSBAR)[fkPos]; if (ziel0) ziel0.focus({ preventScroll: true }); }
+    // Auch ein Feld, das die Änderung verschwinden ließ: weiter mit dem, was jetzt an seiner Stelle steht
+    if (fkPos >= 0 && gleich && !el) fokusStelle(main.querySelectorAll(FOKUSBAR), fkPos, erklIst(ae));
     fokusAuftrag(main);
     schnellNachZeichnen(main);   // Y3 geänderte Felder, Z2 Blättern im Detail (03f-schnell.js)
     uePopFokus(main, imPop);
+  }
+  // Erklärungen sind kein Halt für den Fokus, außer er stand schon auf einer (F1)
+  function fokusStelle(L, i, aufErklaerung) {
+    while (L[i] && L[i].tabIndex < 0 && !aufErklaerung) i++;
+    if (L[i]) L[i].focus({ preventScroll: true });
   }
   // Fokus, den eine Aktion für nach dem Zeichnen bestellt hat: Reiter (Pfeiltasten) oder Feld („Gehe zu“)
   function fokusAuftrag(main) {
@@ -9745,7 +9974,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     return !istZahl(v) ? null : el.getAttribute('data-t') === 'pct' ? v * 100 : v;
   }
   function liesZahlFeld(el, t, roh) {
-    var r = ZF.feld(roh, geltenderWert(el), { prozent: t === 'pct', relativ: t !== 'pct', menge: t === 'ganz' || /^preise\.\d+\.(mengen|mindestmengen)\b/.test(el.getAttribute('data-p') || '') });
+    var r = ZF.feld(roh, geltenderWert(el), { prozent: t === 'pct', relativ: t !== 'pct', menge: t === 'ganz' || /^preise\.\d+\.(mengen|mindestmengen)\b/.test(el.getAttribute('data-p') || ''), einheit: ZF.umfeld(el) });
     if (r.fehler || r.leer) return { fehler: r.fehler };
     return { wert: t === 'pct' ? Math.round(r.wert * 1e8) / 1e10 : t === 'ganz' ? Math.round(r.wert) : r.wert };
   }
@@ -9810,6 +10039,8 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
   // U13: Enter übernimmt die Eingabe und springt in Tabellen eine Zeile tiefer in dieselbe Spalte, Umschalt+Enter eine höher (wie Excel);
   // außerhalb von Tabellen wie Tab zum nächsten Feld. In der letzten Zeile bleibt der Fokus im Feld.
   function spalteVon(td) { var x = 0; for (var c = td.previousElementSibling; c; c = c.previousElementSibling) x += c.colSpan || 1; return x; }
+  // Felder in einem zugeklappten Block haben eine Fläche, lassen sich aber nicht ansteuern
+  function sichtbar(e) { return e.checkVisibility ? e.checkVisibility() : e.offsetParent !== null; }
   function feldIn(td) { var f = td && td.querySelector('input:not([type=hidden]):not([disabled]), select:not([disabled])'); return f && f.offsetParent !== null ? f : null; }
   function zelleBei(tr, x) { for (var c = tr.firstElementChild, a = 0; c; c = c.nextElementSibling) { var w = c.colSpan || 1; if (x >= a && x < a + w) return c; a += w; } return null; }
   function enterZiel(el, rueck) {
@@ -9822,12 +10053,12 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
       }
       return null;
     }
-    var main = $('#main'), alle = Array.prototype.filter.call(main.querySelectorAll('input:not([type=hidden]), select, textarea, button, a[href]'), function (f) { return !f.disabled && f.offsetParent !== null && f.tabIndex >= 0; });
+    var main = $('#main'), alle = Array.prototype.filter.call(main.querySelectorAll('input:not([type=hidden]), select, textarea'), function (f) { return !f.disabled && sichtbar(f) && f.tabIndex >= 0; });
     var j = alle.indexOf(el); return j < 0 ? null : alle[j + (rueck ? -1 : 1)] || null;
   }
   document.addEventListener('keydown', function (e) {
     var el = e.target;
-    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && el.tagName === 'INPUT' && el.hasAttribute('data-p') && el.type === 'text') {
+    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && el.tagName === 'INPUT' && el.hasAttribute('data-p') && (el.type === 'text' || el.type === 'date')) {
       e.preventDefault();
       var ziel = enterZiel(el, e.shiftKey);
       el.blur();
@@ -10656,9 +10887,9 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     frage('Hilfe', '<ul>' +
       '<li><b>Arbeitsschritte</b> links von oben nach unten bearbeiten. Zahlen in der Seitenleiste zählen Fehler (gefüllt) und Hinweise (Umriss).</li>' +
       '<li><b>Werte je Jahr</b> (Verlaufszeile): Ein leeres Feld gilt wie das Vorjahr, der blass vorgeschlagene Wert ist der geltende. Abweichungen sind fett mit Eckmarke.</li>' +
-      '<li><b>Zahlen</b> im deutschen Format eingeben, z. B. <code>1.234,5</code>; Prozentfelder in Prozent (<code>6</code> = 6 %).</li>' +
+      '<li><b>Zahlen</b> im deutschen Format eingeben, z. B. <code>1.234,5</code>; Prozentfelder in Prozent (<code>6</code> = 6 %). Datum: <code>1.4.28</code> oder <code>010428</code>.</li>' +
       '<li><b>Kennzahlen</b> rechts rechnen bei jeder Eingabe neu; ein Klick springt in den zuständigen Schritt.</li>' +
-      '<li><b>Tasten</b>: <code>/</code> Suche (eine Zahl springt zum Schritt) · <code>F8</code> nächster Befund (<code>Umschalt+F8</code> voriger) · <code>Alt+↑</code>/<code>Alt+↓</code> verschiebt die Zeile, im Detail vorige/nächste Position · auf der Zeile <code>Strg+D</code> dupliziert, <code>Entf</code> entfernt · <code>Strg+Z</code> Rückgängig · <code>Strg+Umschalt+Z</code> Wiederholen · <code>Strg+S</code> Speichern · <code>Alt+N</code> neuer Eintrag in der Ansicht · <code>Strg+R</code> nach rechts ausfüllen · <code>Strg+D</code> von oben übernehmen · <code>Strg+V</code> Bereich aus Excel einfügen · Enter übernimmt eine Eingabe und geht zum nächsten Feld · im Jahresraster Pfeiltasten zwischen Zellen.</li>' +
+      '<li><b>Tasten</b>: <code>/</code> Suche (eine Zahl springt zum Schritt) · <code>F8</code> nächster Befund (<code>Umschalt+F8</code> voriger) · <code>Alt+↑</code>/<code>Alt+↓</code> verschiebt die Zeile, im Detail vorige/nächste Position · auf der Zeile <code>Strg+D</code> dupliziert, <code>Entf</code> entfernt · <code>Strg+Z</code> Rückgängig · <code>Strg+Umschalt+Z</code> Wiederholen · <code>Strg+S</code> Speichern · <code>Alt+N</code> neuer Eintrag in der Ansicht · <code>Strg+R</code> nach rechts ausfüllen · <code>Strg+D</code> von oben übernehmen · <code>Strg+V</code> Bereich aus Excel einfügen · Enter übernimmt eine Eingabe und geht zum nächsten Feld · <code>F1</code> zeigt die Erklärung zum Feld, Esc führt zurück · im Jahresraster Pfeiltasten zwischen Zellen.</li>' +
       '<li><b>Speichern</b> lädt die Kalkulation als Datei herunter. Bis dahin hält der Browser einen Entwurf.</li></ul>');
   };
 
@@ -13361,10 +13592,22 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
     var M = L.filter(function (x) { return x.lp && x.block === 'miete'; });
     return M.length > 0 && M.every(function (x) { return x.preisMonat > 0; });
   }
+  // Fehlende Angaben des Lagerplaners, solange die Kalkulation sie nicht aus anderer Quelle hat (Liste kurzer Texte)
+  function lagerFehlt(st) {
+    var f = st.fehlt || {}, L = (S.P.positionen || []).concat(S.P.capex || []);
+    var t = (f.ffz || []).filter(function (n) { return !L.some(function (x) { return (x.lp || x.pzt) && x.name === n && x.menge > 0; }); }).map(function (n) { return 'Anzahl ' + n; });
+    return (f.investitionen ? ['Investitionen (kein machbares Layout)'] : []).concat(t);
+  }
+  // Hinweistexte des Lagerplaners zu denselben Lücken: nicht zweimal nennen
+  function lagerHinweiseOffen(st) {
+    var f = st.fehlt || {};
+    return (st.hinweise || []).filter(function (t) { return !lagerHinweisErledigt(t) && !(f.investitionen && /^Ohne machbares Layout entsteht keine Stückliste/.test(t)) && !(f.ffz && /^Anzahl der Flurförderzeuge „.+?“ fehlt/.test(t)); });
+  }
   function lagerPruefungen(add) {
     lagerStaende().forEach(function (o) {
-      var wo = o.name ? ' ' + o.name : '', m = o.st.machbarkeit, h = (o.st.hinweise || []).filter(function (t) { return !lagerHinweisErledigt(t); });
+      var wo = o.name ? ' ' + o.name : '', m = o.st.machbarkeit, h = lagerHinweiseOffen(o.st), f = lagerFehlt(o.st);
       if (m && m.machbar === false) add('gelb', 'Lagerplanung' + wo + ' nicht machbar, alle Werte vorläufig: ' + UE.machbarkeitText(m), 'uebernahme', 'Abgleich', {});
+      if (f.length) add('gelb', 'Im Lagerplaner' + wo + ' fehlt: ' + f.join(', ') + '. Fehlend heißt nicht 0; Angabe ergänzen und neu übernehmen oder hier eintragen', 'uebernahme', 'Abgleich', {});
       if (h.length) add('gelb', 'Hinweise des Lagerplaners' + wo + ': ' + h.join('; '), 'uebernahme', 'Abgleich', {});
     });
   }
@@ -13375,7 +13618,8 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
       return !x ? '' : x.machbar ? chip('ok', wo + 'machbar') : chip('gelb', wo + 'nicht machbar', UE.machbarkeitText(x));
     }).filter(Boolean).join(' ');
     var h = []; L.forEach(function (o) { (o.st.hinweise || []).forEach(function (t) { h.push((o.name && L.length > 1 ? o.name + ': ' : '') + t); }); });
-    return anzeige('Machbarkeit', m || '–') + anzeige('Hinweise', h.length ? chip('gelb', anz(h.length, 'Hinweis', 'Hinweise'), h.join('; ')) : '–');
+    var f = []; L.forEach(function (o) { lagerFehlt(o.st).forEach(function (t) { f.push((o.name && L.length > 1 ? o.name + ': ' : '') + t); }); });
+    return anzeige('Machbarkeit', m || '–') + (f.length ? anzeige('Fehlt', chip('gelb', anz(f.length, 'Angabe', 'Angaben'), f.join('; '))) : '') + anzeige('Hinweise', h.length ? chip('gelb', anz(h.length, 'Hinweis', 'Hinweise'), h.join('; ')) : '–');
   }
   function ueberPruefungen(add) {
     (S.ueber || []).forEach(function (u) {
@@ -13530,7 +13774,7 @@ window.addEventListener('focusout', function (e) { var el = e.target; if (el && 
       if (d.returnValue === 'ok') wendeUebernahmeAn(D);
     };
     d.onchange = ueDialogAenderung;
-    d.returnValue = ''; d.showModal();
+    d.returnValue = ''; d.showModal(); erklDialog(d);
     var p = d.querySelector('.btn.prim'); if (p) p.focus();
   }
   function ueDialogAenderung(e) {

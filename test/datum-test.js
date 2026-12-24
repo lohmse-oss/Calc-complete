@@ -45,6 +45,12 @@ async function tippe(pg, sel, ziffern) {
   await pg.mouse.click(700, 15); await pg.waitForTimeout(400);
   ok((await Z()).sop === '2035-06-15' && await pg.$eval('#f-zeitraum-sop', (e) => e.value) === '2035-06-15', 'beim Verlassen übernommen, das Feld zeigt den Wert nach dem Neuzeichnen');
 
+  // Kurzschreibweisen; ein unmögliches Datum lässt den alten Wert stehen
+  for (const [t, soll] of [['1.4.36', '2036-04-01'], ['2/5/2036', '2036-05-02'], ['010636', '2036-06-01'], ['3.8.', '2036-08-03'], ['31.2.36', '2036-08-03']]) {
+    await tippe(pg, '#f-zeitraum-sop', t); await pg.keyboard.press('Enter'); await pg.waitForTimeout(300);
+    ok((await Z()).sop === soll && await pg.$eval('#f-zeitraum-sop', (e) => e.type + e.value) === 'date' + soll, '„' + t + '“ = ' + soll + ' (ist ' + (await Z()).sop + ')');
+  }
+
   if (await pg.$('#f-zeitraum-vergabe')) {
     await pg.click('[data-info="zeit"] > summary');
     w = await tippe(pg, '#f-zeitraum-vergabe', '01032027');

@@ -73,7 +73,7 @@
     var scroll = main.scrollTop, gleich = main.getAttribute('data-view') === S.view;
     // U12: Was im aktiven Feld getippt, aber noch nicht übernommen ist (schnelle Eingabe, während ein Neuzeichnen ansteht), bleibt erhalten
     // Fokus ohne Pfad und Kennung (Auswahlliste, Knopf): nach dem Neuzeichnen dasselbe Element über seine Position in der Ansicht
-    var FOKUSBAR = 'input, select, textarea, button, a[href], [tabindex]', fkPos = ae && !fk && main.contains(ae) ? Array.prototype.indexOf.call(main.querySelectorAll(FOKUSBAR), ae) : -1;
+    var FOKUSBAR = 'input, select, textarea, button, a[href], summary, [tabindex]', fkPos = ae && main.contains(ae) ? Array.prototype.indexOf.call(main.querySelectorAll(FOKUSBAR), ae) : -1;
     var offen = ae && ae.tagName === 'INPUT' && ae.type === 'text' && main.contains(ae) && ae.value !== ae.defaultValue && ae.uebernommen !== ae.value ? ae.value : null;
     zeichneKopf(); zeichneNav(); zeichneKennzahlen(); zeichneFuss();
     var f = ANSICHTEN[S.view] || ANSICHTEN.start, html;
@@ -86,17 +86,25 @@
     if (NACH_ZEICHNEN[S.view]) NACH_ZEICHNEN[S.view]();
     scrollTabellenErreichbar();
     uePopNachZeichnen(main);   // schwebender Abgleich (09b-uebernahme.js)
+    var el = null;
     if (fk) {
-      var fkSel = '[data-p="' + fk.replace(/"/g, '\\"') + '"]', el = (imPop && main.querySelector('#ue-pop ' + fkSel)) || main.querySelector(fkSel) || document.getElementById(fk);
+      var fkSel = '[data-p="' + fk.replace(/"/g, '\\"') + '"]';
+      el = (imPop && main.querySelector('#ue-pop ' + fkSel)) || main.querySelector(fkSel) || document.getElementById(fk);
       if (el && el !== document.activeElement) {
         if (offen !== null && el.tagName === 'INPUT' && el.type === 'text' && !el.disabled) el.value = offen;
         el.focus({ preventScroll: true }); if (sel && typeof el.setSelectionRange === 'function' && el.type === 'text') try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { /* */ }
       }
     }
-    if (!fk && fkPos >= 0 && gleich) { var ziel0 = main.querySelectorAll(FOKUSBAR)[fkPos]; if (ziel0) ziel0.focus({ preventScroll: true }); }
+    // Auch ein Feld, das die Änderung verschwinden ließ: weiter mit dem, was jetzt an seiner Stelle steht
+    if (fkPos >= 0 && gleich && !el) fokusStelle(main.querySelectorAll(FOKUSBAR), fkPos, erklIst(ae));
     fokusAuftrag(main);
     schnellNachZeichnen(main);   // Y3 geänderte Felder, Z2 Blättern im Detail (03f-schnell.js)
     uePopFokus(main, imPop);
+  }
+  // Erklärungen sind kein Halt für den Fokus, außer er stand schon auf einer (F1)
+  function fokusStelle(L, i, aufErklaerung) {
+    while (L[i] && L[i].tabIndex < 0 && !aufErklaerung) i++;
+    if (L[i]) L[i].focus({ preventScroll: true });
   }
   // Fokus, den eine Aktion für nach dem Zeichnen bestellt hat: Reiter (Pfeiltasten) oder Feld („Gehe zu“)
   function fokusAuftrag(main) {
@@ -365,7 +373,7 @@
     return !istZahl(v) ? null : el.getAttribute('data-t') === 'pct' ? v * 100 : v;
   }
   function liesZahlFeld(el, t, roh) {
-    var r = ZF.feld(roh, geltenderWert(el), { prozent: t === 'pct', relativ: t !== 'pct', menge: t === 'ganz' || /^preise\.\d+\.(mengen|mindestmengen)\b/.test(el.getAttribute('data-p') || '') });
+    var r = ZF.feld(roh, geltenderWert(el), { prozent: t === 'pct', relativ: t !== 'pct', menge: t === 'ganz' || /^preise\.\d+\.(mengen|mindestmengen)\b/.test(el.getAttribute('data-p') || ''), einheit: ZF.umfeld(el) });
     if (r.fehler || r.leer) return { fehler: r.fehler };
     return { wert: t === 'pct' ? Math.round(r.wert * 1e8) / 1e10 : t === 'ganz' ? Math.round(r.wert) : r.wert };
   }
@@ -430,6 +438,8 @@
   // U13: Enter übernimmt die Eingabe und springt in Tabellen eine Zeile tiefer in dieselbe Spalte, Umschalt+Enter eine höher (wie Excel);
   // außerhalb von Tabellen wie Tab zum nächsten Feld. In der letzten Zeile bleibt der Fokus im Feld.
   function spalteVon(td) { var x = 0; for (var c = td.previousElementSibling; c; c = c.previousElementSibling) x += c.colSpan || 1; return x; }
+  // Felder in einem zugeklappten Block haben eine Fläche, lassen sich aber nicht ansteuern
+  function sichtbar(e) { return e.checkVisibility ? e.checkVisibility() : e.offsetParent !== null; }
   function feldIn(td) { var f = td && td.querySelector('input:not([type=hidden]):not([disabled]), select:not([disabled])'); return f && f.offsetParent !== null ? f : null; }
   function zelleBei(tr, x) { for (var c = tr.firstElementChild, a = 0; c; c = c.nextElementSibling) { var w = c.colSpan || 1; if (x >= a && x < a + w) return c; a += w; } return null; }
   function enterZiel(el, rueck) {
@@ -442,12 +452,12 @@
       }
       return null;
     }
-    var main = $('#main'), alle = Array.prototype.filter.call(main.querySelectorAll('input:not([type=hidden]), select, textarea, button, a[href]'), function (f) { return !f.disabled && f.offsetParent !== null && f.tabIndex >= 0; });
+    var main = $('#main'), alle = Array.prototype.filter.call(main.querySelectorAll('input:not([type=hidden]), select, textarea'), function (f) { return !f.disabled && sichtbar(f) && f.tabIndex >= 0; });
     var j = alle.indexOf(el); return j < 0 ? null : alle[j + (rueck ? -1 : 1)] || null;
   }
   document.addEventListener('keydown', function (e) {
     var el = e.target;
-    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && el.tagName === 'INPUT' && el.hasAttribute('data-p') && el.type === 'text') {
+    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && el.tagName === 'INPUT' && el.hasAttribute('data-p') && (el.type === 'text' || el.type === 'date')) {
       e.preventDefault();
       var ziel = enterZiel(el, e.shiftKey);
       el.blur();

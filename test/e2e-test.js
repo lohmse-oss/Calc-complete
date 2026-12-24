@@ -822,7 +822,7 @@ function seiteHilfen() {
     const b0 = '#main .tipp';
     await pg.hover(b0); const hov = await sicht(b0);
     await pg.mouse.move(5, 5); const weg = await sicht(b0);
-    await pg.focus(b0); await pg.keyboard.press('Shift+Tab'); await pg.keyboard.press('Tab');
+    await pg.focus(b0); await pg.keyboard.press('F1'); await pg.keyboard.press('Shift+F1');
     const fok = await pg.evaluate(() => document.activeElement.classList.contains('tipp') && getComputedStyle(document.activeElement.nextElementSibling).display !== 'none');
     await pg.keyboard.press('Escape'); const esc = await sicht(b0);
     await pg.click(b0); await pg.mouse.move(5, 5); const offen = await pg.evaluate((s) => document.querySelector(s).getAttribute('aria-expanded') === 'true' && getComputedStyle(document.querySelector(s).nextElementSibling).display !== 'none', b0);
@@ -1139,7 +1139,7 @@ function seiteHilfen() {
     ok(await sichtbar() === false, 'Begriff: Beim Zeigen erst nach kurzer Wartezeit');
     await tp.waitForTimeout(600);
     ok(await sichtbar() === true, 'Begriff: Zeigen auf „Satzmatrix“ öffnet die Formel ohne Klick');
-    await tp.mouse.move(5, 790); await tp.focus('.tipp.begriff >> text=Satzmatrix'); await tp.keyboard.press('Shift+Tab'); await tp.keyboard.press('Tab'); await tp.waitForTimeout(40);
+    await tp.mouse.move(5, 790); await tp.focus('.tipp.begriff >> text=Satzmatrix'); await tp.keyboard.press('F1'); await tp.keyboard.press('Shift+F1'); await tp.waitForTimeout(40);
     ok(await sichtbar() === true, 'Begriff: Tastaturfokus öffnet die Formel');
     await tp.keyboard.press('Escape'); await tp.waitForTimeout(40);
     ok(await sichtbar() === false, 'Begriff: Esc schließt');

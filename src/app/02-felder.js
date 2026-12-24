@@ -39,7 +39,7 @@
   // Erläuterung als ⓘ neben der Beschriftung (U9, Nr. 38): sichtbar beim Zeigen und bei Tastaturfokus, Esc schließt,
   // Klick hält sie offen (Touch). Die Eingabe bindet den Text über aria-describedby an.
   function tipp(tid, text, label) {
-    return '<button type="button" class="tipp" aria-label="Erläuterung zu ' + esc(label) + '" aria-describedby="' + tid + '" aria-expanded="false">i</button>' +
+    return '<button type="button" class="tipp" tabindex="-1" aria-label="Erläuterung zu ' + esc(label) + '" aria-describedby="' + tid + '" aria-expanded="false">i</button>' +
       '<span class="tipp-text" role="tooltip" id="' + tid + '">' + text + '</span>';
   }
   // Erklärtexte am Begriff (Nr. 42): Ein Hinweis mit Klasse „tt“ wird nach dem Zeichnen zum Tooltip an einem Begriff.
@@ -66,7 +66,7 @@
       if (!tn) { p.classList.remove('tt'); return; }
       var id = 'bg-' + (++bgNr), w = document.createElement('span'), roh = tn.textContent, m = roh.match(/^(\s*)([\s\S]*?)(\s*)$/);
       w.className = 'bgw';
-      w.innerHTML = '<button type="button" class="tipp begriff" aria-describedby="' + id + '" aria-expanded="false">' + esc(m[2]) + '</button>' +
+      w.innerHTML = '<button type="button" class="tipp begriff" tabindex="-1" aria-describedby="' + id + '" aria-expanded="false">' + esc(m[2]) + '</button>' +
         '<span class="tipp-text" role="tooltip" id="' + id + '"><span class="abs">' + p.innerHTML + '</span></span>';
       if (m[1]) z.insertBefore(document.createTextNode(m[1]), tn);
       z.insertBefore(w, tn);

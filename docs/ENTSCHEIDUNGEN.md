@@ -1474,6 +1474,12 @@ Zentrale Werte (die Felder der Stammdaten) tragen einen Nachweis mit Quelle, Pr�
 
 Die KI-Vorlage fragt nur öffentlich belegbare Werte ab und enthält keine Daten von Projekt, Kunde oder Gesellschaft; Zuschläge und Umlagen fragt sie nicht ab. Das Werkzeug ruft selbst keinen Dienst auf: Der Text wird kopiert, die Antwort eingefügt und geprüft. Vorschläge ohne Quelle oder mit unplausiblem Wert werden verworfen. Ein Vorschlag wirkt erst nach Freigabe mit Namen; der alte Wert bleibt gespeichert.
 
+### 87 Schnelle Eingabe und fehlende Angaben
+
+Was die Eingabe schneller macht, ohne Genauigkeit zu kosten, wird gebaut (Regeln: `docs/OBERFLAECHE.md`, *Eingabefelder*). Einheiten sind nie nötig; eine passende Einheit wird überlesen, eine andere abgelehnt und nie umgerechnet. Datum in Kurzform („1.4.28“); ein unmögliches Datum lässt den alten Wert stehen. Tab überspringt Erklärungen, `F1` zeigt sie.
+
+Fehlt eine Angabe in der Übergabe des Lagerplaners (`investitionenFehlen`, `ffz[].anzahlFehlt`), ist das nicht 0: Bestehende Einträge bleiben mit ihrem Wert, der Stand vermerkt die Lücke (`quellen.lagerplaner.fehlt`), und die Prüfungen nennen sie als „Zu prüfen“. Eine 0 ohne Kennzeichen gilt weiter als Angabe.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

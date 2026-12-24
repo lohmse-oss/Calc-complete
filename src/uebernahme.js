@@ -226,6 +226,21 @@
       .map(function (x) { var q = p[x[0]]; return x[1] + ': ' + q.fehlend + ' von ' + q.benoetigt + ' Plätzen fehlen'; });
     return t.concat(m.gruende || []).join('; ') || 'ohne Angabe von Gründen';
   }
+  // Fehlende Angaben (optional): investitionenFehlen = ohne machbares Layout keine Stückliste, ffz[].anzahlFehlt = nicht eingetragen.
+  // Die Zahlen stehen dann auf 0; eine 0 ohne Kennzeichen ist eine Angabe („wird nicht gebraucht“).
+  function fehltAus(U) {
+    var f = {}, L = (U.ffz || []).filter(function (x) { return x.anzahlFehlt === true && !(x.anzahl > 0); }).map(function (x) { return x.name || x.id; });
+    if (U.investitionenFehlen === true) f.investitionen = true;
+    if (L.length) f.ffz = L;
+    return Object.keys(f).length ? f : undefined;
+  }
+  function vomStandort(e, stId) { return !!e.lp && (e.lpStandort || '') === stId; }
+  function istFfzEintrag(e) { return /(?:^|\/)ffz-/.test(e.lp || ''); }
+  // Eintrag, über den die Übergabe nichts aussagt: Er bleibt mit seinem bisherigen Wert, statt als entfallen zu gelten
+  function angabeFehlt(U, liste, e, schluessel) {
+    if (istFfzEintrag(e)) return (U.ffz || []).some(function (f) { return f.anzahlFehlt === true && !(f.anzahl > 0) && schluessel(f.id) === e.lp; });
+    return liste === 'capex' && U.investitionenFehlen === true;
+  }
   function lagerHinweise(U, hinweise) {
     var m = machbarkeitAus(U), h = (U.hinweise || []).slice(0, 50);
     if (m && !m.machbar) hinweise.push('Lagerplanung nicht machbar, alle Werte vorläufig: ' + machbarkeitText(m));
@@ -989,7 +1004,8 @@
     // Einträge, die der Lagerplaner nicht mehr liefert
     ['capex', 'positionen'].forEach(function (l) {
       N[l] = N[l].filter(function (e) {
-        if (!e.lp || genutzt[e.id] || (e.lpStandort || '') !== stId) return true;   // andere Standorte bleiben
+        if (genutzt[e.id] || !vomStandort(e, stId)) return true;   // andere Standorte bleiben
+        if (angabeFehlt(U, l, e, schluessel)) { hinweise.push((e.name || e.id) + ': Angabe fehlt im Lagerplaner, der bisherige Wert bleibt; prüfen'); return true; }
         if (e.pzt) { delete e.lp; delete e.lpStandort; hinweise.push((e.name || e.id) + ': kommt nicht mehr aus dem Lagerplaner' + (st ? ' (' + st.name + ')' : '') + ' und bleibt als Gerät des Prozesszeitentools'); return true; }
         hinweise.push((e.name || e.id) + ': kommt nicht mehr aus dem Lagerplaner' + (st ? ' (' + st.name + ')' : '') + ' und wurde entfernt');
         if (N.verteilung && N.verteilung[e.id]) delete N.verteilung[e.id];
@@ -1003,7 +1019,7 @@
     if (nu && nu.abweichungen) hinweise.push('Nutzungsszenario „' + nu.name + '“: ' + nu.abweichungen.length + ' Eingabe' + (nu.abweichungen.length > 1 ? 'n weichen' : ' weicht') + ' von den Prämissen ab (' + nu.abweichungen.join('; ') + ')');
     var lager = U.lager && (zahlOk(U.lager.stellplaetze) || zahlOk(U.lager.bestand)) ? { stellplaetze: U.lager.stellplaetze, bestand: U.lager.bestand } : undefined;
     var stand = { erstellt: U.erstellt, preisstand: U.preisstand && U.preisstand.datum, nutzung: nu || undefined, lager: lager, freigabe: freigabeAus(U),
-      machbarkeit: mh.machbarkeit, hinweise: mh.hinweise };
+      machbarkeit: mh.machbarkeit, hinweise: mh.hinweise, fehlt: fehltAus(U) };
     if (st) {   // je Standort vermerken; die Lagerbasis ist die Summe über alle Standorte
       var alle = {}; Object.keys(vorSt).forEach(function (k) { alle[k] = copy(vorSt[k]); });
       var eigen = { name: st.name }; if (o.zeit) eigen.uebernommen = o.zeit; if (o.datei) eigen.datei = o.datei;

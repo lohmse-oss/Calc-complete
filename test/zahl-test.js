@@ -71,6 +71,26 @@ function ok(cond, text) { assert.ok(cond, text); n++; }
   const ohne = await miete('undefined'), mit = await miete('5');
   ok(/Miete der Halle/.test(ohne) && !/Miete der Halle/.test(mit) && /Anzahl der Flurförderzeuge fehlt/.test(mit), 'Hinweis auf die Miete entfällt, sobald die Kalkulation sie führt');
 
+  // ── Fehlende Angaben des Lagerplaners: „fehlt“ statt 0 ──
+  await setze('P.quellen.lagerplaner.fehlt = { investitionen: true, ffz: ["Prüfstapler"] };'); await geh('pruefung');
+  const lueck = () => pg.evaluate(() => window.KALK_TEST.S.pruef.filter((c) => /Im Lagerplaner.* fehlt/.test(c.text)).map((c) => c.ampel + ' ' + c.text).join());
+  ok(/^gelb .*Investitionen \(kein machbares Layout\), Anzahl Prüfstapler/.test(await lueck()), 'fehlende Angaben: zu prüfen');
+  await geh('uebernahme'); ok(/2 Angaben/.test(await pg.textContent('#main .quelle:has-text("Lagerplaner")')), 'Karte Lagerplaner nennt die fehlenden Angaben');
+
+  // ── Schnelle Eingabe: Einheit, Klick, Enter, Tab, F1 ──
+  await geh('kalender');
+  const uk = '[data-p="kalender.urlaub"]', aktiv = () => pg.evaluate(() => (document.activeElement.getAttribute('data-p') || document.activeElement.className));
+  await pg.click(uk); ok(await pg.$eval(uk, (e) => e.selectionStart === 0 && e.selectionEnd === e.value.length && e.value.length > 0), 'der erste Klick markiert den Wert');
+  await pg.keyboard.type('28 Tage'); await pg.keyboard.press('Tab'); await pg.waitForTimeout(200);
+  ok(await pg.evaluate(() => window.KALK_TEST.S.P.kalender.urlaub) === 28 && /^kalender\./.test(await aktiv()), '„28 Tage“ gilt, Tab geht ins nächste Feld');
+  await pg.click(uk); await pg.keyboard.type('8 h'); await pg.keyboard.press('Tab'); await pg.waitForTimeout(200);
+  ok(await pg.evaluate(() => window.KALK_TEST.S.P.kalender.urlaub) === 28, 'Stunden im Feld für Tage: abgelehnt');
+  await pg.click(uk); await pg.keyboard.press('Control+A'); await pg.keyboard.type('30'); await pg.keyboard.press('F1'); await pg.waitForTimeout(400);
+  ok(/tipp/.test(await aktiv()) && await pg.evaluate(() => window.KALK_TEST.S.P.kalender.urlaub) === 30, 'F1 übernimmt den Wert und zeigt die Erklärung');
+  await pg.keyboard.press('Escape'); ok(await aktiv() === 'kalender.urlaub', 'Esc führt zurück ins Feld');
+  await geh('projekt'); await pg.click('[data-p="angebot.kurs"]'); await pg.keyboard.type('2'); await pg.keyboard.press('Tab'); await pg.waitForTimeout(300);
+  ok(await pg.evaluate(() => document.activeElement !== document.body), 'Tab nach dem Kurs verliert die Position nicht');
+
   ok(fehler.length === 0, 'keine Fehler in der Konsole ' + fehler.join(' | '));
   await browser.close();
   console.log('Zahlentest: ' + n + ' Prüfungen bestanden');

@@ -183,7 +183,7 @@
       knoepfe.map(function (k, i) { return '<button class="btn' + (k.prim ? ' prim' : '') + '" value="' + i + '">' + esc(k.text) + '</button>'; }).join('') + '</div></form>';
     return new Promise(function (res) {
       d.onclose = function () { var i = d.returnValue; res(i !== '' && knoepfe[+i] ? knoepfe[+i].wert : null); };
-      d.returnValue = ''; d.showModal();
+      d.returnValue = ''; d.showModal(); erklDialog(d);
       var p = d.querySelector('.btn.prim'); if (p) p.focus();
     });
   }

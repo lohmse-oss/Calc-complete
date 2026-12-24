@@ -254,5 +254,20 @@ ok(UE.uebernimmLager(projekt(), {}).hinweise[0] === 'Keine Übergabe des Lagerpl
   schemaOk(N2, 'Zwei Standorte nach erneuter Übergabe');
 }
 
+// ───── Fehlende Angaben: investitionenFehlen und ffz[].anzahlFehlt sind nicht 0 ─────
+{
+  const f0 = U0.ffz[0], ffzU = (x) => { const U = copy(U0); U.ffz = [Object.assign({}, f0, x)]; return U; };
+  const erst = UE.uebernimmLager(projekt(), ffzU({ anzahl: 3 }), {}).projekt, geraet = (P) => P.capex.concat(P.positionen).find((e) => /ffz-/.test(e.lp || ''));
+  const L = ffzU({ anzahl: 0, anzahlFehlt: true }); L.investitionen = []; L.summeInvestition = 0; L.investitionenFehlen = true;
+  const R = UE.uebernimmLager(erst, L, {}), N = R.projekt, invest = (P) => P.capex.filter((e) => e.lp && !/ffz-/.test(e.lp));
+  ok(invest(erst).length > 0 && invest(N).length === invest(erst).length, 'Investitionen fehlen: die bisherigen bleiben');
+  ok(geraet(N) && geraet(N).menge === 3, 'Anzahl fehlt: das Fahrzeug bleibt mit 3');
+  ok(R.hinweise.filter((h) => /Angabe fehlt im Lagerplaner, der bisherige Wert bleibt/.test(h)).length === invest(erst).length + 1, 'Fehlt: je Eintrag ein Hinweis');
+  ok(JSON.stringify(N.quellen.lagerplaner.fehlt) === JSON.stringify({ investitionen: true, ffz: [f0.name] }), 'Fehlt: im Stand vermerkt');
+  schemaOk(N, 'Fehlende Angaben');
+  const leer = UE.uebernimmLager(erst, Object.assign(ffzU({ anzahl: 0 }), { investitionen: [] }), {}).projekt;
+  ok(!geraet(leer) && !invest(leer).length && !leer.quellen.lagerplaner.fehlt, 'Eine 0 ohne Kennzeichen gilt als Angabe: Einträge entfallen');
+}
+
 console.log(fails ? fails + ' von ' + n + ' Prüfungen fehlgeschlagen' : 'Übernahme aus dem Lagerplaner und Abgleich: alle ' + n + ' Prüfungen bestanden');
 process.exit(fails ? 1 : 0);

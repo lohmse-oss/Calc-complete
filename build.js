@@ -17,8 +17,9 @@ function appTeile() {
   const zu = txt.map((t, i) => (istZu(t) ? i : -1)).filter((i) => i >= 0);
   if (zu.length !== 1 || zu[0] !== files.length - 1) throw new Error('Nur die letzte Teildatei darf den Gültigkeitsbereich schließen („})();“). Schließend: ' + (zu.map((i) => files[i]).join(', ') || 'keine'));
   // Alle Teile teilen einen Gültigkeitsbereich: Ein zweites „function x“ oder „var x“ auf oberster Ebene ersetzte still das erste
-  const namen = {};
-  txt.forEach((t, i) => { for (const m of t.matchAll(/^  (?:function\s+(\w+)\s*\(|var\s+(\w+))/gm)) { const n = m[1] || m[2]; (namen[n] = namen[n] || []).push(files[i]); } });
+  // Kopien aus dem Prozesszeitentool (tools/pzt-sync.js) stehen ohne Einzug: Dort beginnt die oberste Ebene am Zeilenanfang
+  const namen = {}, OBEN = /^  (?:function\s+(\w+)\s*\(|var\s+(\w+))/gm, OHNE_EINZUG = /^(?:function\s+(\w+)\s*\(|var\s+(\w+))/gm;
+  txt.forEach((t, i) => { for (const m of t.matchAll(/^function\s/m.test(t) ? OHNE_EINZUG : OBEN)) { const n = m[1] || m[2]; (namen[n] = namen[n] || []).push(files[i]); } });
   const doppelt = Object.keys(namen).filter((n) => namen[n].length > 1);
   if (doppelt.length) throw new Error('Doppelte Namen im gemeinsamen Gültigkeitsbereich: ' + doppelt.map((n) => n + ' (' + namen[n].join(', ') + ')').join('; '));
   return files;

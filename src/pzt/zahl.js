@@ -9,7 +9,11 @@
  * - „12*250“, „12:4“, „(3+4)*2“, auch mit × · ÷ / und führendem „=“.
  * - „+10 %“, „-5 %“, „*1,1“, „/2“, „:2“ beziehen sich auf den bisherigen Wert. „-5“ bleibt eine negative Zahl.
  * - „=“ mit Namen darin ist eine Formel des Prozesszeitentools und keine Rechnung (Ergebnis null).
+ * Einheiten
+ * - „8 h“ gilt, wenn das Feld Stunden erwartet. Eine Einheit, die nicht zum Feld passt, wird abgelehnt, nicht umgerechnet.
+ * - „8 Stück“ gilt in jedem Mengenfeld.
  * Anzeige
+ * - Der erste Klick in ein Feld markiert den Wert, der zweite setzt die Schreibmarke. Auch nach Tab ist der Wert markiert.
  * - Im Feld mit der Schreibmarke stehen keine Tausenderpunkte (anzeige): Anhängen und Löschen von Ziffern verschiebt sonst die Gruppen.
  *
  * Dieselbe Datei liegt in mehreren Repositorys und bleibt gleich: Prozessplaner src/zahl.js (Vorlage), Calc-complete src/pzt/zahl.js,
@@ -20,6 +24,8 @@
  *                                              prozent: Feld in Prozent, „%“ in der Rechnung ist nur die Einheit
  *                                              relativ: false = „+10 %“ gilt nicht als Bezug auf den bisherigen Wert
  * feld(text, alt, opt)                         { leer } | { wert, gerechnet? } | { fehler }   Lesen und Rechnen in einem Schritt
+ *                                              opt.einheit: Beschriftung des Felds, darin steht die Einheit („in Stunden“)
+ * umfeld(el)                                   Beschriftung eines Felds im Browser: aria-label, label, Spaltenkopf, Text daneben
  * anzeige(fenster, auswahl)                    Tausenderpunkte beim Betreten des Felds ausblenden, beim Verlassen wieder zeigen
  */
 (function (root) {
@@ -111,9 +117,43 @@
     var r = ausdruck(t, o);
     return r.fehler !== undefined ? { fehler: r.fehler || texte.keine } : { wert: rund(r.wert) };
   }
+  // ---------- Einheiten: [Größe, Schreibweisen …]; Einheiten derselben Größe werden nie verwechselt
+  var EINHEITEN = { h: ['zeit', 'h', 'std', 'stunde', 'stunden'], min: ['zeit', 'min', 'minute', 'minuten'], s: ['zeit', 's', 'sek', 'sec', 'sekunde', 'sekunden'],
+    tag: ['dauer', 'tag', 'tage', 'tagen', 'at'], woche: ['dauer', 'woche', 'wochen'], monat: ['dauer', 'mon', 'monat', 'monate', 'monaten'], jahr: ['dauer', 'jahr', 'jahre', 'jahren'],
+    m: ['weg', 'm', 'meter', 'metern'], cm: ['weg', 'cm'], mm: ['weg', 'mm'], km: ['weg', 'km'], m2: ['fläche', 'm²', 'm2', 'qm'], m3: ['raum', 'm³', 'm3', 'cbm'],
+    kmh: ['tempo', 'km/h'], mmin: ['tempo', 'm/min'], ms: ['tempo', 'm/s'], kg: ['gewicht', 'kg'], t: ['gewicht', 't', 'tonnen'],
+    stk: ['stück', 'stk', 'stck', 'stück', 'st'], fte: ['köpfe', 'fte'], ma: ['köpfe', 'ma', 'köpfe', 'pers', 'personen'] };
+  var WORT = /[a-zäöüß]+[²³23]?(?:\/(?:h|min|s)(?![a-zäöüß]))?/gi;
+  function einheitVon(wort) {
+    var w = wort.length === 1 ? wort : wort.toLowerCase(), k;   // „m“ und „h“ nur klein: „MA M“ nennt keine Meter
+    for (k in EINHEITEN) if (EINHEITEN[k].indexOf(w, 1) > 0) return k;
+    return null;
+  }
+  // Einheiten in einer Beschriftung; was hinter „je“, „pro“ oder „/“ steht, ist der Bezug und nicht die Einheit
+  function einheitenIn(text) {
+    var t = String(text || '').replace(/(^|[^a-zäöüß])(je|pro)\s+[^\s,;:()]+/gi, '$1 '), L = [], m;
+    WORT.lastIndex = 0;
+    while ((m = WORT.exec(t))) { var k = t.charAt(m.index - 1) === '/' ? null : einheitVon(m[0]); if (k && L.indexOf(k) < 0) L.push(k); }
+    return L;
+  }
+  function passt(k, L) { return L.indexOf(k) >= 0 && L.every(function (x) { return x === k || EINHEITEN[x][0] !== EINHEITEN[k][0]; }); }
+  // „7,5 h + 0,5 h“ → „7,5+0,5“; { text } | { fehler }. Unbekannte Wörter bleiben stehen (Formel oder keine Zahl).
+  function ohneEinheit(roh, beschriftung, menge) {
+    var L = null, falsch = null, t = roh.replace(/([\d)])\s*([a-zäöüß]+[²³23]?(?:\/(?:h|min|s)(?![a-zäöüß]))?)\.?(?=\s*(?:[+\-−–*×·\/÷:)]|$))/gi, function (alles, z, wort) {
+      var k = einheitVon(wort); if (!k) return alles;
+      L = L || einheitenIn(beschriftung);
+      if (!passt(k, L) && !(menge && k === 'stk')) falsch = falsch || wort;
+      return z;
+    });
+    return falsch ? { fehler: '„' + roh + '“: Die Einheit „' + falsch + '“ passt nicht zu diesem Feld.' } : { text: t };
+  }
   function feld(text, alt, o) {
     var roh = String(text === null || text === undefined ? '' : text).trim(), r, n;
     if (!roh) return { leer: true };
+    if (o && o.einheit !== undefined && !/[a-zäöüß_]\d|[a-zäöüß]{2,}\s*\(/i.test(roh)) {
+      r = ohneEinheit(roh, o.einheit, o.menge); if (r.fehler) return r;
+      roh = r.text;
+    }
     r = rechnen(roh, alt, o);
     if (r) return r.fehler ? r : { wert: r.wert, gerechnet: true };
     n = lesen(roh, o);
@@ -124,15 +164,44 @@
 
   // ---------- Anzeige im Browser
   // Der Wert wechselt nur die Schreibweise: ohne Änderung steht beim Verlassen wieder derselbe Text, ein change-Ereignis entsteht nicht.
+  function textOhneErklaerung(el) {
+    if (!el) return '';
+    if (el.nodeType === 3) return el.textContent;
+    if (el.nodeType !== 1 || /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) || el.getAttribute('role') === 'tooltip') return '';
+    return Array.prototype.map.call(el.childNodes, textOhneErklaerung).join(' ');
+  }
+  function spaltenkopf(el) {
+    var td = el.closest('td, th'), tab = td && td.closest('table'), kopf = tab && tab.tHead && tab.tHead.rows[tab.tHead.rows.length - 1], x = 0, i, c;
+    if (!kopf) return '';
+    for (c = td.previousElementSibling; c; c = c.previousElementSibling) x += c.colSpan || 1;
+    for (i = 0; i < kopf.cells.length; i++) { x -= kopf.cells[i].colSpan || 1; if (x < 0) return textOhneErklaerung(kopf.cells[i]); }
+    return '';
+  }
+  function umfeld(el) {
+    var T = [el.getAttribute('data-einheit') || '', el.getAttribute('aria-label') || '', spaltenkopf(el)], p = el.parentElement;
+    Array.prototype.forEach.call(el.labels || [], function (l) { T.push(textOhneErklaerung(l)); });
+    if (p && p.querySelectorAll('input, select').length === 1) T.push(textOhneErklaerung(p));
+    return T.join(' ; ');
+  }
+  function markiere(el) { try { el.select(); } catch (e) { /* Feldart ohne Markierung */ } }
   function anzeige(fenster, auswahl) {
+    var maus = null;
+    function istFeld(el) { return !!(el && el.matches && el.matches(auswahl) && !el.readOnly); }
+    fenster.addEventListener('mousedown', function (e) { maus = istFeld(e.target) && e.target !== document.activeElement ? e.target : null; }, true);
+    // Nur ein Klick ohne Ziehen markiert: Wer mit der Maus einen Teil auswählt, behält ihn
+    fenster.addEventListener('click', function (e) {
+      var el = maus; maus = null;
+      if (el && el === e.target && el === document.activeElement && el.selectionStart === el.selectionEnd) markiere(el);
+    }, true);
     fenster.addEventListener('focusin', function (e) {
-      var el = e.target; if (!el || !el.matches || !el.matches(auswahl) || el.readOnly) return;
+      var el = e.target; if (!istFeld(el)) return;
       el._zahlText = null;
       if (!GRUPPIERT.test(el.value)) return;
-      var roh = el.value.replace(/\./g, '');
+      var roh = el.value.replace(/\./g, ''), ganz = el.selectionStart === 0 && el.selectionEnd === el.value.length;
       el._zahlText = el.value; el._zahlRoh = roh;
       if (el.defaultValue === el.value) el.defaultValue = roh;   // Werkzeuge erkennen „unverändert“ am Vorgabewert
       el.value = roh;
+      if (ganz && maus !== el) markiere(el);
     }, true);
     fenster.addEventListener('focusout', function (e) {
       var el = e.target; if (!el || !el._zahlText) return;
@@ -142,7 +211,7 @@
     }, true);
   }
 
-  var api = { lesen: lesen, rechnen: rechnen, feld: feld, anzeige: anzeige };
+  var api = { lesen: lesen, rechnen: rechnen, feld: feld, umfeld: umfeld, anzeige: anzeige };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PZZAHL = api;
 })(typeof window !== 'undefined' ? window : globalThis);

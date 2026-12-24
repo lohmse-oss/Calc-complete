@@ -12,6 +12,7 @@ Wer ein Werkzeug abweichend baut, hält die Abweichung unter *Abweichungen* fest
 2. **Reihenfolge nach dem Arbeitsfluss:** Eingabe, Planung, Ergebnis, Analyse. Nummerierte Bereiche sind durchgehend nummeriert.
 3. **Wenig Text.** Erklärungen stehen als Tooltip am Begriff, nicht als Absatz auf dem Bildschirm.
 4. **Schnelle Eingabe wie in Excel:** Tabulator, Enter, Pfeiltasten, Einfügen aus der Zwischenablage, Rückgängig mit Strg+Z.
+   Was schneller macht, ohne Genauigkeit zu kosten, ist erwünscht (siehe *Eingabefelder*).
 5. **Ergebnis neben der Eingabe**, mit Sprung vom Ergebnis zur Stelle der Eingabe.
 6. **Nur die Seite rollt senkrecht**, keine Fläche in der Seite. Ausnahme: Dialoge und lange Auswahllisten.
 
@@ -67,6 +68,19 @@ Wer ein Werkzeug abweichend baut, hält die Abweichung unter *Abweichungen* fest
 - Projektmappe: Knopf **Übernehmen …**, danach **Erneut übernehmen …**; Zustand „neu“ oder „übernommen“.
 - Übergaben tragen Formatname und Version vorn. Neue Felder sind optional, der Empfänger ignoriert unbekannte Felder.
 
+## Eingabefelder
+
+- **Einheiten tippt niemand:** „7“ im Prozentfeld heißt 7 %. „7 %“, „8 h“ oder „8 Stück“ gelten auch, wenn die Einheit zum Feld passt.
+  Eine andere Einheit wird abgelehnt, nie umgerechnet.
+- Der erste Klick markiert den Wert eines Zahlenfelds, der zweite setzt die Schreibmarke.
+- **Enter** übernimmt und geht weiter: in Tabellen eine Zeile tiefer, sonst ins nächste Eingabefeld; Umschalt+Enter zurück. Bei ungültiger
+  Eingabe bleibt der Fokus im Feld.
+- **Tab** hält auf Eingaben und Knöpfen, nicht auf Erklärungen. **F1** zeigt die Erklärung zum Feld, F1 blättert weiter, Esc führt zurück.
+- **Datum:** „1.4.28“, „1/4/2028“, „010428“ und „1.4.“ (Jahr bleibt). Zweistellige Jahre liegen ab 2000. Kein gültiges Datum: Meldung, der alte
+  Wert bleibt.
+- Nach Übernahme und Neuzeichnen steht der Fokus an derselben Stelle.
+- **Fehlt ist nicht 0:** Eine fehlende Angabe aus einem anderen Werkzeug heißt „fehlt“ und ist *Zu prüfen*. Bisherige Werte bleiben stehen.
+
 ## Tabellen
 
 - **Zellen brechen nicht um.** Lange Texte enden mit „…“, der volle Text steht im Tooltip. Spaltenköpfe höchstens zweizeilig, an Wortgrenzen.
@@ -80,7 +94,7 @@ Wer ein Werkzeug abweichend baut, hält die Abweichung unter *Abweichungen* fest
 
 ## Erklärungen als Tooltip
 
-- Der Begriff ist gepunktet unterstrichen. Maus oder Fokus zeigt den Text nach kurzer Verzögerung, Esc schließt.
+- Der Begriff ist gepunktet unterstrichen. Die Maus zeigt den Text nach kurzer Verzögerung, F1 sofort, Esc schließt.
 - Der Text steht in einem weißen Kasten mit schwarzer Schrift und ist kurz: Bedeutung oder Rechenweg, keine Bedienungsanleitung.
 - Kein Begriff in `<summary>`: Ein Knopf darin wäre ein verschachteltes Bedienelement.
 - Sichtbar bleiben Zahlen, Zustände, Warnungen, Legenden, leere Zustände und die Schritte eines Assistenten.
@@ -112,6 +126,6 @@ Für selten geänderte Werte, die viel Breite kosten, etwa Jahresreihen. Die Zel
 | Werkzeug | Abweichung |
 |---|---|
 | Kalkulation | Ohne Logo und Firmennamen, Schrift Arial. Bereiche als nummerierte Seitenleiste, Kennzahlen rechts; Hauptaktion *Speichern* |
-| Lagerplaner | Arbeitsfläche noch blau mit weißer Schrift (Werte in `src/style.css`); die weiße Fläche folgt. Hallenplan ist ein weißes Blatt. Seitenleiste mit Gruppen. Schnellplanung ist ein eigener Eintrag erster Ebene zwischen Start und Eingabe-Assistent, mit Schrittleiste wie im Assistenten; auf der Startseite ist sie die Hauptaktion, bis der Eingabe-Assistent abgeschlossen ist, „Eingabe-Assistent starten“ steht als normaler Knopf daneben |
+| Lagerplaner | *Eingabefelder*: Datum, Einheiten, Klick, Enter, Tab und F1 folgen (ALLE-14). Arbeitsfläche noch blau mit weißer Schrift (Werte in `src/style.css`); die weiße Fläche folgt. Hallenplan ist ein weißes Blatt. Seitenleiste mit Gruppen. Schnellplanung ist ein eigener Eintrag erster Ebene zwischen Start und Eingabe-Assistent, mit Schrittleiste wie im Assistenten; auf der Startseite ist sie die Hauptaktion, bis der Eingabe-Assistent abgeschlossen ist, „Eingabe-Assistent starten“ steht als normaler Knopf daneben |
 | Leitstand | Reiter statt Stationen; kein Datei-Menü, Dateien stehen in der Projektmappe |
 | Prozesszeitentool 3 | Stationen im Kopf statt Seitenleiste |

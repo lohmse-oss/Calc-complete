@@ -104,6 +104,9 @@ Stand der Übernahmen aus den Planungswerkzeugen.
 | `quellen.lagerplaner.machbarkeit.plaetze.block.vorhanden` | Zahl |  |  | vorhandene Plätze |
 | `quellen.lagerplaner.machbarkeit.plaetze.block.fehlend` | Zahl |  |  | fehlende Plätze |
 | `quellen.lagerplaner.hinweise` | Liste |  |  | Hinweise des Lagerplaners aus der Übergabe |
+| `quellen.lagerplaner.fehlt` | Objekt |  |  | Angaben, die im Lagerplaner fehlen (nicht 0) |
+| `quellen.lagerplaner.fehlt.investitionen` | ja/nein |  |  | Investitionen fehlen, weil es kein machbares Layout gibt |
+| `quellen.lagerplaner.fehlt.ffz` | Liste |  |  | Flurförderzeuge ohne eingetragene Anzahl |
 | `quellen.lagerplaner.standorte` | je Standort |  |  | Übernahmen je Standort (je Standort eine Planungsdatei); lager ist dann die Summe über die Standorte |
 | `quellen.lagerplaner.standorte.*.uebernommen` | Text |  |  | Zeitpunkt der Übernahme |
 | `quellen.lagerplaner.standorte.*.datei` | Text |  |  | Dateiname |
@@ -133,6 +136,9 @@ Stand der Übernahmen aus den Planungswerkzeugen.
 | `quellen.lagerplaner.standorte.*.machbarkeit.plaetze.block.vorhanden` | Zahl |  |  | vorhandene Plätze |
 | `quellen.lagerplaner.standorte.*.machbarkeit.plaetze.block.fehlend` | Zahl |  |  | fehlende Plätze |
 | `quellen.lagerplaner.standorte.*.hinweise` | Liste |  |  | Hinweise des Lagerplaners aus der Übergabe |
+| `quellen.lagerplaner.standorte.*.fehlt` | Objekt |  |  | Angaben, die im Lagerplaner fehlen (nicht 0) |
+| `quellen.lagerplaner.standorte.*.fehlt.investitionen` | ja/nein |  |  | Investitionen fehlen, weil es kein machbares Layout gibt |
+| `quellen.lagerplaner.standorte.*.fehlt.ffz` | Liste |  |  | Flurförderzeuge ohne eingetragene Anzahl |
 
 ### `zeitraum`
 

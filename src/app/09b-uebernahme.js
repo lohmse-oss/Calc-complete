@@ -177,10 +177,22 @@
     var M = L.filter(function (x) { return x.lp && x.block === 'miete'; });
     return M.length > 0 && M.every(function (x) { return x.preisMonat > 0; });
   }
+  // Fehlende Angaben des Lagerplaners, solange die Kalkulation sie nicht aus anderer Quelle hat (Liste kurzer Texte)
+  function lagerFehlt(st) {
+    var f = st.fehlt || {}, L = (S.P.positionen || []).concat(S.P.capex || []);
+    var t = (f.ffz || []).filter(function (n) { return !L.some(function (x) { return (x.lp || x.pzt) && x.name === n && x.menge > 0; }); }).map(function (n) { return 'Anzahl ' + n; });
+    return (f.investitionen ? ['Investitionen (kein machbares Layout)'] : []).concat(t);
+  }
+  // Hinweistexte des Lagerplaners zu denselben Lücken: nicht zweimal nennen
+  function lagerHinweiseOffen(st) {
+    var f = st.fehlt || {};
+    return (st.hinweise || []).filter(function (t) { return !lagerHinweisErledigt(t) && !(f.investitionen && /^Ohne machbares Layout entsteht keine Stückliste/.test(t)) && !(f.ffz && /^Anzahl der Flurförderzeuge „.+?“ fehlt/.test(t)); });
+  }
   function lagerPruefungen(add) {
     lagerStaende().forEach(function (o) {
-      var wo = o.name ? ' ' + o.name : '', m = o.st.machbarkeit, h = (o.st.hinweise || []).filter(function (t) { return !lagerHinweisErledigt(t); });
+      var wo = o.name ? ' ' + o.name : '', m = o.st.machbarkeit, h = lagerHinweiseOffen(o.st), f = lagerFehlt(o.st);
       if (m && m.machbar === false) add('gelb', 'Lagerplanung' + wo + ' nicht machbar, alle Werte vorläufig: ' + UE.machbarkeitText(m), 'uebernahme', 'Abgleich', {});
+      if (f.length) add('gelb', 'Im Lagerplaner' + wo + ' fehlt: ' + f.join(', ') + '. Fehlend heißt nicht 0; Angabe ergänzen und neu übernehmen oder hier eintragen', 'uebernahme', 'Abgleich', {});
       if (h.length) add('gelb', 'Hinweise des Lagerplaners' + wo + ': ' + h.join('; '), 'uebernahme', 'Abgleich', {});
     });
   }
@@ -191,7 +203,8 @@
       return !x ? '' : x.machbar ? chip('ok', wo + 'machbar') : chip('gelb', wo + 'nicht machbar', UE.machbarkeitText(x));
     }).filter(Boolean).join(' ');
     var h = []; L.forEach(function (o) { (o.st.hinweise || []).forEach(function (t) { h.push((o.name && L.length > 1 ? o.name + ': ' : '') + t); }); });
-    return anzeige('Machbarkeit', m || '–') + anzeige('Hinweise', h.length ? chip('gelb', anz(h.length, 'Hinweis', 'Hinweise'), h.join('; ')) : '–');
+    var f = []; L.forEach(function (o) { lagerFehlt(o.st).forEach(function (t) { f.push((o.name && L.length > 1 ? o.name + ': ' : '') + t); }); });
+    return anzeige('Machbarkeit', m || '–') + (f.length ? anzeige('Fehlt', chip('gelb', anz(f.length, 'Angabe', 'Angaben'), f.join('; '))) : '') + anzeige('Hinweise', h.length ? chip('gelb', anz(h.length, 'Hinweis', 'Hinweise'), h.join('; ')) : '–');
   }
   function ueberPruefungen(add) {
     (S.ueber || []).forEach(function (u) {
@@ -346,7 +359,7 @@
       if (d.returnValue === 'ok') wendeUebernahmeAn(D);
     };
     d.onchange = ueDialogAenderung;
-    d.returnValue = ''; d.showModal();
+    d.returnValue = ''; d.showModal(); erklDialog(d);
     var p = d.querySelector('.btn.prim'); if (p) p.focus();
   }
   function ueDialogAenderung(e) {
