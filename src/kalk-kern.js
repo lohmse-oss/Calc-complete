@@ -22,6 +22,7 @@
   'use strict';
   var ST = root.PZKALKST || (typeof require !== 'undefined' ? require('./staffel.js') : null);
   var KZ = root.PZKALKKZ || (typeof require !== 'undefined' ? require('./kosten-zusatz.js') : null);
+  var KM = root.PZKALKKM || (typeof require !== 'undefined' ? require('./kilometer.js') : null);
 
   var BLOECKE = ['personal', 'fremdpersonal', 'capex', 'opex', 'fremd', 'miete', 'sopro', 'implementierung'];
   var SATZ_FELDER = ['gewinn', 'risiko', 'hv', 'bu', 'nl', 'verhandlung'];
@@ -650,8 +651,8 @@
   // (Standard, wie V6.1), 'jahr' Preis × Jahresmenge, angebrochene Jahre anteilig, 'einmalig' Preis × Menge im genannten Jahr.
   // Inflation ab dem zweiten Jahr.
   // Bezug (Nr. 61, 80): leistung = Verbrauch je Einheit eines Preisbausteins, nutzung = je Einsatzstunde einer Funktion, ereignis = Anzahl im
-  // Projektjahr, pauschal = ein Betrag über den ganzen Vertrag
-  var BEZUG = ['monat', 'jahr', 'einmalig', 'leistung', 'nutzung', 'ereignis', 'pauschal'], BEZUG_VERBRAUCH = ['leistung', 'nutzung'];
+  // Projektjahr, pauschal = ein Betrag über den ganzen Vertrag; kilometer = je gefahrenen Kilometer (Nr. 90)
+  var BEZUG = ['monat', 'jahr', 'einmalig', 'leistung', 'nutzung', 'ereignis', 'pauschal', 'kilometer'], BEZUG_VERBRAUCH = ['leistung', 'nutzung', 'kilometer'];
   function bezugVon(p) { return p.bezug || 'monat'; }
   function einmalJahr(p, jahre) { return typeof p.jahr === 'number' ? p.jahr : jahre[0]; }
   function bezugFaktor(p, j, ach) {
@@ -666,12 +667,15 @@
     var b = bezugVon(p);
     if (b === 'leistung') { var q = byId(P.preise || [], p.bezugsgroesse); return q ? num(jahresWert(q.mengen, j, 0)) : 0; }
     if (b === 'nutzung') { var x = byId(pers || [], p.bezugsgroesse); return x ? einsatzstunden(x, j, ach) : 0; }
+    if (b === 'kilometer') return KM.menge(P, p, j, ach.jahre);
     return null;
   }
+  // Preisbaustein, dessen Menge der Verbrauch folgt
+  function folgtBaustein(P, p) { var b = bezugVon(p); return b === 'leistung' ? p.bezugsgroesse : b === 'kilometer' ? KM.folgt(P, p) : null; }
   function positionen(P, ach, ctx, pers) {
     var infl = (P.kalender || {}).inflation;
     return (P.positionen || []).map(function (p) {
-      var kosten = {}, ressource = {}, bezug = {}, preis = null, folgt = bezugVon(p) === 'leistung' ? p.bezugsgroesse : null;
+      var kosten = {}, ressource = {}, bezug = {}, preis = null, folgt = folgtBaustein(P, p);
       ach.jahre.forEach(function (j, i) {
         preis = i === 0 ? num(p.preisMonat) : (p.inflation ? preis * (1 + num(p.steigerung !== undefined ? jahresWert(p.steigerung, j, 0) : wertJahr(ctx, infl, j, 0, 'Inflation'))) : preis);
         var f = bezugFaktor(p, j, ach), menge = f ? num(wertJahr(ctx, p.menge, j, 1, p.name + ' Menge')) : 0;
@@ -865,6 +869,7 @@
   function ohneAbschreibung(c) { return typeof c.vonJahr !== 'number' || (typeof c.bisJahr !== 'number' && !(num(c.nutzungsdauer) > 0)); }
   function pruefeBezugsgroesse(p, n, P, fehler) {
     var b = bezugVon(p); if (BEZUG_VERBRAUCH.indexOf(b) < 0) return;
+    if (b === 'kilometer') { var m = KM.mangel(P, p); if (m) fehler.push(n + ': ' + m); return; }
     if (!byId((b === 'leistung' ? P.preise : P.personal) || [], p.bezugsgroesse)) fehler.push(n + ': Bezugsgröße fehlt (' + (b === 'leistung' ? 'Preisbaustein' : 'Funktion') + ' wählen)');
   }
   function pruefeBezug(p, n, Z, fehler) {
@@ -2067,7 +2072,7 @@
     o = o || {}; return preisIndex(P, zeitachse(P.zeitraum.sop, P.zeitraum.eop, !!o.excel), regel, personalanteil, festanteil);
   }
 
-  var API = { wirksam: KZ.wirksam, BEZUG_VERBRAUCH: BEZUG_VERBRAUCH, SCHLUESSEL: SCHLUESSEL, STAFFEL_ARTEN: ST.ARTEN, STAFFEL_PERIODEN: ST.PERIODEN, RUNDUNG: RUNDUNG, rundePreis: rundePreis, staffelUmsatz: staffelUmsatz, ANLAUF_VORGABE: ANLAUF_VORGABE, SPITZE_ARTEN: SPITZE_ARTEN, SPITZE_VORGABE: SPITZE_VORGABE, monatsGewichte: monatsGewichte, rechne: rechneMitUmlauf, pruefe: pruefe, saetze: saetze, satzArt: satzArt, wirkungSaetze: wirkungSaetze, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
+  var API = { wirksam: KZ.wirksam, KM: KM, BEZUG_VERBRAUCH: BEZUG_VERBRAUCH, SCHLUESSEL: SCHLUESSEL, STAFFEL_ARTEN: ST.ARTEN, STAFFEL_PERIODEN: ST.PERIODEN, RUNDUNG: RUNDUNG, rundePreis: rundePreis, staffelUmsatz: staffelUmsatz, ANLAUF_VORGABE: ANLAUF_VORGABE, SPITZE_ARTEN: SPITZE_ARTEN, SPITZE_VORGABE: SPITZE_VORGABE, monatsGewichte: monatsGewichte, rechne: rechneMitUmlauf, pruefe: pruefe, saetze: saetze, satzArt: satzArt, wirkungSaetze: wirkungSaetze, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
     STELLEN_GRENZE: STELLEN_GRENZE, SV_GRENZE_STUNDE: SV_GRENZE_STUNDE, hoechstsatz3b: hoechstsatz3b, BLOECKE: BLOECKE, ARTEN: ARTEN, STATUS: STATUS, REGELN: REGELN, HERKUNFT: HERKUNFT, BEDARF: BEDARF, PAUSE: PAUSE, GEGENPROBE_TOLERANZ: GEGENPROBE_TOLERANZ, bedarfVon: bedarfVon, AUSWEIS: AUSWEIS, KOSTENARTEN: KOSTENARTEN,
     VERRECHNUNG: VERRECHNUNG, POS_BLOECKE: POS_BLOECKE, OPEX_ARTEN: OPEX_ARTEN, VERWERTUNG: VERWERTUNG, BEZUG: BEZUG, verwertungVon: verwertungVon, SATZ_FELDER: SATZ_FELDER, MARGEN: MARGEN, KRANK_VORGABE: KRANK_VORGABE, einmaligVon: einmaligVon };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALK = API;

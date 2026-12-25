@@ -9,16 +9,28 @@
     einmalig: { preis: 'Preis einmalig', menge: 'Menge', formel: ' im genannten Jahr', zeit: function () { return ' einmalig'; } },
     leistung: { preis: 'Preis je Verbrauchseinheit', menge: 'Verbrauch je Leistungseinheit', formel: ' × Planmenge des Preisbausteins', zeit: function () { return ' verbraucht'; } },
     nutzung: { preis: 'Preis je Verbrauchseinheit', menge: 'Verbrauch je Einsatzstunde', formel: ' × Einsatzstunden der Funktion', zeit: function () { return ' verbraucht'; } },
+    kilometer: { preis: 'Preis je Verbrauchseinheit', menge: 'Verbrauch je Kilometer', erkl: '; Diesel 30 l auf 100 km: 0,3; Maut: 1 oder der mautpflichtige Anteil', formel: ' × Kilometer je Jahr aus dem Prozesszeitentool', zeit: function () { return ' verbraucht'; } },
     ereignis: { preis: 'Preis je Ereignis', menge: 'Anzahl im Projektjahr', erkl: '; angebrochene Jahre werden nicht gekürzt', formel: ' × Anzahl im Projektjahr', zeit: function () { return ' Ereignisse'; } },
     pauschal: { preis: 'Betrag über den Vertrag', menge: 'Menge', formel: ', nach Monaten auf die Jahre verteilt', zeit: function () { return ' pauschal'; } }
   };
   function posArt(x) { return POS_TEXT[x.bezug || 'monat'] || POS_TEXT.monat; }
-  function bezugsWahl(P, art) { return (art === 'leistung' ? P.preise : P.personal || []).map(function (y) { return [y.id, y.name || y.id]; }); }
+  function bezugsWahl(P, art) { return ((art === 'leistung' ? P.preise : art === 'kilometer' ? K.KM.linien(P) : P.personal) || []).map(function (y) { return [y.id, y.name || y.id]; }); }
+  // „je Kilometer“ steht oben, aber nur bei Positionen, die zum Fahren gehören (Nr. 90)
+  function bezugsArten(x) {
+    var L = K.BEZUG.slice(1).filter(function (b) { return b !== 'kilometer'; });
+    return werteVon(TEXTE.bezug, K.KM.passt(S.P, x) ? ['kilometer'].concat(L) : L);
+  }
+  function bezugsFeld(b, bz) {
+    if (K.BEZUG_VERBRAUCH.indexOf(bz) < 0) return '';
+    var L = bezugsWahl(S.P, bz), km = bz === 'kilometer';
+    if (km && L.length < 2 && !hole(S.P, b).bezugsgroesse) return '';
+    return feld(b.concat('bezugsgroesse'), km ? 'Verbindung' : bz === 'leistung' ? 'Preisbaustein' : 'Funktion', 'wahl', { werte: L, leer: km ? 'alle Verbindungen' : 'wählen', nach: 'bezugsgroesse' });
+  }
   function posPreisFelder(b, x) {
     var bz = x.bezug || 'monat';
-    return feld(b.concat('bezug'), 'Berechnungsart', 'wahl', { werte: werteVon(TEXTE.bezug, K.BEZUG.slice(1)), leer: 'je Monat', nach: 'bezugWechsel', erkl: 'gilt für Preis und Menge; je Leistungseinheit folgt der Menge eines Preisbausteins, je Einsatzstunde dem Personal' }) +
-      (K.BEZUG_VERBRAUCH.indexOf(bz) >= 0 ? feld(b.concat('bezugsgroesse'), bz === 'leistung' ? 'Preisbaustein' : 'Funktion', 'wahl', { werte: bezugsWahl(S.P, bz), leer: 'wählen', nach: 'bezugsgroesse' }) : '') +
-      feld(b.concat('preisMonat'), posArt(x).preis, 'euro', { dez: bz === 'leistung' || bz === 'nutzung' ? 4 : 2 }) +
+    return feld(b.concat('bezug'), 'Berechnungsart', 'wahl', { werte: bezugsArten(x), leer: 'je Monat', nach: 'bezugWechsel', erkl: 'gilt für Preis und Menge; je Leistungseinheit folgt der Menge eines Preisbausteins, je Einsatzstunde dem Personal' }) +
+      bezugsFeld(b, bz) +
+      feld(b.concat('preisMonat'), posArt(x).preis, 'euro', { dez: K.BEZUG_VERBRAUCH.indexOf(bz) >= 0 ? 4 : 2 }) +
       (bz === 'einmalig' ? feld(b.concat('jahr'), 'fällt an im Jahr', 'wahl', { werte: jahre().map(function (j) { return [j, String(j)]; }), leer: 'erstes Jahr', nach: 'jahrZahl' }) : '');
   }
   function posBezug(x) { return TEXTE.bezug[x.bezug || 'monat'] + (x.bezug === 'einmalig' ? ' ' + (x.jahr || jahre()[0] || '') : ''); }
@@ -27,19 +39,21 @@
   // Kontrolle unter den Kosten: Bezugsmenge × Verbrauch je Einheit = Verbrauch
   function posZeit(x, j) {
     var r = rVon('positionen', x.id), b = r && r.bezugsmenge && r.bezugsmenge[j];
-    return posArt(x).zeit(j) + (b ? '<br>' + zahl(b.menge, 0) + ' × ' + ohneNull(zahl(b.je, 4).replace(/0+$/, '').replace(/,$/, '')) : '');
+    return posArt(x).zeit(j) + (b ? '<br>' + zahl(b.menge, 0) + (x.bezug === 'kilometer' ? ' km' : '') + ' × ' + ohneNull(zahl(b.je, 4).replace(/0+$/, '').replace(/,$/, '')) : '');
   }
   function posIndexFeld(b, x) { return (S.P.indizes || []).length ? feld(b.concat('index'), 'Preisindex', 'wahl', { werte: indexWahl(), leer: 'wie Kostenart', erkl: 'geht vor Index der Kostenart und Inflation' }) : ''; }
   NACH_AENDERUNG.bezugWechsel = function (P, p, v) {
     var x = hole(P, pfad(p).slice(0, -1)), verbrauch = K.BEZUG_VERBRAUCH.indexOf(v) >= 0, L = verbrauch ? bezugsWahl(P, v) : [];
     if (v !== 'einmalig') delete x.jahr;
     if (!L.some(function (y) { return y[0] === x.bezugsgroesse; })) delete x.bezugsgroesse;
-    if (L.length === 1) x.bezugsgroesse = L[0][0];
+    if (L.length === 1 && v !== 'kilometer') x.bezugsgroesse = L[0][0];
     verteileNachBezug(P, x);
   };
+  function verteileNachKm(P, x) { var V = P.verteilung, v = K.KM.verteilung(P, x); if (v && (!V[x.id] || V[x.id].quelle === v.quelle)) V[x.id] = v; }
   // Verbrauch je Leistungseinheit gehört ganz zu seinem Preisbaustein; eine vorhandene Verteilung bleibt
   function verteileNachBezug(P, x) {
-    var V = P.verteilung = P.verteilung || {}; if (x.bezug !== 'leistung' || !x.bezugsgroesse || V[x.id]) return;
+    var V = P.verteilung = P.verteilung || {}; if (x.bezug === 'kilometer') { verteileNachKm(P, x); return; }
+    if (x.bezug !== 'leistung' || !x.bezugsgroesse || V[x.id]) return;
     V[x.id] = { anteile: {} }; V[x.id].anteile[x.bezugsgroesse] = 1;
   }
   NACH_AENDERUNG.bezugsgroesse = function (P, p) { verteileNachBezug(P, hole(P, pfad(p).slice(0, -1))); };

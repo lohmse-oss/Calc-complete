@@ -17,6 +17,17 @@ function ok(b, t) { n++; if (!b) { fails++; console.log('FEHLER: ' + t); } }
   await geh('opex', 'fo'); await setze('positionen.5.bezug', 'leistung'); ok(/rot .*Bezugsgröße fehlt/.test(await pruef()), 'Bezugsgröße verlangt'); await setze('positionen.5.bezugsgroesse', 'pb1');
   let p = await P(); ok(p.verteilung.fo && p.verteilung.fo.anteile.pb1 === 1, 'dem Preisbaustein zugeordnet'); ok(/40\.000 × 0,2/.test(await pg.innerText('#main .detail')), 'Bezugsmenge × Verbrauch gezeigt'); await setze('positionen.5.bezug', ''); ok(!(await P()).positionen[5].bezugsgroesse, 'Bezugsgröße entfällt mit der Berechnungsart');
 
+  // Je Kilometer (Nr. 90): nur mit Kilometern und nur bei Positionen rund ums Fahren, dort an erster Stelle
+  const arten = () => pg.$$eval('[data-p="positionen.5.bezug"] option', (L) => L.map((o) => o.textContent)), kmLinien = (L) => pg.evaluate((L) => { window.KALK_TEST.S.P.fahrten = L; }, L);
+  const km = (id, v) => ({ id, name: 'Werk ' + id, preisbaustein: 'pb1', fahrten: { 2028: 100 }, kilometer: { 2028: v } });
+  await setze('positionen.5.name', 'Diesel'); ok(!(await arten()).includes('je Kilometer'), 'ohne Kilometer nicht angeboten');
+  await kmLinien([km('a', 100000)]); await setze('positionen.5.name', 'Folien'); const lang = await arten(); ok(!lang.includes('je Kilometer'), 'bei anderen Positionen bleibt die Auswahl kurz');
+  await setze('positionen.5.name', 'Diesel'); ok((await arten())[1] === 'je Kilometer' && (await arten()).length === lang.length + 1, 'bei Diesel an erster Stelle nach dem Standard');
+  await setze('positionen.5.bezug', 'kilometer'); ok(!(await pg.$('[data-p="positionen.5.bezugsgroesse"]')) && /100\.000 km × 0,2/.test(await pg.innerText('#main .detail')), 'eine Verbindung: keine weitere Wahl, Kilometer gezeigt');
+  await kmLinien([km('a', 100000), km('b', 50000)]); await setze('positionen.5.preisMonat', '1,5'); ok(/150\.000 km × 0,2/.test(await pg.innerText('#main .detail')), 'mehrere Verbindungen zählen zusammen');
+  await setze('positionen.5.bezugsgroesse', 'b'); ok((await R()).positionen[5].kosten[2028] === 15000, 'eine Verbindung gewählt: 50.000 km × 0,2 × 1,50 €');
+  await setze('positionen.5.bezug', ''); await kmLinien(undefined);
+
   await geh('personal', 'fp'); await setze('personal.2.abrechnung.einsatzdauer', '7,5'); await setze('personal.2.abrechnung.pause', '0,25'); await setze('personal.2.abrechnung.rundung', '0,5');
   ok(/1\.500\s+200\s+8,00\s+1\.600/.test(await pg.innerText('#fp-abrechnung')), 'geplante und abgerechnete Stunden'); ok((await R()).personal[2].kosten[2028] === 48000, 'abgerechnet'); await setze('personal.2.abrechnung.zuschlaege.nacht', '25'); ok(/keine Stunden je Zeitart/.test(await pruef()), 'fehlende Zeitarten gemeldet');
 

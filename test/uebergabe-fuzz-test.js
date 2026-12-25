@@ -13,6 +13,7 @@ const PZT = require(R + 'test/daten/pzt-uebergabe-beispiel.json'), LP = require(
 const PZT2 = require(R + 'test/daten/pzt-uebergabe-beispiel-v2.json'), WERK = require(R + 'src/pzt/abdeckung.js').ZUSCHLAGSWERKE['DE-IGBAU'];
 // Übergabe mit Geräten (Prozesszeitentool 3): jede vierte Übergabe, damit auch der Block geraete verfälscht wird
 const PZTG = require(R + 'test/daten/pzt-uebergabe-beispiel-geraete.json');
+PZTG.fahrten = [{ id: 'f1', name: 'Werk 2', preisbaustein: 'pb-we', fahrten: { 2027: 2500, 2028: 2600 }, kilometer: { 2027: 75000, 2028: 78000 } }];   // Fahrtenrechner (Nr. 90)
 const BASIS = [require(R + 'test/fall-a.js').projekt(), require(R + 'test/daten/fall-c-projekt.json')];
 function knoten(o, p, aus) { aus.push({ p, v: o }); if (o && typeof o === 'object') Object.keys(o).forEach((k) => knoten(o[k], p.concat(k), aus)); return aus; }
 function setze(o, p, v) { if (!p.length) return v; let x = o; for (let i = 0; i < p.length - 1; i++) x = x[p[i]]; if (v === '__weg') { Array.isArray(x) ? x.splice(p[p.length - 1], 1) : delete x[p[p.length - 1]]; } else x[p[p.length - 1]] = v; return o; }

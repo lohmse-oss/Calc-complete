@@ -84,6 +84,11 @@ den Typ, die Anzahl führt das Prozesszeitentool, eine abweichende Angabe des La
 unverändert. `mengenVariante` (Name der aktiven Variante des Mengengerüsts) steht im Vermerk der Quelle.
 Test: `test/uebernahme-geraete-test.js` (69 Prüfungen), Beispiel `test/daten/pzt-uebergabe-beispiel-geraete.json`.
 
+**Block `fahrten`** (seit 25.12.2026, Format bleibt v2, ENTSCHEIDUNGEN Nr. 90): je Verbindung des Fahrtenrechners `id`, `name`,
+`preisbaustein`, `fahrten` und `kilometer` je Jahr (hin und zurück; ohne Strecke leer). Keine Geldwerte. Grundlage der Berechnungsart
+`kilometer` für Diesel und Maut. Leer = keine Verbindungen; fehlt der Block, bleiben frühere unverändert.
+Test: `test/kilometer-test.js`.
+
 **`arbeitszeit` je Zeile und Jahr** (seit 17.12.2026, Format bleibt v1, ENTSCHEIDUNGEN Nr. 45): `soll`, `anwesenheit`
 (Stunden je Kopf und Jahr, ganzes Jahr), `stundenTag`, `werktage`, `tageWoche`, `urlaub`, `krank`, `schulung`, `freistellung`,
 `feiertage` (Tage), `pauschal` (Quote), `sollZeitraum`, `anwesenheitZeitraum` (Stunden je Kopf im Zeitraum des Jahres, bei

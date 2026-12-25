@@ -223,12 +223,16 @@
       block: feld('wahl', 'Kostenblock', { werte: K.POS_BLOECKE, pflicht: true }),
       art: feld('wahl', 'Art bei OPEX (Leasing zählt in den OtO-Wert „Leasing p. a.“)', { werte: K.OPEX_ARTEN, nur: { feld: 'block', werte: ['opex'], stufe: 'fehler' } }),
       preisMonat: SATZ('Preis je Einheit und Bezug (Standard je Monat)'), menge: JW('Menge im Bezug, ein Wert oder je Jahr; bei Bezug jahr die Menge eines vollen Jahres', { min: 0 }),
-      bezug: feld('wahl', 'Berechnungsart (Nr. 61, 80): monat (Standard), jahr, einmalig, leistung (Verbrauch je Einheit eines Preisbausteins), nutzung (je Einsatzstunde einer Funktion), ereignis (Anzahl im Projektjahr), pauschal (Betrag über den Vertrag)', { werte: K.BEZUG }), bezugsgroesse: T('Kennung des Preisbausteins (leistung) oder der Funktion (nutzung)'), index: T('Preisindex dieser Position (Nr. 84); ohne Angabe der Index des Kostenblocks', { verweis: 'indizes' }),
+      bezug: feld('wahl', 'Berechnungsart (Nr. 61, 80): monat (Standard), jahr, einmalig, leistung (Verbrauch je Einheit eines Preisbausteins), nutzung (je Einsatzstunde einer Funktion), ereignis (Anzahl im Projektjahr), pauschal (Betrag über den Vertrag), kilometer (je gefahrenen Kilometer, Nr. 90)', { werte: K.BEZUG }), bezugsgroesse: T('Kennung des Preisbausteins (leistung), der Funktion (nutzung) oder der Verbindung (kilometer, ohne Angabe alle)'), index: T('Preisindex dieser Position (Nr. 84); ohne Angabe der Index des Kostenblocks', { verweis: 'indizes' }),
       jahr: feld('ganz', 'Jahr der einmaligen Kosten; ohne Angabe das erste'), inflation: feld('bool', 'Preis steigt mit der Inflation'),
       vorlaufMonate: SATZ('Monate vor SOP in der Projektierungsphase (höchstens die Monate des Blocks)'), los: LOS(), saetze: SATZ_POSITION(),
       lp: T('Kennung im Lagerplaner (Übernahme), bei Standorten Standort/Kennung'), lpStandort: T('Standort im Lagerplaner (Übernahme mehrerer Standorte)'),
       pzt: T('Kennung des Geräts im Prozesszeitentool (Übernahme)'), ffzTyp: T('Typ des Flurförderzeugs wie im Lagerplaner (aus dem Prozesszeitentool)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(), richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40), oder lagerplaner (Richtwert für Kaufpreis bzw. Leasingrate aus dem Lagerplaner); entfällt, wenn der Wert bestätigt ist')
     }), { raum: 'kostenposition' }),
+    fahrten: liste('Verbindungen aus dem Fahrtenrechner des Prozesszeitentools (Nr. 90); jede Übernahme mit diesem Block ersetzt sie', objekt('Verbindung', {
+      id: T('Kennung im Prozesszeitentool', { pflicht: true }), name: T('Bezeichnung'), preisbaustein: T('Preisbaustein, dessen Menge gefahren wird', { verweis: 'preise' }),
+      fahrten: JW('Fahrten je Jahr', { min: 0 }), kilometer: JW('Kilometer je Jahr, hin und zurück', { min: 0 })
+    }), { raum: 'fahrten' }),
     grob: objekt('Grobkalkulation aus Richtwerten (U7 b, Nr. 40): Eingaben und Stand der Richtwerttabelle', {
       stand: T('Stand der Richtwerttabelle'), flaeche: SATZ('Fläche in m²'), miete: SATZ('Miete in € je m² und Monat'),
       nebenkosten: SATZ('Nebenkosten in € je m² und Monat'), schichten: feld('ganz', 'Schichten je Tag, Montag bis Freitag'),
@@ -453,7 +457,7 @@
 
   function rohOk(art, v) { return { alles: true, objekt: !!v && typeof v === 'object' && !Array.isArray(v), liste: Array.isArray(v) }[art || 'liste'] === true; }
   function pruefe(P) {
-    var fehler = [], hinweise = [], zaehler = {}, raeume = { indizes: {}, kostenposition: {}, preise: {}, schichtmodelle: {}, lose: {}, staende: {}, risikoparameter: {}, ereignisse: {} }, verweise = [];
+    var fehler = [], hinweise = [], zaehler = {}, raeume = { indizes: {}, kostenposition: {}, preise: {}, schichtmodelle: {}, lose: {}, fahrten: {}, staende: {}, risikoparameter: {}, ereignisse: {} }, verweise = [];
     function melde(stufe, regel, text) {
       var a = stufe === 'fehler' ? fehler : hinweise, k = stufe + regel;
       zaehler[k] = (zaehler[k] || 0) + 1;

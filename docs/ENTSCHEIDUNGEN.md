@@ -1494,6 +1494,16 @@ Mittelbestand = `lager.bestand ÷ lager.spitzenfaktorBestand` des Lagerplaners, 
 
 Absicherung: `test/lager-test.js`, `test/lagergeld-ui-test.js`.
 
+### 90 Je Kilometer für Diesel und Maut
+
+- **Entscheidung (25.12.2026):** Neue Berechnungsart `kilometer`: Preis × Verbrauch je Kilometer × Kilometer im Jahr. Diesel: Preis je Liter, Menge 0,3 (30 l auf 100 km). Maut: Satz je Kilometer, Menge 1 oder der mautpflichtige Anteil.
+- **Quelle:** Block `fahrten` der Übergabe des Prozesszeitentools (Fahrten und Kilometer je Verbindung und Jahr), gespeichert unter `fahrten`. Jede Übernahme mit dem Block ersetzt die Verbindungen; eine ältere Übergabe ohne ihn lässt sie stehen. Die Kilometer gelten für das Jahr, wie sie geliefert sind; angebrochene Jahre sind dort schon anteilig.
+- **Auswahl:** Die Liste der Berechnungsarten ist lang genug. „je Kilometer“ steht deshalb nur bei Positionen, die nach ihrer Bezeichnung zum Fahren gehören (Diesel, Maut, AdBlue, Lkw, Shuttle …), und nur, wenn es Kilometer gibt; dann oben. Die Verbindung ist erst ab zweien zu wählen, ohne Wahl zählen alle.
+- **Verteilung:** Vorschlag nach dem Preisbaustein der Verbindung, bei mehreren nach Kilometern je Einheit. Er zieht bei erneuter Übernahme nach, eine Verteilung von Hand bleibt.
+- **Nicht umgesetzt:** Kosten je Fahrt (etwa Fähre). Die Fahrten je Jahr liegen in der Projektakte, eine eigene Berechnungsart würde die Auswahl verlängern.
+
+Gerechnet in `src/kilometer.js`. Absicherung: `test/kilometer-test.js`, `test/kosten-ui-test.js`.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

@@ -60,6 +60,8 @@
  *   (lp und pzt): Den Typ liefert der Lagerplaner, die Anzahl das Prozesszeitentool, Beschaffung und Preis pflegt die Kalkulation
  *   (Nr. 54). Bei mehreren Standorten mit demselben Typ bleibt die Anzahl je Standort beim Lagerplaner. Eine Übergabe ohne geraete (ältere Fassung) lässt Geräte aus
  *   einer früheren Übernahme unberührt; mit geraete entfallen die, die nicht mehr geliefert werden.
+ * Fahrten (optional, Nr. 90): fahrten = [{ id, name, preisbaustein, fahrten: { Jahr }, kilometer: { Jahr } }] ersetzt P.fahrten;
+ *   daraus rechnen Positionen mit Bezug kilometer (src/kilometer.js). Ohne den Block bleiben frühere Verbindungen unberührt.
  *
  * Lagerplaner: Eingabe ist die Datei „JSON für die Kalkulation“ (src/js/10b-kalk-uebergabe.js im Lagerplaner, Format lp-uebergabe):
  *   { flaechen: [{ id, name, m2, mieteM2Monat }], investitionen: [{ id, name, menge, einheit, preis, kategorie }],
@@ -492,6 +494,7 @@
         });
         anteileLesen(g, 'geraete ' + g.id);
       });
+      if (U.fahrten !== undefined) fahrtenLesen(eintraege('fahrten', { text: ['name', 'preisbaustein'], zahl: [] }), reihe, merke);
       if (U.mengenVariante !== undefined) { var mv = text(U.mengenVariante); if (mv === undefined || !mv) delete U.mengenVariante; else U.mengenVariante = mv.slice(0, 120); }
       bereinigePause(U, merke);
       // Betrieb (Formatversion 2): Betriebszeiten-Modelle wie im Prozesszeitentool, Land und Region der Feiertage, SOP und EOP
@@ -527,6 +530,46 @@
     if (art === LP) return !(U.flaechen || []).some(function (f) { return ok(f.m2) && f.m2 > 0; }) && !(U.investitionen || []).some(function (x) { return ok(x.menge) && x.menge > 0; }) && !(U.ffz || []).some(function (f) { return ok(f.anzahl) && f.anzahl > 0; });
     return true;
   }
+  // ───── Fahrten und Kilometer je Verbindung (Block fahrten, Nr. 90) ─────
+  function fahrtenLesen(L, reihe, merke) {
+    L.forEach(function (l) {
+      ['fahrten', 'kilometer'].forEach(function (f) {
+        var r = reihe(l[f], 'fahrten ' + l.id + '.' + f) || {};
+        Object.keys(r).forEach(function (y) { if (r[y] < 0) { delete r[y]; merke('fahrten ' + l.id + '.' + f + ': negativer Jahreswert übergangen'); } });
+        l[f] = r;
+      });
+    });
+  }
+  // Ein geplantes Jahr ohne Fahrten zählt 0, sonst gälte dort der Wert des Vorjahres
+  function fJahre(m, jahreU) {
+    var o = {}; if (!K.KM.summe(m)) return o;
+    jahreU.forEach(function (y) { o[y] = ok(m[y]) ? m[y] : 0; });
+    return o;
+  }
+  // Positionen je Kilometer: Verteilung nachziehen, solange sie aus dem Prozesszeitentool stammt; entfallene Verbindung melden
+  function fPositionen(N, hinweise) {
+    (N.positionen || []).filter(function (x) { return x.bezug === 'kilometer'; }).forEach(function (x) {
+      var m = K.KM.mangel(N, x), v = K.KM.verteilung(N, x), alt = N.verteilung[x.id];
+      if (m) hinweise.push((x.name || x.id) + ': ' + m);
+      if (v && (!alt || alt.quelle === QUELLE)) N.verteilung[x.id] = v;
+    });
+  }
+  // Die Übergabe ersetzt alle Verbindungen; eine ältere ohne den Block lässt sie unberührt
+  function uebernimmFahrten(N, U, pbMap, jahreU, hinweise) {
+    if (!Array.isArray(U.fahrten)) return;
+    var L = U.fahrten.map(function (l) {
+      var e = { id: l.id, name: l.name || l.id };
+      if (pbMap[l.preisbaustein]) e.preisbaustein = pbMap[l.preisbaustein];
+      e.fahrten = fJahre(l.fahrten, jahreU); e.kilometer = fJahre(l.kilometer, jahreU);
+      return e;
+    });
+    var ohne = L.filter(function (l) { return !K.KM.summe(l.kilometer); });
+    if (ohne.length) hinweise.push('Verbindung ohne Strecke, keine Kilometer: ' + ohne.map(function (l) { return l.name; }).join(', '));
+    if (!K.KM.linien(N).length && ohne.length < L.length) hinweise.push('Kilometer je Jahr übernommen: Diesel, Maut und ähnliche Positionen können je Kilometer rechnen');
+    if (L.length) N.fahrten = L; else delete N.fahrten;
+    fPositionen(N, hinweise);
+  }
+
   // ───── Geräte aus dem Prozesszeitentool (Block geraete) ─────
   // Aufgabenteilung (Entscheidung Nr. 54): Die Anzahl führt das Prozesszeitentool, den Typ der Flurförderzeuge der Lagerplaner,
   // Beschaffung und Preis die Kalkulation. Liefert der Lagerplaner denselben Fahrzeugtyp, bleibt es bei einem Eintrag: Er trägt lp
@@ -857,6 +900,7 @@
 
     // ───── Geräte (optional): Anzahl je Jahr → Leasingposition oder Investition; Preis und Beschaffung pflegt die Kalkulation ─────
     var geraete = uebernimmGeraete({ N: N, U: U, o: o, q: q, hinweise: hinweise, jahreP: jahreP, jahreU: jahreU, verteile: verteile });
+    uebernimmFahrten(N, U, pbMap, jahreU, hinweise);
     // Mengenvariante des Prozesszeitentools: vermerken, Wechsel als Hinweis
     var mvAlt = P.quellen && P.quellen[QUELLE] && P.quellen[QUELLE].mengenVariante;
     if (U.mengenVariante && mvAlt && mvAlt !== U.mengenVariante) hinweise.push('Mengenvariante im Prozesszeitentool geändert: ' + mvAlt + ' → ' + U.mengenVariante);

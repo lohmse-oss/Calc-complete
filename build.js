@@ -41,6 +41,7 @@ function baue() {
     '/*__STYLE__*/': rd('src/style.css'),
     '/*__STAFFEL__*/': safe(rd('src/staffel.js')),
     '/*__KOSTENZ__*/': safe(rd('src/kosten-zusatz.js')),
+    '/*__KM__*/': safe(rd('src/kilometer.js')),
     '/*__KERN__*/': safe(rd('src/kalk-kern.js')),
     '/*__SCHEMA__*/': safe(rd('src/schema.js')),
     '/*__ANNAHMEN__*/': safe(rd('src/annahmen.js')),

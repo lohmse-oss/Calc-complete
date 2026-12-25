@@ -1251,6 +1251,68 @@ table.guv td, table.guv th { white-space: nowrap; }
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKKZ = API;
 })(typeof window !== 'undefined' ? window : this);
 </script>
+<script id="js-km">/* Kilometer je Jahr als Bezugsgröße für Diesel, Maut und ähnliche Kosten (ENTSCHEIDUNGEN Nr. 90). Reine Funktionen;
+ * Browser: window.PZKALKKM (lädt vor dem Kern), Node: require.
+ *   P.fahrten = [{ id, name, preisbaustein, fahrten: { Jahr: Zahl }, kilometer: { Jahr: Zahl } }]   aus der Übergabe des Prozesszeitentools
+ *   positionen[].bezug = 'kilometer', bezugsgroesse = Kennung der Verbindung; ohne Angabe zählen alle Verbindungen
+ *
+ *   linien(P)              Verbindungen mit Kilometern
+ *   menge(P, p, j, jahre)  Kilometer der Position im Jahr; ein fehlendes Jahr gilt wie das Vorjahr
+ *   folgt(P, p)            Preisbaustein, dessen Menge die Kilometer folgen; null bei mehreren oder keinem
+ *   verteilung(P, p)       Vorschlag für die Verteilung: ein Preisbaustein ganz, mehrere nach Kilometern je Einheit; null ohne Preisbaustein
+ *   passt(P, p)            Berechnungsart für diese Position anbieten: Es gibt Kilometer, und die Position gehört zum Fahren
+ *   mangel(P, p)           Text zur fehlenden Bezugsgröße oder null
+ */
+(function (root) {
+  'use strict';
+  var QUELLE = 'prozesszeitentool';
+  var FAHREN = /diesel|kraftstoff|treibstoff|benzin|sprit|adblue|hvo|maut|vignette|betank|tankkarte|lkw|sattel|trailer|auflieger|zugmaschine|shuttle|transport|spedition|fahrzeug|fahrt|reifen|kilometer|verkehr|(^|[^a-zäöü])km([^a-zäöü]|$)/i;
+  function zahl(v) { return typeof v === 'number' && isFinite(v); }
+  function summe(m) { return Object.keys(m || {}).reduce(function (a, j) { return a + (zahl(m[j]) ? m[j] : 0); }, 0); }
+  function linien(P) { return (P.fahrten || []).filter(function (l) { return l && summe(l.kilometer) > 0; }); }
+  function gewaehlt(P, p) { return linien(P).filter(function (l) { return !p.bezugsgroesse || l.id === p.bezugsgroesse; }); }
+  function imJahr(l, j, jahre) {
+    for (var k = jahre.indexOf(j); k >= 0; k--) if (zahl(l.kilometer[jahre[k]])) return l.kilometer[jahre[k]];
+    return 0;
+  }
+  function menge(P, p, j, jahre) { return gewaehlt(P, p).reduce(function (a, l) { return a + imJahr(l, j, jahre); }, 0); }
+  function jePreisbaustein(P, p) {
+    var o = {};
+    gewaehlt(P, p).forEach(function (l) { if (l.preisbaustein) o[l.preisbaustein] = (o[l.preisbaustein] || 0) + summe(l.kilometer); });
+    return o;
+  }
+  function folgt(P, p) {
+    var ids = Object.keys(jePreisbaustein(P, p));
+    return ids.length === 1 && gewaehlt(P, p).every(function (l) { return l.preisbaustein; }) ? ids[0] : null;
+  }
+  // Menge des Preisbausteins über die Jahre, für die es Kilometer gibt
+  function pbMenge(P, id) {
+    var q = (P.preise || []).filter(function (x) { return x.id === id; })[0], js = {};
+    linien(P).forEach(function (l) { Object.keys(l.kilometer).forEach(function (j) { js[j] = 1; }); });
+    if (!q) return 0;
+    return zahl(q.mengen) ? q.mengen * Object.keys(js).length : Object.keys(js).reduce(function (a, j) { return a + (zahl((q.mengen || {})[j]) ? q.mengen[j] : 0); }, 0);
+  }
+  function verteilung(P, p) {
+    var km = jePreisbaustein(P, p), ids = Object.keys(km), ges = summe(km), v = { quelle: QUELLE }, w = {};
+    if (!ids.length) return null;
+    var mitMenge = ids.length > 1 && ids.every(function (id) { return pbMenge(P, id) > 0; });
+    ids.forEach(function (id) { w[id] = mitMenge ? km[id] / pbMenge(P, id) : km[id] / ges; });
+    v[mitMenge ? 'treiber' : 'anteile'] = w;
+    return v;
+  }
+  // Fahrzeuge aus den Planungswerkzeugen tragen ihre Anzahl als Menge und bleiben deshalb je Monat
+  function passt(P, p) {
+    if (p.bezug === 'kilometer') return true;
+    return p.block !== 'miete' && !p.pzt && !p.lp && FAHREN.test(p.name || '') && linien(P).length > 0;
+  }
+  function mangel(P, p) {
+    if (!linien(P).length) return 'Kilometer fehlen (Strecke im Fahrtenrechner des Prozesszeitentools eintragen und die Übergabe übernehmen)';
+    return gewaehlt(P, p).length ? null : 'Verbindung nicht mehr vorhanden (neu wählen)';
+  }
+  var API = { linien: linien, menge: menge, folgt: folgt, verteilung: verteilung, passt: passt, mangel: mangel, summe: summe };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKKM = API;
+})(typeof window !== 'undefined' ? window : this);
+</script>
 <script id="js-kern">/* Rechenkern der Kalkulation. Reine Funktionen ohne Oberfläche; Browser: window.PZKALK, Node: require.
  * Standard ist die Kostenträger-Stückkostenrechnung nach docs/ENTSCHEIDUNGEN.md (09.12.2026). Der Excel-Modus bildet die
  * Vorlage LOG_KALKULATIONSTOOL V6.1 nach und dient nur der Abnahme.
@@ -1275,6 +1337,7 @@ table.guv td, table.guv th { white-space: nowrap; }
   'use strict';
   var ST = root.PZKALKST || (typeof require !== 'undefined' ? require('./staffel.js') : null);
   var KZ = root.PZKALKKZ || (typeof require !== 'undefined' ? require('./kosten-zusatz.js') : null);
+  var KM = root.PZKALKKM || (typeof require !== 'undefined' ? require('./kilometer.js') : null);
 
   var BLOECKE = ['personal', 'fremdpersonal', 'capex', 'opex', 'fremd', 'miete', 'sopro', 'implementierung'];
   var SATZ_FELDER = ['gewinn', 'risiko', 'hv', 'bu', 'nl', 'verhandlung'];
@@ -1903,8 +1966,8 @@ table.guv td, table.guv th { white-space: nowrap; }
   // (Standard, wie V6.1), 'jahr' Preis × Jahresmenge, angebrochene Jahre anteilig, 'einmalig' Preis × Menge im genannten Jahr.
   // Inflation ab dem zweiten Jahr.
   // Bezug (Nr. 61, 80): leistung = Verbrauch je Einheit eines Preisbausteins, nutzung = je Einsatzstunde einer Funktion, ereignis = Anzahl im
-  // Projektjahr, pauschal = ein Betrag über den ganzen Vertrag
-  var BEZUG = ['monat', 'jahr', 'einmalig', 'leistung', 'nutzung', 'ereignis', 'pauschal'], BEZUG_VERBRAUCH = ['leistung', 'nutzung'];
+  // Projektjahr, pauschal = ein Betrag über den ganzen Vertrag; kilometer = je gefahrenen Kilometer (Nr. 90)
+  var BEZUG = ['monat', 'jahr', 'einmalig', 'leistung', 'nutzung', 'ereignis', 'pauschal', 'kilometer'], BEZUG_VERBRAUCH = ['leistung', 'nutzung', 'kilometer'];
   function bezugVon(p) { return p.bezug || 'monat'; }
   function einmalJahr(p, jahre) { return typeof p.jahr === 'number' ? p.jahr : jahre[0]; }
   function bezugFaktor(p, j, ach) {
@@ -1919,12 +1982,15 @@ table.guv td, table.guv th { white-space: nowrap; }
     var b = bezugVon(p);
     if (b === 'leistung') { var q = byId(P.preise || [], p.bezugsgroesse); return q ? num(jahresWert(q.mengen, j, 0)) : 0; }
     if (b === 'nutzung') { var x = byId(pers || [], p.bezugsgroesse); return x ? einsatzstunden(x, j, ach) : 0; }
+    if (b === 'kilometer') return KM.menge(P, p, j, ach.jahre);
     return null;
   }
+  // Preisbaustein, dessen Menge der Verbrauch folgt
+  function folgtBaustein(P, p) { var b = bezugVon(p); return b === 'leistung' ? p.bezugsgroesse : b === 'kilometer' ? KM.folgt(P, p) : null; }
   function positionen(P, ach, ctx, pers) {
     var infl = (P.kalender || {}).inflation;
     return (P.positionen || []).map(function (p) {
-      var kosten = {}, ressource = {}, bezug = {}, preis = null, folgt = bezugVon(p) === 'leistung' ? p.bezugsgroesse : null;
+      var kosten = {}, ressource = {}, bezug = {}, preis = null, folgt = folgtBaustein(P, p);
       ach.jahre.forEach(function (j, i) {
         preis = i === 0 ? num(p.preisMonat) : (p.inflation ? preis * (1 + num(p.steigerung !== undefined ? jahresWert(p.steigerung, j, 0) : wertJahr(ctx, infl, j, 0, 'Inflation'))) : preis);
         var f = bezugFaktor(p, j, ach), menge = f ? num(wertJahr(ctx, p.menge, j, 1, p.name + ' Menge')) : 0;
@@ -2118,6 +2184,7 @@ table.guv td, table.guv th { white-space: nowrap; }
   function ohneAbschreibung(c) { return typeof c.vonJahr !== 'number' || (typeof c.bisJahr !== 'number' && !(num(c.nutzungsdauer) > 0)); }
   function pruefeBezugsgroesse(p, n, P, fehler) {
     var b = bezugVon(p); if (BEZUG_VERBRAUCH.indexOf(b) < 0) return;
+    if (b === 'kilometer') { var m = KM.mangel(P, p); if (m) fehler.push(n + ': ' + m); return; }
     if (!byId((b === 'leistung' ? P.preise : P.personal) || [], p.bezugsgroesse)) fehler.push(n + ': Bezugsgröße fehlt (' + (b === 'leistung' ? 'Preisbaustein' : 'Funktion') + ' wählen)');
   }
   function pruefeBezug(p, n, Z, fehler) {
@@ -3320,7 +3387,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     o = o || {}; return preisIndex(P, zeitachse(P.zeitraum.sop, P.zeitraum.eop, !!o.excel), regel, personalanteil, festanteil);
   }
 
-  var API = { wirksam: KZ.wirksam, BEZUG_VERBRAUCH: BEZUG_VERBRAUCH, SCHLUESSEL: SCHLUESSEL, STAFFEL_ARTEN: ST.ARTEN, STAFFEL_PERIODEN: ST.PERIODEN, RUNDUNG: RUNDUNG, rundePreis: rundePreis, staffelUmsatz: staffelUmsatz, ANLAUF_VORGABE: ANLAUF_VORGABE, SPITZE_ARTEN: SPITZE_ARTEN, SPITZE_VORGABE: SPITZE_VORGABE, monatsGewichte: monatsGewichte, rechne: rechneMitUmlauf, pruefe: pruefe, saetze: saetze, satzArt: satzArt, wirkungSaetze: wirkungSaetze, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
+  var API = { wirksam: KZ.wirksam, KM: KM, BEZUG_VERBRAUCH: BEZUG_VERBRAUCH, SCHLUESSEL: SCHLUESSEL, STAFFEL_ARTEN: ST.ARTEN, STAFFEL_PERIODEN: ST.PERIODEN, RUNDUNG: RUNDUNG, rundePreis: rundePreis, staffelUmsatz: staffelUmsatz, ANLAUF_VORGABE: ANLAUF_VORGABE, SPITZE_ARTEN: SPITZE_ARTEN, SPITZE_VORGABE: SPITZE_VORGABE, monatsGewichte: monatsGewichte, rechne: rechneMitUmlauf, pruefe: pruefe, saetze: saetze, satzArt: satzArt, wirkungSaetze: wirkungSaetze, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
     STELLEN_GRENZE: STELLEN_GRENZE, SV_GRENZE_STUNDE: SV_GRENZE_STUNDE, hoechstsatz3b: hoechstsatz3b, BLOECKE: BLOECKE, ARTEN: ARTEN, STATUS: STATUS, REGELN: REGELN, HERKUNFT: HERKUNFT, BEDARF: BEDARF, PAUSE: PAUSE, GEGENPROBE_TOLERANZ: GEGENPROBE_TOLERANZ, bedarfVon: bedarfVon, AUSWEIS: AUSWEIS, KOSTENARTEN: KOSTENARTEN,
     VERRECHNUNG: VERRECHNUNG, POS_BLOECKE: POS_BLOECKE, OPEX_ARTEN: OPEX_ARTEN, VERWERTUNG: VERWERTUNG, BEZUG: BEZUG, verwertungVon: verwertungVon, SATZ_FELDER: SATZ_FELDER, MARGEN: MARGEN, KRANK_VORGABE: KRANK_VORGABE, einmaligVon: einmaligVon };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALK = API;
@@ -3551,12 +3618,16 @@ table.guv td, table.guv th { white-space: nowrap; }
       block: feld('wahl', 'Kostenblock', { werte: K.POS_BLOECKE, pflicht: true }),
       art: feld('wahl', 'Art bei OPEX (Leasing zählt in den OtO-Wert „Leasing p. a.“)', { werte: K.OPEX_ARTEN, nur: { feld: 'block', werte: ['opex'], stufe: 'fehler' } }),
       preisMonat: SATZ('Preis je Einheit und Bezug (Standard je Monat)'), menge: JW('Menge im Bezug, ein Wert oder je Jahr; bei Bezug jahr die Menge eines vollen Jahres', { min: 0 }),
-      bezug: feld('wahl', 'Berechnungsart (Nr. 61, 80): monat (Standard), jahr, einmalig, leistung (Verbrauch je Einheit eines Preisbausteins), nutzung (je Einsatzstunde einer Funktion), ereignis (Anzahl im Projektjahr), pauschal (Betrag über den Vertrag)', { werte: K.BEZUG }), bezugsgroesse: T('Kennung des Preisbausteins (leistung) oder der Funktion (nutzung)'), index: T('Preisindex dieser Position (Nr. 84); ohne Angabe der Index des Kostenblocks', { verweis: 'indizes' }),
+      bezug: feld('wahl', 'Berechnungsart (Nr. 61, 80): monat (Standard), jahr, einmalig, leistung (Verbrauch je Einheit eines Preisbausteins), nutzung (je Einsatzstunde einer Funktion), ereignis (Anzahl im Projektjahr), pauschal (Betrag über den Vertrag), kilometer (je gefahrenen Kilometer, Nr. 90)', { werte: K.BEZUG }), bezugsgroesse: T('Kennung des Preisbausteins (leistung), der Funktion (nutzung) oder der Verbindung (kilometer, ohne Angabe alle)'), index: T('Preisindex dieser Position (Nr. 84); ohne Angabe der Index des Kostenblocks', { verweis: 'indizes' }),
       jahr: feld('ganz', 'Jahr der einmaligen Kosten; ohne Angabe das erste'), inflation: feld('bool', 'Preis steigt mit der Inflation'),
       vorlaufMonate: SATZ('Monate vor SOP in der Projektierungsphase (höchstens die Monate des Blocks)'), los: LOS(), saetze: SATZ_POSITION(),
       lp: T('Kennung im Lagerplaner (Übernahme), bei Standorten Standort/Kennung'), lpStandort: T('Standort im Lagerplaner (Übernahme mehrerer Standorte)'),
       pzt: T('Kennung des Geräts im Prozesszeitentool (Übernahme)'), ffzTyp: T('Typ des Flurförderzeugs wie im Lagerplaner (aus dem Prozesszeitentool)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(), richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40), oder lagerplaner (Richtwert für Kaufpreis bzw. Leasingrate aus dem Lagerplaner); entfällt, wenn der Wert bestätigt ist')
     }), { raum: 'kostenposition' }),
+    fahrten: liste('Verbindungen aus dem Fahrtenrechner des Prozesszeitentools (Nr. 90); jede Übernahme mit diesem Block ersetzt sie', objekt('Verbindung', {
+      id: T('Kennung im Prozesszeitentool', { pflicht: true }), name: T('Bezeichnung'), preisbaustein: T('Preisbaustein, dessen Menge gefahren wird', { verweis: 'preise' }),
+      fahrten: JW('Fahrten je Jahr', { min: 0 }), kilometer: JW('Kilometer je Jahr, hin und zurück', { min: 0 })
+    }), { raum: 'fahrten' }),
     grob: objekt('Grobkalkulation aus Richtwerten (U7 b, Nr. 40): Eingaben und Stand der Richtwerttabelle', {
       stand: T('Stand der Richtwerttabelle'), flaeche: SATZ('Fläche in m²'), miete: SATZ('Miete in € je m² und Monat'),
       nebenkosten: SATZ('Nebenkosten in € je m² und Monat'), schichten: feld('ganz', 'Schichten je Tag, Montag bis Freitag'),
@@ -3781,7 +3852,7 @@ table.guv td, table.guv th { white-space: nowrap; }
 
   function rohOk(art, v) { return { alles: true, objekt: !!v && typeof v === 'object' && !Array.isArray(v), liste: Array.isArray(v) }[art || 'liste'] === true; }
   function pruefe(P) {
-    var fehler = [], hinweise = [], zaehler = {}, raeume = { indizes: {}, kostenposition: {}, preise: {}, schichtmodelle: {}, lose: {}, staende: {}, risikoparameter: {}, ereignisse: {} }, verweise = [];
+    var fehler = [], hinweise = [], zaehler = {}, raeume = { indizes: {}, kostenposition: {}, preise: {}, schichtmodelle: {}, lose: {}, fahrten: {}, staende: {}, risikoparameter: {}, ereignisse: {} }, verweise = [];
     function melde(stufe, regel, text) {
       var a = stufe === 'fehler' ? fehler : hinweise, k = stufe + regel;
       zaehler[k] = (zaehler[k] || 0) + 1;
@@ -4813,6 +4884,8 @@ table.guv td, table.guv th { white-space: nowrap; }
  *   (lp und pzt): Den Typ liefert der Lagerplaner, die Anzahl das Prozesszeitentool, Beschaffung und Preis pflegt die Kalkulation
  *   (Nr. 54). Bei mehreren Standorten mit demselben Typ bleibt die Anzahl je Standort beim Lagerplaner. Eine Übergabe ohne geraete (ältere Fassung) lässt Geräte aus
  *   einer früheren Übernahme unberührt; mit geraete entfallen die, die nicht mehr geliefert werden.
+ * Fahrten (optional, Nr. 90): fahrten = [{ id, name, preisbaustein, fahrten: { Jahr }, kilometer: { Jahr } }] ersetzt P.fahrten;
+ *   daraus rechnen Positionen mit Bezug kilometer (src/kilometer.js). Ohne den Block bleiben frühere Verbindungen unberührt.
  *
  * Lagerplaner: Eingabe ist die Datei „JSON für die Kalkulation“ (src/js/10b-kalk-uebergabe.js im Lagerplaner, Format lp-uebergabe):
  *   { flaechen: [{ id, name, m2, mieteM2Monat }], investitionen: [{ id, name, menge, einheit, preis, kategorie }],
@@ -5245,6 +5318,7 @@ table.guv td, table.guv th { white-space: nowrap; }
         });
         anteileLesen(g, 'geraete ' + g.id);
       });
+      if (U.fahrten !== undefined) fahrtenLesen(eintraege('fahrten', { text: ['name', 'preisbaustein'], zahl: [] }), reihe, merke);
       if (U.mengenVariante !== undefined) { var mv = text(U.mengenVariante); if (mv === undefined || !mv) delete U.mengenVariante; else U.mengenVariante = mv.slice(0, 120); }
       bereinigePause(U, merke);
       // Betrieb (Formatversion 2): Betriebszeiten-Modelle wie im Prozesszeitentool, Land und Region der Feiertage, SOP und EOP
@@ -5280,6 +5354,46 @@ table.guv td, table.guv th { white-space: nowrap; }
     if (art === LP) return !(U.flaechen || []).some(function (f) { return ok(f.m2) && f.m2 > 0; }) && !(U.investitionen || []).some(function (x) { return ok(x.menge) && x.menge > 0; }) && !(U.ffz || []).some(function (f) { return ok(f.anzahl) && f.anzahl > 0; });
     return true;
   }
+  // ───── Fahrten und Kilometer je Verbindung (Block fahrten, Nr. 90) ─────
+  function fahrtenLesen(L, reihe, merke) {
+    L.forEach(function (l) {
+      ['fahrten', 'kilometer'].forEach(function (f) {
+        var r = reihe(l[f], 'fahrten ' + l.id + '.' + f) || {};
+        Object.keys(r).forEach(function (y) { if (r[y] < 0) { delete r[y]; merke('fahrten ' + l.id + '.' + f + ': negativer Jahreswert übergangen'); } });
+        l[f] = r;
+      });
+    });
+  }
+  // Ein geplantes Jahr ohne Fahrten zählt 0, sonst gälte dort der Wert des Vorjahres
+  function fJahre(m, jahreU) {
+    var o = {}; if (!K.KM.summe(m)) return o;
+    jahreU.forEach(function (y) { o[y] = ok(m[y]) ? m[y] : 0; });
+    return o;
+  }
+  // Positionen je Kilometer: Verteilung nachziehen, solange sie aus dem Prozesszeitentool stammt; entfallene Verbindung melden
+  function fPositionen(N, hinweise) {
+    (N.positionen || []).filter(function (x) { return x.bezug === 'kilometer'; }).forEach(function (x) {
+      var m = K.KM.mangel(N, x), v = K.KM.verteilung(N, x), alt = N.verteilung[x.id];
+      if (m) hinweise.push((x.name || x.id) + ': ' + m);
+      if (v && (!alt || alt.quelle === QUELLE)) N.verteilung[x.id] = v;
+    });
+  }
+  // Die Übergabe ersetzt alle Verbindungen; eine ältere ohne den Block lässt sie unberührt
+  function uebernimmFahrten(N, U, pbMap, jahreU, hinweise) {
+    if (!Array.isArray(U.fahrten)) return;
+    var L = U.fahrten.map(function (l) {
+      var e = { id: l.id, name: l.name || l.id };
+      if (pbMap[l.preisbaustein]) e.preisbaustein = pbMap[l.preisbaustein];
+      e.fahrten = fJahre(l.fahrten, jahreU); e.kilometer = fJahre(l.kilometer, jahreU);
+      return e;
+    });
+    var ohne = L.filter(function (l) { return !K.KM.summe(l.kilometer); });
+    if (ohne.length) hinweise.push('Verbindung ohne Strecke, keine Kilometer: ' + ohne.map(function (l) { return l.name; }).join(', '));
+    if (!K.KM.linien(N).length && ohne.length < L.length) hinweise.push('Kilometer je Jahr übernommen: Diesel, Maut und ähnliche Positionen können je Kilometer rechnen');
+    if (L.length) N.fahrten = L; else delete N.fahrten;
+    fPositionen(N, hinweise);
+  }
+
   // ───── Geräte aus dem Prozesszeitentool (Block geraete) ─────
   // Aufgabenteilung (Entscheidung Nr. 54): Die Anzahl führt das Prozesszeitentool, den Typ der Flurförderzeuge der Lagerplaner,
   // Beschaffung und Preis die Kalkulation. Liefert der Lagerplaner denselben Fahrzeugtyp, bleibt es bei einem Eintrag: Er trägt lp
@@ -5610,6 +5724,7 @@ table.guv td, table.guv th { white-space: nowrap; }
 
     // ───── Geräte (optional): Anzahl je Jahr → Leasingposition oder Investition; Preis und Beschaffung pflegt die Kalkulation ─────
     var geraete = uebernimmGeraete({ N: N, U: U, o: o, q: q, hinweise: hinweise, jahreP: jahreP, jahreU: jahreU, verteile: verteile });
+    uebernimmFahrten(N, U, pbMap, jahreU, hinweise);
     // Mengenvariante des Prozesszeitentools: vermerken, Wechsel als Hinweis
     var mvAlt = P.quellen && P.quellen[QUELLE] && P.quellen[QUELLE].mengenVariante;
     if (U.mengenVariante && mvAlt && mvAlt !== U.mengenVariante) hinweise.push('Mengenvariante im Prozesszeitentool geändert: ' + mvAlt + ' → ' + U.mengenVariante);
@@ -9280,7 +9395,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     regel: { festpreis: 'Festpreis über die Laufzeit', jahr: 'Preis je Jahr', gleitklausel: 'Gleitklausel', kunde: 'Kundenformel' },
     verrechnung: { einmalpreis: 'Einmalpreis', umlage: 'Umlage auf die laufenden Preise', kombination: 'Einmalpreis und Umlage', keine: 'keine Verrechnung (mit Begründung)' },
     verwertung: { weiter: 'Weiterverwendung', verkauf: 'Verkauf oder Rücknahme', keine: 'keine Weiterverwendung' },
-    bezug: { monat: 'je Monat', jahr: 'je Jahr', einmalig: 'einmalig', leistung: 'je Leistungseinheit', nutzung: 'je Einsatzstunde', ereignis: 'je Ereignis', pauschal: 'pauschal' },
+    bezug: { monat: 'je Monat', jahr: 'je Jahr', einmalig: 'einmalig', leistung: 'je Leistungseinheit', nutzung: 'je Einsatzstunde', ereignis: 'je Ereignis', pauschal: 'pauschal', kilometer: 'je Kilometer' },
     umlage: { jahr1: 'im ersten Jahr', laufzeit: 'anteilig über die Laufzeit' },
     team: { standort: 'Standortteam', anlauf: 'Anlaufteam' },
     herkunft: { eigen: 'Eigenpersonal', fremd: 'Fremdpersonal' },
@@ -9314,6 +9429,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       ['anteile', 'treiber', 'korrektur'].forEach(function (f) { if (v[f]) { delete v[f][id]; if (!Object.keys(v[f]).length) delete v[f]; } });
     });
     (P.preise || []).forEach(function (p) { if (p.bezug && p.bezug.id === id) delete p.bezug; });
+    (P.fahrten || []).forEach(function (l) { if (l.preisbaustein === id) delete l.preisbaustein; });
     var R = P.risiko;
     if (R && R.ereignisse) R.ereignisse.forEach(function (e) { if (e.preise) e.preise = e.preise.filter(function (x) { return x !== id; }); });
   }
@@ -12397,16 +12513,28 @@ document.addEventListener('keydown', function (e) {
     einmalig: { preis: 'Preis einmalig', menge: 'Menge', formel: ' im genannten Jahr', zeit: function () { return ' einmalig'; } },
     leistung: { preis: 'Preis je Verbrauchseinheit', menge: 'Verbrauch je Leistungseinheit', formel: ' × Planmenge des Preisbausteins', zeit: function () { return ' verbraucht'; } },
     nutzung: { preis: 'Preis je Verbrauchseinheit', menge: 'Verbrauch je Einsatzstunde', formel: ' × Einsatzstunden der Funktion', zeit: function () { return ' verbraucht'; } },
+    kilometer: { preis: 'Preis je Verbrauchseinheit', menge: 'Verbrauch je Kilometer', erkl: '; Diesel 30 l auf 100 km: 0,3; Maut: 1 oder der mautpflichtige Anteil', formel: ' × Kilometer je Jahr aus dem Prozesszeitentool', zeit: function () { return ' verbraucht'; } },
     ereignis: { preis: 'Preis je Ereignis', menge: 'Anzahl im Projektjahr', erkl: '; angebrochene Jahre werden nicht gekürzt', formel: ' × Anzahl im Projektjahr', zeit: function () { return ' Ereignisse'; } },
     pauschal: { preis: 'Betrag über den Vertrag', menge: 'Menge', formel: ', nach Monaten auf die Jahre verteilt', zeit: function () { return ' pauschal'; } }
   };
   function posArt(x) { return POS_TEXT[x.bezug || 'monat'] || POS_TEXT.monat; }
-  function bezugsWahl(P, art) { return (art === 'leistung' ? P.preise : P.personal || []).map(function (y) { return [y.id, y.name || y.id]; }); }
+  function bezugsWahl(P, art) { return ((art === 'leistung' ? P.preise : art === 'kilometer' ? K.KM.linien(P) : P.personal) || []).map(function (y) { return [y.id, y.name || y.id]; }); }
+  // „je Kilometer“ steht oben, aber nur bei Positionen, die zum Fahren gehören (Nr. 90)
+  function bezugsArten(x) {
+    var L = K.BEZUG.slice(1).filter(function (b) { return b !== 'kilometer'; });
+    return werteVon(TEXTE.bezug, K.KM.passt(S.P, x) ? ['kilometer'].concat(L) : L);
+  }
+  function bezugsFeld(b, bz) {
+    if (K.BEZUG_VERBRAUCH.indexOf(bz) < 0) return '';
+    var L = bezugsWahl(S.P, bz), km = bz === 'kilometer';
+    if (km && L.length < 2 && !hole(S.P, b).bezugsgroesse) return '';
+    return feld(b.concat('bezugsgroesse'), km ? 'Verbindung' : bz === 'leistung' ? 'Preisbaustein' : 'Funktion', 'wahl', { werte: L, leer: km ? 'alle Verbindungen' : 'wählen', nach: 'bezugsgroesse' });
+  }
   function posPreisFelder(b, x) {
     var bz = x.bezug || 'monat';
-    return feld(b.concat('bezug'), 'Berechnungsart', 'wahl', { werte: werteVon(TEXTE.bezug, K.BEZUG.slice(1)), leer: 'je Monat', nach: 'bezugWechsel', erkl: 'gilt für Preis und Menge; je Leistungseinheit folgt der Menge eines Preisbausteins, je Einsatzstunde dem Personal' }) +
-      (K.BEZUG_VERBRAUCH.indexOf(bz) >= 0 ? feld(b.concat('bezugsgroesse'), bz === 'leistung' ? 'Preisbaustein' : 'Funktion', 'wahl', { werte: bezugsWahl(S.P, bz), leer: 'wählen', nach: 'bezugsgroesse' }) : '') +
-      feld(b.concat('preisMonat'), posArt(x).preis, 'euro', { dez: bz === 'leistung' || bz === 'nutzung' ? 4 : 2 }) +
+    return feld(b.concat('bezug'), 'Berechnungsart', 'wahl', { werte: bezugsArten(x), leer: 'je Monat', nach: 'bezugWechsel', erkl: 'gilt für Preis und Menge; je Leistungseinheit folgt der Menge eines Preisbausteins, je Einsatzstunde dem Personal' }) +
+      bezugsFeld(b, bz) +
+      feld(b.concat('preisMonat'), posArt(x).preis, 'euro', { dez: K.BEZUG_VERBRAUCH.indexOf(bz) >= 0 ? 4 : 2 }) +
       (bz === 'einmalig' ? feld(b.concat('jahr'), 'fällt an im Jahr', 'wahl', { werte: jahre().map(function (j) { return [j, String(j)]; }), leer: 'erstes Jahr', nach: 'jahrZahl' }) : '');
   }
   function posBezug(x) { return TEXTE.bezug[x.bezug || 'monat'] + (x.bezug === 'einmalig' ? ' ' + (x.jahr || jahre()[0] || '') : ''); }
@@ -12415,19 +12543,21 @@ document.addEventListener('keydown', function (e) {
   // Kontrolle unter den Kosten: Bezugsmenge × Verbrauch je Einheit = Verbrauch
   function posZeit(x, j) {
     var r = rVon('positionen', x.id), b = r && r.bezugsmenge && r.bezugsmenge[j];
-    return posArt(x).zeit(j) + (b ? '<br>' + zahl(b.menge, 0) + ' × ' + ohneNull(zahl(b.je, 4).replace(/0+$/, '').replace(/,$/, '')) : '');
+    return posArt(x).zeit(j) + (b ? '<br>' + zahl(b.menge, 0) + (x.bezug === 'kilometer' ? ' km' : '') + ' × ' + ohneNull(zahl(b.je, 4).replace(/0+$/, '').replace(/,$/, '')) : '');
   }
   function posIndexFeld(b, x) { return (S.P.indizes || []).length ? feld(b.concat('index'), 'Preisindex', 'wahl', { werte: indexWahl(), leer: 'wie Kostenart', erkl: 'geht vor Index der Kostenart und Inflation' }) : ''; }
   NACH_AENDERUNG.bezugWechsel = function (P, p, v) {
     var x = hole(P, pfad(p).slice(0, -1)), verbrauch = K.BEZUG_VERBRAUCH.indexOf(v) >= 0, L = verbrauch ? bezugsWahl(P, v) : [];
     if (v !== 'einmalig') delete x.jahr;
     if (!L.some(function (y) { return y[0] === x.bezugsgroesse; })) delete x.bezugsgroesse;
-    if (L.length === 1) x.bezugsgroesse = L[0][0];
+    if (L.length === 1 && v !== 'kilometer') x.bezugsgroesse = L[0][0];
     verteileNachBezug(P, x);
   };
+  function verteileNachKm(P, x) { var V = P.verteilung, v = K.KM.verteilung(P, x); if (v && (!V[x.id] || V[x.id].quelle === v.quelle)) V[x.id] = v; }
   // Verbrauch je Leistungseinheit gehört ganz zu seinem Preisbaustein; eine vorhandene Verteilung bleibt
   function verteileNachBezug(P, x) {
-    var V = P.verteilung = P.verteilung || {}; if (x.bezug !== 'leistung' || !x.bezugsgroesse || V[x.id]) return;
+    var V = P.verteilung = P.verteilung || {}; if (x.bezug === 'kilometer') { verteileNachKm(P, x); return; }
+    if (x.bezug !== 'leistung' || !x.bezugsgroesse || V[x.id]) return;
     V[x.id] = { anteile: {} }; V[x.id].anteile[x.bezugsgroesse] = 1;
   }
   NACH_AENDERUNG.bezugsgroesse = function (P, p) { verteileNachBezug(P, hole(P, pfad(p).slice(0, -1))); };
@@ -14264,7 +14394,7 @@ document.addEventListener('keydown', function (e) {
   function mcWorker() {
     if (MC_WORKER !== null) return MC_WORKER;
     try {
-      var quelle = ['js-staffel', 'js-kostenz', 'js-kern', 'js-risiko', 'js-mc'].map(function (id) { return document.getElementById(id).textContent; }).join('\n;\n') +
+      var quelle = ['js-staffel', 'js-kostenz', 'js-km', 'js-kern', 'js-risiko', 'js-mc'].map(function (id) { return document.getElementById(id).textContent; }).join('\n;\n') +
         '\n;self.onmessage = function (e) { var r; try { r = e.data.art === \'kalibriere\' ? self.PZKALKMC.kalibriereRisikosatz(e.data.P, e.data.o) : self.PZKALKMC.simuliere(e.data.P, null, e.data.o); } catch (x) { r = { gesperrt: true, fehler: [String(x && x.message || x)] }; } self.postMessage({ nr: e.data.nr, r: r }); };';
       MC_WORKER = new Worker(URL.createObjectURL(new Blob([quelle], { type: 'text/javascript' })));
     } catch (e) { MC_WORKER = false; }

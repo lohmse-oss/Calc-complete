@@ -499,8 +499,8 @@ Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse.
 | `positionen[].art` | Auswahl: leasing, verbrauch |  |  | Art bei OPEX (Leasing zählt in den OtO-Wert „Leasing p. a.“) (nur bei block opex) |
 | `positionen[].preisMonat` | Zahl ≥ 0 |  |  | Preis je Einheit und Bezug (Standard je Monat) |
 | `positionen[].menge` | Zahl ≥ 0 oder je Jahr |  |  | Menge im Bezug, ein Wert oder je Jahr; bei Bezug jahr die Menge eines vollen Jahres |
-| `positionen[].bezug` | Auswahl: monat, jahr, einmalig, leistung, nutzung, ereignis, pauschal |  |  | Berechnungsart (Nr. 61, 80): monat (Standard), jahr, einmalig, leistung (Verbrauch je Einheit eines Preisbausteins), nutzung (je Einsatzstunde einer Funktion), ereignis (Anzahl im Projektjahr), pauschal (Betrag über den Vertrag) |
-| `positionen[].bezugsgroesse` | Text |  |  | Kennung des Preisbausteins (leistung) oder der Funktion (nutzung) |
+| `positionen[].bezug` | Auswahl: monat, jahr, einmalig, leistung, nutzung, ereignis, pauschal, kilometer |  |  | Berechnungsart (Nr. 61, 80): monat (Standard), jahr, einmalig, leistung (Verbrauch je Einheit eines Preisbausteins), nutzung (je Einsatzstunde einer Funktion), ereignis (Anzahl im Projektjahr), pauschal (Betrag über den Vertrag), kilometer (je gefahrenen Kilometer, Nr. 90) |
+| `positionen[].bezugsgroesse` | Text |  |  | Kennung des Preisbausteins (leistung), der Funktion (nutzung) oder der Verbindung (kilometer, ohne Angabe alle) |
 | `positionen[].index` | Text |  | `indizes` | Preisindex dieser Position (Nr. 84); ohne Angabe der Index des Kostenblocks |
 | `positionen[].jahr` | ganze Zahl |  |  | Jahr der einmaligen Kosten; ohne Angabe das erste |
 | `positionen[].inflation` | ja/nein |  |  | Preis steigt mit der Inflation |
@@ -523,6 +523,19 @@ Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse.
 | `positionen[].abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |
 | `positionen[].uebersteuert` | je Feld |  |  | Begründung je übersteuertem Feld |
 | `positionen[].richtwert` | Text |  |  | Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40), oder lagerplaner (Richtwert für Kaufpreis bzw. Leasingrate aus dem Lagerplaner); entfällt, wenn der Wert bestätigt ist |
+
+### `fahrten`
+
+Verbindungen aus dem Fahrtenrechner des Prozesszeitentools (Nr. 90); jede Übernahme mit diesem Block ersetzt sie.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `fahrten` | Liste |  |  | Verbindungen aus dem Fahrtenrechner des Prozesszeitentools (Nr. 90); jede Übernahme mit diesem Block ersetzt sie |
+| `fahrten[].id` | Text | ja |  | Kennung im Prozesszeitentool |
+| `fahrten[].name` | Text |  |  | Bezeichnung |
+| `fahrten[].preisbaustein` | Text |  | `preise` | Preisbaustein, dessen Menge gefahren wird |
+| `fahrten[].fahrten` | Zahl ≥ 0 oder je Jahr |  |  | Fahrten je Jahr |
+| `fahrten[].kilometer` | Zahl ≥ 0 oder je Jahr |  |  | Kilometer je Jahr, hin und zurück |
 
 ### `grob`
 

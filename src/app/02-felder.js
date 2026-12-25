@@ -159,7 +159,7 @@
     regel: { festpreis: 'Festpreis über die Laufzeit', jahr: 'Preis je Jahr', gleitklausel: 'Gleitklausel', kunde: 'Kundenformel' },
     verrechnung: { einmalpreis: 'Einmalpreis', umlage: 'Umlage auf die laufenden Preise', kombination: 'Einmalpreis und Umlage', keine: 'keine Verrechnung (mit Begründung)' },
     verwertung: { weiter: 'Weiterverwendung', verkauf: 'Verkauf oder Rücknahme', keine: 'keine Weiterverwendung' },
-    bezug: { monat: 'je Monat', jahr: 'je Jahr', einmalig: 'einmalig', leistung: 'je Leistungseinheit', nutzung: 'je Einsatzstunde', ereignis: 'je Ereignis', pauschal: 'pauschal' },
+    bezug: { monat: 'je Monat', jahr: 'je Jahr', einmalig: 'einmalig', leistung: 'je Leistungseinheit', nutzung: 'je Einsatzstunde', ereignis: 'je Ereignis', pauschal: 'pauschal', kilometer: 'je Kilometer' },
     umlage: { jahr1: 'im ersten Jahr', laufzeit: 'anteilig über die Laufzeit' },
     team: { standort: 'Standortteam', anlauf: 'Anlaufteam' },
     herkunft: { eigen: 'Eigenpersonal', fremd: 'Fremdpersonal' },
@@ -193,6 +193,7 @@
       ['anteile', 'treiber', 'korrektur'].forEach(function (f) { if (v[f]) { delete v[f][id]; if (!Object.keys(v[f]).length) delete v[f]; } });
     });
     (P.preise || []).forEach(function (p) { if (p.bezug && p.bezug.id === id) delete p.bezug; });
+    (P.fahrten || []).forEach(function (l) { if (l.preisbaustein === id) delete l.preisbaustein; });
     var R = P.risiko;
     if (R && R.ereignisse) R.ereignisse.forEach(function (e) { if (e.preise) e.preise = e.preise.filter(function (x) { return x !== id; }); });
   }
