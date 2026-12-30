@@ -95,7 +95,7 @@
         flaeche: zahlVon('gk-flaeche', 'Fläche'), miete: zahlVon('gk-miete', 'Miete'), nebenkosten: zahlVon('gk-nk', 'Nebenkosten') };
       GR.PROZESSE.forEach(function (p) { var m = zahlVon('gk-m-' + p.id, p.name); if (m) e.mengen[p.id] = m; });
       var G = GR.erzeuge(e);
-      lade(G.projekt, { titel: '' }, 'neu'); geheZu('projekt');
+      mappeLoesen(); lade(G.projekt, { titel: '' }, 'neu'); geheZu('projekt');
       var vm = rwVermerk(S.P, S.R);
       melde('Grobkalkulation angelegt' + (vm ? ': ' + vm.replace(/^Grobkalkulation: /, '') : '') + (hin.concat(v.hinweise || [], G.hinweise).length ? ' – ' + hin.concat(v.hinweise || [], G.hinweise).join(', ') : ''));
     });

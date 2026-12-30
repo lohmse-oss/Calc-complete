@@ -72,6 +72,18 @@
   function gpPruefung(P, add) {
     if (typeof P.gpMindest !== 'number') add('info', 'Mindest-GP-Marge fehlt: Der Walkaway wird nicht geprüft; Wert der Gesellschaft unter Projekt & Zeitraum eintragen', 'projekt', 'Regel', { feld: 'gpMindest' });
   }
+  // Einsatzstunden nachts, am Wochenende oder an Feiertagen aus dem Prozesszeitentool, aber kein Schichtzuschlag an der Funktion
+  function ohneZuschlag(f) {
+    if (f.herkunft === 'fremd' || f.schichtmodell || (f.schichtzuschlag !== undefined && f.schichtzuschlag !== null)) return false;
+    var a = f.zeitarten || {};
+    return Object.keys(a).some(function (j) { return Object.keys(a[j] || {}).some(function (k) { return k !== 'werktag' && a[j][k] > 0; }); });
+  }
+  function zuschlagPruefung(P, add) {
+    var L = (P.personal || []).filter(ohneZuschlag); if (!L.length) return;
+    add('gelb', 'Schichtzuschlag fehlt: ' + anz(L.length, 'Funktion arbeitet', 'Funktionen arbeiten') + ' nachts, am Wochenende oder an Feiertagen, gerechnet wird ohne Zuschlag. ' +
+      (P.zuschlagswerk ? '' : 'Zuschlagswerk unter Kalender, Lohn & Schicht wählen, dann die ') + (P.zuschlagswerk ? 'Die ' : '') + 'Übergabe des Prozesszeitentools erneut übernehmen',
+      P.zuschlagswerk ? 'uebernahme' : 'kalender', 'Regel');
+  }
   function pruefungen() {
     var P = S.P, out = [], R = S.R;
     if (!P) return out;
@@ -105,7 +117,7 @@
     if (!(P.preise || []).length) add('gelb', 'Noch kein Preisbaustein: Ohne Preise gibt es keinen Laufzeitumsatz', 'preise', 'Regel');
     if (typeof P.zielmarge !== 'number') add('gelb', 'Ziel-EBITA-Marge der Gesellschaft fehlt: Die Freigabe kann Preise unter der Kalkulation nicht einstufen', 'projekt', 'Regel', { feld: 'zielmarge' });
     gpPruefung(P, add);
-    [annahmenPruefung, planungPruefungen, wertePruefung, indexPruefung, beitragPruefung, overheadPruefung, massnahmenPruefung, abrechnungPruefung].forEach(function (f) { f(P, add); });
+    [zuschlagPruefung, annahmenPruefung, planungPruefungen, wertePruefung, indexPruefung, beitragPruefung, overheadPruefung, massnahmenPruefung, abrechnungPruefung].forEach(function (f) { f(P, add); });
     [zielPruefungen, vorschlagPruefungen, einmaligPruefungen, guvPruefung].forEach(function (f) { f(P, R, add); });
     var st = (P.saetze || {}).standard || {};
     if (!K.SATZ_FELDER.some(function (f) { return st[f]; })) add('gelb', 'Standardsätze der Gesellschaft fehlen: Gewinn, Risiko und Umlagen sind 0', 'zuschlaege', 'Regel', { feld: 'saetze.standard.gewinn' });

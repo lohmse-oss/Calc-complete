@@ -9989,6 +9989,7 @@ document.addEventListener('keydown', function (e) {
     document.body.classList.remove('sb-auf'); $('#sb-backdrop').hidden = true;
     zeichne();
     $('#main').scrollTop = 0;
+    if (view === 'uebernahme') mappeStillLesen();
   }
   window.addEventListener('popstate', function () { var v = (location.hash || '').replace(/^#\/?/, ''); S.view = REG_BY[v] ? v : 'start'; zeichne(); });
 
@@ -13527,6 +13528,18 @@ document.addEventListener('keydown', function (e) {
   function gpPruefung(P, add) {
     if (typeof P.gpMindest !== 'number') add('info', 'Mindest-GP-Marge fehlt: Der Walkaway wird nicht geprüft; Wert der Gesellschaft unter Projekt & Zeitraum eintragen', 'projekt', 'Regel', { feld: 'gpMindest' });
   }
+  // Einsatzstunden nachts, am Wochenende oder an Feiertagen aus dem Prozesszeitentool, aber kein Schichtzuschlag an der Funktion
+  function ohneZuschlag(f) {
+    if (f.herkunft === 'fremd' || f.schichtmodell || (f.schichtzuschlag !== undefined && f.schichtzuschlag !== null)) return false;
+    var a = f.zeitarten || {};
+    return Object.keys(a).some(function (j) { return Object.keys(a[j] || {}).some(function (k) { return k !== 'werktag' && a[j][k] > 0; }); });
+  }
+  function zuschlagPruefung(P, add) {
+    var L = (P.personal || []).filter(ohneZuschlag); if (!L.length) return;
+    add('gelb', 'Schichtzuschlag fehlt: ' + anz(L.length, 'Funktion arbeitet', 'Funktionen arbeiten') + ' nachts, am Wochenende oder an Feiertagen, gerechnet wird ohne Zuschlag. ' +
+      (P.zuschlagswerk ? '' : 'Zuschlagswerk unter Kalender, Lohn & Schicht wählen, dann die ') + (P.zuschlagswerk ? 'Die ' : '') + 'Übergabe des Prozesszeitentools erneut übernehmen',
+      P.zuschlagswerk ? 'uebernahme' : 'kalender', 'Regel');
+  }
   function pruefungen() {
     var P = S.P, out = [], R = S.R;
     if (!P) return out;
@@ -13560,7 +13573,7 @@ document.addEventListener('keydown', function (e) {
     if (!(P.preise || []).length) add('gelb', 'Noch kein Preisbaustein: Ohne Preise gibt es keinen Laufzeitumsatz', 'preise', 'Regel');
     if (typeof P.zielmarge !== 'number') add('gelb', 'Ziel-EBITA-Marge der Gesellschaft fehlt: Die Freigabe kann Preise unter der Kalkulation nicht einstufen', 'projekt', 'Regel', { feld: 'zielmarge' });
     gpPruefung(P, add);
-    [annahmenPruefung, planungPruefungen, wertePruefung, indexPruefung, beitragPruefung, overheadPruefung, massnahmenPruefung, abrechnungPruefung].forEach(function (f) { f(P, add); });
+    [zuschlagPruefung, annahmenPruefung, planungPruefungen, wertePruefung, indexPruefung, beitragPruefung, overheadPruefung, massnahmenPruefung, abrechnungPruefung].forEach(function (f) { f(P, add); });
     [zielPruefungen, vorschlagPruefungen, einmaligPruefungen, guvPruefung].forEach(function (f) { f(P, R, add); });
     var st = (P.saetze || {}).standard || {};
     if (!K.SATZ_FELDER.some(function (f) { return st[f]; })) add('gelb', 'Standardsätze der Gesellschaft fehlen: Gewinn, Risiko und Umlagen sind 0', 'zuschlaege', 'Regel', { feld: 'saetze.standard.gewinn' });
@@ -15008,7 +15021,7 @@ document.addEventListener('keydown', function (e) {
         flaeche: zahlVon('gk-flaeche', 'Fläche'), miete: zahlVon('gk-miete', 'Miete'), nebenkosten: zahlVon('gk-nk', 'Nebenkosten') };
       GR.PROZESSE.forEach(function (p) { var m = zahlVon('gk-m-' + p.id, p.name); if (m) e.mengen[p.id] = m; });
       var G = GR.erzeuge(e);
-      lade(G.projekt, { titel: '' }, 'neu'); geheZu('projekt');
+      mappeLoesen(); lade(G.projekt, { titel: '' }, 'neu'); geheZu('projekt');
       var vm = rwVermerk(S.P, S.R);
       melde('Grobkalkulation angelegt' + (vm ? ': ' + vm.replace(/^Grobkalkulation: /, '') : '') + (hin.concat(v.hinweise || [], G.hinweise).length ? ' – ' + hin.concat(v.hinweise || [], G.hinweise).join(', ') : ''));
     });
@@ -15056,6 +15069,8 @@ document.addEventListener('keydown', function (e) {
       });
   }
   function mappeSetzen(m, laut) { MAPPE = m; MAPPE.eintraege = []; MAPPE.fehler = []; MAPPE_GEMERKT = null; return mappeLesen(laut); }
+  // Neue Kalkulation ohne Übergabe: Die Mappe des vorigen Projekts wird gelöst, damit nichts daraus übernommen oder dorthin freigegeben wird
+  function mappeLoesen() { if (MAPPE) MAPPE_GEMERKT = MAPPE.handle || null; MAPPE = null; }
   function mappeWaehlen() {
     return MP.waehle().then(function (m) { if (m) return mappeSetzen(m, true); MAPPE_DANACH = null; return null; },
       function () { $('#file-mappe').click(); });   // ohne Ordnerzugriff des Browsers: Dateiauswahl des Ordners
@@ -15414,7 +15429,7 @@ document.addEventListener('keydown', function (e) {
       if (e.kunde) P.kopf.kunde = e.kunde;
       if (e.sop) P.zeitraum = { sop: e.sop, eop: e.eop };
       if (e.zielmarge !== undefined) P.zielmarge = e.zielmarge;
-      lade(P, { titel: '' }, 'neu'); geheZu('start');
+      mappeLoesen(); lade(P, { titel: '' }, 'neu'); geheZu('start');
       melde('Neue Kalkulation angelegt' + (hin.length ? ' – ' + hin.join(', ') : ''));
     });
   }

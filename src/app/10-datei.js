@@ -110,7 +110,7 @@
       if (e.kunde) P.kopf.kunde = e.kunde;
       if (e.sop) P.zeitraum = { sop: e.sop, eop: e.eop };
       if (e.zielmarge !== undefined) P.zielmarge = e.zielmarge;
-      lade(P, { titel: '' }, 'neu'); geheZu('start');
+      mappeLoesen(); lade(P, { titel: '' }, 'neu'); geheZu('start');
       melde('Neue Kalkulation angelegt' + (hin.length ? ' – ' + hin.join(', ') : ''));
     });
   }

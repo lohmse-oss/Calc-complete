@@ -40,6 +40,8 @@
       });
   }
   function mappeSetzen(m, laut) { MAPPE = m; MAPPE.eintraege = []; MAPPE.fehler = []; MAPPE_GEMERKT = null; return mappeLesen(laut); }
+  // Neue Kalkulation ohne Übergabe: Die Mappe des vorigen Projekts wird gelöst, damit nichts daraus übernommen oder dorthin freigegeben wird
+  function mappeLoesen() { if (MAPPE) MAPPE_GEMERKT = MAPPE.handle || null; MAPPE = null; }
   function mappeWaehlen() {
     return MP.waehle().then(function (m) { if (m) return mappeSetzen(m, true); MAPPE_DANACH = null; return null; },
       function () { $('#file-mappe').click(); });   // ohne Ordnerzugriff des Browsers: Dateiauswahl des Ordners

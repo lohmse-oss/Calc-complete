@@ -134,6 +134,7 @@
     document.body.classList.remove('sb-auf'); $('#sb-backdrop').hidden = true;
     zeichne();
     $('#main').scrollTop = 0;
+    if (view === 'uebernahme') mappeStillLesen();
   }
   window.addEventListener('popstate', function () { var v = (location.hash || '').replace(/^#\/?/, ''); S.view = REG_BY[v] ? v : 'start'; zeichne(); });
 

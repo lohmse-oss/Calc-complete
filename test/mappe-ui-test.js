@@ -199,6 +199,16 @@ function ok(cond, text) { assert.ok(cond, text); n++; }
   hk = await P0(); ok(hk.g >= 3 && !(await pg.$(gr)), 'Alle abhaken: ' + hk.g + ' gemeinsam geprüft');
   await pg.evaluate(() => window.KALK_TEST.aendere((P) => { P.capex.filter((x) => x.id === 'tst1')[0].name = 'Anderes Gerät'; }, 'Test')); await pg.waitForTimeout(150);
   ok((await P0()).g === hk.g - 1, 'geänderte Meldung ist wieder offen, die übrigen bleiben geprüft');
+  // Nachtstunden ohne Schichtzuschlag bleiben als Prüfung sichtbar, bis der Zuschlag da ist
+  const nacht = (zuschlag) => pg.evaluate((z) => { window.KALK_TEST.aendere((P) => { const f = P.personal[0]; delete f.schichtmodell; f.zeitarten = { 2027: { werktag: 100, werktagNacht: 50 } }; if (z === null) delete f.schichtzuschlag; else f.schichtzuschlag = { 2027: z }; }, 'Test'); }, zuschlag);
+  await nacht(null); await geh(pg, 'pruefung'); ok(/Schichtzuschlag fehlt: 1 Funktion arbeitet nachts/.test(await pg.textContent('#main')), 'Prüfung: Nachtstunden ohne Schichtzuschlag');
+  await nacht(0.08); await pg.waitForTimeout(150); ok(!/Schichtzuschlag fehlt/.test(await pg.textContent('#main')), 'mit Schichtzuschlag keine Prüfung');
+  // Neue Kalkulation: Die Mappe des vorigen Projekts wird gelöst und bleibt als Angebot
+  ok(!!(await pg.evaluate(() => window.KALK_TEST.mappe())), 'vorher ist eine Mappe offen');
+  await pg.evaluate(() => { const b = document.createElement('button'); b.setAttribute('data-act', 'neu'); b.id = 'tst-neu'; document.querySelector('#main').appendChild(b); }); await pg.click('#tst-neu', { force: true });
+  await pg.waitForTimeout(150); if (!(await pg.$('#ss-name'))) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(150); }
+  await pg.fill('#ss-name', 'Anderes Projekt'); await pg.press('#ss-name', 'Enter'); await pg.waitForTimeout(150); await geh(pg, 'uebernahme');
+  ok(!(await pg.evaluate(() => window.KALK_TEST.mappe())) && !(await pg.$('#mappe-tab')) && !!(await pg.$('[data-act="mappe-gemerkt"]')), 'Neue Kalkulation: Mappe des vorigen Projekts ist gelöst');
   await ctx.close();
 
   // ───── Längere Arbeit: kurz blitzt nichts auf, lang mit Fortschritt; Simulation im Hintergrund mit Anzeige ─────
