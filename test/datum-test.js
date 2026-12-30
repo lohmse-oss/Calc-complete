@@ -37,6 +37,11 @@ async function tippe(pg, sel, ziffern) {
   ok(w[w.length - 1] === '2040-12-31', 'Ende 31.12.2040 Taste für Taste getippt (' + w.join(' | ') + ')');
   await pg.keyboard.press('Enter'); await pg.waitForTimeout(400);
   ok((await Z()).eop === '2040-12-31', 'Enter übernimmt das Ende');
+  // Investitionen über die ganze Laufzeit gehen mit, befristete bleiben
+  const cx = (f, a) => pg.evaluate(f, a), setz = async (w) => { await pg.fill('#f-zeitraum-eop', w); await pg.keyboard.press('Enter'); await pg.waitForTimeout(400); };
+  await cx(() => window.KALK_TEST.aendere((P) => { const j = window.KALK_TEST.S.R.jahre; P.capex = [{ id: 'cx-a', name: 'A', preis: 1000, menge: 1, vonJahr: j[0], bisJahr: j[j.length - 1] }, { id: 'cx-b', name: 'B', preis: 1000, menge: 1, vonJahr: j[0], bisJahr: j[1] }]; }, 'Test'));
+  const vorCx = await cx(() => window.KALK_TEST.S.P.capex.map((c) => c.bisJahr)); await setz('2041-12-31'); const nachCx = await cx(() => window.KALK_TEST.S.P.capex.map((c) => c.bisJahr));
+  ok(vorCx[0] === 2040 && nachCx[0] === 2041 && nachCx[1] === vorCx[1], 'Laufzeit verlängert: Abschreibung über die Laufzeit geht mit (' + vorCx + ' → ' + nachCx + ')');
 
   w = await tippe(pg, '#f-zeitraum-sop', '15062035');
   ok(w[w.length - 1] === '2035-06-15', 'Start 15.06.2035 Taste für Taste getippt (' + w.join(' | ') + ')');

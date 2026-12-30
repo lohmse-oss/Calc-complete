@@ -11,6 +11,14 @@
       (frei ? 'Setzt Projekt, Kunde, Standort und Nummer der übernommenen Vorgaben wieder ein.' : 'Projekt, Kunde, Standort und Nummer hier ändern. Der Leitstand meldet dann die Abweichung.') + '">' + (frei ? 'Wieder vom Leitstand' : 'Lösen') + '</button></div>';
     return h + '</div><div class="felder">' + f('name', 'Projekt', { breit: true }) + f('kunde', 'Kunde') + f('standort', 'Standort') + feld('kopf.bearbeiter', 'Bearbeiter', 'text') + '</div>' + infoFelder('kopf', f('nummer', 'Angebotsnummer')) + '</div>';
   }
+  // Laufzeit geändert: Investitionen, die im ersten Jahr beginnen oder im letzten enden, gehen mit. Sonst fehlten ihre Kosten in den neuen Jahren
+  NACH_AENDERUNG.laufzeit = function (P) {
+    var alt = ok() ? S.R.jahre : [], neu = jahreAusZeitraum(); if (!alt.length || !neu.length) return;
+    (P.capex || []).forEach(function (c) {
+      if (c.vonJahr === alt[0]) c.vonJahr = neu[0];
+      if (c.bisJahr === alt[alt.length - 1]) c.bisJahr = neu[neu.length - 1];
+    });
+  };
   AKTIONEN['kopf-loesen'] = function () { aendere(function (P) { P.kopf.frei = true; }, 'Kopfdaten vom Leitstand gelöst'); };
   AKTIONEN['kopf-sperren'] = function () {
     var v = kopfVorgabe(); if (!v) return;
@@ -22,7 +30,7 @@
     h += '<div class="cards">';
     h += kopfKarte();
     var jahrText = R ? R.jahre.map(function (j) { return '<span class="chip">' + j + ' · ' + zahl(R.monate[j], 1) + ' Mon.</span>'; }).join(' ') : '<span class="dim">–</span>';
-    h += '<div class="card"><h3>Laufzeit</h3><div class="felder">' + feld('zeitraum.sop', 'Start (SOP)', 'datum') + feld('zeitraum.eop', 'Ende', 'datum') +
+    h += '<div class="card"><h3>Laufzeit</h3><div class="felder">' + feld('zeitraum.sop', 'Start (SOP)', 'datum', { nach: 'laufzeit' }) + feld('zeitraum.eop', 'Ende', 'datum', { nach: 'laufzeit' }) +
       (zeige('option') ? feld('zeitraum.optionBis', 'Option bis (über das Ende hinaus)', 'datum', { erkl: 'Verlängerung, die der Kunde ziehen kann: getrennt bewertet, nicht im Laufzeitumsatz (Management-Summary)' }) + lightMarke('option') : '') + '</div>' +
       '<div class="feld breit" style="margin-top:10px"><span class="lbl">Projektjahre' + (R ? ' · ' + zahl(R.laufzeitMonate, 1) + ' Monate' : '') + '</span><div style="display:flex;gap:6px;flex-wrap:wrap">' + jahrText + '</div>' +
       '<span class="erkl">Erstes Jahr auf eine Nachkommastelle abgerundet, letztes aufgerundet (wie die Mappe).</span></div>' + infoFelder('zeit', feld('zeitraum.vergabe', 'Vergabe', 'datum')) + '</div>';
