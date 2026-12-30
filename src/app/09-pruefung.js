@@ -72,6 +72,14 @@
   function gpPruefung(P, add) {
     if (typeof P.gpMindest !== 'number') add('info', 'Mindest-GP-Marge fehlt: Der Walkaway wird nicht geprüft; Wert der Gesellschaft unter Projekt & Zeitraum eintragen', 'projekt', 'Regel', { feld: 'gpMindest' });
   }
+  // Nutzungsdauer länger als der Vertrag ohne Angabe zur Verwertung: Der Kern leitet „Weiterverwendung“ ab, der Rest steckt nicht im Angebot
+  function restbuchwertPruefung(P, add) {
+    ((S.R && S.R.capex) || []).forEach(function (r) {
+      var i = (P.capex || []).findIndex(function (c) { return c.id === r.id; }), c = P.capex[i];
+      if (!c || c.verwertung || !(r.restbuchwert >= 1)) return;
+      add('gelb', (c.name || c.id) + ': ' + euro(r.restbuchwert) + ' Restbuchwert am Vertragsende trägt das Angebot nicht. Die Weiterverwendung ist nur abgeleitet; „Nach dem Einsatz“ bitte wählen', 'capex', 'Regel', { feld: 'capex.' + i + '.verwertung', sel: c.id });
+    });
+  }
   // Laufzeit der Kalkulation gegen die Vorgaben des Leitstands: Die Kalkulation führt, die Abweichung bleibt aber sichtbar
   function laufzeitPruefung(P, add) {
     var v = ((P.quellen || {}).leitstand || {}).laufzeit, z = P.zeitraum || {};
@@ -123,7 +131,7 @@
     if (!(P.preise || []).length) add('gelb', 'Noch kein Preisbaustein: Ohne Preise gibt es keinen Laufzeitumsatz', 'preise', 'Regel');
     if (typeof P.zielmarge !== 'number') add('gelb', 'Ziel-EBITA-Marge der Gesellschaft fehlt: Die Freigabe kann Preise unter der Kalkulation nicht einstufen', 'projekt', 'Regel', { feld: 'zielmarge' });
     gpPruefung(P, add);
-    [laufzeitPruefung, zuschlagPruefung, annahmenPruefung, planungPruefungen, wertePruefung, indexPruefung, beitragPruefung, overheadPruefung, massnahmenPruefung, abrechnungPruefung].forEach(function (f) { f(P, add); });
+    [laufzeitPruefung, restbuchwertPruefung, zuschlagPruefung, annahmenPruefung, planungPruefungen, wertePruefung, indexPruefung, beitragPruefung, overheadPruefung, massnahmenPruefung, abrechnungPruefung].forEach(function (f) { f(P, add); });
     [zielPruefungen, vorschlagPruefungen, einmaligPruefungen, guvPruefung].forEach(function (f) { f(P, R, add); });
     var st = (P.saetze || {}).standard || {};
     if (!K.SATZ_FELDER.some(function (f) { return st[f]; })) add('gelb', 'Standardsätze der Gesellschaft fehlen: Gewinn, Risiko und Umlagen sind 0', 'zuschlaege', 'Regel', { feld: 'saetze.standard.gewinn' });

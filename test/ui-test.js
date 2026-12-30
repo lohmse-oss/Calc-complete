@@ -385,6 +385,8 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   ok(await cxFeld('bisJahr') && await cxFeld('nutzungsdauer') && await cxFeld('restwert'), 'Investition ohne Nutzungsdauer: Jahre der Abschreibung und Nettoerlös (Restwert gesetzt)');
   await pg.fill('#f-capex-0-nutzungsdauer', '72'); await pg.press('#f-capex-0-nutzungsdauer', 'Tab'); await pg.selectOption('#f-capex-0-verwertung', 'weiter'); await pg.waitForTimeout(200);
   ok(!(await cxFeld('bisJahr')) && await pg.evaluate((a) => { const c = window.KALK_TEST.S.R.capex[0]; return c.fall === 'weiter' && c.monate === 72 && c.kosten[2028] < a; }, cxAlt), 'Weiterverwendung mit 72 Monaten: weniger Wertverzehr im Vertrag');
+  const restPruef = async (f) => { await pg.evaluate((x) => window.KALK_TEST.aendere((P) => { const c = P.capex[0]; delete c.restwert; if (x) c.verwertung = x; else delete c.verwertung; }, 'Verwertung'), f); await pg.waitForTimeout(150); return (await st()).pruef.some((t) => /Restbuchwert am Vertragsende/.test(t)); };
+  ok(await restPruef('') && !(await restPruef('weiter')), 'Prüfung Restbuchwert: nur solange die Weiterverwendung abgeleitet ist'); for (let i = 0; i < 2; i++) { await pg.keyboard.press('Control+z'); await pg.waitForTimeout(120); }
 
   // Position: Bezug je Monat, je Jahr, einmalig steht am Feld
   await geh('fremd'); await zeigDetail();
