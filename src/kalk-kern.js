@@ -1367,6 +1367,8 @@
   // Regiesatz eines Geräts (OPEX-Position oder Investition): Kosten je Jahr ÷ Anzahl ÷ Einsatzstunden × (1 + Betriebskosten).
   // Einsatzstunden = Arbeitstage des Kunden × Schichten × Stunden je Tag × Auslastung (V6.1: COCKPIT D19, D22, D21; OPEX AI5, AJ5:
   // Auslastung 40 %, Betriebskosten 20 %). Im Mittel der Laufzeit wie die Mappe, dazu je Jahr für die Preise.
+  // Auslastung meint die geplante Belastung des Geräts (Einsatzstunden ÷ verfügbare Stunden), nicht die technische Verfügbarkeit
+  // (Kostensatz aus Kosten ÷ geplanter Belastung: Schönsleben, Integrales Logistikmanagement, 2011, S. 779 und 784).
   function regieDaten(P, ach, alle, id) {
     var x = byId(alle, id); if (!x) return null;
     var AB = P.abruf || {}, k = P.kalender || {}, q = byId(P.positionen, id) || byId(P.capex, id) || {};

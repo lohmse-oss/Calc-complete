@@ -39,7 +39,8 @@
     var h = '<div class="card detail"><div class="card-kopf"><h3>' + esc(p.name || p.id) + ' · Detail</h3><div class="aktionen"><span class="dim">Kennung ' + esc(p.id) + '</span>' +
       '<button type="button" class="btn klein weg" data-act="pb-weg" data-i="' + i + '">Löschen</button><button type="button" class="ib" data-act="zu" aria-label="Detail schließen">✕</button></div></div>';
     h += '<div class="felder">' + feld(b.concat('name'), 'Bezeichnung', 'text') +
-      feld(b.concat('art'), 'Abrechnungsart', 'wahl', { werte: werteVon(TEXTE.art, K.ARTEN), leer: 'je Stück (Standard)' }) + feld(b.concat('einheit'), 'Einheit', 'text', { platzhalter: 'z. B. Palette' }) +
+      feld(b.concat('art'), 'Abrechnungsart', 'wahl', { werte: werteVon(TEXTE.art, K.ARTEN), leer: 'je Stück (Standard)', erkl: 'Wer je Erzeugnis des Kunden abrechnet, etwa je Fahrzeug, trägt auch Änderungen im Teilemix; dann Fixanteil und Kipppunkt ansehen. Bei Preisen je Teil oder je Fahrzeug die Teile je Behälter (Füllgrad) als Annahme im Angebot nennen.' }) +
+      feld(b.concat('einheit'), 'Einheit', 'text', { platzhalter: 'z. B. Palette', erkl: 'Eine gute Einheit hängt eng mit den Kosten zusammen und wird im Betrieb ohnehin gezählt. Leistungen mit sehr ungleichem Aufwand je Einheit trennen.' }) +
       feld(b.concat('status'), 'Mengenstatus', 'wahl', { werte: werteVon(TEXTE.status, K.STATUS), leer: 'Planmenge (Standard)' }) +
       feld(b.concat('preisregel'), 'Preisregel', 'wahl', { werte: werteVon(TEXTE.regel, K.REGELN), leer: 'wie das Angebot' }) +
       verlauf(b.concat('mengen'), 'Planmenge je Jahr', 'zahl', { erkl: p.art === 'monat' || p.art === 'jahr' || p.art === 'einmal' ? 'leer: aus der Abrechnungsart (Monate, Jahre, einmal)' : '' }) +

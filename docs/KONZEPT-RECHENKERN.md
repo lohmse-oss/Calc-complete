@@ -221,6 +221,9 @@ Kostenposition ─ Verteilschlüssel ─► Kostenträger × Kostenart × Jahr (
   kalkulatorische Zinsen gehören in die Selbstkosten, der Restwert wird abgezogen (erledigt B1 und B2).
 - **Je Kostenträger** stehen Selbstkosten je Einheit, davon fix und variabel, Personalanteil und Ressourcen (FTE, Geräte).
   Diese Werte fallen nebenbei ab, weil die CBD Kosten mit ihrer Kostenart verteilt statt Umsatz.
+- **Selbstkosten** sind hier die Selbstkosten des Projekts: die Kosten der Kostenpositionen, ohne Umlagen für Hauptverwaltung,
+  Geschäftsbereich (Business Unit) und Niederlassung. Das Lehrbuch zählt Verwaltung und Vertrieb zu den Selbstkosten
+  (Schönsleben, Integrales Logistikmanagement, 2011, S. 782–786); die Kalkulation führt sie als Umlagen bei den Zuschlägen.
 - **Zuschläge** im Hundert am Kostenträger, mit den Sätzen der Kostenart seiner Kosten (Mischsatz). EBITA = Gewinn + Verhandlung
   + kalkulatorische Zinsen (Nr. 25: die Zinsen stecken in den Selbstkosten und Preisen, sind aber keine Aufwendungen);
   Risiko zählt als Kosten. Der Risikosatz ist pauschal, die Simulation prüft, wie wahrscheinlich die Zielmarge verfehlt wird (Nr. 6).

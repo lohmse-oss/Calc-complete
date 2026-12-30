@@ -80,6 +80,8 @@ Rechenbeispiel zu S1: Kosten 100, Satz 10 %. Im Hundert ergibt das 100 ÷ 0,9 = 
 
 ### Paket A: Erklärtexte und Pflege
 
+Umgesetzt am 30.12.2026: S1 (nur die Klarstellung des Begriffs), S10 (als Vorschlag in OFFENE-PUNKTE.md, Abschnitte 1 und 6), S13, SE3, S3 (nur der Vermerk), B9-K16, KL8, KL14. Offen: D3-4, weil es in der Oberfläche und in der Abgabe keine Stelle für Annahmen oder Hinweise zum Angebot gibt; aus S1 die Anzeige des gleichwertigen Aufschlags und aus S3 die Einsatzstunden statt des Pauschalwerts, beides nicht beauftragt.
+
 Klein, ohne Änderung an einem Rechenweg.
 
 | Nr | Aussage der Quelle | Vorschlag | Urteil |

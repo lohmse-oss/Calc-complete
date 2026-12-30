@@ -176,7 +176,7 @@
     h += '<div class="card"><h3>Preisbildung über die Laufzeit</h3><div class="wf" role="table" aria-label="Wasserfall der Preisbildung">' + stufen.map(function (x) {
       return '<div class="zr" role="row"><div class="wl' + (x.sum ? ' sum' : '') + '" role="rowheader">' + esc(x.l) + '</div><div class="wb" role="cell"><i class="' + (x.sum ? 'sum' : '') + '" style="left:' + (x.a / max * 100).toFixed(3) + '%;width:' + Math.max(x.w / max * 100, 0.3).toFixed(3) + '%" tabindex="0" data-dia="' + esc(euro(x.w) + '|' + x.l.replace(/^[=+−] /, '') + (x.sum ? '' : '|' + pct(x.w / t.mitV) + ' vom Angebot')) + '"></i></div>' +
         '<div class="wv' + (x.sum ? ' sum' : '') + '" role="cell">' + euro(x.w) + (x.s ? '<small>' + esc(x.s) + '</small>' : '') + '</div></div>';
-    }).join('') + '</div><p class="hinweis tt">EBITA = Umsatz − Selbstkosten ohne kalkulatorische Zinsen − Umlagen vom angebotenen Umsatz. Gross Profit = EBITA + HV + BU. Der Risikozuschlag ist Preisbestandteil, kein Aufwand. Maßgeblich ist der Laufzeitumsatz aus gerundeten Preisen × Planmengen.' +
+    }).join('') + '</div><p class="hinweis tt">EBITA = Umsatz − Selbstkosten ohne kalkulatorische Zinsen − Umlagen vom angebotenen Umsatz. Gross Profit = EBITA + HV + BU. Der Risikozuschlag ist Preisbestandteil, kein Aufwand. Maßgeblich ist der Laufzeitumsatz aus gerundeten Preisen × Planmengen. Selbstkosten sind die Kosten des Projekts, ohne Umlagen für Hauptverwaltung, Business Unit und Niederlassung; das Lehrbuch zählt Verwaltung und Vertrieb dazu.' +
       (t.zinsen ? ' Die kalkulatorischen Zinsen (' + euro(t.zinsen) + ') stecken in den Selbstkosten und damit in den Preisen, sind aber keine Aufwendungen und zählen nicht gegen das EBITA.' : '') + '</p></div>';
     // Abrufstunden zu Vollkosten (Nr. 24)
     var AG = U.abrufGemeinkosten || {}, ABR = P.abruf || {}, unter = typeof ABR.gemeinkosten === 'number' && ABR.gemeinkosten < AG.kalkuliert - 1e-9;
@@ -185,7 +185,7 @@
       feld('abruf.begruendung', 'Begründung', 'text', { klasse: unter && !ABR.begruendung ? 'fehlt' : '', platzhalter: unter ? 'Begründung fehlt' : 'nur bei kleinerem Satz' }) + '</div>' +
       '<p class="hinweis tt">Abrufstunden werden zu Vollkosten bepreist: AG-Lohn der Funktion × (1 + Gemeinkostenzuschlag ' + pct(AG.satz || 0) + '), darauf die Zuschläge im Hundert. Der Zuschlag deckt Teamleitung, Disposition und Arbeitsmittel des Standorts; derselbe Satz dient für Nachträge. Ein kleinerer Satz (Teilkosten) braucht eine Begründung und steht gelb in der Überleitung.</p>' +
       '<h3 style="margin-top:14px">Regiesätze der Geräte</h3><div class="felder eng">' +
-      feld('abruf.ffzAuslastung', 'Auslastung', 'pct', { platzhalter: '40', erkl: 'Anteil der Einsatzzeit, in der das Gerät genutzt wird' }) +
+      feld('abruf.ffzAuslastung', 'Auslastung', 'pct', { platzhalter: '40', erkl: 'Geplante Belastung des Geräts: Einsatzstunden ÷ verfügbare Stunden. Nicht die technische Verfügbarkeit.' }) +
       feld('abruf.ffzBetriebskosten', 'Betriebskosten', 'pct', { platzhalter: '20', erkl: 'Zuschlag für Energie, Reifen, Schäden' }) +
       feld('abruf.ffzSchichten', 'Schichten je Tag', 'zahl', { platzhalter: '1' }) + '</div>' + regieTabelle(S.R.regiesaetze) +
       '<p class="hinweis tt">Regiesatz = Kosten des Geräts je Jahr ÷ Anzahl ÷ (Arbeitstage Kunde × Schichten × Stunden je Tag × Auslastung), Vollkosten mit Betriebskosten (wie OPEX der Mappe V6.1). Ein Preisbaustein mit Status Abruf und Gerät rechnet damit seinen Stundenpreis.</p></div>';
