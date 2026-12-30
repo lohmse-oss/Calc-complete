@@ -502,6 +502,16 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   const sm = await pg.textContent('#main');
   ok(sm.includes('Optionszeitraum') && sm.includes('FTE') && sm.includes('Regiesätze') === sm.includes('Regiesätze'), 'Management-Summary mit Option und FTE'); ok(sm.includes('Umsatz je Stunde') && !sm.includes('Vollkosten-Stundensatz'), 'Umsatz ÷ Stunden heißt „Umsatz je Stunde“');
   await geh('verteilung'); ok(/Fixanteil/.test(await pg.textContent('#main thead')) && /in ganzen Stellen/.test(await pg.textContent('#main')), 'Verteilung: Fixanteil und Sprung durch ganze Stellen erklärt'); await geh('preisblatt'); ok(/fixer Preisteil/.test(await pg.textContent('#main')), 'Preisblatt: fixer Preisteil');
+  // „Zu prüfen“ (Nr. 101): Preise unter der Preisuntergrenze, aber über den Selbstkosten ändern die Stufe nicht; der Risikosatz steht einmal da
+  const ug = await pg.evaluate(() => {
+    const T = window.KALK_TEST, S = T.S, G = S.P.preisuntergrenze, L = S.R.kostentraeger.filter((k) => k.imLaufzeitumsatz && k.preis && G.selbstkosten[k.id] !== undefined);
+    const punkte = () => S.pruef.filter((x) => x.freigabe).map((x) => x.text), satz = () => S.pruef.filter((x) => /^Risikosatz .* reicht/.test(x.text)).length;
+    const vor = JSON.parse(JSON.stringify(S.P.risiko && S.P.risiko.vorschlag || null)), aus = { n: L.length, noetig: G.risikosatzNoetig };
+    T.aendere((P) => { if (P.risiko) delete P.risiko.vorschlag; P.preisuntergrenze.risikosatzNoetig = 0.5; Object.keys(P.preisuntergrenze.selbstkosten).forEach((id) => { P.preisuntergrenze.preise[id] = 1e6; P.preisuntergrenze.selbstkosten[id] = 0; }); }, 'Test');
+    aus.ueber = punkte(); aus.satz = satz();
+    T.aendere((P) => { P.preisuntergrenze.selbstkosten[L[0].id] = 1e6; if (vor) P.risiko.vorschlag = vor; }, 'Test'); aus.unter = punkte(); aus.satzMitVorschlag = vor ? satz() : 0; return aus; });
+  ok(ug.n > 0 && typeof ug.noetig === 'number', 'Simulation speichert Selbstkosten und nötigen Risikosatz'); ok(!ug.ueber.length && ug.satz === 1 && !ug.satzMitVorschlag, 'Über den Selbstkosten kein Freigabepunkt, Risikosatz einmal ' + JSON.stringify(ug));
+  ok(ug.unter.length === 1 && /unter den Selbstkosten/.test(ug.unter[0]), 'Unter den Selbstkosten: Zu prüfen');
   // Einfrieren, Freigabe (vier Augen), Angebot
   await geh('staende');
   await pg.fill('#st-titel', 'Runde 1'); await pg.fill('#st-bearb', 'Anna Kalk');
@@ -516,8 +526,8 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   ok(!(await pg.evaluate(() => window.KALK_TEST.S.P.staende[0].freigabe)), 'Keine Freigabe gespeichert');
   await pg.click('#main [data-act="st-freigeben"]'); await pg.waitForTimeout(100);
   ok(/Nicht bestätigt: .*Urlaub/.test(await pg.textContent('#dlg')), 'Freigabe nennt offene Planungsannahmen');
-  // Preis unter der Preisuntergrenze der Simulation (Nr. 97): Stufe „Zu prüfen“, Begründung Pflicht, keine Sperre
-  ok(stv[0].stufe === 'pruefen' && /unter der Preisuntergrenze/.test(stv[0].freigabepunkte.offen.join()) && !stv[0].eingaben.preisuntergrenze, 'Stand: Zu prüfen wegen der Preisuntergrenze');
+  // Preis unter den Selbstkosten der Simulation (Nr. 101): Stufe „Zu prüfen“, Begründung Pflicht, keine Sperre
+  ok(stv[0].stufe === 'pruefen' && /unter den Selbstkosten/.test(stv[0].freigabepunkte.offen.join()) && !stv[0].eingaben.preisuntergrenze, 'Stand: Zu prüfen wegen der Selbstkosten');
   await pg.fill('#fg-durch', 'Bernd Prüf'); await pg.fill('#fg-annahmen', 'gelten bis zur Vergabe'); await pg.click('#dlg button.prim'); await pg.waitForTimeout(150);
   ok(/Begründung angeben/.test(await pg.textContent('#dlg')), 'ohne Begründung keine Freigabe'); await pg.keyboard.press('Escape'); await pg.waitForTimeout(80);
   await pg.click('#main [data-act="st-freigeben"]'); await pg.waitForTimeout(100); await pg.fill('#fg-begruendung', 'Strategischer Preis');

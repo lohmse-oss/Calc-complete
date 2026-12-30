@@ -900,15 +900,17 @@ Stand der Stammdaten, mit dem gerechnet wird.
 
 ### `preisuntergrenze`
 
-Preisuntergrenze je Preisbaustein aus der letzten Simulation (Nr. 95, 97); zählt nicht zu den Eingaben.
+Preisuntergrenze je Preisbaustein aus der letzten Simulation (Nr. 95, 97, 101); zählt nicht zu den Eingaben.
 
 | Feld | Typ | Pflicht | Verweis | Erklärung |
 |---|---|---|---|---|
-| `preisuntergrenze` | Objekt |  |  | Preisuntergrenze je Preisbaustein aus der letzten Simulation (Nr. 95, 97); zählt nicht zu den Eingaben |
+| `preisuntergrenze` | Objekt |  |  | Preisuntergrenze je Preisbaustein aus der letzten Simulation (Nr. 95, 97, 101); zählt nicht zu den Eingaben |
 | `preisuntergrenze.datum` | Datum JJJJ-MM-TT |  |  | Datum der Simulation |
 | `preisuntergrenze.sicherheit` | Zahl 0–1 |  |  | Sicherheit |
 | `preisuntergrenze.laeufe` | Zahl ≥ 0 |  |  | Läufe |
 | `preisuntergrenze.preise` | je Preisbaustein |  |  | Preisuntergrenze je Preisbaustein |
+| `preisuntergrenze.selbstkosten` | je Preisbaustein |  |  | Selbstkosten je Preisbaustein bei dieser Sicherheit (Nr. 101) |
+| `preisuntergrenze.risikosatzNoetig` | Zahl |  |  | Nötiger Risikosatz bei dieser Sicherheit (Nr. 101) |
 
 ### `pruefvermerke`
 

@@ -3863,9 +3863,11 @@ table.guv td, table.guv th { white-space: nowrap; }
       }))
     }),
     stammdatenStand: T('Stand der Stammdaten, mit dem gerechnet wird'),
-    preisuntergrenze: objekt('Preisuntergrenze je Preisbaustein aus der letzten Simulation (Nr. 95, 97); zählt nicht zu den Eingaben', {
+    preisuntergrenze: objekt('Preisuntergrenze je Preisbaustein aus der letzten Simulation (Nr. 95, 97, 101); zählt nicht zu den Eingaben', {
       datum: feld('datum', 'Datum der Simulation'), sicherheit: ANTEIL('Sicherheit'), laeufe: SATZ('Läufe'),
-      preise: je('Preisuntergrenze je Preisbaustein', { art: 'text', name: 'Preisbaustein' }, Z('Preis in €'))
+      preise: je('Preisuntergrenze je Preisbaustein', { art: 'text', name: 'Preisbaustein' }, Z('Preis in €')),
+      selbstkosten: je('Selbstkosten je Preisbaustein bei dieser Sicherheit (Nr. 101)', { art: 'text', name: 'Preisbaustein' }, Z('Selbstkosten in €')),
+      risikosatzNoetig: Z('Nötiger Risikosatz bei dieser Sicherheit (Nr. 101)')
     }),
     pruefvermerke: liste('Abgehakte Prüfungen (src/pzt/pruefvermerke.js): gelten, solange die Prüfung denselben Text hat', objekt('Vermerk', {
       stufe: T('Stufe der Prüfung (gelb, info)'), text: T('Text der Prüfung', { pflicht: true }), ort: T('Arbeitsschritt und Kennung des Eintrags'),
@@ -13976,7 +13978,7 @@ document.addEventListener('keydown', function (e) {
     if (R) {
       var f = freigabeJetzt();
       h += '<div class="card"><div class="freigabe"><span class="dot ' + (f.stufe === 'gesperrt' ? 'rot' : f.stufe === 'regulaer' ? 'gruen' : 'gelb') + '" style="width:14px;height:14px"></span><div><div class="stufe">Freigabe: ' + esc(FREIGABE[f.stufe] || f.stufe) + '</div><div class="dim">' + esc(f.grund) + '</div></div></div>' +
-        '<p class="hinweis">Regulär: keine Preise unter der Kalkulation. Zu prüfen: Preis unter der Preisuntergrenze der Simulation oder neuer Stand noch nicht übernommen; Punkt unten mit Begründung abhaken. Vertriebsleitung: Preise unter der Kalkulation bei gehaltener Ziel-EBITA-Marge. Geschäftsführung: Preise unter der Kalkulation, und die Ziel-EBITA-Marge ist unterschritten oder nicht gesetzt; außerdem immer bei einer GP-Marge im Walkaway unter dem Mindestwert. Gesperrt: Fehlerzeilen in der Überleitung.</p></div>';
+        '<p class="hinweis">Regulär: keine Preise unter der Kalkulation. Zu prüfen: Preis unter den Selbstkosten der Simulation bei der gewählten Sicherheit oder neuer Stand noch nicht übernommen; Punkt unten mit Begründung abhaken. Vertriebsleitung: Preise unter der Kalkulation bei gehaltener Ziel-EBITA-Marge. Geschäftsführung: Preise unter der Kalkulation, und die Ziel-EBITA-Marge ist unterschritten oder nicht gesetzt; außerdem immer bei einer GP-Marge im Walkaway unter dem Mindestwert. Gesperrt: Fehlerzeilen in der Überleitung.</p></div>';
     }
     var gruppen = [['rot', 'Fehler'], ['gelb', 'Zu prüfen'], ['info', 'Zur Kenntnis']];
     h += '<div class="card"><div class="card-kopf"><h3>Prüfungen</h3><div class="aktionen"><span class="chip ' + (q.stufe === 'rot' ? 'rot' : q.stufe === 'gelb' ? 'gelb' : q.stufe === 'gruen' ? 'ok' : '') + '">' + esc(q.text) + '</span></div></div>';
@@ -14735,9 +14737,9 @@ document.addEventListener('keydown', function (e) {
         '<h3 style="margin-top:12px">Reicht der Risikosatz?</h3><div class="felder eng">' + anzeige('Risikosatz im Angebot', pct(rp.risikosatz, 2) + ' · ' + euro(rp.risikoBetrag)) +
         anzeige('nötig bei ' + pct(rp.sicherheit, 0) + ' Sicherheit', pct(rp.noetigerRisikosatz, 2)) + anzeige('nötiger Risikobetrag', rp.puffer === null ? '–' : euro(rp.puffer), { erkl: rp.pufferReicht === null ? '' : rp.pufferReicht ? 'im Angebot gedeckt' : 'im Angebot nicht gedeckt' }) +
         anzeige('Urteil', rp.urteil ? esc(rp.urteil) : '<span class="dim">kein Urteil</span>', { erkl: esc((rp.gruende || []).join('; ')) }) + '</div>' + rkVorschlagHtml() +
-        '<h3 style="margin-top:12px">Preisuntergrenze je Preisbaustein</h3><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th class="z">Preis</th><th class="z" title="Preis ohne Verhandlungsaufschlag">Walkaway</th><th class="z">Preisuntergrenze</th><th class="z" title="Preis − Preisuntergrenze">Spielraum</th></tr></thead><tbody>' +
-        mc.preise.map(function (p) { var kt = ktVon(p.id); return '<tr><td class="name">' + esc(p.name) + '</td><td class="z">' + euroPreis(p.preis, kt) + '</td><td class="z">' + euroPreis(p.walkaway, kt) + '</td><td class="z">' + euroPreis(p.preisuntergrenze, kt) + '</td><td class="z' + (p.spielraum < 0 ? ' neg' : '') + '">' + euroPreis(p.spielraum, kt) + '</td></tr>'; }).join('') +
-        '</tbody></table></div><p class="hinweis tt" data-an="Preisuntergrenze">Preisuntergrenze: Preis, der bei ' + pct(rp.sicherheit, 0) + ' der Läufe Selbstkosten, Umlagen und Gewinn deckt; ohne Risikozuschlag, denn eingetretenes Risiko steckt schon in den Kosten des Laufs. Negativer Spielraum: Der Preis liegt darunter, die Freigabe heißt „Zu prüfen“ und verlangt eine Begründung.</p>' +
+        '<h3 style="margin-top:12px">Preisuntergrenze je Preisbaustein</h3><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th class="z">Preis</th><th class="z" title="Preis ohne Verhandlungsaufschlag">Walkaway</th><th class="z">Preisuntergrenze</th><th class="z" title="Preis − Preisuntergrenze">Spielraum</th><th class="z" title="Selbstkosten, die in diesem Anteil der Läufe nicht überschritten werden; liegt der Preis darunter, heißt die Freigabe „Zu prüfen“">Selbstkosten</th></tr></thead><tbody>' +
+        mc.preise.map(function (p) { var kt = ktVon(p.id); return '<tr><td class="name">' + esc(p.name) + '</td><td class="z">' + euroPreis(p.preis, kt) + '</td><td class="z">' + euroPreis(p.walkaway, kt) + '</td><td class="z">' + euroPreis(p.preisuntergrenze, kt) + '</td><td class="z' + (p.spielraum < 0 ? ' neg' : '') + '">' + euroPreis(p.spielraum, kt) + '</td><td class="z' + (p.spielraumBisSelbstkosten < 0 ? ' neg' : '') + '">' + euroPreis(p.selbstkostenBeiSicherheit, kt) + '</td></tr>'; }).join('') +
+        '</tbody></table></div><p class="hinweis tt" data-an="Preisuntergrenze">Preisuntergrenze: Preis, der bei ' + pct(rp.sicherheit, 0) + ' der Läufe Selbstkosten, Umlagen und Gewinn deckt; ohne Risikozuschlag, denn eingetretenes Risiko steckt schon in den Kosten des Laufs. Negativer Spielraum heißt meist: Der Risikosatz ist für diese Sicherheit zu klein. „Zu prüfen“ heißt die Freigabe erst, wenn der Preis auch unter den Selbstkosten bei dieser Sicherheit liegt.</p>' +
         '<h3 style="margin-top:12px">Einfluss auf das Ergebnis</h3><div class="tw"><table class="tb"><thead><tr><th>Parameter</th><th class="z">Rangkorrelation</th><th class="z">Anteil der Streuung</th></tr></thead><tbody>' +
         mc.einfluss.slice(0, 8).map(function (e) { return '<tr><td>' + esc(e.label) + '</td><td class="z">' + zahl(e.rho, 2) + '</td><td class="z">' + pct(e.anteil, 0) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
         (mc.hinweise.length ? '<ul class="hinweis">' + mc.hinweise.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '');
@@ -15684,13 +15686,14 @@ document.addEventListener('keydown', function (e) {
       L.slice(0, max).map(function (e) { return aendZeile(e, A, B); }).join('') + '</tbody></table></div>' + (rest > 0 ? '<p class="hinweis">… und ' + rest + ' weitere.</p>' : '') };
   }
 
-  // ───── Freigabestufe „Zu prüfen“ (Nr. 97) ─────
-  // Liegt ein Preis unter der Preisuntergrenze der letzten Simulation oder in der Projektmappe ein Stand, der noch nicht übernommen ist,
+  // ───── Freigabestufe „Zu prüfen“ (Nr. 97, 101) ─────
+  // Liegt ein Preis unter den Selbstkosten der letzten Simulation bei der gewählten Sicherheit oder in der Projektmappe ein Stand, der noch nicht übernommen ist,
   // reicht „regulär“ nicht: Die Stufe heißt „Zu prüfen“, bis die Prüfung mit Grund und Kürzel abgehakt ist. Gesperrt wird nichts. Die
   // höheren Stufen (Vertriebsleitung, Geschäftsführung, gesperrt) bleiben und nennen den offenen Punkt mit.
   function untergrenzeDaten(mc) {
-    var o = { datum: heute(), sicherheit: mc.sicherheit, laeufe: mc.n, preise: {} };
-    mc.preise.forEach(function (p) { if (istZahl(p.preisuntergrenze)) o.preise[p.id] = p.preisuntergrenze; });
+    var o = { datum: heute(), sicherheit: mc.sicherheit, laeufe: mc.n, preise: {}, selbstkosten: {} }, noetig = (mc.risikopruefung || {}).noetigerRisikosatz;
+    if (istZahl(noetig)) o.risikosatzNoetig = noetig;
+    mc.preise.forEach(function (p) { if (istZahl(p.preisuntergrenze)) o.preise[p.id] = p.preisuntergrenze; if (istZahl(p.selbstkostenBeiSicherheit)) o.selbstkosten[p.id] = p.selbstkostenBeiSicherheit; });
     return o;
   }
   // Ergebnis der Simulation mit der Kalkulation speichern: Die Prüfung gilt auch nach dem Schließen und Öffnen der Datei
@@ -15699,12 +15702,17 @@ document.addEventListener('keydown', function (e) {
     if (!neu || JSON.stringify(neu) === JSON.stringify(S.P.preisuntergrenze)) { zeichne(); return; }
     aendere(function (P) { P.preisuntergrenze = neu; }, 'Simulation gerechnet');
   }
+  // „Zu prüfen“ erst unter den Selbstkosten (Nr. 101). Ein zu kleiner Risikozuschlag drückt alle Preise gleich und steht deshalb einmal je
+  // Projekt da, ohne die Stufe zu ändern; liegt schon ein Vorschlag zum Risikosatz vor, meldet das die Prüfung zu Nr. 31.
   function untergrenzePruefung(P, R, add) {
-    var G = P.preisuntergrenze; if (!G || !G.preise || !R || R.gesperrt) return;
-    var L = R.kostentraeger.filter(function (p) { var v = MC.mittlererPreis(p); return p.imLaufzeitumsatz && istZahl(G.preise[p.id]) && istZahl(v) && v < G.preise[p.id] - 1e-9; });
-    if (!L.length) return;
-    add('gelb', 'Preis unter der Preisuntergrenze der Simulation (' + pct(G.sicherheit, 0) + ' Sicherheit): ' + L.slice(0, 3).map(function (p) { return p.name || p.id; }).join(', ') +
+    var G = P.preisuntergrenze; if (!G || !R || R.gesperrt) return;
+    var sk = G.selbstkosten || {}, sicher = pct(G.sicherheit, 0) + ' Sicherheit';
+    var L = R.kostentraeger.filter(function (p) { var v = MC.mittlererPreis(p); return p.imLaufzeitumsatz && istZahl(sk[p.id]) && istZahl(v) && v < sk[p.id] - 1e-9; });
+    if (L.length) add('gelb', 'Preis unter den Selbstkosten der Simulation (' + sicher + '): ' + L.slice(0, 3).map(function (p) { return p.name || p.id; }).join(', ') +
       (L.length > 3 ? ' (+' + (L.length - 3) + ' weitere)' : ''), 'risiko', 'Freigabe prüfen', { freigabe: true });
+    var satz = K.saetze(P, 'standard', R.jahre[0]).risiko, v = (P.risiko || {}).vorschlag;
+    if (istZahl(G.risikosatzNoetig) && G.risikosatzNoetig > satz + 0.00005 && !(v && istZahl(v.satz)))
+      add('gelb', 'Risikosatz ' + pct(satz, 1) + ' reicht für ' + sicher + ' nicht; nötig sind ' + pct(G.risikosatzNoetig, 1), 'risiko', 'Regel', { feld: 'saetze.standard.risiko' });
   }
   // Offene und begründete Punkte der Freigabe
   function freigabePunkte() {

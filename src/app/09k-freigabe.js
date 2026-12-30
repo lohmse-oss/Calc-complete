@@ -1,10 +1,11 @@
-  // ───── Freigabestufe „Zu prüfen“ (Nr. 97) ─────
-  // Liegt ein Preis unter der Preisuntergrenze der letzten Simulation oder in der Projektmappe ein Stand, der noch nicht übernommen ist,
+  // ───── Freigabestufe „Zu prüfen“ (Nr. 97, 101) ─────
+  // Liegt ein Preis unter den Selbstkosten der letzten Simulation bei der gewählten Sicherheit oder in der Projektmappe ein Stand, der noch nicht übernommen ist,
   // reicht „regulär“ nicht: Die Stufe heißt „Zu prüfen“, bis die Prüfung mit Grund und Kürzel abgehakt ist. Gesperrt wird nichts. Die
   // höheren Stufen (Vertriebsleitung, Geschäftsführung, gesperrt) bleiben und nennen den offenen Punkt mit.
   function untergrenzeDaten(mc) {
-    var o = { datum: heute(), sicherheit: mc.sicherheit, laeufe: mc.n, preise: {} };
-    mc.preise.forEach(function (p) { if (istZahl(p.preisuntergrenze)) o.preise[p.id] = p.preisuntergrenze; });
+    var o = { datum: heute(), sicherheit: mc.sicherheit, laeufe: mc.n, preise: {}, selbstkosten: {} }, noetig = (mc.risikopruefung || {}).noetigerRisikosatz;
+    if (istZahl(noetig)) o.risikosatzNoetig = noetig;
+    mc.preise.forEach(function (p) { if (istZahl(p.preisuntergrenze)) o.preise[p.id] = p.preisuntergrenze; if (istZahl(p.selbstkostenBeiSicherheit)) o.selbstkosten[p.id] = p.selbstkostenBeiSicherheit; });
     return o;
   }
   // Ergebnis der Simulation mit der Kalkulation speichern: Die Prüfung gilt auch nach dem Schließen und Öffnen der Datei
@@ -13,12 +14,17 @@
     if (!neu || JSON.stringify(neu) === JSON.stringify(S.P.preisuntergrenze)) { zeichne(); return; }
     aendere(function (P) { P.preisuntergrenze = neu; }, 'Simulation gerechnet');
   }
+  // „Zu prüfen“ erst unter den Selbstkosten (Nr. 101). Ein zu kleiner Risikozuschlag drückt alle Preise gleich und steht deshalb einmal je
+  // Projekt da, ohne die Stufe zu ändern; liegt schon ein Vorschlag zum Risikosatz vor, meldet das die Prüfung zu Nr. 31.
   function untergrenzePruefung(P, R, add) {
-    var G = P.preisuntergrenze; if (!G || !G.preise || !R || R.gesperrt) return;
-    var L = R.kostentraeger.filter(function (p) { var v = MC.mittlererPreis(p); return p.imLaufzeitumsatz && istZahl(G.preise[p.id]) && istZahl(v) && v < G.preise[p.id] - 1e-9; });
-    if (!L.length) return;
-    add('gelb', 'Preis unter der Preisuntergrenze der Simulation (' + pct(G.sicherheit, 0) + ' Sicherheit): ' + L.slice(0, 3).map(function (p) { return p.name || p.id; }).join(', ') +
+    var G = P.preisuntergrenze; if (!G || !R || R.gesperrt) return;
+    var sk = G.selbstkosten || {}, sicher = pct(G.sicherheit, 0) + ' Sicherheit';
+    var L = R.kostentraeger.filter(function (p) { var v = MC.mittlererPreis(p); return p.imLaufzeitumsatz && istZahl(sk[p.id]) && istZahl(v) && v < sk[p.id] - 1e-9; });
+    if (L.length) add('gelb', 'Preis unter den Selbstkosten der Simulation (' + sicher + '): ' + L.slice(0, 3).map(function (p) { return p.name || p.id; }).join(', ') +
       (L.length > 3 ? ' (+' + (L.length - 3) + ' weitere)' : ''), 'risiko', 'Freigabe prüfen', { freigabe: true });
+    var satz = K.saetze(P, 'standard', R.jahre[0]).risiko, v = (P.risiko || {}).vorschlag;
+    if (istZahl(G.risikosatzNoetig) && G.risikosatzNoetig > satz + 0.00005 && !(v && istZahl(v.satz)))
+      add('gelb', 'Risikosatz ' + pct(satz, 1) + ' reicht für ' + sicher + ' nicht; nötig sind ' + pct(G.risikosatzNoetig, 1), 'risiko', 'Regel', { feld: 'saetze.standard.risiko' });
   }
   // Offene und begründete Punkte der Freigabe
   function freigabePunkte() {

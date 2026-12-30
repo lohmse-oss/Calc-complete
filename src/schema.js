@@ -399,9 +399,11 @@
       }))
     }),
     stammdatenStand: T('Stand der Stammdaten, mit dem gerechnet wird'),
-    preisuntergrenze: objekt('Preisuntergrenze je Preisbaustein aus der letzten Simulation (Nr. 95, 97); zählt nicht zu den Eingaben', {
+    preisuntergrenze: objekt('Preisuntergrenze je Preisbaustein aus der letzten Simulation (Nr. 95, 97, 101); zählt nicht zu den Eingaben', {
       datum: feld('datum', 'Datum der Simulation'), sicherheit: ANTEIL('Sicherheit'), laeufe: SATZ('Läufe'),
-      preise: je('Preisuntergrenze je Preisbaustein', { art: 'text', name: 'Preisbaustein' }, Z('Preis in €'))
+      preise: je('Preisuntergrenze je Preisbaustein', { art: 'text', name: 'Preisbaustein' }, Z('Preis in €')),
+      selbstkosten: je('Selbstkosten je Preisbaustein bei dieser Sicherheit (Nr. 101)', { art: 'text', name: 'Preisbaustein' }, Z('Selbstkosten in €')),
+      risikosatzNoetig: Z('Nötiger Risikosatz bei dieser Sicherheit (Nr. 101)')
     }),
     pruefvermerke: liste('Abgehakte Prüfungen (src/pzt/pruefvermerke.js): gelten, solange die Prüfung denselben Text hat', objekt('Vermerk', {
       stufe: T('Stufe der Prüfung (gelb, info)'), text: T('Text der Prüfung', { pflicht: true }), ort: T('Arbeitsschritt und Kennung des Eintrags'),

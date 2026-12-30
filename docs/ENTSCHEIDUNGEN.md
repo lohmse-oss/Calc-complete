@@ -1558,7 +1558,7 @@ Gerechnet in `haeltZiel`. Absicherung: `test/abgabe-test.js`.
 - **Entscheidung (30.12.2026):** Liegt ein Preis unter der Preisuntergrenze der letzten Simulation oder ein Stand in der Projektmappe ist noch nicht übernommen, heißt die Stufe „Zu prüfen“ statt „regulär“. Die Freigabe verlangt eine Begründung, gesperrt wird nichts. Die Stufen Vertriebsleitung und Geschäftsführung bleiben und nennen den Punkt mit.
 - **Begründung:** Abhaken der Prüfung mit Grund und Kürzel, beim Freigeben des Ergebnisses im selben Dialog, bei einem eingefrorenen Stand im Feld „Begründung“.
 - **Speicher:** Die Preisuntergrenze steht unter `preisuntergrenze` in der Projektakte und zählt nicht zu den Eingaben. Verglichen wird mit den aktuellen Preisen; nach geänderten Kosten gilt sie bis zur nächsten Simulation weiter.
-- **Grenze:** Ohne Simulation und ohne verbundene Projektmappe gibt es keinen Befund. Nach einer Simulation ist „Zu prüfen“ häufig, weil der Preis im Mittel und nicht mit 90 % Sicherheit deckt.
+- **Grenze:** Ohne Simulation und ohne verbundene Projektmappe gibt es keinen Befund. Die Schwelle für den Preis hat Nr. 101 geändert.
 
 Umgesetzt in `src/app/09k-freigabe.js`, `src/varianten.js`. Absicherung: `test/abgabe-test.js`, `test/ui-test.js`, `test/mappe-ui-test.js`.
 
@@ -1584,6 +1584,14 @@ Absicherung: `test/uebernahme-leitstand-test.js`, `test/mappe-ui-test.js`.
 - **Jahre ohne Stunden:** Hat eine Funktion in einem Jahr keine Personenstunden, ist ihr Schichtzuschlag dort 0. Die Meldung „wie Vorjahr übernommen“ entfällt.
 
 Absicherung: `test/uebernahme-ohne-tarif-test.js`.
+
+### 101 „Zu prüfen“ erst unter den Selbstkosten
+
+- **Entscheidung (30.12.2026):** Ein Preis löst „Zu prüfen“ aus, wenn er unter den Selbstkosten liegt, die die Simulation mit der gewählten Sicherheit (Vorgabe 90 %) einhält. Bisher galt die Preisuntergrenze mit Umlagen und Gewinn; sie traf in neun Kalkulationen 182 von 194 Preisen und sagte damit nichts mehr aus. Unter den Selbstkosten liegen 3.
+- **Risikosatz:** Reicht er für die Sicherheit nicht, steht das einmal je Projekt unter „Zu prüfen“ und nennt den nötigen Satz. Die Freigabestufe ändert sich dadurch nicht. Liegt ein Vorschlag der Simulation vor, gilt die Meldung nach Nr. 31.
+- **Alte Dateien:** Ohne gespeicherte Selbstkosten gibt es bis zur nächsten Simulation keinen Befund zum Preis.
+
+Umgesetzt in `src/app/09k-freigabe.js`. Absicherung: `test/ui-test.js`.
 
 ## Noch offen (Werte, keine Grundsatzfragen)
 
