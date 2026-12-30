@@ -143,6 +143,8 @@
     for (var i = 0; i < stufen.length; i++) { var v = jahresWert(stufen[i][f], j, undefined); if (typeof v === 'number') return v; }
     return undefined;
   }
+  // Abrechnung nach Ist-Kosten (Nr. 102): steht neben dem Handling, das gilt
+  function istKosten(eigen, ab, j) { return (typeof jahresWert(eigen.handling, j, undefined) === 'number' ? eigen : ab).istkosten === true; }
   function handlingVon(eigen, ab, j) {
     var h = jahresWert(eigen.handling, j, undefined);
     if (typeof h === 'number') return h;
@@ -155,7 +157,7 @@
     SATZ_FELDER.forEach(function (f) { s[f] = num(satzWert(stufen, f, j)); });
     var h = handlingVon(e, ab, j);
     if (h !== undefined) {
-      s.risiko = 0; s.verhandlung = 0; s.gewinn = h / (1 + h) - s.hv - s.bu - s.nl; s.handling = h;
+      s.risiko = 0; s.verhandlung = 0; s.gewinn = h / (1 + h) - s.hv - s.bu - s.nl; s.handling = h; s.istkosten = istKosten(e, ab, j);
     }
     return s;
   }
@@ -668,10 +670,16 @@
   }
   // Einsatzstunden einer Funktion im Jahr: eigenes Personal aus Brutto-FTE und produktiven Stunden, Fremdpersonal wie geplant
   function einsatzstunden(x, j, ach) { var z = x.jahre[j]; return x.typ === 'fremdpersonal' ? num(x.ressource[j]) : num(z.fteBrutto) * num(z.prodStunden) * ach.monate[j] / 12; }
+  // Gerät mit Einsatzstunden aus dem Prozesszeitentool (Nr. 104): Leasingposition oder Investition
+  function geraetMitStunden(P, id) { var g = byId(P.positionen || [], id) || byId(P.capex || [], id); return g && hatWert(g.einsatzstunden) ? g : null; }
+  function nutzungsstunden(P, id, j, ach, pers) {
+    var x = byId(pers || [], id), g = x ? null : geraetMitStunden(P, id);
+    return x ? einsatzstunden(x, j, ach) : g ? num(jahresWert(g.einsatzstunden, j, 0)) : 0;
+  }
   function bezugsmenge(P, p, j, ach, pers) {
     var b = bezugVon(p);
     if (b === 'leistung') { var q = byId(P.preise || [], p.bezugsgroesse); return q ? num(jahresWert(q.mengen, j, 0)) : 0; }
-    if (b === 'nutzung') { var x = byId(pers || [], p.bezugsgroesse); return x ? einsatzstunden(x, j, ach) : 0; }
+    if (b === 'nutzung') return nutzungsstunden(P, p.bezugsgroesse, j, ach, pers);
     if (b === 'kilometer') return KM.menge(P, p, j, ach.jahre);
     return null;
   }
@@ -875,7 +883,8 @@
   function pruefeBezugsgroesse(p, n, P, fehler) {
     var b = bezugVon(p); if (BEZUG_VERBRAUCH.indexOf(b) < 0) return;
     if (b === 'kilometer') { var m = KM.mangel(P, p); if (m) fehler.push(n + ': ' + m); return; }
-    if (!byId((b === 'leistung' ? P.preise : P.personal) || [], p.bezugsgroesse)) fehler.push(n + ': Bezugsgröße fehlt (' + (b === 'leistung' ? 'Preisbaustein' : 'Funktion') + ' wählen)');
+    if (b === 'nutzung' && geraetMitStunden(P, p.bezugsgroesse)) return;
+    if (!byId((b === 'leistung' ? P.preise : P.personal) || [], p.bezugsgroesse)) fehler.push(n + ': Bezugsgröße fehlt (' + (b === 'leistung' ? 'Preisbaustein' : 'Funktion oder Gerät') + ' wählen)');
   }
   function pruefeBezug(p, n, Z, fehler) {
     if (p.bezug !== undefined && BEZUG.indexOf(p.bezug) < 0) fehler.push(n + ': Bezug „' + p.bezug + '“ unbekannt (' + BEZUG.join(', ') + ')');
@@ -1238,7 +1247,7 @@
   }
 
   var UMLAGEN = ['hv', 'bu', 'nl'];
-  var A_FELDER = ['ohneRisiko', 'kosten', 'fix', 'personal', 'fest', 'umsatzMitV', 'umsatzOhneV', 'umsatzMitVFix', 'umsatzOhneVFix', 'gewinn', 'risiko', 'umlagen', 'hv', 'bu', 'nl', 'verhandlung', 'zinsen'];
+  var A_FELDER = ['ohneRisiko', 'kosten', 'fix', 'personal', 'fest', 'umsatzMitV', 'umsatzOhneV', 'umsatzMitVFix', 'umsatzOhneVFix', 'gewinn', 'risiko', 'umlagen', 'hv', 'bu', 'nl', 'verhandlung', 'zinsen', 'umsatzIst'];
   function leer() { var a = { bloecke: {} }; A_FELDER.forEach(function (f) { a[f] = 0; }); return a; }
 
   // CBD: Kosten je Kostenposition und Jahr auf die Kostenträger; Zuschläge im Hundert mit den Sätzen des Kostenblocks (Mischsatz je Kostenträger)
@@ -1312,6 +1321,7 @@
           if (!t) return;
           summe += q;
           t.zinsen += zins * q; t.kosten += kosten * q; t.fix += fix * q; if (pers) t.personal += kosten * q; if (fest) t.fest += kosten * q;
+          if (s.istkosten) t.umsatzIst += z.umsatzMitV * q;
           t.umsatzMitV += z.umsatzMitV * q; t.umsatzOhneV += z.umsatzOhneV * q; t.umsatzMitVFix += zf.umsatzMitV * q; t.umsatzOhneVFix += zf.umsatzOhneV * q;
           t.ohneRisiko += z.ohneRisiko * q; t.gewinn += z.gewinn * q; t.risiko += z.risiko * q; t.umlagen += z.umlagen * q; UMLAGEN.forEach(function (f) { t[f] += z[f] * q; }); t.verhandlung += z.verhandlung * q;
           t.bloecke[x.block] = (t.bloecke[x.block] || 0) + kosten * q;
@@ -1393,15 +1403,28 @@
     var x = byId(alle, id); if (!x) return null;
     var AB = P.abruf || {}, k = P.kalender || {}, q = byId(P.positionen, id) || byId(P.capex, id) || {};
     var ausl = num(AB.ffzAuslastung, 0.4), bk = num(AB.ffzBetriebskosten, 0.2), sch = num(AB.ffzSchichten, 1), at = num(k.kundenAT, 250), h = num(k.stundenTag, 8);
-    var stunden = at * sch * h * ausl, jahr = {}, kS = 0, aS = 0;
+    var stunden = at * sch * h * ausl, jahr = {}, kS = 0, aS = 0, G = geraeteStunden(P, ach, alle, id, q);
     ach.jahre.forEach(function (j) {
       var anz = q.block ? num(jahresWert(q.menge, j, 1), 1) : num(q.menge, 1), kj = ach.monate[j] ? x.kosten[j] * 12 / ach.monate[j] : 0;
       var satz = anz && stunden ? kj / anz / stunden : 0;
       jahr[j] = { anzahl: anz, kostenJahr: kj, kosten: satz, vollkosten: satz * (1 + bk) };
+      if (G) G.setze(jahr[j], j, x.kosten[j], bk);
       kS += x.kosten[j]; aS += anz;
     });
     var anzM = aS / ach.jahre.length, kStd = anzM && stunden ? kS / (ach.laufzeitMonate / 12) / anzM / stunden : 0;
+    if (G && G.summe > 0) return { id: id, name: x.name, x: x, quelle: 'prozesszeitentool', auslastung: null, betriebskosten: G.betrieb ? null : bk, schichten: null, stunden: aS ? G.summe / aS : 0,
+      anzahl: anzM, kostenStunde: kS / G.summe, vollkostenStunde: G.betrieb ? (kS + G.betrieb) / G.summe : kS / G.summe * (1 + bk), jahr: jahr };
     return { id: id, name: x.name, x: x, auslastung: ausl, betriebskosten: bk, schichten: sch, stunden: stunden, anzahl: anzM, kostenStunde: kStd, vollkostenStunde: kStd * (1 + bk), jahr: jahr };
+  }
+  // Einsatzstunden der Geräte aus dem Prozesszeitentool statt pauschaler Auslastung (Nr. 104). Positionen je Einsatzstunde dieses Geräts
+  // (Strom, Wartung) ersetzen den pauschalen Zuschlag der Betriebskosten.
+  function geraeteStunden(P, ach, alle, id, q) {
+    if (!hatWert(q.einsatzstunden)) return null;
+    var L = (P.positionen || []).filter(function (p) { return p.bezug === 'nutzung' && p.bezugsgroesse === id; }).map(function (p) { return byId(alle, p.id); }).filter(Boolean);
+    function betrieb(j) { return sum(L.map(function (y) { return num(y.kosten[j]); })); }
+    function stunden(j) { return num(jahresWert(q.einsatzstunden, j, 0)); }
+    return { summe: sum(ach.jahre.map(stunden)), betrieb: sum(ach.jahre.map(betrieb)),
+      setze: function (z, j, kosten, bk) { var h = stunden(j); if (!(h > 0)) return; z.kosten = kosten / h; z.vollkosten = L.length ? (kosten + betrieb(j)) / h : z.kosten * (1 + bk); } };
   }
   function regiesaetze(P, ach, alle) {
     var ids = (P.positionen || []).filter(function (q) { return q.block === 'opex' && q.art === 'leasing'; }).map(function (q) { return q.id; });
@@ -1427,7 +1450,7 @@
       p.selbstkosten = { gesamt: S.kosten, fix: S.fix, variabel: S.kosten - S.fix, jeEinheit: menge ? S.kosten / menge : null, fixJeEinheit: menge ? S.fix / menge : null, variabelJeEinheit: menge ? (S.kosten - S.fix) / menge : null };
       p.personalanteil = S.kosten ? S.personal / S.kosten : 0; p.festanteil = S.kosten ? S.fest / S.kosten : 0;
       p.kostenarten = S.bloecke;
-      p.umsatzKalkuliert = S.umsatzMitV; p.walkawayKalkuliert = S.umsatzOhneV;
+      p.umsatzIst = S.umsatzIst; p.umsatzKalkuliert = S.umsatzMitV; p.walkawayKalkuliert = S.umsatzOhneV;
       p.preisKalkuliert = menge ? S.umsatzMitV / menge : null;
       p.preisFix = menge ? S.umsatzMitVFix / menge : null; p.preisVariabel = menge ? (S.umsatzMitV - S.umsatzMitVFix) / menge : null;
     });
@@ -1632,7 +1655,7 @@
       return { id: p.id, name: p.name, art: p.art, einheit: p.einheit || '', status: p.status, aktiv: p.aktiv, option: !!p.option, gruppe: p.gruppe || null, los: p.los || null, auto: !!p.auto,
         quelle: p.quelle, preisregel: p.preisregel, stellen: p.stellen, umlageSatz: p.umlageSatz, gemeinkosten: p.quelle === 'stundensatz' ? p.gemeinkosten : null, imLaufzeitumsatz: p.imLaufzeitumsatz, getrennt: p.getrennt, mengen: p.mengenPlan, menge: p.menge,
         selbstkosten: p.selbstkosten, personalanteil: p.personalanteil, festanteil: p.festanteil, index: p.index || null, kostenarten: p.kostenarten,
-        umsatzKalkuliert: p.umsatzKalkuliert, walkawayKalkuliert: p.walkawayKalkuliert, preisKalkuliert: p.preisKalkuliert, preisFix: p.preisFix, preisVariabel: p.preisVariabel,
+        umsatzIst: p.umsatzIst, umsatzKalkuliert: p.umsatzKalkuliert, walkawayKalkuliert: p.walkawayKalkuliert, preisKalkuliert: p.preisKalkuliert, preisFix: p.preisFix, preisVariabel: p.preisVariabel,
         preis: p.preis, preisWalkaway: p.preisWalkaway, preise: p.preise, preiseRoh: p.roh, preiseWalkaway: p.preiseWalkaway, umsatz: p.umsatz, umsatzWalkaway: p.umsatzWalkaway,
         begruendung: p.begruendung || '', baender: p.baenderPreise || null, staffel: p.quelle === 'staffel' ? Object.assign({ je: p.staffelJe.je }, p.staffel) : null, saison: p.saison || null,
         mindestmengen: p.mindestmengen === undefined || p.mindestmengen === null ? null
@@ -1852,10 +1875,10 @@
       out.kosten[j] = k; out.risiko[j] = r; out.umlagen[j] = u; out.zinsen[j] = zi; out.selbstkosten += k; out.zinsenSumme += zi;
     });
     liste.forEach(function (p) {
-      var K = 0, U = 0, W = 0, M = 0, G = 0;
-      ach.jahre.forEach(function (j) { var a = Cs.A[p.id][j]; K += a.kosten; G += a.ohneRisiko; U += a.umsatzMitV; W += a.umsatzOhneV; M += num(scen[p.id][j]); });
+      var K = 0, U = 0, W = 0, M = 0, G = 0, I = 0;
+      ach.jahre.forEach(function (j) { var a = Cs.A[p.id][j]; I += a.umsatzIst; K += a.kosten; G += a.ohneRisiko; U += a.umsatzMitV; W += a.umsatzOhneV; M += num(scen[p.id][j]); });
       if (p.option && !p.imLaufzeitumsatz && !ctx.excel) ach.jahre.forEach(function (j) { var a = Cs.A[p.id][j]; out.optionen += a.kosten - a.zinsen; });   // ohne Zinsen, getrennt (Nr. 92)
-      out.kostentraeger[p.id] = { menge: M, selbstkosten: K, umsatzKalkuliert: U, walkawayKalkuliert: W,
+      out.kostentraeger[p.id] = { menge: M, selbstkosten: K, umsatzIst: I, umsatzKalkuliert: U, walkawayKalkuliert: W,
         selbstkostenJeEinheit: M ? K / M : null, preisKalkuliert: M ? U / M : null, walkawayJeEinheit: M ? W / M : null, untergrenzeJeEinheit: M ? G / M : null };
     });
     return out;

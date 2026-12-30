@@ -9,7 +9,7 @@
   ANSICHTEN.preise = function () {
     var P = S.P, js = jahre(), liste = P.preise || [], sel = S.sel.preise, R = ok() ? S.R : null;
     var h = ansichtKopf(REG_BY.preise, 'Jeder Preisbaustein ist ein Kostenträger mit Mengen je Jahr.',
-      rasterSchalter('preise') + '<button type="button" class="btn" data-act="pb-import" title="Preisbausteine und Mengen aus Excel oder CSV">Import …</button><button type="button" class="btn" data-act="pb-neu">+ Preisbaustein</button>');
+      rasterSchalter('preise') + '<button type="button" class="btn" data-act="pb-import" title="Preisbausteine und Mengen aus Excel oder CSV">Import …</button><button type="button" class="btn" data-act="pb-neu">+ Preisbaustein</button>' + vorlagenWahl('abruf', 'Abrufposition', ABRUF_VORLAGEN, 'Leistung auf Abruf je Stunde; der Stundensatz kommt aus einer Funktion'));
     if (rasterAn('preise')) return h + rasterKarte('preise');
     var zeigJahre = js.length <= 6;
     h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th>Abrechnung</th><th>Status</th>' +
@@ -92,6 +92,22 @@
   // ein geleerter Monat gilt als 1 (die Liste behält 12 Einträge)
   NACH_AENDERUNG.saisonWert = function (P, p, v) { if (v !== undefined && v !== null) return; var q = pfad(p), a = hole(P, q.slice(0, -1)); if (Array.isArray(a) && a.length < 12) a.splice(+q[q.length - 1], 0, 1); };
 
+  // Abrufpositionen als Vorlage (Nr. 106): Name und Abrechnung je Stunde; den Stundensatz liefert eine eigene Funktion
+  var ABRUF_VORLAGEN = ['Umpacken', 'Sortierprüfung', 'Sonderfahrt', 'Umsequenzierung', 'Zusatzarbeit auf Weisung'];
+  function vorlagenWahl(art, text, L, titel) {
+    return '<select class="btn vorlage" data-vorlage="' + art + '" aria-label="' + esc(text) + '" title="' + esc(titel) + '"><option value="">+ ' + esc(text) + '</option>' + L.map(function (n, i) { return '<option value="' + i + '">' + esc(n) + '</option>'; }).join('') + '</select>';
+  }
+  function abrufNeu(name) {
+    var f = (S.P.personal || []).filter(function (x) { return x.herkunft !== 'fremd'; })[0] || (S.P.personal || [])[0], id;
+    if (!f) { melde('Zuerst eine Funktion unter Personal anlegen: Sie liefert den Stundensatz'); return; }
+    aendere(function (P) { id = freiePb(P); (P.preise = P.preise || []).push({ id: id, name: name, art: 'stunde', einheit: 'Stunde', status: 'abruf', funktion: f.id }); }, 'Abrufposition ' + name + ' angelegt');
+    S.sel.preise = id; S.fokusNach = 'preise.' + (S.P.preise.length - 1) + '.funktion'; zeichne();
+  }
+  function freiePb(P) { var ids = (P.preise || []).map(function (p) { return p.id; }), n = ids.length + 1; while (ids.indexOf('pb' + n) >= 0) n++; return 'pb' + n; }
+  document.addEventListener('change', function (e) {
+    var a = e.target.getAttribute && e.target.getAttribute('data-vorlage'), i = e.target.value; if (!a || i === '') return;
+    e.target.value = ''; if (a === 'abruf') abrufNeu(ABRUF_VORLAGEN[+i]); else ereignisNeu(EREIGNIS_VORLAGEN[+i]);
+  });
   AKTIONEN['pb-neu'] = function () {
     var id;
     aendere(function (P) {

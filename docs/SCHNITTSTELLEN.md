@@ -78,13 +78,17 @@ nennt `betrieb.nacht` = `{ von: 22, bis: 6 }`. Keine Sätze, keine Beträge. Dat
 den Teil von `abdeckungsStunden`, den Mindestbesetzung und feste Stellen binden, gleich ob die Menge ihn ausfüllt. Ohne
 Mindestbesetzung fehlt das Feld. Ältere Dateien bleiben lesbar.
 
+**Stunden je Bereich** (seit 30.12.2026, Format bleibt v2, ENTSCHEIDUNGEN Nr. 105): `zeilen[].bereichStunden` =
+`{ Jahr: { Bereich: Stunden } }` teilt `abdeckungsStunden` auf die Bereiche. Das Feld steht nur bei Zeilen mit mehreren Bereichen;
+sonst genügt der Name in `bereiche`. Passt die Summe nicht, wird das Jahr benannt und übergangen. Ältere Dateien bleiben lesbar.
+
 **Block `geraete`** (seit 18.12.2026, Format bleibt v2, ENTSCHEIDUNGEN Nr. 51): je Gerät `id`, `name`, `verfuegbarkeit`, optional
 `ffzTyp` (Fahrzeugtyp des Lagerplaners), `anzahl` und `einsatzstunden` je Jahr, `anteile` je Jahr und Preisbaustein. Keine
 Geldwerte. Die Kalkulation legt je Gerät mit Bedarf eine Leasingposition im Betrieb an (auf Wunsch eine Investition mit dem
 Höchstwert), verknüpft über `pzt`; führend ist die Anzahl. Die Anteile ergeben den Vorschlag für die Verteilung. Optionen der
 Übernahme: `o.geraete = { Geräte-Id: 'leasing' | 'kauf' | '-' }`, `o.geraeteZuordnung = { Geräte-Id: Kennung eines bestehenden
 Eintrags }`. Liefert der Lagerplaner denselben Fahrzeugtyp, bleibt es bei einem Eintrag: Der Lagerplaner liefert
-den Typ, die Anzahl führt das Prozesszeitentool, eine abweichende Angabe des Lagerplaners wird gemeldet (ENTSCHEIDUNGEN Nr. 54). Der Block wird immer geschrieben (leer = keine Geräte im Einsatz); fehlt er, bleiben früher übernommene Geräte
+den Typ, die Anzahl führt das Prozesszeitentool (`einsatzstunden` je Jahr stehen am Eintrag und tragen den Regiesatz, Nr. 104), eine abweichende Angabe des Lagerplaners wird gemeldet (ENTSCHEIDUNGEN Nr. 54). Der Block wird immer geschrieben (leer = keine Geräte im Einsatz); fehlt er, bleiben früher übernommene Geräte
 unverändert. `mengenVariante` (Name der aktiven Variante des Mengengerüsts) steht im Vermerk der Quelle.
 Test: `test/uebernahme-geraete-test.js` (69 Prüfungen), Beispiel `test/daten/pzt-uebergabe-beispiel-geraete.json`.
 

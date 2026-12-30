@@ -80,11 +80,11 @@
     // Ereignisse (in Light nur, wenn genutzt)
     var E = (P.risiko && P.risiko.ereignisse) || [];
     if (zeige('ereignisse')) {
-    h += '<div class="card"><div class="card-kopf"><h3>Ereignisse' + lightMarke('ereignisse') + '</h3><div class="aktionen"><button type="button" class="btn klein" data-act="ev-neu">+ Ereignis</button></div></div>' +
-      (E.length ? '<div class="tw"><table class="tb"><thead><tr><th>Ereignis</th><th class="z">Wahrscheinlichkeit</th><th>Wirkung</th><th class="z">Faktor / Betrag je Jahr</th><th class="z">ab</th><th class="z">bis</th><th>Begründung</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
+    h += '<div class="card"><div class="card-kopf"><h3>Ereignisse' + lightMarke('ereignisse') + '</h3><div class="aktionen"><button type="button" class="btn klein" data-act="ev-neu">+ Ereignis</button>' + vorlagenWahl('ereignis', 'Vorlage', EREIGNIS_VORLAGEN.map(function (v) { return v.name; }), 'Typische Ereignisse ohne Betrag: Betrag oder Faktor und Wahrscheinlichkeit selbst eintragen') + '</div></div>' +
+      (E.length ? '<div class="tw"><table class="tb"><thead><tr><th>Ereignis</th><th class="z" title="Wahrscheinlichkeit, dass das Ereignis eintritt">Wahrsch.</th><th>Wirkung</th><th class="z" title="Faktor auf Menge oder Personalbedarf, bei Kosten der Betrag je Jahr">Faktor/<wbr>Betrag</th><th class="z">ab</th><th class="z">bis</th><th>Begründung</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
         E.map(function (e, k) {
           var b = ['risiko', 'ereignisse', k];
-          return '<tr><td>' + eingabe(b.concat('name'), 'text', { klasse: 'zelle', label: 'Ereignis ' + (k + 1) + ' Bezeichnung' }) + '</td><td class="z">' + eingabe(b.concat('wahrscheinlichkeit'), 'pct', { klasse: 'zelle', label: 'Wahrscheinlichkeit' }) + '</td>' +
+          return '<tr><td>' + eingabe(b.concat('name'), 'text', { klasse: 'zelle ev-name', label: 'Ereignis ' + (k + 1) + ' Bezeichnung' }) + '</td><td class="z">' + eingabe(b.concat('wahrscheinlichkeit'), 'pct', { klasse: 'zelle', label: 'Wahrscheinlichkeit' }) + '</td>' +
             '<td>' + eingabe(b.concat('wirkung'), 'wahl', { klasse: 'zelle', label: 'Wirkung', leer: false, werte: [['kosten', 'Kosten (€ je Jahr)'], ['menge', 'Mengen (Faktor)'], ['personal', 'Personalbedarf (Faktor)']], nach: 'ereignis' }) + '</td>' +
             '<td class="z">' + (e.wirkung === 'kosten' ? eingabe(b.concat('betrag'), 'euro', { klasse: 'zelle', label: 'Betrag je Jahr', dez: 0 }) : eingabe(b.concat('faktor'), 'zahl', { klasse: 'zelle', label: 'Faktor', platzhalter: 'z. B. 0,8' })) + '</td>' +
             '<td class="z">' + eingabe(b.concat('abJahr'), 'ganz', { klasse: 'zelle', label: 'ab Jahr' }) + '</td><td class="z">' + eingabe(b.concat('bisJahr'), 'ganz', { klasse: 'zelle', label: 'bis Jahr' }) + '</td>' +
@@ -115,6 +115,18 @@
     h += '</div>';
     return h;
   };
+  // Vorlagen ohne Werte (Nr. 106): Ohne Betrag oder Faktor wirkt ein Ereignis nicht und steht unter „Zu prüfen“
+  var EREIGNIS_VORLAGEN = [
+    { name: 'Fehler mit Folgekosten beim Kunden', wirkung: 'kosten' }, { name: 'Bandstillstand beim Kunden', wirkung: 'kosten' }, { name: 'Längerer Anlauf', wirkung: 'personal' },
+    { name: 'Mengeneinbruch', wirkung: 'menge' }, { name: 'Vorzeitige Kündigung mit Restbuchwert', wirkung: 'kosten' }, { name: 'Ausfall eines Dienstleisters', wirkung: 'kosten' }];
+  function ereignisNeu(v) {
+    aendere(function (P) {
+      var L, n = 1; P.risiko = P.risiko || {}; L = P.risiko.ereignisse = P.risiko.ereignisse || []; while (L.some(function (e) { return e.id === 'e' + n; })) n++;
+      L.push(Object.assign({ id: 'e' + n, name: v.name, wahrscheinlichkeit: 0.1, wirkung: v.wirkung }, v.wirkung === 'kosten' ? { betrag: 0 } : { faktor: 1 }));
+    }, 'Ereignis ' + v.name + ' angelegt');
+    S.fokusNach = 'risiko.ereignisse.' + (S.P.risiko.ereignisse.length - 1) + '.wahrscheinlichkeit'; zeichne();
+  }
+  function ereignisLeer(e) { return e.wirkung === 'kosten' ? !e.betrag : e.faktor === 1; }
   Object.assign(AKTIONEN, {
     'rk-setzen': function (t) {
       var id = t.getAttribute('data-id'), p = rkDaten().pr.params.filter(function (x) { return x.id === id; })[0]; if (!p) return;

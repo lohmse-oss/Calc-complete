@@ -3,7 +3,7 @@
   var FELD_PFLICHT = [/^zeitraum\.(sop|eop)$/, /^kalender\.feiertage/, /^lohn\.(tarif\.|svAG$)/, /^saetze\.standard\.(gewinn|risiko|hv|bu|nl)$/, /^(zielmarge|kapital\.zins)$/,
     /^overhead\.\d+\.(name|jahresgehalt|fte)/, /^capex\.\d+\.(name|preis|menge|vonJahr)$/, /^positionen\.\d+\.(name|preisMonat|menge)/, /^preise\.\d+\.(name|mengen)/, /^implementierung\.(abschluss\.)?(einmalAnteil|begruendung)$/,
     /^zielvorgaben\.\d+\.(art|wert)$/, /^nlVorschlag\.(managementkosten|umsatz)$/, /^personal\.\d+\.name$/];
-  var FELD_INFO = [/^kopf\./, /^zeitraum\.vergabe$/, /^stammdatenStand$/, /^ergebnis\./, /^(personal\.\d+\.dienstleister|capex\.\d+\.kategorie|preise\.\d+\.pcf|zuschlagswerk\.name|schichtmodelle\.\d+\.name)$/, /^(personal|overhead|capex|positionen|preise)\.\d+\.los$/,
+  var FELD_INFO = [/^kopf\./, /^zeitraum\.(vergabe|preiseBis)$/, /^stammdatenStand$/, /^ergebnis\./, /^(personal\.\d+\.dienstleister|capex\.\d+\.kategorie|preise\.\d+\.pcf|zuschlagswerk\.name|schichtmodelle\.\d+\.name)$/, /^(personal|overhead|capex|positionen|preise)\.\d+\.los$/,
     /^zielvorgaben\.\d+\.(quelle|herkunft)$/, /^nlVorschlag\.quelle$/];
   function feldArt(p) {
     var t = Array.isArray(p) ? p.join('.') : String(p), m = /^personal\.(\d+)\.(lg|stundensatz)/.exec(t);

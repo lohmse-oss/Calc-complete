@@ -44,8 +44,9 @@
     SATZFELDER[f] = JW({ gewinn: 'Gewinn', risiko: 'Risiko', hv: 'Umlage Hauptverwaltung', bu: 'Umlage Business Unit', nl: 'Umlage Niederlassung', verhandlung: 'Verhandlungsaufschlag' }[f] + ', Anteil im Hundert, eine Zahl oder je Jahr', { min: 0 });
   });
   var HANDLING = JW('Handling: Aufschlag auf die Kosten (Preis = Kosten × (1 + Satz)); Umlagen bleiben, Risiko und Verhandlung 0, Gewinn ist der Rest', { min: 0 });
+  var ISTKOSTEN = feld('bool', 'Abrechnung nach Ist-Kosten (Nr. 102), nur mit Handling: Der Kunde erstattet die tatsächlichen Kosten; in der Risikobewertung folgt der Preis dann den Kosten');
   var SATZ_POSITION = function () {
-    var f = mit({}, SATZFELDER); f.handling = HANDLING; f.begruendung = T('Begründung der Abweichung vom Kostenblock');
+    var f = mit({}, SATZFELDER); f.handling = HANDLING; f.istkosten = ISTKOSTEN; f.begruendung = T('Begründung der Abweichung vom Kostenblock');
     return objekt('Zuschlagssätze dieser Kostenposition; ein fehlender Satz gilt wie der Kostenblock (Nr. 26)', f);
   };
 
@@ -72,12 +73,13 @@
     gruende: liste('harte Konflikte', T('Grund')), plaetze: objekt('Plätze je Lagerart', { regal: PLATZBEDARF('Regal'), block: PLATZBEDARF('Block') }) }),
     hinweise: liste('Hinweise des Lagerplaners aus der Übergabe', T('Hinweis')),
     fehlt: objekt('Angaben, die im Lagerplaner fehlen (nicht 0)', { investitionen: feld('bool', 'Investitionen fehlen, weil es kein machbares Layout gibt'), ffz: liste('Flurförderzeuge ohne eingetragene Anzahl', T('Gerät')) }) };
-  var SATZBLOCK = mit({}, SATZFELDER); SATZBLOCK.handling = HANDLING; SATZBLOCK.begruendung = T('Begründung der Abweichung vom Standard (Satzmatrix)');
+  var SATZBLOCK = mit({}, SATZFELDER); SATZBLOCK.handling = HANDLING; SATZBLOCK.istkosten = ISTKOSTEN; SATZBLOCK.begruendung = T('Begründung der Abweichung vom Standard (Satzmatrix)');
 
   var SCHEMA = objekt('Projektakte der Kalkulation', {
     kopf: objekt('Kopfdaten des Angebots (Anzeige, Dateiname, Summary)', {
       name: T('Bezeichnung des Projekts'), kunde: T('Kunde'), standort: T('Standort'), nummer: T('Angebots- oder Projektnummer'),
       bearbeiter: T('Bearbeiter der Kalkulation'), kennung: T('Projektkennung des Leitstands, bleibt bei Umbenennung gleich'),
+      preiseBis: feld('datum', 'Die angebotenen Preise gelten bis zu diesem Tag (Nr. 106); steht in der Preisanlage'),
       frei: feld('bool', 'Projektkopf vom Leitstand gelöst: Projekt, Kunde, Standort und Nummer pflegt die Kalkulation')
     }),
     quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { leitstand: QUELLSTAND('Leitstand', { kopf: objekt('Projektkopf laut Vorgaben des Leitstands', { name: T('Projekt'), kunde: T('Kunde'), standort: T('Standort'), nummer: T('Nummer') }), laufzeit: objekt('Laufzeit laut Vorgaben des Leitstands, zum Vergleich mit der Laufzeit der Kalkulation', { sop: T('Start (SOP)'), eop: T('Ende (EOP)') }) }), prozesszeitentool: QUELLSTAND('Prozesszeitentool', { mengenVariante: T('Variante des Mengengerüsts im Prozesszeitentool, aus der die Übergabe stammt'),
@@ -190,6 +192,7 @@
       }, { nur: NUR_FREMD }),
       dienstleister: T('Dienstleister', { nur: NUR_FREMD }),
       los: LOS(), bereiche: liste('Bereiche aus dem Prozesszeitentool', T('Bereich')),
+      bereichStunden: je('Einsatzstunden je Jahr und Bereich aus dem Prozesszeitentool (Nr. 105), nur zur Aufteilung je Bereich', { art: 'jahr' }, je('Einsatzstunden je Bereich', { art: 'text', name: 'Bereich' }, Z('Stunden', { min: 0 }))),
       pzt: T('Zeilen-Kennung im Prozesszeitentool (Übernahme)'), quelleFte: T('Herkunft der FTE (Übernahme)'),
       funktionPzt: T('Bezeichnung im Prozesszeitentool'), schichtmodellName: T('Schichtmodell im Prozesszeitentool'), land: T('Land der Zeile im Prozesszeitentool'),
       saetze: SATZ_POSITION(), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(), richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40), oder lagerplaner (Richtwert für Kaufpreis bzw. Leasingrate aus dem Lagerplaner); entfällt, wenn der Wert bestätigt ist')
@@ -216,7 +219,7 @@
       einsatzBisJahr: feld('ganz', 'Einsatz bis zu diesem Jahr; ohne Angabe bis zum Ende des Projekts, auch über die Abschreibung hinaus (Nr. 17)'), restwert: SATZ('Nettoerlös bei Verkauf oder Rücknahme am Ende des Einsatzes, nach Kosten der Verwertung'),
       zinsen: feld('bool', 'kalkulatorische Zinsen rechnen'), los: LOS(), saetze: SATZ_POSITION(),
       lp: T('Kennung im Lagerplaner (Übernahme), bei Standorten Standort/Kennung'), lpStandort: T('Standort im Lagerplaner (Übernahme mehrerer Standorte)'),
-      pzt: T('Kennung des Geräts im Prozesszeitentool (Übernahme)'), ffzTyp: T('Typ des Flurförderzeugs wie im Lagerplaner (aus dem Prozesszeitentool)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(),
+      pzt: T('Kennung des Geräts im Prozesszeitentool (Übernahme)'), einsatzstunden: JW('Einsatzstunden aller Geräte je Jahr aus dem Prozesszeitentool (Nr. 104); Grundlage des Regiesatzes und der Positionen je Einsatzstunde', { min: 0 }), ffzTyp: T('Typ des Flurförderzeugs wie im Lagerplaner (aus dem Prozesszeitentool)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(),
       richtwert: T('lagerplaner: Kaufpreis ist ein Richtwert des Lagerplaners je Fahrzeugtyp; entfällt, wenn der Wert bestätigt ist')
     }), { raum: 'kostenposition' }),
     positionen: liste('Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse', objekt('Position', {
@@ -224,11 +227,11 @@
       block: feld('wahl', 'Kostenblock', { werte: K.POS_BLOECKE, pflicht: true }),
       art: feld('wahl', 'Art bei OPEX (Leasing zählt in den OtO-Wert „Leasing p. a.“)', { werte: K.OPEX_ARTEN, nur: { feld: 'block', werte: ['opex'], stufe: 'fehler' } }),
       preisMonat: SATZ('Preis je Einheit und Bezug (Standard je Monat)'), menge: JW('Menge im Bezug, ein Wert oder je Jahr; bei Bezug jahr die Menge eines vollen Jahres', { min: 0 }),
-      bezug: feld('wahl', 'Berechnungsart (Nr. 61, 80): monat (Standard), jahr, einmalig, leistung (Verbrauch je Einheit eines Preisbausteins), nutzung (je Einsatzstunde einer Funktion), ereignis (Anzahl im Projektjahr), pauschal (Betrag über den Vertrag), kilometer (je gefahrenen Kilometer, Nr. 90)', { werte: K.BEZUG }), bezugsgroesse: T('Kennung des Preisbausteins (leistung), der Funktion (nutzung) oder der Verbindung (kilometer, ohne Angabe alle)'), index: T('Preisindex dieser Position (Nr. 84); ohne Angabe der Index des Kostenblocks', { verweis: 'indizes' }),
+      bezug: feld('wahl', 'Berechnungsart (Nr. 61, 80): monat (Standard), jahr, einmalig, leistung (Verbrauch je Einheit eines Preisbausteins), nutzung (je Einsatzstunde einer Funktion oder eines Geräts), ereignis (Anzahl im Projektjahr), pauschal (Betrag über den Vertrag), kilometer (je gefahrenen Kilometer, Nr. 90)', { werte: K.BEZUG }), bezugsgroesse: T('Kennung des Preisbausteins (leistung), der Funktion (nutzung) oder der Verbindung (kilometer, ohne Angabe alle)'), index: T('Preisindex dieser Position (Nr. 84); ohne Angabe der Index des Kostenblocks', { verweis: 'indizes' }),
       jahr: feld('ganz', 'Jahr der einmaligen Kosten; ohne Angabe das erste'), inflation: feld('bool', 'Preis steigt mit der Inflation'),
       vorlaufMonate: SATZ('Monate vor SOP in der Projektierungsphase (höchstens die Monate des Blocks)'), los: LOS(), saetze: SATZ_POSITION(),
       lp: T('Kennung im Lagerplaner (Übernahme), bei Standorten Standort/Kennung'), lpStandort: T('Standort im Lagerplaner (Übernahme mehrerer Standorte)'),
-      pzt: T('Kennung des Geräts im Prozesszeitentool (Übernahme)'), ffzTyp: T('Typ des Flurförderzeugs wie im Lagerplaner (aus dem Prozesszeitentool)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(), richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40), oder lagerplaner (Richtwert für Kaufpreis bzw. Leasingrate aus dem Lagerplaner); entfällt, wenn der Wert bestätigt ist')
+      pzt: T('Kennung des Geräts im Prozesszeitentool (Übernahme)'), einsatzstunden: JW('Einsatzstunden aller Geräte je Jahr aus dem Prozesszeitentool (Nr. 104); Grundlage des Regiesatzes und der Positionen je Einsatzstunde', { min: 0 }), ffzTyp: T('Typ des Flurförderzeugs wie im Lagerplaner (aus dem Prozesszeitentool)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(), richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40), oder lagerplaner (Richtwert für Kaufpreis bzw. Leasingrate aus dem Lagerplaner); entfällt, wenn der Wert bestätigt ist')
     }), { raum: 'kostenposition' }),
     fahrten: liste('Verbindungen aus dem Fahrtenrechner des Prozesszeitentools (Nr. 90); jede Übernahme mit diesem Block ersetzt sie', objekt('Verbindung', {
       id: T('Kennung im Prozesszeitentool', { pflicht: true }), name: T('Bezeichnung'), preisbaustein: T('Preisbaustein, dessen Menge gefahren wird', { verweis: 'preise' }),

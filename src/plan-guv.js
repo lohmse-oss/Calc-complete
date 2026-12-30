@@ -151,6 +151,81 @@
       mindestmenge: mind ? fehlt(function (e) { return e.mindest === null || !e.menge ? 1 : e.mindest / e.menge; }) : null };
   }
 
-  var API = { ARTEN: ARTEN, LOHN: LOHN, guv: guv, lohnkosten: lohnkosten, lohnSicht: lohnSicht, deckung: deckung };
+  // ───── Deckung je Preisbaustein (Nr. 103) ─────
+  // Drei Preismarken je Einheit (variable Kosten, volle Kosten, Walkaway) und der Betrag, der bei weniger Menge aller Preisbausteine fehlt:
+  // Kosten bei dieser Menge − Kosten im Plan × abgerechneter Anteil. Eine Mindestmenge zählt als abgerechnet.
+  // rechne(faktoren): Rechnung mit Mengen je Preisbaustein (K.rechne mit mengen)
+  function deckungBausteine(P, R, rechne, o) {
+    var stufen = (o || {}).stufen || [0.9, 0.8, 0.7], je = R.kostentraeger.filter(function (p) { return !p.auto && p.imLaufzeitumsatz && p.art !== 'einmal' && p.menge > 0; }).map(function (p) { return deckungZeile(P, p); });
+    var mitMenge = je.filter(function (z) { return z.nachMenge; });
+    stufen.forEach(function (q) {
+      var f = {}; mitMenge.forEach(function (z) { f[z.id] = q; });
+      var x = mitMenge.length ? rechne(f) : null; if (!x || x.gesperrt || !x.szenario) return;
+      mitMenge.forEach(function (z) { z.fehlt[q] = Math.max(0, x.szenario.kostentraeger[z.id].selbstkosten - z.kosten * abgerechnet(z.p, q, R.jahre)); });
+    });
+    je.forEach(function (z) { delete z.p; });
+    return { zeilen: je, stufen: stufen.map(function (q) { return { menge: q, fehlt: je.reduce(function (s, z) { return s + (z.fehlt[q] || 0); }, 0) }; }) };
+  }
+  function deckungZeile(P, p) {
+    var s = p.selbstkosten, art = ((P.preise || []).filter(function (x) { return x.id === p.id; })[0] || {}).art || 'stueck';
+    return { p: p, id: p.id, name: p.name, einheit: p.einheit, kosten: s.gesamt, fix: s.fix, fixAnteil: s.gesamt > 0 ? s.fix / s.gesamt : 0, variabel: s.variabelJeEinheit, voll: s.jeEinheit, walkaway: p.preisWalkaway, preis: p.preis,
+      beitrag: typeof p.preis === 'number' ? p.preis - s.variabelJeEinheit : null, gesichert: !!p.mindestmengen || !!p.staffel || !!(p.baender && p.baender.length), nachMenge: art === 'stueck' || art === 'stunde', fehlt: {} };
+  }
+  function abgerechnet(p, q, jahre) {
+    if (!p.mindestmengen) return q;
+    var m = 0, a = 0; jahre.forEach(function (j) { var x = p.mengen[j] || 0; m += x; a += Math.max(q * x, p.mindestmengen[j] || 0); });
+    return m > 0 ? a / m : q;
+  }
+
+  // ───── Personal und Kosten je Bereich (Nr. 105) ─────
+  // Ein Los oder Bereich an der Kostenposition geht vor; sonst teilen die Personenstunden je Bereich aus dem Prozesszeitentool, bei nur
+  // einem Bereich ganz. Was keinen Bereich hat, steht unter „ohne Bereich“. FTE = Jahresmittel wie in der Management-Summary.
+  function bereichAnteile(x, j) {
+    var o = {}, h = (x.bereichStunden || {})[j], s = 0;
+    if (x.los) { o[x.los] = 1; return o; }
+    if (h) Object.keys(h).forEach(function (b) { s += h[b]; });
+    if (s > 0) Object.keys(h).forEach(function (b) { o[b] = h[b] / s; });
+    else o[(x.bereiche || []).length === 1 ? x.bereiche[0] : ''] = 1;
+    return o;
+  }
+  function fteJahr(R, x, j) {
+    if (x.typ === 'personal' || x.typ === 'overhead') return x.ressource[j] || 0;
+    var h = R.kalender[j].prodStunden * R.monate[j] / 12;
+    return x.typ === 'fremdpersonal' && h > 0 ? (x.ressource[j] || 0) / h : 0;
+  }
+  function alleKosten(R) { return [].concat(R.personal, R.overhead, R.capex, R.positionen, R.implementierung); }
+  function bereiche(P, R) {
+    var ein = {}, B = {}, folge = [];
+    ['personal', 'overhead', 'capex', 'positionen'].forEach(function (l) { (P[l] || []).forEach(function (x) { ein[x.id] = x; }); });
+    function buche(b, j, f, k) {
+      if (!B[b]) { B[b] = { name: b, fte: {}, kosten: {}, summe: 0 }; folge.push(b); }
+      B[b].fte[j] = (B[b].fte[j] || 0) + f; B[b].kosten[j] = (B[b].kosten[j] || 0) + k; B[b].summe += k;
+    }
+    function verteile(r, j) {
+      var a = bereichAnteile(ein[r.id] || {}, j), k = r.kosten[j] || 0, f = fteJahr(R, r, j);
+      if (k || f) Object.keys(a).forEach(function (b) { buche(b, j, f * a[b], k * a[b]); });
+    }
+    alleKosten(R).forEach(function (r) { R.jahre.forEach(function (j) { verteile(r, j); }); });
+    return folge.sort(function (a, b) { return !a - !b || a.localeCompare(b, 'de', { numeric: true }); }).map(function (b) { return B[b]; });
+  }
+
+  // ───── Kennzahlen je Jahr (Nr. 106) ─────
+  function kennzahlenJahre(P, R) {
+    var L = alleKosten(R), M = R.ueberleitung.margeJahr;
+    function kosten(j, f) { return L.reduce(function (s, x) { return s + (f(x) ? x.kosten[j] || 0 : 0); }, 0); }
+    function reihe(f) { var o = {}; R.jahre.forEach(function (j) { o[j] = f(j); }); return o; }
+    return { fte: reihe(function (j) { return R.personal.concat(R.overhead).reduce(function (s, x) { return s + fteJahr(R, x, j); }, 0); }),
+      fremdanteil: reihe(function (j) { var g = kosten(j, function () { return true; }); return g > 0 ? kosten(j, function (x) { return x.typ === 'fremdpersonal' || x.block === 'fremd'; }) / g : null; }),
+      aufschlag: reihe(function (j) { return M[j].umsatz - M[j].selbstkosten; }), aufschlagAnteil: reihe(function (j) { return M[j].umsatz ? 1 - M[j].selbstkosten / M[j].umsatz : null; }),
+      jeFte: R.kostentraeger.filter(function (p) { return !p.auto && p.menge > 0 && (p.art || 'stueck') === 'stueck'; }).map(function (p) { return { id: p.id, name: p.name, einheit: p.einheit, je: reihe(function (j) { return einheitenJeFte(R, p, j); }) }; }) };
+  }
+  // Einheiten je FTE und volles Jahr: Menge ÷ (FTE des Preisbausteins × Anteil des Jahres im Vertrag)
+  function einheitenJeFte(R, p, j) {
+    var f = R.cbd.zeilen.reduce(function (s, z) { return s + (z.kostentraeger === p.id && z.jahr === j ? fteJahr(R, { typ: { FTE: 'personal', Stunden: 'fremdpersonal' }[z.ressourceEinheit] || '', ressource: einJahr(j, z.ressource) }, j) : 0); }, 0);
+    var m = (p.mengen || {})[j]; return f > 1e-9 && m > 0 ? m / (f * R.monate[j] / 12) : null;
+  }
+  function einJahr(j, v) { var o = {}; o[j] = v; return o; }
+
+  var API = { deckungBausteine: deckungBausteine, bereiche: bereiche, kennzahlenJahre: kennzahlenJahre, ARTEN: ARTEN, LOHN: LOHN, guv: guv, lohnkosten: lohnkosten, lohnSicht: lohnSicht, deckung: deckung };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKGUV = API;
 })(typeof window !== 'undefined' ? window : this);

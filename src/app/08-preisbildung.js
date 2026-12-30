@@ -56,7 +56,7 @@
   // Schnellwahl auf ein Übersteuerungsobjekt anwenden. cur: bisher geltende Sätze (Startwerte für „individuell“); fb: Sätze der
   // nächsten Stufe, deren Umlagen das vorbelegte Handling gerade deckt (Gewinn 0)
   function satzArtSetzen(o, art, cur, fb) {
-    K.SATZ_FELDER.concat(['handling']).forEach(function (f) { delete o[f]; });
+    K.SATZ_FELDER.concat(['handling', 'istkosten']).forEach(function (f) { delete o[f]; });
     if (art === 'std') delete o.begruendung;
     else if (art === 'ohneMarge') K.MARGEN.forEach(function (f) { o[f] = 0; });
     else if (art === 'ohne') K.SATZ_FELDER.forEach(function (f) { o[f] = 0; });
@@ -76,6 +76,7 @@
   });
   AKTIONEN['satz-jahre'] = function (t) { var b = t.getAttribute('data-b'); S.offen.satzJahre = S.offen.satzJahre === b ? null : b; zeichne(); };
 
+  var IST_TEXT = 'Nur ankreuzen, wenn der Vertrag die Erstattung der tatsächlichen Kosten vorsieht. In der Risikobewertung steigt und fällt der Preis dann mit diesen Kosten; ohne Haken trägt das Angebot die Abweichung. Der Angebotspreis ändert sich nicht.';
   // Zuschläge im Detail einer Kostenposition: Schnellwahl, Handling, eigene Sätze, Begründung, geltende Sätze und Wirkung
   function zuschlagBox(liste, i) {
     var P = S.P, x = P[liste][i], block = blockVon(liste, x), o = x.saetze || {}, art = K.satzArt(o) || 'std', b = [liste, i, 'saetze'], js = jahre(), jv = jahrSicht();
@@ -83,7 +84,7 @@
     var eff = K.saetze(P, block, jv, x.saetze), ref = K.saetze(P, block, jv), id = 'sa-' + String(x.id).replace(/[^a-zA-Z0-9]/g, '-');
     var a = ok() ? S.R.saetzeAbweichungen.filter(function (y) { return y.ebene === 'position' && y.id === x.id; })[0] : null;
     var h = '<h3 style="margin-top:14px">Zuschläge</h3><div class="felder eng"><div class="feld"><label for="' + id + '">Schnellwahl</label>' + satzWahl(b.join('.'), block, art, true, x.name || x.id, id) + '</div>';
-    if (art === 'handling') h += feld(b.concat('handling'), 'Handling auf die Kosten', 'pct', { erkl: 'Preis = Kosten × (1 + Handling)' });
+    if (art === 'handling') h += feld(b.concat('handling'), 'Handling auf die Kosten', 'pct', { erkl: 'Preis = Kosten × (1 + Handling)' }) + feld(b.concat('istkosten'), 'Abrechnung nach Ist-Kosten', 'bool', { text: 'Kunde erstattet die Ist-Kosten', erkl: IST_TEXT });
     if (art === 'individuell') h += K.SATZ_FELDER.map(function (f) {
       var v = o[f];
       return v && typeof v === 'object' ? anzeige(TEXTE.satzLang[f], esc(verlaufKurz(v, 'pct')) + ' <span class="chip abw">je Jahr</span>') : feld(b.concat(f), TEXTE.satzLang[f], 'pct', { platzhalter: zeigWert(ref[f], 'pct') });
@@ -118,7 +119,7 @@
       }).join('');
       var wahl = std ? '<span class="dim">Stammdaten</span>' : satzWahl('saetze.' + b, b, art, false, TEXTE.block[b]);
       if (zeige('satzJahre')) wahl += '<button type="button" class="ib jw" data-act="satz-jahre" data-b="' + b + '" aria-expanded="' + (offen === b) + '" aria-label="Sätze je Jahr ' + esc(name) + '" title="Sätze je Jahr">⋯</button>';
-      if (hand) wahl += '<span class="hand-satz">Handling ' + eingabe(['saetze', b, 'handling'], 'pct', { label: 'Handling ' + TEXTE.block[b] }) + '</span>';
+      if (hand) wahl += '<span class="hand-satz">Handling ' + eingabe(['saetze', b, 'handling'], 'pct', { label: 'Handling ' + TEXTE.block[b] }) + '</span><label class="check ist-satz" title="' + esc(IST_TEXT) + '">' + eingabe(['saetze', b, 'istkosten'], 'bool', { label: 'Abrechnung nach Ist-Kosten ' + TEXTE.block[b] }) + '<span>Ist-Kosten</span></label>';
       var w = a && R ? K.wirkungSaetze(P, { block: b }) : null;
       h += '<tr class="' + (std ? 'std' : '') + (a || s.begruendung ? ' mit-beg' : '') + '"><td class="name">' + (std ? 'Standard der Gesellschaft' : esc(TEXTE.block[b])) + (B && !std && !B[b].kosten ? '<span class="sub">keine Kosten</span>' : '') + '</td><td class="wahl">' + wahl + '</td>' + zellen +
         '<td class="z' + (ih >= 1 ? ' rot' : '') + '">' + pct(ih, 1) + '</td></tr>';
@@ -188,7 +189,7 @@
       feld('abruf.ffzAuslastung', 'Auslastung', 'pct', { platzhalter: '40', erkl: 'Geplante Belastung des Geräts: Einsatzstunden ÷ verfügbare Stunden. Nicht die technische Verfügbarkeit.' }) +
       feld('abruf.ffzBetriebskosten', 'Betriebskosten', 'pct', { platzhalter: '20', erkl: 'Zuschlag für Energie, Reifen, Schäden' }) +
       feld('abruf.ffzSchichten', 'Schichten je Tag', 'zahl', { platzhalter: '1' }) + '</div>' + regieTabelle(S.R.regiesaetze) +
-      '<p class="hinweis tt">Regiesatz = Kosten des Geräts je Jahr ÷ Anzahl ÷ (Arbeitstage Kunde × Schichten × Stunden je Tag × Auslastung), Vollkosten mit Betriebskosten (wie OPEX der Mappe V6.1). Ein Preisbaustein mit Status Abruf und Gerät rechnet damit seinen Stundenpreis.</p></div>';
+      '<p class="hinweis tt">Regiesatz = Kosten des Geräts je Jahr ÷ Anzahl ÷ (Arbeitstage Kunde × Schichten × Stunden je Tag × Auslastung). Kommt das Gerät mit Einsatzstunden aus dem Prozesszeitentool, zählen diese statt der pauschalen Auslastung. Positionen „je Einsatzstunde“ dieses Geräts, etwa Strom, ersetzen den Zuschlag der Betriebskosten. Vollkosten mit Betriebskosten (wie OPEX der Mappe V6.1). Ein Preisbaustein mit Status Abruf und Gerät rechnet damit seinen Stundenpreis.</p></div>';
     // Beträge je Kostenblock
     var mitKosten = K.BLOECKE.filter(function (b) { return B[b].kosten; });
     h += '<div class="card"><h3>Beträge je Kostenblock</h3><div class="tw"><table class="tb"><thead><tr><th>Kostenblock</th><th class="z">Kosten</th><th class="z">Zuschläge</th><th class="z">Umsatz</th><th class="z">Anteil</th></tr></thead><tbody>' +
@@ -206,7 +207,7 @@
   function regieTabelle(rs) {
     if (!rs || !rs.length) return '<p class="hinweis">Keine Leasinggeräte und kein Abrufbaustein mit Gerät.</p>';
     return '<div class="tw"><table class="tb"><thead><tr><th>Gerät</th><th class="z">Anzahl</th><th class="z">Einsatzstunden je Gerät und Jahr</th><th class="z" title="ohne Strom, Wartung und andere Betriebskosten">Gerät je Stunde</th><th class="z" title="Gerät und Betriebskosten, ohne Zuschläge">mit Betriebskosten je Stunde</th></tr></thead><tbody>' +
-      rs.map(function (r) { return '<tr><td class="name">' + esc(r.name || r.id) + '</td><td class="z">' + zahl(r.anzahl, 1) + '</td><td class="z">' + zahl(r.stunden, 0) + '</td><td class="z">' + euro(r.kostenStunde, 2) + '</td><td class="z">' + euro(r.vollkostenStunde, 2) + '</td></tr>'; }).join('') +
+      rs.map(function (r) { return '<tr><td class="name">' + esc(r.name || r.id) + '</td><td class="z">' + zahl(r.anzahl, 1) + '</td><td class="z">' + zahl(r.stunden, 0) + '<span class="sub">' + (r.quelle ? 'Prozesszeitentool' : 'aus Auslastung ' + pct(r.auslastung, 0)) + '</span></td><td class="z">' + euro(r.kostenStunde, 2) + '</td><td class="z">' + euro(r.vollkostenStunde, 2) + '</td></tr>'; }).join('') +
       '</tbody></table></div>';
   }
 
@@ -473,7 +474,7 @@
       '<p class="hinweis tt">Fixer und variabler Preisteil beziehen sich auf den kalkulierten Preis. Zeile wählen für Rechenweg, Kostenarten und Preis-Mengen-Kurve.</p></div>';
     var p = liste.filter(function (x) { return x.id === sel; })[0];
     if (p) h += preisDetail(p);
-    return h;
+    return h + deckungTabelle();
   };
   // Anteile der Gleitklausel wie im Kern: Übersteuerung aus preisformel, sonst je Preisbaustein
   function gkPersonal(p) { var F = S.P.preisformel || {}; return typeof F.personalanteil === 'number' ? F.personalanteil : p.personalanteil || 0; }

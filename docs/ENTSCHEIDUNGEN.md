@@ -1377,7 +1377,7 @@ Aus der Mängelliste: Die Übergabe nannte die Stunden nur je Schichtblock; Nach
 - `verrechnung: 'kombination'` teilt in Einmalpreis (`einmalAnteil`) und Umlage; beide ergeben immer 100 %.
 - Kosten am Vertragsende (`implementierung.abschluss`) fallen im letzten Projektjahr an und haben dieselben Verrechnungen.
 - Die Unterdeckung bei 90, 80 und 70 % der Menge und bei der Mindestmenge steht unter *Implementierung*. Sie zählt nur den
-  umgelegten Betrag, nicht die übrigen Fixkosten; diese zeigt weiter die Preis-Mengen-Kurve.
+  umgelegten Betrag. Seit Nr. 103 zeigt das Preisblatt die Unterdeckung für alle fixen Kosten.
 
 ### 72 Vorschlag der NL-Umlage
 
@@ -1592,6 +1592,46 @@ Absicherung: `test/uebernahme-ohne-tarif-test.js`.
 - **Alte Dateien:** Ohne gespeicherte Selbstkosten gibt es bis zur nächsten Simulation keinen Befund zum Preis.
 
 Umgesetzt in `src/app/09k-freigabe.js`. Absicherung: `test/ui-test.js`.
+
+### 102 Abrechnung nach Ist-Kosten
+
+- **Entscheidung (30.12.2026):** Kosten mit „Kosten + Handling“ tragen im Risikoteil weiter Kostenrisiko. Nur wenn der Haken „Abrechnung nach Ist-Kosten“ gesetzt ist, zahlt der Kunde die Kosten des Laufs mit Handling. Der Haken gilt je Kostenblock oder Kostenposition, dort, wo das Handling steht.
+- **Rechnung:** Ausgleich je Preisbaustein = Ist-Umsatz dieser Kosten im Lauf − geplanter Ist-Umsatz × Umsatz im Lauf ÷ Umsatz im Plan. Bei Planwerten ist er null, auch bei einem Preis von Hand. Angebotspreis und Überleitung ändern sich nicht.
+- **Grenze:** Beträge aus Ereignissen gelten nicht als erstattet.
+
+Umgesetzt in `src/kalk-kern.js` (`umsatzIst`), `src/risiko.js`. Absicherung: `test/block4-test.js`.
+
+### 103 Deckung je Preisbaustein
+
+- **Entscheidung (30.12.2026):** Das Preisblatt zeigt je Preisbaustein variable Kosten, volle Kosten, Walkaway, Preis, Deckungsbeitrag, Fixanteil und den Betrag, der bei 90, 80 und 70 % der Menge fehlt. Damit zählt die Unterdeckung alle fixen Kosten und nicht nur umgelegte einmalige (ändert Nr. 71). Nur Anzeige.
+- **Rechnung:** Alle Preisbausteine mit Preis je Stück oder Stunde fallen gemeinsam auf die Stufe. Es fehlt: Kosten bei dieser Menge − Kosten im Plan × abgerechneter Anteil. Eine Mindestmenge zählt als abgerechnet. Preise je Monat, Jahr oder pauschal hängen nicht an der Menge.
+- **Hinweise zur Kenntnis:** Fixanteil über 50 % ohne Mindestmenge, Staffel oder Mengenband; Laufzeit unter 36 Monaten mit Investitionen ohne Weiterverwendung oder umgelegten einmaligen Kosten. Beide Schwellen sind Annahmen dieser Kalkulation.
+
+Umgesetzt in `src/plan-guv.js` (`deckungBausteine`), `src/app/09l-deckung.js`. Absicherung: `test/block4-test.js`, `test/block4-ui-test.js`.
+
+### 104 Gerätekosten je Einsatzstunde
+
+- **Entscheidung (30.12.2026):** Kommt ein Gerät mit Einsatzstunden aus dem Prozesszeitentool, rechnet der Regiesatz mit diesen Stunden statt mit pauschaler Auslastung. Ohne Einsatzstunden bleibt die Pauschale (40 %).
+- **Strom und Wartung:** Eine Position „je Einsatzstunde“ kann sich auf ein Gerät beziehen, etwa 5 kWh je Stunde × Strompreis. Solche Positionen ersetzen im Regiesatz den pauschalen Zuschlag der Betriebskosten.
+- **Wirkung:** Gerätekosten ändern sich erst mit der nächsten Übernahme. Bei mehreren Standorten des Lagerplaners mit demselben Fahrzeugtyp bleibt die Pauschale, weil sich die Stunden nicht aufteilen lassen.
+
+Umgesetzt in `src/uebernahme.js`, `src/kalk-kern.js` (`regieDaten`). Absicherung: `test/block4-test.js`.
+
+### 105 Personal und Kosten je Bereich
+
+- **Entscheidung (30.12.2026):** Unter *Personal* stehen Brutto-FTE und Selbstkosten je Bereich und Jahr. Ein „Los oder Bereich“ an der Kostenposition geht vor. Sonst teilen die Personenstunden je Bereich aus der Übergabe (`bereichStunden`). Der Rest steht unter „ohne Bereich“. Nur Anzeige.
+- **Grenze:** Mengen je Standort im Leitstand folgen später. Übergaben ohne `bereichStunden` zeigen Funktionen mit mehreren Bereichen unter „ohne Bereich“.
+
+Umgesetzt in `src/plan-guv.js` (`bereiche`), `src/app/09l-deckung.js`. Absicherung: `test/block4-test.js`.
+
+### 106 Kennzahlen, Vorlagen und Gültigkeit der Preise
+
+- **Kennzahlen je Jahr** in der Management-Summary: Brutto-FTE, Fremdanteil (Fremdpersonal und Fremdleistungen ÷ Selbstkosten), „Umlagen + Risiko + Gewinn“ (Umsatz − Selbstkosten), Einheiten je FTE und Jahr.
+- **Vorlagen:** Ereignisse und Abrufpositionen legen Name und Rechenart an, keine Beträge. Die Wahrscheinlichkeit steht wie bei jedem neuen Ereignis auf 10 %. Ein Ereignis ohne Betrag oder Faktor steht unter „Zu prüfen“. Abrufpositionen rechnen mit dem Stundensatz der ersten eigenen Funktion, bis eine andere gewählt ist.
+- **Fremdleistungen** stehen von selbst mit ±10 % in den Spannen der Risikobewertung.
+- **Preise gelten bis:** Datum unter *Projekt & Zeitraum*, steht in der Preisanlage; nach Ablauf „Zu prüfen“.
+
+Umgesetzt in `src/plan-guv.js`, `src/risiko.js`, `src/app/06-leistung.js`, `src/app/09c-bewertung.js`, `src/app/09d-abgabe.js`. Absicherung: `test/block4-test.js`, `test/block4-ui-test.js`.
 
 ## Noch offen (Werte, keine Grundsatzfragen)
 

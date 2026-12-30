@@ -45,6 +45,7 @@
     inflation: { label: 'Inflation je Jahr', gruppe: 'Sachkosten', art: 'delta', spanne: 0.015 },
     'block.miete': { label: 'Mietpreise', gruppe: 'Sachkosten', art: 'faktor', spanne: 0.075 },
     'block.opex': { label: 'Betriebskosten (Leasing, Energie)', gruppe: 'Sachkosten', art: 'faktor', spanne: 0.15 },
+    'block.fremd': { label: 'Fremdleistungen', gruppe: 'Sachkosten', art: 'faktor', spanne: 0.1 },
     capex: { label: 'Investitionspreise', gruppe: 'Sachkosten', art: 'faktor', spanne: 0.1 },
     fremdsatz: { label: 'Stundensatz Fremdpersonal', gruppe: 'Personal', art: 'faktor', spanne: 0.05 },
     anlauf: { label: 'Dauer des Anlaufs', gruppe: 'Personal', art: 'faktor', spanne: 0.5 },
@@ -76,8 +77,7 @@
     if (o.einzeln) mengenBausteine(P).forEach(function (p) { add('menge.pb.' + p.id, sp); });
     add('tarif'); add('personal'); add('krankheit'); add('inflation');
     var bl = {}; (P.positionen || []).forEach(function (p) { bl[p.block] = 1; });
-    if (bl.miete) add('block.miete');
-    if (bl.opex) add('block.opex');
+    ['miete', 'opex', 'fremd'].forEach(function (b) { if (bl[b]) add('block.' + b); });
     if ((P.capex || []).length) add('capex');
     var spSatz = P.spitze && [P.spitze].concat(Object.keys(P.spitze.lohngruppen || {}).map(function (lg) { return P.spitze.lohngruppen[lg] || {}; })).some(function (r) { return ok(r.stundensatz); });
     if ((P.personal || []).some(function (f) { return f.herkunft === 'fremd'; }) || spSatz) add('fremdsatz');
@@ -258,9 +258,33 @@
         bezugspreis: pBand && ok(pBand.preis) ? pBand.preis : (sM ? sU / sM : null), regel: p.preisregel, personalanteil: p.personalanteil, festanteil: p.festanteil,
         I0: p.preisregel === 'gleitklausel' || p.preisregel === 'kunde' ? K.preisIndex(P, p.preisregel, p.personalanteil, p.festanteil) : null };
     });
+    R0.kostentraeger.forEach(function (p) { if (p.umsatzIst) pb.forEach(function (q) { if (q.id === p.id) q.istPlan = p.umsatzIst; }); });
+    pb.forEach(function (p) { if (p.istPlan) p.umsatz0 = umsatzVon(P, p, p.mengen, p.I0, jahre, { jahre: 0, ausserhalb: 0 }); });
     return { P: P, js: JSON.stringify(P), R0: R0, jahre: jahre, laufzeitumsatz: lzu0, umlagen: uml0, umlagenQuote: lzu0 ? uml0 / lzu0 : 0, risiko: ris0,
       selbstkosten: R0.ueberleitung.selbstkosten, ebita: R0.ueberleitung.ebita - ris0, marge: lzu0 ? (R0.ueberleitung.ebita - ris0) / lzu0 : null, plan: plan, pb: pb };
   }
+  // Umsatz eines Preisbausteins über die Laufzeit bei anderen Mengen; bd zählt die Jahre mit Mengenbändern und außerhalb der Bänder
+  function umsatzVon(c, p, mengen, I1, jahre, bd) {
+    if (p.staffel) return K.staffelUmsatz(c, p, abgerechnet(p, mengen, jahre), I1).summe;
+    var ums = 0;
+    jahre.forEach(function (j) {
+      var pr = p.preise[j]; if (!ok(pr)) return;
+      var q = num(mengen[j]);
+      pr = pr * bandFaktor(p, q, num(p.mengen[j]), bd);
+      if (I1 && p.I0[j]) pr = pr * I1[j] / p.I0[j];
+      ums += pr * (p.mindest ? Math.max(q, num(p.mindest[j])) : q);
+    });
+    return ums;
+  }
+  function bandFaktor(p, q, pl, bd) {
+    if (!p.baender || !(pl > 0)) return 1;
+    var b = band(p.baender, q / pl); bd.jahre++;
+    if (!b) bd.ausserhalb++;
+    return b && ok(b.preis) && p.bezugspreis ? b.preis / p.bezugspreis : 1;
+  }
+  // Abrechnung nach Ist-Kosten (Nr. 102): Der Kunde zahlt für diese Kosten den Betrag des Laufs mit Handling statt des Anteils im
+  // Angebotspreis. Bei Planwerten ist der Ausgleich null, auch wenn der Preis von Hand gesetzt ist.
+  function istAusgleich(p, umsatz, sz) { return p.umsatz0 ? num(sz.umsatzIst) - p.istPlan * umsatz / p.umsatz0 : 0; }
   function lauf(B, params, werte, an) {
     var c = JSON.parse(B.js), m = {}, extra = 0;
     (params || []).forEach(function (p, k) { wende(c, m, p, werte[k], B); });
@@ -272,24 +296,14 @@
     });
     var R = K.rechne(c, { mengen: mengen });
     if (R.gesperrt) return null;
-    var sz = R.szenario, ums = 0, bJ = 0, bAus = 0;
+    var sz = R.szenario, ums = 0, bd = { jahre: 0, ausserhalb: 0 };
     B.pb.forEach(function (p) {
-      var I1 = p.I0 ? K.preisIndex(c, p.regel, p.personalanteil, p.festanteil) : null;
-      if (p.staffel) { ums += K.staffelUmsatz(c, p, abgerechnet(p, sz.mengen[p.id], B.jahre), I1).summe; return; }
-      B.jahre.forEach(function (j) {
-        var pr = p.preise[j]; if (!ok(pr)) return;
-        var q = num(sz.mengen[p.id][j]), pl = num(p.mengen[j]);
-        if (p.baender && pl > 0) {
-          var b = band(p.baender, q / pl); bJ++;
-          if (b && ok(b.preis) && p.bezugspreis) pr = pr * b.preis / p.bezugspreis; else if (!b) bAus++;
-        }
-        if (I1 && p.I0[j]) pr = pr * I1[j] / p.I0[j];
-        ums += pr * (p.mindest ? Math.max(q, num(p.mindest[j])) : q);
-      });
+      var u = umsatzVon(c, p, sz.mengen[p.id], p.I0 ? K.preisIndex(c, p.regel, p.personalanteil, p.festanteil) : null, B.jahre, bd);
+      ums += u + (p.istPlan ? istAusgleich(p, u, sz.kostentraeger[p.id]) : 0);
     });
     // Ergebnis vor kalkulatorischen Zinsen wie das EBITA (Nr. 25): Zinsen in den Selbstkosten zählen nicht
     var kosten = sz.selbstkosten - num(sz.zinsenSumme) - num(sz.optionen) + extra, ul = ums * B.umlagenQuote, erg = ums - kosten - ul;
-    return { umsatz: ums, selbstkosten: kosten, umlagen: ul, ergebnis: erg, marge: ums ? erg / ums : null, szenario: sz, baender: { jahre: bJ, ausserhalb: bAus } };
+    return { umsatz: ums, selbstkosten: kosten, umlagen: ul, ergebnis: erg, marge: ums ? erg / ums : null, szenario: sz, baender: bd };
   }
 
   // Gemeinsame Vorbereitung für Tornado und Kipppunkte

@@ -29,7 +29,7 @@
     h += '<div class="card"><h3>Personal und Stundensätze</h3><div class="felder eng">' + anzeige('FTE gesamt', zahl(O.fte.gesamt, 2), { erkl: 'direkt ' + zahl(O.fte.direkt, 2) + ' · indirekt ' + zahl(O.fte.indirekt, 2) + ' (Mittel der Laufzeit)' }) +
       anzeige('Netto-Stunden je FTE', zahl(O.nettoStunden, 1), { erkl: 'produktive Stunden je Jahr' }) + anzeige('Umsatz je Stunde', euro(O.vollkostenStundensatz, 2), { erkl: 'Umsatz p. a. ÷ (FTE × Netto-Stunden); enthält Gewinn, Umlagen, Sachkosten und Fremdleistung, kein Stundenlohn und kein Kostensatz' }) +
       anzeige('Umsatz je FTE und Jahr', euro(O.umsatzJeFte)) + '</div>' + (R.regiesaetze.length ? '<h3 style="margin-top:12px">Regiesätze der Geräte</h3>' + regieTabelle(R.regiesaetze) : '') + '</div>';
-    h += guvKarte(P, R);
+    h += guvKarte(P, R) + kennzahlenKarte(P, R);
     var Op = R.option;
     if (Op && !Op.fehler) {
       h += '<div class="card"><h3>Optionszeitraum bis ' + datumDe(Op.bis) + '</h3><div class="felder eng">' + anzeige('Umsatz der Option', euro(Op.umsatz)) + anzeige('EBITA der Option', euro(Op.ebita), { erkl: pct(Op.marge) }) + '</div>' +
@@ -161,7 +161,7 @@
     };
     h += '<div class="card angebot"><div class="card-kopf"><h3>Preisanlage' + (E.entwurf ? ' – Entwurf' : '') + '</h3><div class="aktionen">' + (E.freigegeben ? '<span class="chip ok">freigegeben</span>' : '<span class="chip gelb">' + (E.entwurf ? 'Entwurf' : 'nicht freigegeben') + '</span>') + '</div></div>' +
       '<div class="felder eng">' + anzeige('Projekt', esc(((EP.kopf || {}).name) || titel() || '–')) + anzeige('Kunde', esc(((EP.kopf || {}).kunde) || '–')) + anzeige('Angebotsnummer', esc(((EP.kopf || {}).nummer) || '–')) +
-      anzeige('Laufzeit', datumDe(EP.zeitraum.sop) + ' bis ' + datumDe(EP.zeitraum.eop)) + anzeige('Preisregel', esc(TEXTE.regel[EP.preisregel || 'festpreis']), { erkl: fest ? 'ein Preis für alle Jahre' : '' }) + '</div>' +
+      anzeige('Laufzeit', datumDe(EP.zeitraum.sop) + ' bis ' + datumDe(EP.zeitraum.eop)) + anzeige('Preisregel', esc(TEXTE.regel[EP.preisregel || 'festpreis']), { erkl: fest ? 'ein Preis für alle Jahre' : '' }) + anzeige('Preise gelten bis', EP.zeitraum.preiseBis ? datumDe(EP.zeitraum.preiseBis) : '–') + '</div>' +
       '<h3 style="margin-top:12px">Leistungen mit Planmenge</h3>' + tab(plan, true) +
       '<p class="hinweis">Laufzeitumsatz bei Planmengen: <b>' + euro(E.laufzeitumsatz.angebot) + '</b>. Preise netto zuzüglich Umsatzsteuer.</p>' +
       (sonst.length ? '<h3 style="margin-top:12px">Leistungen auf Abruf, Optionen, unverbindlich</h3>' + tab(sonst, false) : '') +
@@ -199,6 +199,7 @@
     E.preise.forEach(function (p, i) { z.push([i + 1, p.name, p.einheit || '', TEXTE.status[p.status] || p.status, p.imLaufzeitumsatz ? 'ja' : 'nein'].concat(js.map(function (j) { return p.preise[j]; }), js.map(function (j) { return (p.mengen || {})[j]; }))); });
     E.preise.filter(function (p) { return p.staffel; }).forEach(function (p) { z.push(['', p.name, 'Staffel ' + STAFFEL_ART[p.staffel.art] + ' ' + STAFFEL_PERIODE[p.staffel.periode || 'jahr'], staffelText(p.staffel, { stellen: 4 })]); });
     z.push([], ['', 'Laufzeitumsatz', '', '', '', E.laufzeitumsatz.angebot], ['', E.vermerk]);
+    var bis = ((st ? st.eingaben : S.P).zeitraum || {}).preiseBis; if (bis) z.push(['', 'Preise gelten bis', datumDe(bis)]);
     herunterladen(dateiName(E.entwurf ? 'Preisanlage-Entwurf' : 'Preisanlage', '.csv'), csv(z), 'text/csv;charset=utf-8');
     melde('Preisanlage exportiert' + (E.entwurf ? ' (Entwurf)' : ''));
   };

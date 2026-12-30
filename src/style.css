@@ -304,6 +304,11 @@ td .einheit.lang input { padding-right: 40px !important; }
 .einheit span { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 12px; pointer-events: none; }
 .check { display: inline-flex; align-items: center; gap: 8px; height: 30px; }
 .check input { width: 16px; height: 16px; }
+.ist-satz { height: 24px; margin-left: 8px; white-space: nowrap; }
+select.btn.vorlage { width: 150px; flex: 0 0 auto; }
+.card-kopf select.btn.vorlage { width: 110px; }
+td input.zelle.ev-name { min-width: 190px; }
+table.tb.deckung th, table.tb.deckung td { padding-left: 6px; padding-right: 6px; }
 /* Berechnet: kein Feld, kein Rand */
 .wert { height: 30px; display: flex; align-items: center; padding: 0 8px; background: transparent; border-radius: 6px; font-variant-numeric: tabular-nums; color: var(--text); }
 /* Abweichend vom Standard oder Vorjahr: Feld bleibt Feld, Schrift fett, dunkle Eckmarke oben rechts */

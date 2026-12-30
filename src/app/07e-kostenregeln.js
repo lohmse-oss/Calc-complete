@@ -8,13 +8,15 @@
     jahr: { preis: 'Preis je Einheit', menge: 'Menge je Jahr', erkl: '; Menge eines vollen Jahres, angebrochene Jahre zählen anteilig', formel: ' × Anteil des Jahres im Vertrag', zeit: function (j) { return ' × ' + zahl(S.R.monate[j] / 12, 2) + ' Jahr'; } },
     einmalig: { preis: 'Preis einmalig', menge: 'Menge', formel: ' im genannten Jahr', zeit: function () { return ' einmalig'; } },
     leistung: { preis: 'Preis je Verbrauchseinheit', menge: 'Verbrauch je Leistungseinheit', formel: ' × Planmenge des Preisbausteins', zeit: function () { return ' verbraucht'; } },
-    nutzung: { preis: 'Preis je Verbrauchseinheit', menge: 'Verbrauch je Einsatzstunde', formel: ' × Einsatzstunden der Funktion', zeit: function () { return ' verbraucht'; } },
+    nutzung: { preis: 'Preis je Verbrauchseinheit', menge: 'Verbrauch je Einsatzstunde', formel: ' × Einsatzstunden der Funktion oder des Geräts', zeit: function () { return ' verbraucht'; } },
     kilometer: { preis: 'Preis je Verbrauchseinheit', menge: 'Verbrauch je Kilometer', erkl: '; Diesel 30 l auf 100 km: 0,3; Maut: 1 oder der mautpflichtige Anteil', formel: ' × Kilometer je Jahr aus dem Prozesszeitentool', zeit: function () { return ' verbraucht'; } },
     ereignis: { preis: 'Preis je Ereignis', menge: 'Anzahl im Projektjahr', erkl: '; angebrochene Jahre werden nicht gekürzt', formel: ' × Anzahl im Projektjahr', zeit: function () { return ' Ereignisse'; } },
     pauschal: { preis: 'Betrag über den Vertrag', menge: 'Menge', erkl: '; Jahre mit Menge 0 bekommen keinen Anteil, der Betrag verteilt sich auf die übrigen', formel: ', nach Monaten auf die Jahre mit Menge verteilt', zeit: function () { return ' pauschal'; } }
   };
   function posArt(x) { return POS_TEXT[x.bezug || 'monat'] || POS_TEXT.monat; }
-  function bezugsWahl(P, art) { return ((art === 'leistung' ? P.preise : art === 'kilometer' ? K.KM.linien(P) : P.personal) || []).map(function (y) { return [y.id, y.name || y.id]; }); }
+  // Geräte mit Einsatzstunden aus dem Prozesszeitentool stehen bei „je Einsatzstunde“ unter den Funktionen (Nr. 104)
+  function geraeteMitStunden(P) { return (P.positionen || []).concat(P.capex || []).filter(function (g) { return g.pzt && g.einsatzstunden; }); }
+  function bezugsWahl(P, art) { return ((art === 'leistung' ? P.preise : art === 'kilometer' ? K.KM.linien(P) : (P.personal || []).concat(geraeteMitStunden(P))) || []).map(function (y) { return [y.id, y.name || y.id]; }); }
   // „je Kilometer“ steht oben, aber nur bei Positionen, die zum Fahren gehören (Nr. 90)
   function bezugsArten(x) {
     var L = K.BEZUG.slice(1).filter(function (b) { return b !== 'kilometer'; });
@@ -24,11 +26,11 @@
     if (K.BEZUG_VERBRAUCH.indexOf(bz) < 0) return '';
     var L = bezugsWahl(S.P, bz), km = bz === 'kilometer';
     if (km && L.length < 2 && !hole(S.P, b).bezugsgroesse) return '';
-    return feld(b.concat('bezugsgroesse'), km ? 'Verbindung' : bz === 'leistung' ? 'Preisbaustein' : 'Funktion', 'wahl', { werte: L, leer: km ? 'alle Verbindungen' : 'wählen', nach: 'bezugsgroesse' });
+    return feld(b.concat('bezugsgroesse'), km ? 'Verbindung' : bz === 'leistung' ? 'Preisbaustein' : 'Funktion oder Gerät', 'wahl', { werte: L, leer: km ? 'alle Verbindungen' : 'wählen', nach: 'bezugsgroesse' });
   }
   function posPreisFelder(b, x) {
     var bz = x.bezug || 'monat';
-    return feld(b.concat('bezug'), 'Berechnungsart', 'wahl', { werte: bezugsArten(x), leer: 'je Monat', nach: 'bezugWechsel', erkl: 'gilt für Preis und Menge; je Leistungseinheit folgt der Menge eines Preisbausteins, je Einsatzstunde dem Personal' }) +
+    return feld(b.concat('bezug'), 'Berechnungsart', 'wahl', { werte: bezugsArten(x), leer: 'je Monat', nach: 'bezugWechsel', erkl: 'gilt für Preis und Menge; je Leistungseinheit folgt der Menge eines Preisbausteins, je Einsatzstunde dem Personal oder einem Gerät, etwa Strom je Gerätestunde' }) +
       bezugsFeld(b, bz) +
       feld(b.concat('preisMonat'), posArt(x).preis, 'euro', { dez: K.BEZUG_VERBRAUCH.indexOf(bz) >= 0 ? 4 : 2 }) +
       (bz === 'einmalig' ? feld(b.concat('jahr'), 'fällt an im Jahr', 'wahl', { werte: jahre().map(function (j) { return [j, String(j)]; }), leer: 'erstes Jahr', nach: 'jahrZahl' }) : '');

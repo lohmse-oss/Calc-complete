@@ -38,6 +38,7 @@ Kopfdaten des Angebots (Anzeige, Dateiname, Summary).
 | `kopf.nummer` | Text |  |  | Angebots- oder Projektnummer |
 | `kopf.bearbeiter` | Text |  |  | Bearbeiter der Kalkulation |
 | `kopf.kennung` | Text |  |  | Projektkennung des Leitstands, bleibt bei Umbenennung gleich |
+| `kopf.preiseBis` | Datum JJJJ-MM-TT |  |  | Die angebotenen Preise gelten bis zu diesem Tag (Nr. 106); steht in der Preisanlage |
 | `kopf.frei` | ja/nein |  |  | Projektkopf vom Leitstand gelöst: Projekt, Kunde, Standort und Nummer pflegt die Kalkulation |
 
 ### `quellen`
@@ -197,6 +198,7 @@ Zuschlagssätze: `standard` und je Kostenblock; ein fehlender Satz gilt wie der 
 | `saetze.*.nl` | Zahl ≥ 0 oder je Jahr |  |  | Umlage Niederlassung, Anteil im Hundert, eine Zahl oder je Jahr |
 | `saetze.*.verhandlung` | Zahl ≥ 0 oder je Jahr |  |  | Verhandlungsaufschlag, Anteil im Hundert, eine Zahl oder je Jahr |
 | `saetze.*.handling` | Zahl ≥ 0 oder je Jahr |  |  | Handling: Aufschlag auf die Kosten (Preis = Kosten × (1 + Satz)); Umlagen bleiben, Risiko und Verhandlung 0, Gewinn ist der Rest |
+| `saetze.*.istkosten` | ja/nein |  |  | Abrechnung nach Ist-Kosten (Nr. 102), nur mit Handling: Der Kunde erstattet die tatsächlichen Kosten; in der Risikobewertung folgt der Preis dann den Kosten |
 | `saetze.*.begruendung` | Text |  |  | Begründung der Abweichung vom Standard (Satzmatrix) |
 
 ### `zielmarge`
@@ -391,6 +393,7 @@ Direktes Personal: Eigenpersonal mit Lohnkette oder Fremdpersonal mit Stundensat
 | `personal[].dienstleister` | Text |  |  | Dienstleister (nur bei herkunft fremd) |
 | `personal[].los` | Text |  | `lose` | Los oder Bereich (Kennung aus `lose`) |
 | `personal[].bereiche` | Liste |  |  | Bereiche aus dem Prozesszeitentool |
+| `personal[].bereichStunden` | je undefined |  |  | Einsatzstunden je Jahr und Bereich aus dem Prozesszeitentool (Nr. 105), nur zur Aufteilung je Bereich |
 | `personal[].pzt` | Text |  |  | Zeilen-Kennung im Prozesszeitentool (Übernahme) |
 | `personal[].quelleFte` | Text |  |  | Herkunft der FTE (Übernahme) |
 | `personal[].funktionPzt` | Text |  |  | Bezeichnung im Prozesszeitentool |
@@ -404,6 +407,7 @@ Direktes Personal: Eigenpersonal mit Lohnkette oder Fremdpersonal mit Stundensat
 | `personal[].saetze.nl` | Zahl ≥ 0 oder je Jahr |  |  | Umlage Niederlassung, Anteil im Hundert, eine Zahl oder je Jahr |
 | `personal[].saetze.verhandlung` | Zahl ≥ 0 oder je Jahr |  |  | Verhandlungsaufschlag, Anteil im Hundert, eine Zahl oder je Jahr |
 | `personal[].saetze.handling` | Zahl ≥ 0 oder je Jahr |  |  | Handling: Aufschlag auf die Kosten (Preis = Kosten × (1 + Satz)); Umlagen bleiben, Risiko und Verhandlung 0, Gewinn ist der Rest |
+| `personal[].saetze.istkosten` | ja/nein |  |  | Abrechnung nach Ist-Kosten (Nr. 102), nur mit Handling: Der Kunde erstattet die tatsächlichen Kosten; in der Risikobewertung folgt der Preis dann den Kosten |
 | `personal[].saetze.begruendung` | Text |  |  | Begründung der Abweichung vom Kostenblock |
 | `personal[].abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
 | `personal[].abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |
@@ -433,6 +437,7 @@ Indirekte Personalkosten (Standortteam).
 | `overhead[].saetze.nl` | Zahl ≥ 0 oder je Jahr |  |  | Umlage Niederlassung, Anteil im Hundert, eine Zahl oder je Jahr |
 | `overhead[].saetze.verhandlung` | Zahl ≥ 0 oder je Jahr |  |  | Verhandlungsaufschlag, Anteil im Hundert, eine Zahl oder je Jahr |
 | `overhead[].saetze.handling` | Zahl ≥ 0 oder je Jahr |  |  | Handling: Aufschlag auf die Kosten (Preis = Kosten × (1 + Satz)); Umlagen bleiben, Risiko und Verhandlung 0, Gewinn ist der Rest |
+| `overhead[].saetze.istkosten` | ja/nein |  |  | Abrechnung nach Ist-Kosten (Nr. 102), nur mit Handling: Der Kunde erstattet die tatsächlichen Kosten; in der Risikobewertung folgt der Preis dann den Kosten |
 | `overhead[].saetze.begruendung` | Text |  |  | Begründung der Abweichung vom Kostenblock |
 | `overhead[].richtwert` | Text |  |  | Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40), oder lagerplaner (Richtwert für Kaufpreis bzw. Leasingrate aus dem Lagerplaner); entfällt, wenn der Wert bestätigt ist |
 
@@ -480,10 +485,12 @@ Investitionen.
 | `capex[].saetze.nl` | Zahl ≥ 0 oder je Jahr |  |  | Umlage Niederlassung, Anteil im Hundert, eine Zahl oder je Jahr |
 | `capex[].saetze.verhandlung` | Zahl ≥ 0 oder je Jahr |  |  | Verhandlungsaufschlag, Anteil im Hundert, eine Zahl oder je Jahr |
 | `capex[].saetze.handling` | Zahl ≥ 0 oder je Jahr |  |  | Handling: Aufschlag auf die Kosten (Preis = Kosten × (1 + Satz)); Umlagen bleiben, Risiko und Verhandlung 0, Gewinn ist der Rest |
+| `capex[].saetze.istkosten` | ja/nein |  |  | Abrechnung nach Ist-Kosten (Nr. 102), nur mit Handling: Der Kunde erstattet die tatsächlichen Kosten; in der Risikobewertung folgt der Preis dann den Kosten |
 | `capex[].saetze.begruendung` | Text |  |  | Begründung der Abweichung vom Kostenblock |
 | `capex[].lp` | Text |  |  | Kennung im Lagerplaner (Übernahme), bei Standorten Standort/Kennung |
 | `capex[].lpStandort` | Text |  |  | Standort im Lagerplaner (Übernahme mehrerer Standorte) |
 | `capex[].pzt` | Text |  |  | Kennung des Geräts im Prozesszeitentool (Übernahme) |
+| `capex[].einsatzstunden` | Zahl ≥ 0 oder je Jahr |  |  | Einsatzstunden aller Geräte je Jahr aus dem Prozesszeitentool (Nr. 104); Grundlage des Regiesatzes und der Positionen je Einsatzstunde |
 | `capex[].ffzTyp` | Text |  |  | Typ des Flurförderzeugs wie im Lagerplaner (aus dem Prozesszeitentool) |
 | `capex[].abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
 | `capex[].abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |
@@ -503,7 +510,7 @@ Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse.
 | `positionen[].art` | Auswahl: leasing, verbrauch |  |  | Art bei OPEX (Leasing zählt in den OtO-Wert „Leasing p. a.“) (nur bei block opex) |
 | `positionen[].preisMonat` | Zahl ≥ 0 |  |  | Preis je Einheit und Bezug (Standard je Monat) |
 | `positionen[].menge` | Zahl ≥ 0 oder je Jahr |  |  | Menge im Bezug, ein Wert oder je Jahr; bei Bezug jahr die Menge eines vollen Jahres |
-| `positionen[].bezug` | Auswahl: monat, jahr, einmalig, leistung, nutzung, ereignis, pauschal, kilometer |  |  | Berechnungsart (Nr. 61, 80): monat (Standard), jahr, einmalig, leistung (Verbrauch je Einheit eines Preisbausteins), nutzung (je Einsatzstunde einer Funktion), ereignis (Anzahl im Projektjahr), pauschal (Betrag über den Vertrag), kilometer (je gefahrenen Kilometer, Nr. 90) |
+| `positionen[].bezug` | Auswahl: monat, jahr, einmalig, leistung, nutzung, ereignis, pauschal, kilometer |  |  | Berechnungsart (Nr. 61, 80): monat (Standard), jahr, einmalig, leistung (Verbrauch je Einheit eines Preisbausteins), nutzung (je Einsatzstunde einer Funktion oder eines Geräts), ereignis (Anzahl im Projektjahr), pauschal (Betrag über den Vertrag), kilometer (je gefahrenen Kilometer, Nr. 90) |
 | `positionen[].bezugsgroesse` | Text |  |  | Kennung des Preisbausteins (leistung), der Funktion (nutzung) oder der Verbindung (kilometer, ohne Angabe alle) |
 | `positionen[].index` | Text |  | `indizes` | Preisindex dieser Position (Nr. 84); ohne Angabe der Index des Kostenblocks |
 | `positionen[].jahr` | ganze Zahl |  |  | Jahr der einmaligen Kosten; ohne Angabe das erste |
@@ -518,10 +525,12 @@ Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse.
 | `positionen[].saetze.nl` | Zahl ≥ 0 oder je Jahr |  |  | Umlage Niederlassung, Anteil im Hundert, eine Zahl oder je Jahr |
 | `positionen[].saetze.verhandlung` | Zahl ≥ 0 oder je Jahr |  |  | Verhandlungsaufschlag, Anteil im Hundert, eine Zahl oder je Jahr |
 | `positionen[].saetze.handling` | Zahl ≥ 0 oder je Jahr |  |  | Handling: Aufschlag auf die Kosten (Preis = Kosten × (1 + Satz)); Umlagen bleiben, Risiko und Verhandlung 0, Gewinn ist der Rest |
+| `positionen[].saetze.istkosten` | ja/nein |  |  | Abrechnung nach Ist-Kosten (Nr. 102), nur mit Handling: Der Kunde erstattet die tatsächlichen Kosten; in der Risikobewertung folgt der Preis dann den Kosten |
 | `positionen[].saetze.begruendung` | Text |  |  | Begründung der Abweichung vom Kostenblock |
 | `positionen[].lp` | Text |  |  | Kennung im Lagerplaner (Übernahme), bei Standorten Standort/Kennung |
 | `positionen[].lpStandort` | Text |  |  | Standort im Lagerplaner (Übernahme mehrerer Standorte) |
 | `positionen[].pzt` | Text |  |  | Kennung des Geräts im Prozesszeitentool (Übernahme) |
+| `positionen[].einsatzstunden` | Zahl ≥ 0 oder je Jahr |  |  | Einsatzstunden aller Geräte je Jahr aus dem Prozesszeitentool (Nr. 104); Grundlage des Regiesatzes und der Positionen je Einsatzstunde |
 | `positionen[].ffzTyp` | Text |  |  | Typ des Flurförderzeugs wie im Lagerplaner (aus dem Prozesszeitentool) |
 | `positionen[].abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
 | `positionen[].abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |

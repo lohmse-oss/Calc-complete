@@ -5,7 +5,7 @@
     pausenStunden: 'Pausenstunden', mindestbesetzungStunden: 'Stunden der Mindestbesetzung', zeitarten: 'Stunden nach Zeitart', werktag: 'Werktag', werktagNacht: 'Werktag nachts', samstag: 'Samstag', samstagNacht: 'Samstag nachts', sonntag: 'Sonntag', sonntagNacht: 'Sonntag nachts', feiertag: 'Feiertag', feiertagNacht: 'Feiertag nachts', arbeitszeit: 'Arbeitszeit je Kopf', zeitraum: 'Laufzeit', sop: 'Start (SOP)', eop: 'Ende',
     zielmarge: 'Ziel-EBITA-Marge', gpMindest: 'Mindest-GP-Marge', lohn: 'Lohn', tarif: 'Stundenlohn Lohngruppe', steigerung: 'Steigerung', svAG: 'Sozialversicherung Arbeitgeber', kalender: 'Kalender', kopf: 'Projekt',
     bearbeiter: 'Bearbeiter', kunde: 'Kunde', standort: 'Standort', nummer: 'Nummer', risiko: 'Risiko', gewinn: 'Gewinn', verhandlung: 'Verhandlung', hv: 'Hauptverwaltung', bu: 'Business Unit', nl: 'Niederlassung', preisVonHand: 'Preis von Hand',
-    baender: 'Mengenbänder', begruendung: 'Begründung', herkunft: 'Herkunft', bezug: 'Berechnungsart', bezugsgroesse: 'Bezug', bestaetigt: 'Bestätigung', implementierung: 'Implementierung', anlauf: 'Anlauf' }, FELD_TEXT);
+    baender: 'Mengenbänder', begruendung: 'Begründung', herkunft: 'Herkunft', bezug: 'Berechnungsart', bezugsgroesse: 'Bezug', istkosten: 'Abrechnung nach Ist-Kosten', einsatzstunden: 'Einsatzstunden', bereichStunden: 'Stunden je Bereich', preiseBis: 'Preise gelten bis', bestaetigt: 'Bestätigung', implementierung: 'Implementierung', anlauf: 'Anlauf' }, FELD_TEXT);
   var BEZ_PCT = /^(schichtzuschlag|schichtzuschlagSteuerfrei|zielmarge|gpMindest|inflation|steigerung|svAG|uvAG|praemien|gewinn|risiko|hv|bu|nl|verhandlung|handling|zuschlag|zinsen)$/;
   function gross(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
   function bezVon(k, d) {

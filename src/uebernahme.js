@@ -284,6 +284,25 @@
     var r = {}; jahre.forEach(function (y) { var v = (z.mindestbesetzungStunden || {})[y]; if (ok(v) && v > 0) r[y] = v; });
     if (Object.keys(r).length) f.mindestbesetzungStunden = r; else delete f.mindestbesetzungStunden;
   }
+  // Personenstunden je Bereich (Nr. 105); neben den Personenstunden der Zeile benannt und übergangen. Bei einem Bereich genügt sein Name
+  function bereichStundenLesen(z, merke, glatt) {
+    var alle = z.bereichStunden, aus = {}; delete z.bereichStunden; if (alle === undefined) return;
+    if (!istObj(alle)) { merke('zeilen ' + z.id + '.bereichStunden: keine Jahreswerte, übergangen'); return; }
+    Object.keys(alle).forEach(function (y) {
+      var o = {}, s = 0, h = (z.abdeckungsStunden || {})[y];
+      if (JAHR_RE.test(y) && istObj(alle[y])) Object.keys(alle[y]).forEach(function (b) { var v = alle[y][b]; if (eigenerName(b) && ok(v) && v > 0) { o[b] = glatt(v); s += v; } });
+      if (!(s > 0)) return;
+      if (ok(h) && Math.abs(s - h) > 0.001 * Math.max(100, h)) { merke('zeilen ' + z.id + '.bereichStunden ' + y + ': Summe ' + Math.round(s) + ' h statt ' + Math.round(h) + ' h, übergangen'); return; }
+      aus[y] = o;
+    });
+    if (Object.keys(aus).length) z.bereichStunden = aus;
+  }
+  function eigenerName(b) { return b !== '__proto__' && b !== 'constructor' && b !== 'prototype'; }
+  function bereicheAus(f, z, jahre) {
+    var r = {}; f.bereiche = (z.bereiche || []).slice();
+    jahre.forEach(function (y) { if (z.bereichStunden && z.bereichStunden[y]) r[y] = copy(z.bereichStunden[y]); });
+    if (Object.keys(r).length) f.bereichStunden = r; else delete f.bereichStunden;
+  }
   // Stunden je Zeitart lesen: nur bekannte Zeitarten mit Werten über 0; eine Summe neben den Personenstunden wird benannt und übergangen
   var ZEITARTEN = ['werktag', 'werktagNacht', 'samstag', 'samstagNacht', 'sonntag', 'sonntagNacht', 'feiertag', 'feiertagNacht'];
   function zeitartenLesen(z, merke, glatt) {
@@ -488,7 +507,7 @@
             if (!Object.keys(z.einsatz).length) delete z.einsatz;
           }
         }
-        zeitartenLesen(z, merke, glatt);
+        zeitartenLesen(z, merke, glatt); bereichStundenLesen(z, merke, glatt);
         anteileLesen(z, 'zeilen ' + z.id);
       });
       // Geräte (optional, Prozesszeitentool 3): Anzahl und Einsatzstunden je Jahr, Anteile der Einsatzstunden je Preisbaustein
@@ -613,12 +632,15 @@
   function gHoechstwert(c, e, liste, b) {
     if (liste === 'capex' && !b.konstant) c.hinweise.push((e.name || e.id) + ': Kauf mit dem Höchstwert ' + b.max + ' (Bedarf je Jahr ' + Math.min.apply(null, b.werte) + ' bis ' + b.max + ')');
   }
+  // Einsatzstunden aller Geräte je Jahr (Nr. 104): Grundlage des Regiesatzes und der Positionen je Einsatzstunde
+  function gStunden(c, e, g) { var h = jahresreihe(g.einsatzstunden, c.jahreU); if (h && Object.keys(h).some(function (y) { return h[y] > 0; })) e.einsatzstunden = h; else delete e.einsatzstunden; }
   // Der Lagerplaner liefert denselben Fahrzeugtyp an einem Standort: derselbe Eintrag, die Anzahl kommt aus dem Prozesszeitentool
   function gVerknuepfe(c, g, lp, b, info) {
     var e = lp.e, vorher = gMax(e.menge), erstmals = e.pzt !== g.id;
     e.pzt = g.id; c.genutzt[e.id] = 1; c.lp[g.id] = 1;
     if (g.ffzTyp) e.ffzTyp = g.ffzTyp;
     abgleichen(e, { menge: gMenge(b, lp.liste) }, c.o, c.q);
+    gStunden(c, e, g);
     info.wie = 'lagerplaner'; info.lpAnzahl = vorher; info.id = e.id; info.liste = lp.liste;
     if (erstmals && Math.round(vorher) !== b.max) c.hinweise.push((g.name || g.id) + ': Die Anzahl führt das Prozesszeitentool (bis zu ' + b.max + ' gleichzeitig, der Lagerplaner nannte ' + (Math.round(vorher * 100) / 100) + '). Den Fahrzeugtyp liefert der Lagerplaner, Beschaffung und Preis pflegt die Kalkulation');
     gHoechstwert(c, e, lp.liste, b);
@@ -628,7 +650,7 @@
   // aufteilen und bleibt beim Lagerplaner; gemeldet wird die Abweichung der Summe
   function gMehrereStandorte(c, g, lps, b, info) {
     var summe = 0;
-    lps.forEach(function (x) { summe += gMax(x.e.menge); if (x.e.pzt === g.id) delete x.e.pzt; c.verteile(x.e, g.anteile, g.einsatzstunden); });
+    lps.forEach(function (x) { summe += gMax(x.e.menge); if (x.e.pzt === g.id) { delete x.e.pzt; delete x.e.einsatzstunden; } c.verteile(x.e, g.anteile, g.einsatzstunden); });
     info.wie = 'lagerplaner'; info.lpAnzahl = summe; info.id = lps[0].e.id; info.standorte = lps.length; c.lp[g.id] = 1;
     if (Math.round(summe) !== b.max) c.hinweise.push((g.name || g.id) + ': Das Prozesszeitentool braucht bis zu ' + b.max + ' gleichzeitig, die ' + lps.length + ' Standorte des Lagerplaners nennen zusammen ' + (Math.round(summe * 100) / 100) + '. Bei mehreren Standorten bleibt die Anzahl je Standort beim Lagerplaner');
   }
@@ -665,6 +687,7 @@
     e.pzt = g.id; c.genutzt[e.id] = 1;
     if (g.ffzTyp) e.ffzTyp = g.ffzTyp; else delete e.ffzTyp;
     abgleichen(e, { menge: gMenge(b, liste) }, c.o, c.q);
+    gStunden(c, e, g);
     gHoechstwert(c, e, liste, b);
     gPreisHinweis(c, e, liste);
     info.wie = neu ? 'neu' : f.perZuordnung ? 'zuordnung' : 'bestand'; info.liste = liste; info.id = e.id; info.neu = neu;
@@ -677,7 +700,7 @@
       c.N[l] = c.N[l].filter(function (e) {
         if (!e.pzt || c.genutzt[e.id]) return true;
         var name = e.name || e.id;
-        if (e.lp) { delete e.pzt; c.hinweise.push(name + ': kommt nicht mehr aus dem Prozesszeitentool; die Anzahl folgt wieder dem Lagerplaner'); return true; }
+        if (e.lp) { delete e.pzt; delete e.einsatzstunden; c.hinweise.push(name + ': kommt nicht mehr aus dem Prozesszeitentool; die Anzahl folgt wieder dem Lagerplaner'); return true; }
         c.hinweise.push(name + (c.lp[e.pzt] ? ': mit dem Eintrag des Lagerplaners für denselben Fahrzeugtyp zusammengeführt; der eigene Eintrag wurde entfernt' : c.aus[e.pzt] ? ': nicht übernommen und entfernt' : ': kommt nicht mehr aus dem Prozesszeitentool und wurde entfernt'));
         if (c.N.verteilung[e.id]) delete c.N.verteilung[e.id];
         return false;
@@ -897,7 +920,7 @@
       } else if (neu || !f.bedarf) f.bedarf = 'pzt';
       var azU = {}; if (z.arbeitszeit) jahreU.forEach(function (y) { if (z.arbeitszeit[y]) azU[y] = copy(z.arbeitszeit[y]); });
       if (Object.keys(azU).length) f.arbeitszeit = azU; else delete f.arbeitszeit;
-      f.funktionPzt = z.funktion; f.schichtmodellName = z.schichtmodell || ''; f.bereiche = (z.bereiche || []).slice();
+      f.funktionPzt = z.funktion; f.schichtmodellName = z.schichtmodell || ''; bereicheAus(f, z, jahreU);
       if (z.land) f.land = z.land;
       var szU = jahresreihe(z.zuschlagAnteil, jahreU) || undefined, sfU = jahresreihe(z.zuschlagSteuerfreiAnteil, jahreU) || undefined, ausStruktur = false;
       if (!szU && ohneBrutto && z.einsatz && U.betrieb && ABD && ABD.zuschlagAusEinsatz) {
@@ -959,7 +982,7 @@
     if (!von) return null;
     var alt = P[von].filter(function (x) { return x.id === id; })[0], nach = von === 'capex' ? 'positionen' : 'capex';
     var e = { id: alt.id }, zu = nach === 'capex' ? function (m) { return Math.round(gMax(m)); } : copy;
-    ['name', 'lp', 'lpStandort', 'pzt', 'ffzTyp', 'los', 'uebersteuert'].forEach(function (f) { if (alt[f] !== undefined) e[f] = copy(alt[f]); });
+    ['name', 'lp', 'lpStandort', 'pzt', 'ffzTyp', 'los', 'einsatzstunden', 'uebersteuert'].forEach(function (f) { if (alt[f] !== undefined) e[f] = copy(alt[f]); });
     if (nach === 'capex') {
       var Z = P.zeitraum || {}, js = Z.sop && Z.eop ? K.zeitachse(Z.sop, Z.eop).jahre : [];
       e.kategorie = 'FFZ & Fahrzeuge'; e.vonJahr = js[0]; e.bisJahr = js[js.length - 1]; e.zinsen = true;

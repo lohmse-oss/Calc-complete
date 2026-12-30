@@ -39,7 +39,7 @@
     if (zeige('saison')) h += spitzenKarte(P, R);
     var i = liste.findIndex(function (f) { return f.id === sel; });
     if (i >= 0) h += persDetail(i);
-    return h;
+    return h + bereichKarte(P, R);
   };
   // Saisonspitzen (K2, ENTSCHEIDUNGEN Nr. 32): Abdeckung je Lohngruppe, Spitzen-FTE und Mehrkosten
   // Pause im Rechenweg (Nr. 58): Pausenstunden der Funktion aus dem Prozesszeitentool und ihre Behandlung in der Kalkulation
