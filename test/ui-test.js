@@ -482,6 +482,18 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   ok(vs && vs.length === 1 && vs[0].hebel.menge === 0.9 && /Mengen −10/.test(vs[0].name), 'Variante mit Hebel gesichert: ' + (vs && vs[0].name));
   ok((await pg.textContent('#main')).includes('Vergleich') && (await pg.$$('#main [data-act="vr-uebernehmen"]')).length === 1, 'Vergleich mit der Variante');
   ok(Math.abs((await st()).angebot - R.laufzeitumsatz.angebot) < 0.005, 'Variante ändert den Arbeitsstand nicht');
+  // Verlustjahre stehen in der Prüfung, auch wenn die Laufzeit Gewinn bringt
+  const verlust = () => pg.evaluate(() => { const T = window.KALK_TEST.S, M = T.R.ueberleitung.margeJahr; return { soll: T.R.jahre.filter((j) => M[j].ebita < -0.5).join(', '), ist: T.pruef.filter((c) => /^Verlust in /.test(c.text)).map((c) => c.text.replace(/^Verlust in ([\d, ]+):.*$/, '$1')).join() }; });
+  const ver0 = await verlust(); await pg.evaluate(() => window.KALK_TEST.aendere((P) => { const j = window.KALK_TEST.S.R.jahre; P.positionen.push({ id: 'verl', name: 'Verl', block: 'opex', bezug: 'einmalig', jahr: j[j.length - 1], preisMonat: 5e6, menge: 1 }); }, 'Test')); const ver1 = await verlust();
+  await pg.evaluate(() => window.KALK_TEST.aendere((P) => { P.positionen = P.positionen.filter((x) => x.id !== 'verl'); }, 'Test'));
+  ok(ver0.soll === ver0.ist && ver1.soll && ver1.soll === ver1.ist, 'Verlustjahre in der Prüfung (' + JSON.stringify([ver0, ver1]) + ')');
+  // Optionen getrennt vom Angebot (Nr. 92): Tabelle in der Prüfung, Hinweis in der Verteilung
+  const optAn = (an) => pg.evaluate((x) => window.KALK_TEST.aendere((P) => { const k = window.KALK_TEST.S.R.kostentraeger.filter((q) => q.imLaufzeitumsatz && !q.auto && q.selbstkosten.gesamt > 0).pop(); const p = x ? P.preise.find((q) => q.id === k.id) : P.preise.find((q) => q.option); if (x) p.option = true; else delete p.option; }, 'Test'), an);
+  await optAn(true); await geh('pruefung');
+  ok(await pg.evaluate(() => { const t = document.querySelector('#optionen-tabelle'), U = window.KALK_TEST.S.R.ueberleitung; return !!t && t.scrollWidth <= t.parentNode.clientWidth + 1 && U.optionen.selbstkosten > 0; }), 'Prüfung zeigt die Optionen getrennt');
+  if (process.env.BILD) await (await pg.$('#optionen-tabelle')).screenshot({ path: process.env.BILD });
+  await geh('verteilung'); ok(/in Optionen/.test(await pg.textContent('.luecke')) || /stecken in keinem Preis/.test(await pg.textContent('.luecke')), 'Verteilung nennt Kosten in Optionen');
+  await optAn(false); await geh('pruefung'); ok(!(await pg.$('#optionen-tabelle')), 'ohne Option keine Tabelle');
   // Optionszeitraum
   await geh('projekt'); await pg.fill('#f-zeitraum-optionBis', '2032-12-31'); await pg.dispatchEvent('#f-zeitraum-optionBis', 'change'); await pg.waitForTimeout(150);
   ok(await pg.evaluate(() => window.KALK_TEST.S.P.zeitraum.optionBis === '2032-12-31' && window.KALK_TEST.S.R.option && window.KALK_TEST.S.R.option.umsatz > 3e6), 'Optionszeitraum gerechnet');

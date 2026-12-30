@@ -220,7 +220,7 @@
     if (!R || R.gesperrt) return null;
     var U = R.ueberleitung, L = R.laufzeitumsatz, js = R.jahre, lzJ = R.laufzeitMonate / 12;
     var kosten = 0, ag = [], fteB = 0, fteN = 0, j0 = S.jahr === 'lz' ? js[0] : +S.jahr;
-    js.forEach(function (j) { K.BLOECKE.forEach(function (b) { kosten += R.bloecke[b][j].kosten; }); });
+    js.forEach(function (j) { kosten += kostenJahr(j, R); });
     R.personal.forEach(function (p) { var z = p.jahre[j0]; if (!z) return; if (p.herkunft === 'eigen') { fteB += z.fteBrutto || 0; fteN += z.fteNetto || 0; ag.push([z.agLohnStunde, z.fteBrutto]); } });
     var agS = summe(ag.map(function (x) { return x[1]; })), agM = agS ? summe(ag.map(function (x) { return x[0] * x[1]; })) / agS : null;
     var rot = U.zeilen.filter(function (z) { return z.ampel === 'rot'; }), luecke = -summe(rot.map(function (z) { return z.betrag; }));
@@ -332,7 +332,7 @@
       }).join('') + '</tbody></table></div>' + (E.length > 80 ? '<p class="hinweis">… und ' + (E.length - 80) + ' weitere.</p>' : '') : '<p class="hinweis">Keine.</p>');
     frage('Abweichung zu ' + B.titel, h, [{ wert: true, text: 'Schließen', prim: true }]);
   }
-  function kostenJahr(j, R) { R = R || S.R; var s = 0; K.BLOECKE.forEach(function (b) { s += R.bloecke[b][j] ? R.bloecke[b][j].kosten : 0; }); return s; }
+  function kostenJahr(j, R) { R = R || S.R; var s = 0; K.BLOECKE.forEach(function (b) { s += R.bloecke[b][j] ? R.bloecke[b][j].kosten : 0; }); var o = R.ueberleitung.optionen; return o && o.jeJahr[j] ? s - o.jeJahr[j].kosten : s; }
   function hatEingaben() { var P = S.P; return !!P && ['personal', 'overhead', 'capex', 'positionen', 'preise'].some(function (l) { return (P[l] || []).length; }); }
 
   function zeichneFuss() {

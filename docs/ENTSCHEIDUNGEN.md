@@ -1504,6 +1504,24 @@ Absicherung: `test/lager-test.js`, `test/lagergeld-ui-test.js`.
 
 Gerechnet in `src/kilometer.js`. Absicherung: `test/kilometer-test.js`, `test/kosten-ui-test.js`.
 
+### 91 Fixanteil neben Treibern
+
+- **Entscheidung (30.12.2026):** Hat eine Kostenposition Treiber und einen gesetzten Fixanteil, bleibt der fixe Teil bei anderer Menge stehen; nur der Rest folgt dem Treibervolumen. Vorher blieb der Fixanteil neben Treibern ohne Wirkung.
+- **Folge:** Kipppunkte, Tornado, Simulation, Bandpreise, Staffeln und Selbstkosten bei Mindestmenge ändern sich. Preise und EBITA bei Planmenge bleiben gleich.
+- **Grenze:** Die Mindestbesetzung wirkt, wenn sie in der Verteilung eingetragen ist. Die Übergabe des Prozesszeitentools nennt sie noch nicht.
+
+Gerechnet in `treiberFaktor`. Absicherung: `test/optionen-test.js`.
+
+### 92 Optionen getrennt vom Angebot
+
+- **Entscheidung (30.12.2026):** Kosten, die Optionen zugeordnet sind, zählen wie ihr Umsatz nicht zum Angebot. Umsatz, Selbstkosten, Umlagen und EBITA je Option stehen getrennt daneben (`ueberleitung.optionen`), auch das Risiko rechnet ohne sie.
+- **Verworfen:** nur den Umsatz auszunehmen. Die Marge des Angebots trug dann Kosten ohne Erlös.
+- **Folge:** Selbstkosten, EBITA, GP und Marge von Angeboten mit Optionen ändern sich, in Überleitung, Plan-GuV, Varianten und Kipppunkten gleich. Kostenansichten je Position und die FTE nennen weiter alles Geplante.
+- **Kosten ohne Abruf:** Teilt sich eine Position auf Angebot und Option auf, bleibt ein Teil der Optionskosten auch ohne Abruf (ganze Stufen, fixe Teile). Der Betrag steht als Hinweis; er ist nicht im EBITA des Angebots.
+- **Unverändert:** Optionszeitraum über das Vertragsende (Nr. 27), Abrufpositionen, unverbindliche Mengen, Excel-Modus.
+
+Gerechnet in `optionsKosten` und `optionsErgebnis`. Absicherung: `test/optionen-test.js`.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

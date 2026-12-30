@@ -116,6 +116,8 @@
     var jahre = R.jahre, kosten = 0, umlagen = R.ueberleitung.umlagen, risiko = 0, pers = 0, fteSumme = 0;
     jahre.forEach(function (j) {
       K.BLOECKE.forEach(function (b) { var B = R.bloecke[b][j]; kosten += B.kosten; risiko += B.risiko; if (b === 'personal' || b === 'fremdpersonal') pers += B.kosten; });
+      var op = R.ueberleitung.optionen && R.ueberleitung.optionen.jeJahr[j];   // Optionen stehen getrennt (Nr. 92)
+      if (op) { kosten -= op.kosten; risiko -= op.risiko; pers -= (op.bloecke.personal || 0) + (op.bloecke.fremdpersonal || 0); }
       var fte = 0, h = R.kalender[j].prodStunden * R.monate[j] / 12;
       R.personal.forEach(function (f) { fte += f.typ === 'fremdpersonal' ? (h ? f.ressource[j] / h : 0) : f.ressource[j]; });
       R.overhead.forEach(function (f) { fte += f.ressource[j]; });

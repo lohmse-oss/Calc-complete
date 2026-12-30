@@ -218,8 +218,8 @@
     var kp = kostenpositionen(), k = R ? kennzahlen() : null;
     var h = ansichtKopf(REG_BY.verteilung, 'Je Kostenposition die Anteile auf die Preisbausteine (Summe 100 %) und der Fixanteil.');
     if (k) {
-      var anteil = k.kalkuliert ? k.luecke / k.kalkuliert : 0;
-      h += '<div class="luecke' + (k.luecke > 0.5 ? '' : ' ok') + '"><span class="dot ' + (k.luecke > 0.5 ? 'rot' : 'gruen') + '"></span><span>' + (k.luecke > 0.5 ? '<b>' + euro(k.luecke) + '</b> (' + pct(anteil) + ' des kalkulierten Umsatzes) stecken in keinem Preis' : 'Alle Kosten stecken in Preisen') + '</span>' +
+      var anteil = k.kalkuliert ? k.luecke / k.kalkuliert : 0, optJ = R.ueberleitung.optionen;
+      h += '<div class="luecke' + (k.luecke > 0.5 ? '' : ' ok') + '"><span class="dot ' + (k.luecke > 0.5 ? 'rot' : 'gruen') + '"></span><span>' + (k.luecke > 0.5 ? '<b>' + euro(k.luecke) + '</b> (' + pct(anteil) + ' des kalkulierten Umsatzes) stecken in keinem Preis' : 'Alle Kosten stecken in Preisen' + (optJ && optJ.selbstkosten > 0.5 ? ', davon ' + euro(optJ.selbstkosten) + ' in Optionen' : '')) + '</span>' +
         '<span class="lb" aria-hidden="true"><i style="width:' + ((1 - anteil) * 100).toFixed(2) + '%"></i>' + (k.luecke > 0.5 ? '<i class="lu" style="width:' + (anteil * 100).toFixed(2) + '%"></i>' : '') + '</span>' +
         '<label class="filter"><input type="checkbox" data-act="vt-filter"' + (nurOffen ? ' checked' : '') + '> nur offene</label></div>';
     }

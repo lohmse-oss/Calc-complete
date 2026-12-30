@@ -259,8 +259,8 @@
     function mit(r) {
       var Q = JSON.parse(JSON.stringify(P)); Q.saetze = Q.saetze || {}; Q.saetze.standard = Q.saetze.standard || {}; Q.saetze.standard.risiko = r;
       var R = K.rechne(Q); if (R.gesperrt) return null;
-      var s = 0; j0 = R.jahre[0]; R.jahre.forEach(function (j) { K.BLOECKE.forEach(function (b) { s += R.bloecke[b][j].risiko; }); });
-      return { betrag: s, lzu: R.laufzeitumsatz.angebot };
+      j0 = R.jahre[0];
+      return { betrag: R.ueberleitung.risiko, lzu: R.laufzeitumsatz.angebot };
     }
     var a = mit(0), rest = restOhneRisiko(P);
     var hi = Math.max(0, Math.min(0.5, rest - 0.05)), b = a ? mit(hi) : null;

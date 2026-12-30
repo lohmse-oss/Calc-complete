@@ -17,4 +17,6 @@
   function guvPruefung(P, R, add) {
     if (!R || R.gesperrt) return;
     GV.guv(P, R).kontrollen.forEach(function (k) { if (!k.ok) add('rot', 'Plan-GuV: Kontrolle „' + k.text + '“ weicht um ' + euro(k.abweichung, 2) + ' ab', 'summary', 'Regel', {}); });
+    var M = R.ueberleitung.margeJahr, rot = R.jahre.filter(function (j) { return M[j].ebita < -0.5; });
+    if (rot.length) add('gelb', 'Verlust in ' + rot.join(', ') + ': EBITA ' + (rot.length > 1 ? 'zusammen ' : '') + euro(summe(rot.map(function (j) { return M[j].ebita; }))) + '; Preise, Mengen und Besetzung dieser Jahre prüfen', 'summary', 'Regel', {});
   }

@@ -60,6 +60,7 @@
     if (summe(U.einmal, js)) { zeile('laufend', 'Laufende Preise', 'teil', U.laufend); zeile('einmal', 'Einmalpreise', 'teil', U.einmal); }
     var um = zeile('umsatz', 'Angebotsumsatz', 'summe', reihe(js, function (j) { return U.laufend[j] + U.einmal[j]; }));
     ARTEN.forEach(function (a) { var je = reihe(js, function (j) { return -K.je[a[0]][j]; }); if (js.some(function (j) { return je[j]; })) zeile(a[0], a[1], 'kosten', je); });
+    if (R.ueberleitung.optionen) zeile('optionen', 'Kosten der Optionen (nicht im Angebot)', 'kosten', reihe(js, function (j) { var o = R.ueberleitung.optionen.jeJahr[j]; return o.kosten - o.zinsen; }));
     zeile('nl', 'Umlage Niederlassung', 'kosten', ausMarge('nl', -1));
     var posten = Z.filter(function (z) { return z.art === 'kosten'; });
     var gp = zeile('gp', 'Gross Profit', 'summe', reihe(js, function (j) { return um.je[j] + posten.reduce(function (s, z) { return s + z.je[j]; }, 0); }));
@@ -74,6 +75,7 @@
     var L = [['Kalkulierter Gewinn', function (j) { return num(G[j].gewinn); }], ['Risikozuschlag (kein Aufwand)', function (j) { return num(G[j].risiko); }], ['Verhandlungsaufschlag', function (j) { return num(G[j].verhandlung); }],
       ['Kalkulatorische Zinsen (kein Aufwand)', function (j) { return num(M[j].zinsen); }], ['Preise und Abrechnung neben der Kalkulation', function (j) { return num(M[j].umsatz) - num(G[j].umsatzPreise); }],
       ['Umlagen auf den Angebotsumsatz statt auf den kalkulierten', function (j) { return num(G[j].umlagen) - num(M[j].umlagen); }]]
+      .concat(R.ueberleitung.optionen ? [['Kosten der Optionen (nicht im Angebot)', function (j) { return R.ueberleitung.optionen.jeJahr[j].kosten; }]] : [])
       .map(function (z) { var je = reihe(js, z[1]); return { text: z[0], je: je, summe: summe(je, js) }; });
     L.push({ text: 'EBITA', je: ebita.je, summe: ebita.summe, art: 'summe' });
     return L;
@@ -84,7 +86,7 @@
     var kosten = 0; Object.keys(K.je).forEach(function (a) { kosten += summe(K.je[a], js); });
     var groesste = function (f, je) { return js.reduce(function (m, j) { var d = je[j] - num(M[j][f]); return Math.abs(d) > Math.abs(m) ? d : m; }, 0); };
     return [
-      k('Jede Kostenposition genau einmal', kosten - U.selbstkosten, K.ohne.concat(K.doppelt).join(', ')),
+      k('Jede Kostenposition genau einmal', kosten - (U.optionen ? U.optionen.selbstkosten : 0) - U.selbstkosten, K.ohne.concat(K.doppelt).join(', ')),
       k('Jahre ergeben die Laufzeit', Math.abs(z.umsatz.summe - U.laufzeitumsatz) + Math.abs(z.ebita.summe - U.ebita) + Math.abs(z.gp.summe - U.grossProfit)),
       k('Gross Profit = EBITA + HV + BU', Math.abs(groesste('grossProfit', z.gp.je)) + Math.abs(groesste('ebita', z.ebita.je))),
       k('Überleitung vom Gewinn zum EBITA', ueberleitung(R, z.ebita).slice(0, -1).reduce(function (s, x) { return s + x.summe; }, 0) - z.ebita.summe)

@@ -253,6 +253,14 @@
     return { stufe: 'gruen', text: 'In Ordnung', grund: 'plausibel; Freigabe ' + (ok() ? FREIGABE[S.R.ueberleitung.freigabe.stufe] : ''), reg: 'pruefung', anzahl: '' };
   }
 
+  // Optionen stehen neben dem Angebot: Umsatz, zugeordnete Kosten und Ergebnis je Option (Nr. 92)
+  function optionenTabelle(O) {
+    if (!O) return '';
+    var zeile = function (z) { return '<td class="z">' + euro(z.umsatz) + '</td><td class="z">' + euro(z.selbstkosten) + '</td><td class="z">' + euro(z.umlagen) + '</td><td class="z' + (z.ebita < 0 ? ' neg' : '') + '">' + euro(z.ebita) + '</td><td class="z">' + pct(z.marge) + '</td></tr>'; };
+    return '<h3 style="margin-top:14px">Optionen, nicht im Angebot</h3><div class="tw"><table class="tb" id="optionen-tabelle"><thead><tr><th>Option</th><th class="z">Umsatz</th><th class="z" title="Der Option zugeordnete Kosten ohne kalkulatorische Zinsen">Selbstkosten</th><th class="z">Umlagen</th><th class="z">EBITA</th><th class="z">Marge</th></tr></thead><tbody>' +
+      O.posten.map(function (p) { return '<tr><td class="name">' + esc(p.name) + '</td>' + zeile(p); }).join('') + '</tbody>' + (O.posten.length > 1 ? '<tfoot><tr><td>Summe</td>' + zeile(O) + '</tfoot>' : '') + '</table></div>' +
+      (O.bleibt > 0.5 ? '<p class="hinweis"><span class="dot gelb"></span> ' + euro(O.bleibt) + ' davon fallen auch ohne Abruf an und fehlen im EBITA des Angebots.</p>' : '');
+  }
   ANSICHTEN.pruefung = function () {
     var R = ok() ? S.R : null, q = qualitaet();
     var h = ansichtKopf(REG_BY.pruefung, 'Automatische Prüfungen statt Checkliste: Fehler sperren die Freigabe, „Zu prüfen“ ist anzusehen.');
@@ -279,7 +287,7 @@
         U.zeilen.map(function (z) { return '<tr><td class="c"><span class="dot ' + z.ampel + '"></span></td><td>' + esc(z.text) + '</td><td class="z' + (z.betrag < 0 ? ' neg' : '') + '">' + (OHNE_BETRAG[z.art] ? '–' : (z.betrag > 0 ? '+ ' : '') + euro(z.betrag)) + '</td><td>' + esc(z.begruendung === 'automatisch' ? '' : z.begruendung || '') + '</td></tr>'; }).join('') +
         '</tbody><tfoot><tr><td></td><td>Laufzeitumsatz (Preis × Planmenge)</td><td class="z">' + euro(U.laufzeitumsatz) + '</td><td></td></tr>' +
         '<tr><td></td><td>EBITA (Laufzeitumsatz − Selbstkosten ohne kalkulatorische Zinsen − Umlagen)</td><td class="z">' + euro(U.ebita) + '</td><td>' + pct(U.marge) + ' · ohne Verhandlung ' + pct(U.margeWalkaway) + '</td></tr><tr><td></td><td>Gross Profit (EBITA + HV + BU)</td><td class="z">' + euro(U.grossProfit) + '</td><td>' + pct(U.gpMarge) + ' · ohne Verhandlung ' + pct(U.gpMargeWalkaway) + '</td></tr></tfoot></table></div>' +
-        '<h3 style="margin-top:14px">EBITA je Jahr</h3><div class="tw"><table class="tb"><thead><tr><th>Jahr</th><th class="z">Umsatz</th><th class="z" title="ohne kalkulatorische Zinsen">Selbstkosten</th><th class="z" title="HV, BU und NL vom angebotenen Umsatz">Umlagen</th><th class="z">EBITA</th><th class="z">Marge</th><th class="z" title="Gross Profit = EBITA + HV + BU">GP</th><th class="z">GP-Marge</th><th class="z" title="Zuschlag im Preis, kein Aufwand">Risiko im Preis</th></tr></thead><tbody>' +
+        optionenTabelle(U.optionen) + '<h3 style="margin-top:14px">EBITA je Jahr</h3><div class="tw"><table class="tb"><thead><tr><th>Jahr</th><th class="z">Umsatz</th><th class="z" title="ohne kalkulatorische Zinsen">Selbstkosten</th><th class="z" title="HV, BU und NL vom angebotenen Umsatz">Umlagen</th><th class="z">EBITA</th><th class="z">Marge</th><th class="z" title="Gross Profit = EBITA + HV + BU">GP</th><th class="z">GP-Marge</th><th class="z" title="Zuschlag im Preis, kein Aufwand">Risiko im Preis</th></tr></thead><tbody>' +
         R.jahre.map(function (j) { var m = U.margeJahr[j]; return '<tr><td>' + j + '</td><td class="z">' + euro(m.umsatz) + '</td><td class="z">' + euro(m.selbstkosten) + '</td><td class="z">' + euro(m.umlagen) + '</td><td class="z' + (m.ebita < 0 ? ' neg' : '') + '">' + euro(m.ebita) + '</td><td class="z">' + pct(m.marge) + '</td><td class="z">' + euro(m.grossProfit) + '</td><td class="z">' + pct(m.gpMarge) + '</td><td class="z">' + euro(m.risiko) + '</td></tr>'; }).join('') +
         '</tbody></table></div><p class="hinweis tt">Selbstkosten ohne kalkulatorische Zinsen' + (U.zinsen ? ' (' + euro(U.zinsen) + ' über die Laufzeit; sie stecken in den Preisen, sind aber keine Aufwendungen)' : '') + '. Die Implementierung im ersten Jahr drückt dort die Marge; über die Laufzeit gleicht der Einmalpreis sie aus.</p></div>';
     }

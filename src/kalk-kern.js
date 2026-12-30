@@ -802,7 +802,7 @@
     var U = P.kapital.umlauf, zins = num(P.kapital.zins), zk = num(U.zahlungsziel) / 30, zl = num(U.lieferantenziel) / 30, G = monatsGewichte(P, R), je = monatsUmsatz(P, R, G);
     var ein = [], aus = [], orte = [], jahr = {}, monate = [], hoechst = 0, summe = 0;
     R.jahre.forEach(function (j) {
-      var g = sum(G[j]), k = sum(LIEFERANTEN.map(function (b) { return R.bloecke[b][j].kosten; }));
+      var g = sum(G[j]), k = sum(LIEFERANTEN.map(function (b) { return R.bloecke[b][j].kosten - optionsBlock(R, j, b); }));
       jahr[j] = { forderungen: 0, verbindlichkeiten: 0, gebunden: 0, zinsen: 0 };
       G[j].forEach(function (w, m) { if (w > 0) { orte.push({ jahr: j, monat: m + 1 }); ein.push(je[j][m]); aus.push(g ? k * w / g : 0); } });
     });
@@ -1188,11 +1188,16 @@
     });
     return sa > 0 ? v.fix + (1 - v.fix) * sr / sa : 1;
   }
+  // Treiber und gesetzter Fixanteil (Nr. 91): Der fixe Teil bleibt, nur der Rest folgt dem Treibervolumen
   function treiberFaktor(x, v, plan, scen, j) {
     if (!v.treiber) return fixanteilFaktor(v, plan, scen, j);
-    if (!x.ressource) return 1;
+    var f = volumenFaktor(x, v, plan, scen, j);
+    return typeof v.fix === 'number' ? v.fix + (1 - v.fix) * f : f;
+  }
+  function volumenFaktor(x, v, plan, scen, j) {
     var d0 = 0, d1 = 0;
     Object.keys(v.treiber).forEach(function (id) { var w = num(v.treiber[id]); d0 += w * num((plan[id] || {})[j]); if (scen) d1 += w * num((scen[id] || {})[j]); });
+    if (!x.ressource) return typeof v.fix === 'number' && d0 > 0 ? d1 / d0 : 1;
     var r0 = num(x.ressource[j]);
     if (!(d0 > 0) || !(r0 > 0)) return 1;
     var st = v.stufe !== undefined && v.stufe !== null ? num(v.stufe) : (x.typ === 'position' || x.typ === 'fremdpersonal' ? 0 : 1), mind = num(v.mindest);
@@ -1218,7 +1223,7 @@
   }
 
   var UMLAGEN = ['hv', 'bu', 'nl'];
-  var A_FELDER = ['kosten', 'fix', 'personal', 'fest', 'umsatzMitV', 'umsatzOhneV', 'umsatzMitVFix', 'umsatzOhneVFix', 'gewinn', 'risiko', 'umlagen', 'hv', 'bu', 'nl', 'verhandlung'];
+  var A_FELDER = ['kosten', 'fix', 'personal', 'fest', 'umsatzMitV', 'umsatzOhneV', 'umsatzMitVFix', 'umsatzOhneVFix', 'gewinn', 'risiko', 'umlagen', 'hv', 'bu', 'nl', 'verhandlung', 'zinsen'];
   function leer() { var a = { bloecke: {} }; A_FELDER.forEach(function (f) { a[f] = 0; }); return a; }
 
   // CBD: Kosten je Kostenposition und Jahr auf die Kostenträger; Zuschläge im Hundert mit den Sätzen des Kostenblocks (Mischsatz je Kostenträger)
@@ -1272,7 +1277,7 @@
 
   // Teil der Kosten, der bei Menge 0 bliebe
   function fixeKosten(x, v, plan, j, kosten) {
-    if (typeof v.fix === 'number' && !x.folgt) return v.fix * x.kosten[j];
+    if (typeof v.fix === 'number' && !x.folgt && !v.treiber) return v.fix * x.kosten[j];
     return v.treiber || x.folgt ? x.kosten[j] * kostenFaktor(x, v, plan, null, j) : kosten;
   }
   function cbd(P, ach, alle, vt, liste, plan, scen, detail) {
@@ -1286,12 +1291,12 @@
         if (!kosten) return;
         var fix = ve ? fixeKosten(x, ve, plan, j, kosten) : kosten;
         var s = saetzeX(P, x, j), z = zuschlag(kosten, s), zf = zuschlag(fix, s), a = ve ? anteileJahr(ve, scen, j) : {}, summe = 0;
-        var pers = x.block === 'personal' || x.block === 'fremdpersonal', res = x.ressource ? num(x.ressource[j]) * kf : 0, fest = nichtIndexiert(x);
+        var pers = x.block === 'personal' || x.block === 'fremdpersonal', res = x.ressource ? num(x.ressource[j]) * kf : 0, fest = nichtIndexiert(x), zins = x.zinsen ? num(x.zinsen[j]) * kf : 0;
         Object.keys(a).forEach(function (id) {
           var t = A[id] && A[id][j], q = a[id];
           if (!t) return;
           summe += q;
-          t.kosten += kosten * q; t.fix += fix * q; if (pers) t.personal += kosten * q; if (fest) t.fest += kosten * q;
+          t.zinsen += zins * q; t.kosten += kosten * q; t.fix += fix * q; if (pers) t.personal += kosten * q; if (fest) t.fest += kosten * q;
           t.umsatzMitV += z.umsatzMitV * q; t.umsatzOhneV += z.umsatzOhneV * q; t.umsatzMitVFix += zf.umsatzMitV * q; t.umsatzOhneVFix += zf.umsatzOhneV * q;
           t.gewinn += z.gewinn * q; t.risiko += z.risiko * q; t.umlagen += z.umlagen * q; UMLAGEN.forEach(function (f) { t[f] += z[f] * q; }); t.verhandlung += z.verhandlung * q;
           t.bloecke[x.block] = (t.bloecke[x.block] || 0) + kosten * q;
@@ -1594,7 +1599,8 @@
     zeile('Nicht erklärte Abweichung', lzu.angebot - kalk - sum(zeilen.map(function (z) { return z.betrag; })), 'rot', 'offen');
 
     umlageSaetze(P, liste, C, jahre);
-    var E = ergebnisRechnung({ jahre: jahre, bloecke: bloecke, liste: liste, lzu: lzu, zinsenJ: zinsenJ, zinsKalk: kalkZinsen(alle, jahre, ctx), excel: ctx.excel });
+    var E = ergebnisRechnung({ jahre: jahre, bloecke: bloecke, liste: liste, lzu: lzu, zinsenJ: zinsenJ, zinsKalk: kalkZinsen(alle, jahre, ctx), excel: ctx.excel, optionen: ctx.excel ? null : optionsKosten(liste, C, jahre) });
+    if (E.optionen) optionsErgebnis(E.optionen, { alle: alle, vt: vt, liste: liste, plan: plan, K: C.K, jahre: jahre }, hinweise);
     var freigabe = freigabeStufe(P, zeilen, E, ctx.excel);
 
     // Hinweise zur Kostenträgerrechnung
@@ -1633,6 +1639,44 @@
       ueberleitung: Object.assign({ kalkuliert: kalk, zeilen: zeilen, laufzeitumsatz: lzu.angebot, abrufGemeinkosten: { kalkuliert: gkKalk, satz: gkSatz, begruendung: AB.begruendung || '' }, freigabe: freigabe }, E),
       cbd: cbdTabelle(P, ach, alle, liste, C, hinweise),
       szenario: ctx.mengen ? szenario(P, ach, alle, vt, liste, plan, ctx.mengen, ctx) : null };
+  }
+
+  // Optionen (Nr. 92): Preisbausteine, die der Kunde gesondert abrufen kann. Ihre zugeordneten Kosten zählen so wenig zum Angebot wie ihr
+  // Umsatz; beides steht getrennt daneben. kosten einschließlich kalkulatorischer Zinsen, null ohne Option
+  function optionsKosten(liste, C, jahre) {
+    var L = liste.filter(function (p) { return p.option && !p.imLaufzeitumsatz; }); if (!L.length) return null;
+    var je = {};
+    jahre.forEach(function (j) {
+      var o = je[j] = { kosten: 0, zinsen: 0, risiko: 0, bloecke: {} };
+      L.forEach(function (p) {
+        var a = C.A[p.id][j]; o.kosten += a.kosten; o.zinsen += a.zinsen; o.risiko += a.risiko;
+        Object.keys(a.bloecke).forEach(function (b) { o.bloecke[b] = num(o.bloecke[b]) + a.bloecke[b]; });
+      });
+    });
+    return { jeJahr: je, posten: L.map(function (p) {
+      var k = 0, u = 0; jahre.forEach(function (j) { var a = C.A[p.id][j]; k += a.kosten - a.zinsen; u += num(p.preise[j]) * p.mengenPlan[j] * UMLAGEN.reduce(function (s, f) { return s + p.umlageSatz[j][f]; }, 0); });
+      var e = p.umsatz - k - u;
+      return { id: p.id, name: p.name, umsatz: p.umsatz, selbstkosten: k, umlagen: u, ebita: e, marge: p.umsatz ? e / p.umsatz : null };
+    }) };
+  }
+  function optionsBlock(R, j, b) { var O = R.ueberleitung.optionen; return O ? num(O.jeJahr[j].bloecke[b]) : 0; }
+  // Summen der Optionen und der Teil ihrer Kosten, der auch ohne Abruf anfällt (Personal in ganzen Stufen, fixe Teile geteilter
+  // Positionen). Positionen allein für Optionen entfallen dann ganz.
+  function optionsErgebnis(O, q, hinweise) {
+    ['umsatz', 'selbstkosten', 'umlagen', 'ebita'].forEach(function (f) { O[f] = sum(O.posten.map(function (p) { return p[f]; })); });
+    O.marge = O.umsatz ? O.ebita / O.umsatz : null; O.bleibt = 0;
+    var ist = {}, ohne = {};
+    O.posten.forEach(function (p) { ist[p.id] = 1; });
+    q.liste.forEach(function (p) { ohne[p.id] = ist[p.id] ? {} : p.mengenPlan; });
+    q.alle.forEach(function (x) {
+      var v = q.vt[x.id]; if (!v) return;
+      q.jahre.forEach(function (j) {
+        var ve = q.K[x.id] ? { fix: v.fix, anteile: q.K[x.id][j] } : v, a = anteileJahr(ve, q.plan, j), t = 0, andere = 0;
+        Object.keys(a).forEach(function (id) { if (ist[id]) t += a[id]; else andere += a[id]; });
+        if (t > 0 && andere > 1e-9) O.bleibt += Math.max(0, x.kosten[j] * (t - 1 + kostenFaktor(x, ve, q.plan, ohne, j)));
+      });
+    });
+    if (O.bleibt > 0.5) hinweise.push('Optionen: ' + euro(O.bleibt).slice(1) + ' der zugeordneten Kosten fallen auch ohne Abruf an und stehen nicht im EBITA des Angebots');
   }
 
   // Umlagesätze HV, BU, NL je Preisbaustein und Jahr vom Umsatz (Nr. 25, K11): Mischsatz der zugeordneten Kosten; ohne zugeordnete
@@ -1678,14 +1722,16 @@
     o.jahre.forEach(function (j) {
       var kj = o.zinsenJ[j] - o.zinsKalk[j], rj = 0;
       BLOECKE.forEach(function (b) { kj += o.bloecke[b][j].kosten; rj += o.bloecke[b][j].risiko; });
+      var zj = o.zinsKalk[j], op = o.optionen && o.optionen.jeJahr[j];
+      if (op) { kj -= op.kosten - op.zinsen; rj -= op.risiko; zj -= op.zinsen; }
       var u = o.excel ? ausBloecken(j) : umlagenImJahr(o.liste, 'preise', j), w = o.excel ? u : umlagenImJahr(o.liste, 'preiseWalkaway', j);
-      margeJahr[j] = Object.assign(ergebnisZeile(o.lzu.jeJahr[j], kj, u, o.excel ? rj : 0), { zinsen: o.zinsKalk[j], risiko: rj });
-      k += kj; r += rj; z += o.zinsKalk[j]; plus(sA, u); plus(sW, w);
+      margeJahr[j] = Object.assign(ergebnisZeile(o.lzu.jeJahr[j], kj, u, o.excel ? rj : 0), { zinsen: zj, risiko: rj });
+      k += kj; r += rj; z += zj; plus(sA, u); plus(sW, w);
     });
     var A = ergebnisZeile(o.lzu.angebot, k, sA, o.excel ? r : 0), W = ergebnisZeile(o.lzu.walkaway, k, sW, o.excel ? r : 0);
     delete A.umsatz;
     return Object.assign(A, { zinsen: z, risiko: r, risikoQuote: o.lzu.angebot ? r / o.lzu.angebot : 0, ebitaWalkaway: W.ebita, margeWalkaway: W.marge,
-      grossProfitWalkaway: W.grossProfit, gpMargeWalkaway: W.gpMarge, umlagenWalkaway: W.umlagen, margeJahr: margeJahr });
+      grossProfitWalkaway: W.grossProfit, gpMargeWalkaway: W.gpMarge, umlagenWalkaway: W.umlagen, margeJahr: margeJahr, optionen: o.optionen || null });
   }
   // Zielmarge zum Vergleich mit dem EBITA: Die Zielmarge der Gesellschaft gilt nach Risikozuschlag; das EBITA enthält ihn nicht mehr
   // als Abzug, daher kommt der Risikoanteil am Umsatz dazu (Nr. 6). Excel-Modus: unverändert
@@ -1770,7 +1816,7 @@
   // Kosten bei anderen Mengen (Szenario, Monte-Carlo): mengen = { Preisbaustein: Faktor auf die Planmenge | { Jahr: Menge } }.
   // Die Kosten folgen den Mengen über Treiber und gesetzte Fixanteile; die übrigen Eingaben bleiben, auch die Preise.
   function szenario(P, ach, alle, vt, liste, plan, mengen, ctx) {
-    var scen = {}, out = { mengen: scen, kosten: {}, risiko: {}, umlagen: {}, zinsen: {}, kostentraeger: {}, selbstkosten: 0, zinsenSumme: 0 };
+    var scen = {}, out = { mengen: scen, kosten: {}, risiko: {}, umlagen: {}, zinsen: {}, kostentraeger: {}, selbstkosten: 0, zinsenSumme: 0, optionen: 0 };
     liste.forEach(function (p) {
       var m = mengen[p.id];
       if (m === undefined || m === null) { scen[p.id] = p.mengenPlan; return; }
@@ -1790,6 +1836,7 @@
     liste.forEach(function (p) {
       var K = 0, U = 0, W = 0, M = 0;
       ach.jahre.forEach(function (j) { var a = Cs.A[p.id][j]; K += a.kosten; U += a.umsatzMitV; W += a.umsatzOhneV; M += num(scen[p.id][j]); });
+      if (p.option && !p.imLaufzeitumsatz && !ctx.excel) ach.jahre.forEach(function (j) { var a = Cs.A[p.id][j]; out.optionen += a.kosten - a.zinsen; });   // ohne Zinsen, getrennt (Nr. 92)
       out.kostentraeger[p.id] = { menge: M, selbstkosten: K, umsatzKalkuliert: U, walkawayKalkuliert: W,
         selbstkostenJeEinheit: M ? K / M : null, preisKalkuliert: M ? U / M : null, walkawayJeEinheit: M ? W / M : null };
     });
@@ -1998,7 +2045,7 @@
     });
     jahre.forEach(function (j) {
       var J = jeJahr[j], mj = RX.ueberleitung.margeJahr[j], im = RX.bloecke.implementierung[j];
-      J.selbstkosten = (mj.selbstkosten - im.kosten) * anteil[j]; J.risiko = (mj.risiko - im.risiko) * anteil[j];
+      J.selbstkosten = (mj.selbstkosten - im.kosten + optionsBlock(RX, j, 'implementierung')) * anteil[j]; J.risiko = (mj.risiko - im.risiko) * anteil[j];
       J.ebita = J.umsatz - J.selbstkosten - J.umlagen; J.marge = J.umsatz ? J.ebita / J.umsatz : null;
       kosten += J.selbstkosten; risiko += J.risiko; umlagen += J.umlagen;
     });
