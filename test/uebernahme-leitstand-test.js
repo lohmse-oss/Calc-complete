@@ -36,6 +36,11 @@ ok(r.projekt.zeitraum.sop === P.zeitraum.sop && r.projekt.kopf.name === D.projek
   ok(f.projekt.kopf.kunde === 'Eigener Name' && hat(f, /Kunde Muster AG statt Eigener Name/), 'gelöster Projektkopf bleibt, Abweichung als Hinweis');
   const X = copy(D); X.projekt.kennung = 'p-anderes';
   ok(/^Achtung, anderes Projekt/.test(UE.uebernimmLeitstand(r.projekt, X, O).hinweise[0]) && !hat(r, /anderes Projekt/), 'andere Projektkennung: erster Hinweis im Dialog');
+  // ohne Projektkennung zählt die Nummer, ohne Nummer der Kunde (Nr. 99)
+  const ohne = (k, p) => { const A = copy(r.projekt), B = copy(D); delete A.kopf.kennung; delete A.kopf.nummer; delete A.kopf.kunde; delete B.projekt.kennung; delete B.projekt.nummer; delete B.projekt.kunde; Object.assign(A.kopf, k); Object.assign(B.projekt, p); return UE.uebernimmLeitstand(A, B, O).hinweise.filter((t) => /^Achtung/.test(t)); };
+  ok(/Nummer der Datei B-2, in der Kalkulation A-1$/.test(ohne({ nummer: 'A-1', kunde: 'X' }, { nummer: 'B-2', kunde: 'X' })[0]), 'andere Nummer: Hinweis');
+  ok(/Kunde der Datei Y AG/.test(ohne({ kunde: 'X AG' }, { kunde: 'Y AG', nummer: 'B-2' })[0]), 'Nummer fehlt auf einer Seite: Kunde verglichen');
+  ok(!ohne({ nummer: 'A-1', kunde: 'X' }, { nummer: ' a-1', kunde: 'Y' }).length && !ohne({}, { kunde: 'Y' }).length, 'gleiche Nummer oder keine Angabe: kein Hinweis');
   const pz = UE.bereinige({ format: 'pzt-uebergabe', formatVersion: 2, zeilen: [], projekt: { name: 'P', standort: 'Hamburg', kennung: 'p-1' } });
   ok(pz.projekt.standort === 'Hamburg' && !(pz._lesehinweise || []).length, 'Prozesszeitentool: Standort als Text ohne Lesehinweis');
 }

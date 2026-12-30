@@ -142,5 +142,17 @@ function mitRegie(o) {
   const pf = SC.pruefe(F); ok(pf.fehler.some((f) => /status/.test(f)) && pf.fehler.concat(pf.hinweise).some((f) => /Stand „x“/.test(f)), 'unbekannter Ausgang und unbekannter Stand werden gemeldet');
 }
 
+// ── 7 Freigabe „Zu prüfen“ mit Begründung (Nr. 97), Zielmarge mit Rundung (Nr. 96), lesbare Änderungen (Nr. 98) ──
+{
+  const P = projekt(), st = V.friere(P, { datum: '2026-12-11', bearbeiter: 'A. Kalkulator', freigabepunkte: { offen: ['Neuer Stand liegt vor'] } });
+  ok(st.stufe === 'pruefen', 'offener Punkt: Stufe „Zu prüfen“ statt regulär'); ok(SC.pruefe(Object.assign(projekt(), { staende: [st] })).fehler.length === 0, 'Stand mit offenen Punkten gültig');
+  const f = { durch: 'B. Prüfer', rolle: 'kalkulation', annahmen: 'gelten' }, a = V.freigeben(st, f), b = V.freigeben(st, Object.assign({ begruendung: 'Mengen unverändert' }, f));
+  ok(!a.ok && /Begründung angeben/.test(a.fehler.join()), 'ohne Begründung keine Freigabe'); ok(b.ok && b.stand.freigabe.begruendung === 'Mengen unverändert', 'mit Begründung frei, keine Sperre');
+  ok(V.friere(P, { datum: '2026-12-11', bearbeiter: 'A', freigabepunkte: { begruendet: [{ text: 't', grund: 'g', von: 'a' }] } }).stufe === 'regulaer', 'schon begründet: regulär');
+  ok(K.haeltZiel(0.07998, 0.08) && !K.haeltZiel(0.079, 0.08) && !K.haeltZiel(0.07998, 0.08, true), 'Rundung der Preise ist kein Verfehlen, ein Zehntelpunkt schon; Excel-Modus genau');
+  const Q = projekt(), id = Q.preise[0].id, m = Q.preise[0].mengen, js = Object.keys(m); js.forEach((j) => { m[j] = m[j] * 1.1 + 1; }); Q.preisuntergrenze = { preise: {} }; Q.personal[0].abgleich = { quelle: 'prozesszeitentool' };
+  const L = V.fachlich(P, Q); ok(L.length === 1 && L[0].jahre.length === js.length && L[0].eintrag.id === id, 'fachliche Änderungen: Jahre in einer Zeile, Verwaltung fehlt ' + JSON.stringify(L.map((x) => x.teile)));
+  ok(V.rauschen(12.345678901, 12.345678955) && !V.rauschen(100000, 100000.5) && !V.rauschen(5, 5.00001), 'Rechenreste zählen nicht, eingegebene Werte immer');
+}
 console.log(fails ? fails + ' von ' + n + ' Prüfungen fehlgeschlagen' : 'Angebotsabgabe: alle ' + n + ' Prüfungen bestanden');
 process.exit(fails ? 1 : 0);

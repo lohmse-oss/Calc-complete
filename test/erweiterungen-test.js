@@ -195,6 +195,12 @@ ok(mv.risikopruefung.urteil === null && mv.risikopruefung.grundlage === 'annahme
 ok(m1.einfluss[0].id === 'menge.alle' && m1.einfluss[0].rho > 0.5 && Math.abs(summe(m1.einfluss.map((e) => e.anteil)) - 1) < 1e-9, 'Einfluss: Menge vorn, Anteile ergeben 100 %');
 const pr1 = m1.preise.find((p) => p.id === 'pb1');
 ok(pr1.preis === kt(S, 'pb1').preis && pr1.spielraum === pr1.preis - pr1.preisuntergrenze && pr1.preisuntergrenze >= cent(pr1.stat.walkaway.p50), 'Preisuntergrenze bei Sicherheit, Spielraum');
+// ohne Streuung ist die Preisuntergrenze der kalkulierte Preis ohne Risikozuschlag (Nr. 95); Handpreise zählen mit
+const PMh = projekt(); PMh.preise.find((p) => p.id === 'pb1').preisVonHand = 0.01; PMh.saetze.standard.risiko = 0.02;
+const fest = [{ id: 'menge.alle', art: 'faktor', basis: 1, lo: 1, hi: 1 + 1e-12 }], ug = (P) => { const m = MC.simuliere(P, fest, { n: 3 }); return m.gesperrt ? null : m.preise.find((p) => p.id === 'pb1'); };
+const PM0 = JSON.parse(JSON.stringify(PMh)); PM0.saetze.standard.risiko = 0; delete PM0.preise.find((p) => p.id === 'pb1').preisVonHand;
+const uh = ug(PMh), u0 = ug(PM0);
+ok(uh && u0 && Math.abs(uh.preisuntergrenze - u0.preisuntergrenze) < 0.011 && uh.spielraum < 0, 'Preisuntergrenze ohne Risikozuschlag, Handpreis mit Spielraum ' + JSON.stringify([uh && uh.preisuntergrenze, u0 && u0.preisuntergrenze]));
 const PMf = projekt(); Object.keys(PMf.verteilung).forEach((id) => { PMf.verteilung[id].fix = 1; });
 const mf = MC.simuliere(PMf, [{ id: 'menge.alle', art: 'faktor', basis: 1, lo: 0.9, hi: 1.1 }], { n: 50 });
 ok(mf.stat.selbstkosten.sd < 1e-6 && mf.hinweise.some((h) => /reagieren die Kosten nicht auf die Menge/.test(h)), 'ohne Treiber und Fixanteil: Kosten fest, Hinweis');

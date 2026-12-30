@@ -11,7 +11,7 @@
     nutzung: { preis: 'Preis je Verbrauchseinheit', menge: 'Verbrauch je Einsatzstunde', formel: ' × Einsatzstunden der Funktion', zeit: function () { return ' verbraucht'; } },
     kilometer: { preis: 'Preis je Verbrauchseinheit', menge: 'Verbrauch je Kilometer', erkl: '; Diesel 30 l auf 100 km: 0,3; Maut: 1 oder der mautpflichtige Anteil', formel: ' × Kilometer je Jahr aus dem Prozesszeitentool', zeit: function () { return ' verbraucht'; } },
     ereignis: { preis: 'Preis je Ereignis', menge: 'Anzahl im Projektjahr', erkl: '; angebrochene Jahre werden nicht gekürzt', formel: ' × Anzahl im Projektjahr', zeit: function () { return ' Ereignisse'; } },
-    pauschal: { preis: 'Betrag über den Vertrag', menge: 'Menge', formel: ', nach Monaten auf die Jahre verteilt', zeit: function () { return ' pauschal'; } }
+    pauschal: { preis: 'Betrag über den Vertrag', menge: 'Menge', erkl: '; Jahre mit Menge 0 bekommen keinen Anteil, der Betrag verteilt sich auf die übrigen', formel: ', nach Monaten auf die Jahre mit Menge verteilt', zeit: function () { return ' pauschal'; } }
   };
   function posArt(x) { return POS_TEXT[x.bezug || 'monat'] || POS_TEXT.monat; }
   function bezugsWahl(P, art) { return ((art === 'leistung' ? P.preise : art === 'kilometer' ? K.KM.linien(P) : P.personal) || []).map(function (y) { return [y.id, y.name || y.id]; }); }

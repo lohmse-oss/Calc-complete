@@ -2,11 +2,9 @@
    * Kostenausweis im Format des Kunden. Abgegeben wird ein eingefrorener Stand; der Arbeitsstand ergibt nur einen Entwurf. */
   var ROLLEN_TEXT = { kalkulation: 'Kalkulation', vertriebsleitung: 'Vertriebsleitung', geschaeftsfuehrung: 'Geschäftsführung' };
   var ERGEBNIS_TEXT = { offen: 'offen', gewonnen: 'gewonnen', verloren: 'verloren', zurueckgezogen: 'zurückgezogen' };
-  // Knapp verfehlt sieht gerundet wie gehalten aus: Dann steht der Abstand mit drei Stellen dabei
-  function zielText(U) {
-    if (U.marge >= U.zielWirksam) return 'gehalten';
-    var d = U.zielWirksam - U.marge; return 'unterschritten um ' + pct(d, d < 0.0005 ? 3 : 1);
-  }
+  // Ziel der Gesellschaft und Risikozuschlag getrennt nennen: Verglichen wird mit der Summe (Nr. 6). Die Rundung der Preise zählt nicht als Verfehlen (Nr. 96)
+  function zielText(marge, ziel) { return K.haeltZiel(marge, ziel) ? 'gehalten' : 'unterschritten um ' + pct(ziel - marge, ziel - marge < 0.001 ? 2 : 1); }
+  function zielWert(roh, ziel) { return pct(roh) + (ziel - roh >= 0.0005 ? ' + ' + pct(ziel - roh) + ' Risiko' : ''); }
   function datumDe(d) { return d && /^\d{4}-\d\d-\d\d$/.test(d) ? d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4) : (d || '–'); }
   function waehrungsWert(v) { var o = S.R.oto; return o.waehrung && o.waehrung !== 'EUR' ? zahl(v * (o.kurs || 1), 0) + ' ' + esc(o.waehrung) : euro(v); }
 
@@ -15,7 +13,7 @@
     var P = S.P, k = P.kopf || {};
     var h = ansichtKopf(REG_BY.summary, 'Die Werte für die Entscheidungsvorlage (OtO) auf einer Seite.', '<button type="button" class="btn" data-act="mappe-ergebnis" title="Legt die Werte dieser Seite als Ergebnis der Kalkulation in die Projektmappe (ohne Ordner als Datei zum Herunterladen). Der Leitstand zeigt sie an."' + (ok() ? '' : ' disabled') + '>In die Projektmappe freigeben</button><button type="button" class="btn" data-act="drucken">Drucken …</button>');
     if (!ok()) return h + '<div class="card"><p class="leer-text">Die Kalkulation ist gesperrt; erst die Fehler in den Prüfungen beheben.</p></div>';
-    var R = S.R, O = R.oto, U = R.ueberleitung, f = U.freigabe, js = R.jahre;
+    var R = S.R, O = R.oto, U = R.ueberleitung, f = freigabeJetzt(), js = R.jahre;
     h += '<div class="card"><h3>' + esc(titel() || 'Kalkulation') + '</h3><div class="felder eng">' + anzeige('Kunde', esc(k.kunde || '–')) + anzeige('Standort', esc(k.standort || '–')) +
       anzeige('Laufzeit', datumDe(P.zeitraum.sop) + ' bis ' + datumDe(P.zeitraum.eop), { erkl: zahl(R.laufzeitMonate, 1) + ' Monate' }) + anzeige('Preisregel', esc(TEXTE.regel[P.preisregel || 'festpreis'])) +
       anzeige('Freigabe', esc(FREIGABE[f.stufe] || f.stufe), { erkl: esc(f.grund) }) + anzeige('Stammdaten', esc(P.stammdatenStand || '–')) + '</div>' + (rwVermerk(P, R) ? '<p class="vermerk" id="sum-rw">' + esc(rwVermerk(P, R)) + '. Die Einträge stehen unter ' + esc(REG_BY.projekt.titel) + ' (' + schritt('projekt') + ').</p>' : '') + '</div>';
@@ -27,9 +25,9 @@
       '<tr><td>GP-Marge</td><td class="z">' + pct(O.angebot.gpMarge) + '</td><td class="z">' + pct(O.walkaway.gpMarge) + '</td></tr>' +
       '</tbody></table></div><div class="felder eng" style="margin-top:10px">' + anzeige('Investitionen', waehrungsWert(O.invest), { erkl: 'zuzüglich GWG ' + waehrungsWert(O.gwg) + ' (bis ' + euro(O.gwgGrenze) + ' je Stück)' }) +
       anzeige('Leasing p. a.', waehrungsWert(O.leasing)) + anzeige('Laufzeitumsatz', euro(R.laufzeitumsatz.angebot), { erkl: 'EBITA ' + euro(U.ebita) + ' · ' + pct(U.marge) }) +
-      anzeige('Ziel-EBITA-Marge', istZahl(P.zielmarge) ? pct(U.zielWirksam) : '–', { erkl: istZahl(P.zielmarge) ? zielText(U) : 'nicht gesetzt' }) + '</div></div>';
+      anzeige('Ziel-EBITA-Marge', istZahl(P.zielmarge) ? zielWert(P.zielmarge, U.zielWirksam) : '–', { erkl: istZahl(P.zielmarge) ? zielText(U.marge, U.zielWirksam) : 'nicht gesetzt' }) + '</div></div>';
     h += '<div class="card"><h3>Personal und Stundensätze</h3><div class="felder eng">' + anzeige('FTE gesamt', zahl(O.fte.gesamt, 2), { erkl: 'direkt ' + zahl(O.fte.direkt, 2) + ' · indirekt ' + zahl(O.fte.indirekt, 2) + ' (Mittel der Laufzeit)' }) +
-      anzeige('Netto-Stunden je FTE', zahl(O.nettoStunden, 1), { erkl: 'produktive Stunden je Jahr' }) + anzeige('Vollkosten-Stundensatz', euro(O.vollkostenStundensatz, 2), { erkl: 'Umsatz p. a. ÷ (FTE × Netto-Stunden)' }) +
+      anzeige('Netto-Stunden je FTE', zahl(O.nettoStunden, 1), { erkl: 'produktive Stunden je Jahr' }) + anzeige('Umsatz je Stunde', euro(O.vollkostenStundensatz, 2), { erkl: 'Umsatz p. a. ÷ (FTE × Netto-Stunden); enthält Gewinn, Umlagen, Sachkosten und Fremdleistung, kein Stundenlohn und kein Kostensatz' }) +
       anzeige('Umsatz je FTE und Jahr', euro(O.umsatzJeFte)) + '</div>' + (R.regiesaetze.length ? '<h3 style="margin-top:12px">Regiesätze der Geräte</h3>' + regieTabelle(R.regiesaetze) : '') + '</div>';
     h += guvKarte(P, R);
     var Op = R.option;
@@ -57,7 +55,7 @@
       '<div class="feld"><label for="st-bearb">Bearbeiter</label><input type="text" id="st-bearb" value="' + esc(k.bearbeiter || '') + '" placeholder="Pflicht für die Freigabe" autocomplete="off"></div></div>' +
       '<div class="aktionen" style="margin-top:10px"><button type="button" class="btn prim" data-act="st-frieren"' + (ok() ? '' : ' disabled') + '>Einfrieren</button>' +
       (gleich ? '<span class="dim" style="margin-left:10px">Der Arbeitsstand entspricht „' + esc(gleich.titel || gleich.id) + '“.</span>' : '') + '</div>' +
-      (ok() ? '<p class="hinweis">Freigabestufe heute: <b>' + esc(FREIGABE[S.R.ueberleitung.freigabe.stufe]) + '</b> – ' + esc(S.R.ueberleitung.freigabe.grund) + '.</p>' : '<p class="hinweis red">Gesperrt: Eine Kalkulation mit Fehlern lässt sich nicht einfrieren.</p>') + '</div>';
+      (ok() ? '<p class="hinweis">Freigabestufe heute: <b>' + esc(FREIGABE[freigabeJetzt().stufe]) + '</b> – ' + esc(freigabeJetzt().grund) + '.</p>' : '<p class="hinweis red">Gesperrt: Eine Kalkulation mit Fehlern lässt sich nicht einfrieren.</p>') + '</div>';
     if (!L.length) h += '<div class="card"><h3>Stände</h3><p class="leer-text">Noch kein Stand eingefroren.</p></div>';
     else {
       h += '<div class="card"><h3>Stände</h3><div class="tw"><table class="tb"><thead><tr><th>Stand</th><th>Bearbeiter</th><th class="z">Laufzeitumsatz</th><th class="z">Marge</th><th>Freigabe</th><th>Prüfung</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
@@ -65,24 +63,21 @@
           var pr = standPruefung(s), gueltig = V.freigabeGueltig(s), fg = s.freigabe;
           return '<tr><td class="name" style="white-space:nowrap">' + esc(s.titel || s.id) + '<span class="sub">' + datumDe(s.datum) + (s.stammdaten ? ' · Stammdaten ' + esc(s.stammdaten) : '') + '</span></td><td>' + esc(s.bearbeiter || '–') + '</td>' +
             '<td class="z">' + euro(s.kennzahlen.laufzeitumsatz) + '</td><td class="z">' + pct(s.kennzahlen.marge) + '</td>' +
-            '<td>' + (gueltig ? '<span class="chip ok">freigegeben</span><span class="sub">' + esc(fg.durch) + ' (' + esc(ROLLEN_TEXT[fg.rolle]) + '), ' + datumDe(fg.datum) + '</span>' + (fg.annahmen ? '<span class="sub" title="' + esc(fg.annahmen) + '">Entscheidung zu Annahmen</span>' : '') : (fg ? '<span class="chip rot">ungültig</span>' : '<span class="chip">offen</span>') + '<span class="sub">Stufe ' + esc(FREIGABE[s.stufe] || s.stufe || '–') + '</span>') + '</td>' +
+            '<td>' + (gueltig ? '<span class="chip ok">freigegeben</span><span class="sub">' + esc(fg.durch) + ' (' + esc(ROLLEN_TEXT[fg.rolle]) + '), ' + datumDe(fg.datum) + '</span>' + (fg.annahmen ? '<span class="sub" title="' + esc(fg.annahmen) + '">Entscheidung zu Annahmen</span>' : '') + (fg.begruendung ? '<span class="sub" title="' + esc(fg.begruendung) + '">mit Begründung</span>' : '') : (fg ? '<span class="chip rot">ungültig</span>' : '<span class="chip">offen</span>') + '<span class="sub">Stufe ' + esc(FREIGABE[s.stufe] || s.stufe || '–') + '</span>') + '</td>' +
             '<td style="white-space:nowrap">' + (pr.unveraendert && pr.gleichesErgebnis ? '<span class="dot gruen"></span> unverändert' : '<span class="dot rot"></span> ' + esc(pr.unveraendert ? 'Kern rechnet anders' : 'verändert')) + '</td>' +
             '<td class="st-akt">' + (!gueltig && s.stufe !== 'gesperrt' ? '<button type="button" class="btn klein prim" data-act="st-freigeben" data-k="' + i + '">Freigeben</button>' : '') +
             '<button type="button" class="btn klein" data-go="angebot" data-sel="' + esc(s.id) + '">Anlage</button><button type="button" class="ib weg" data-act="st-weg" data-k="' + i + '" aria-label="Stand ' + esc(s.titel || s.id) + ' löschen">✕</button></td></tr>';
-        }).join('') + '</tbody></table></div><p class="hinweis">Regulär genügt eine zweite Person aus der Kalkulation; Preise unter der Kalkulation brauchen die Vertriebsleitung (Ziel-EBITA-Marge gehalten) bzw. die Geschäftsführung; „gesperrt“ gibt niemand frei.</p></div>';
+        }).join('') + '</tbody></table></div><p class="hinweis">Regulär genügt eine zweite Person aus der Kalkulation, „Zu prüfen“ verlangt dazu eine Begründung; Preise unter der Kalkulation brauchen die Vertriebsleitung (Ziel-EBITA-Marge gehalten) bzw. die Geschäftsführung; „gesperrt“ gibt niemand frei.</p></div>';
       if (L.length > 1) {
         var a = S.staendeVergleich || {}, von = L.filter(function (x) { return x.id === a.von; })[0] || L[L.length - 2], nach = L.filter(function (x) { return x.id === a.nach; })[0] || L[L.length - 1];
         var opts = function (sel, name) { return '<select id="st-' + name + '" data-stv="' + name + '" aria-label="Stand ' + name + '">' + L.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x === sel ? ' selected' : '') + '>' + esc(x.titel || x.id) + ' (' + datumDe(x.datum) + ')</option>'; }).join('') + '</select>'; };
-        var C = V.vergleicheStaende(von, nach);
+        var C = V.vergleicheStaende(von, nach), E = aendTabelle(von.eingaben, nach.eingaben, 'vorher', 'nachher', 60);
         h += '<div class="card"><h3>Angebotsrunden vergleichen</h3><div class="felder eng"><div class="feld"><label for="st-von">von</label>' + opts(von, 'von') + '</div><div class="feld"><label for="st-nach">nach</label>' + opts(nach, 'nach') + '</div></div>' +
           '<div class="tw" style="margin-top:10px"><table class="tb"><thead><tr><th>Kennzahl</th><th class="z">' + esc(von.titel || von.id) + '</th><th class="z">' + esc(nach.titel || nach.id) + '</th><th class="z">Differenz</th></tr></thead><tbody>' +
           V.KENNZAHLEN.map(function (d) {
             var x = C.kennzahlen[d.id] || {}, fm = d.einheit === '%' ? function (v) { return pct(v); } : d.einheit === 'FTE' ? function (v) { return zahl(v, 2); } : euro;
             return '<tr><td>' + esc(d.label) + '</td><td class="z">' + fm(von.kennzahlen[d.id]) + '</td><td class="z">' + fm(nach.kennzahlen[d.id]) + '</td><td class="z">' + (istZahl(x.differenz) ? (d.einheit === '%' ? ppVz(x.differenz) : d.einheit === 'FTE' ? zahl(x.differenz, 2) : euroVz(x.differenz)) : '–') + '</td></tr>';
-          }).join('') + '</tbody></table></div><h3 style="margin-top:12px">Geänderte Eingaben (' + C.eingaben.length + ')</h3>' +
-          (C.eingaben.length ? '<div class="tw"><table class="tb"><thead><tr><th>Feld</th><th>vorher</th><th>nachher</th></tr></thead><tbody>' + C.eingaben.slice(0, 60).map(function (e) {
-            return '<tr><td><code>' + esc(e.pfad) + '</code></td><td>' + esc(kurzWert(e.alt)) + '</td><td>' + esc(kurzWert(e.neu)) + '</td></tr>';
-          }).join('') + '</tbody></table></div>' + (C.eingaben.length > 60 ? '<p class="hinweis">… und ' + (C.eingaben.length - 60) + ' weitere.</p>' : '') : '<p class="hinweis">Keine.</p>') + '</div>';
+          }).join('') + '</tbody></table></div><h3 style="margin-top:12px">Geänderte Eingaben (' + E.anzahl + ')</h3>' + E.html + '</div>';
       }
     }
     // Ausgang
@@ -96,8 +91,7 @@
       '<p class="hinweis tt">Der Ausgang zählt nicht zu den Eingaben der Rechnung. Er ist die Grundlage für Richtwerte aus früheren Angeboten und die Nachkalkulation.</p></div>';
     return h;
   };
-  function stripVerwaltung(P) { var o = kopie(P); delete o.varianten; delete o.staende; delete o.ergebnis; delete o.pruefvermerke; return o; }
-  function kurzWert(v) { if (v === undefined) return '–'; var s = typeof v === 'string' ? v : JSON.stringify(v); return s.length > 80 ? s.slice(0, 77) + '…' : s; }
+  function stripVerwaltung(P) { var o = kopie(P); delete o.varianten; delete o.staende; delete o.ergebnis; delete o.pruefvermerke; delete o.preisuntergrenze; return o; }
   document.addEventListener('change', function (e) {
     var el = e.target, w = el.getAttribute && el.getAttribute('data-stv'); if (!w) return;
     S.staendeVergleich = S.staendeVergleich || {}; S.staendeVergleich[w] = el.value; zeichne();
@@ -105,7 +99,7 @@
   Object.assign(AKTIONEN, {
     'st-frieren': function () {
       var t = ($('#st-titel') || {}).value || '', b = (($('#st-bearb') || {}).value || '').trim();
-      var st = V.friere(S.P, { titel: t.trim(), bearbeiter: b });
+      var st = V.friere(S.P, { titel: t.trim(), bearbeiter: b, freigabepunkte: freigabeFuerStand() });
       if (st.gesperrt) { melde('Einfrieren nicht möglich: ' + st.fehler[0]); return; }
       if ((S.P.staende || []).some(function (x) { return x.id === st.id; })) st.id += '-' + ((S.P.staende || []).length + 1);
       S.standTitel = '';
@@ -119,16 +113,17 @@
       });
     },
     'st-freigeben': function (t) {
-      var k = +t.getAttribute('data-k'), s = S.P.staende[k], noetig = V.MINDESTROLLE[s.stufe], an = V.offeneAnnahmen(s);
+      var k = +t.getAttribute('data-k'), s = S.P.staende[k], noetig = V.MINDESTROLLE[s.stufe], an = V.offeneAnnahmen(s), pu = V.offenePunkte(s);
       var html = '<p>Stand „' + esc(s.titel || s.id) + '“ vom ' + datumDe(s.datum) + ', bearbeitet von ' + esc(s.bearbeiter || '–') + '. Stufe: <b>' + esc(FREIGABE[s.stufe] || s.stufe) + '</b>' + (s.grund ? ' – ' + esc(s.grund) : '') + '.</p>' +
         '<div class="felder eng"><div class="feld"><label for="fg-durch">Freigegeben durch</label><input type="text" id="fg-durch" autocomplete="off"></div>' +
         '<div class="feld"><label for="fg-rolle">Rolle</label><select id="fg-rolle">' + V.ROLLEN.map(function (r) { return '<option value="' + r + '"' + (r === noetig ? ' selected' : '') + '>' + ROLLEN_TEXT[r] + '</option>'; }).join('') + '</select></div>' +
         '<div class="feld breit"><label for="fg-kommentar">Kommentar</label><input type="text" id="fg-kommentar" autocomplete="off"></div>' +
+        (pu.length ? '<div class="feld breit"><label for="fg-begruendung">Begründung (Pflicht)</label><input type="text" id="fg-begruendung" autocomplete="off"><span class="erkl">Zu prüfen: ' + esc(pu.join('; ')) + '</span></div>' : '') +
         (an.length ? '<div class="feld breit"><label for="fg-annahmen">Entscheidung zu den Planungsannahmen (Pflicht)</label><input type="text" id="fg-annahmen" autocomplete="off"><span class="erkl">Nicht bestätigt: ' + esc(annahmenText(an)) + '</span></div>' : '') + '</div>' +
         '<p class="hinweis">Vier Augen: Wer den Stand bearbeitet hat, kann ihn nicht freigeben. Nötig ist mindestens: ' + esc(ROLLEN_TEXT[noetig] || '–') + '.</p>';
       frage('Stand freigeben', html, [{ wert: true, text: 'Freigeben', prim: true }, { wert: null, text: 'Abbrechen' }]).then(function (w) {
         if (!w) return;
-        var r = V.freigeben(s, { durch: $('#fg-durch').value, rolle: $('#fg-rolle').value, kommentar: $('#fg-kommentar').value.trim(), annahmen: ($('#fg-annahmen') || {}).value });
+        var r = V.freigeben(s, { durch: $('#fg-durch').value, rolle: $('#fg-rolle').value, kommentar: $('#fg-kommentar').value.trim(), annahmen: ($('#fg-annahmen') || {}).value, begruendung: ($('#fg-begruendung') || {}).value });
         if (!r.ok) { frage('Freigabe nicht möglich', '<ul>' + r.fehler.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>'); return; }
         aendere(function (P) { P.staende[k] = r.stand; }, 'Stand „' + (s.titel || s.id) + '“ freigegeben');
         melde('Freigegeben durch ' + r.stand.freigabe.durch);

@@ -327,10 +327,13 @@
   // Kipppunkte: je Parameter (alle anderen auf dem Planwert) der Wert, an dem die Marge die Zielmarge bzw. null erreicht.
   // Gesucht wird in der Richtung, in der die Marge sinkt, bis zu einer weiten Grenze; die Spanne sagt, ob der Punkt in ihr liegt.
   var GRENZE = { faktor: [0.01, 3], delta: [-0.1, 0.1] };
+  // Rundung der Preise ist kein Verfehlen der Zielmarge (Nr. 96)
+  function zielGrenze(marge, ziel) { return K.haeltZiel(marge, ziel) ? Math.min(ziel, marge) : ziel; }
   function kipppunkte(P, o) {
     o = o || {};
     var V = vorbereiten(P, o); if (V.gesperrt) return V;
     var B = V.B, ziel = ok(o.zielmarge) ? o.zielmarge : (ok(P.zielmarge) ? P.zielmarge : null), L0 = lauf(B, V.params, V.werte0, []), zeilen = [];
+    var grenzeZiel = zielGrenze(L0.marge, ziel);
     V.params.forEach(function (p, k) {
       function marge(v) { var L = lauf(B, V.params, mit(V.werte0, k, v), []); return L && L.marge !== null ? L.marge : -Infinity; }
       var mLo = marge(p.lo), mHi = marge(p.hi), z = { id: p.id, label: p.label, gruppe: p.gruppe, art: p.art, basis: p.basis, lo: p.lo, hi: p.hi, quelle: p.quelle,
@@ -354,7 +357,7 @@
         if (w === null) w = (a + b) / 2;
         return { wert: w, abstand: p.art === 'faktor' ? w - 1 : w - p.basis, bereits: false, inSpanne: w >= p.lo - 1e-12 && w <= p.hi + 1e-12 };
       }
-      if (ziel !== null) z.ziel = suche(ziel);
+      if (ziel !== null) z.ziel = suche(grenzeZiel);
       z.verlust = suche(0);
       zeilen.push(z);
     });
@@ -363,7 +366,7 @@
     zeilen.sort(function (a, b) { return naehe(a) - naehe(b); });
     var hinweise = V.hinweise.slice();
     if (ziel === null) hinweise.push('Ziel-EBITA-Marge der Gesellschaft fehlt: Kipppunkte nur für die Gewinnschwelle');
-    else if (L0.marge < ziel) hinweise.push('Die Planmarge ohne Risikozuschlag (' + pct(L0.marge) + ') liegt schon unter der Ziel-EBITA-Marge (' + pct(ziel) + ')');
+    else if (!K.haeltZiel(L0.marge, ziel)) hinweise.push('Die Planmarge ohne Risikozuschlag (' + pct(L0.marge) + ') liegt schon unter der Ziel-EBITA-Marge (' + pct(ziel) + ')');
     return { basis: { umsatz: L0.umsatz, ergebnis: L0.ergebnis, marge: L0.marge }, zielmarge: ziel, zeilen: zeilen, hinweise: hinweise };
   }
 

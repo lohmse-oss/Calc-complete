@@ -898,6 +898,18 @@ Stand der Stammdaten, mit dem gerechnet wird.
 |---|---|---|---|---|
 | `stammdatenStand` | Text |  |  | Stand der Stammdaten, mit dem gerechnet wird |
 
+### `preisuntergrenze`
+
+Preisuntergrenze je Preisbaustein aus der letzten Simulation (Nr. 95, 97); zählt nicht zu den Eingaben.
+
+| Feld | Typ | Pflicht | Verweis | Erklärung |
+|---|---|---|---|---|
+| `preisuntergrenze` | Objekt |  |  | Preisuntergrenze je Preisbaustein aus der letzten Simulation (Nr. 95, 97); zählt nicht zu den Eingaben |
+| `preisuntergrenze.datum` | Datum JJJJ-MM-TT |  |  | Datum der Simulation |
+| `preisuntergrenze.sicherheit` | Zahl 0–1 |  |  | Sicherheit |
+| `preisuntergrenze.laeufe` | Zahl ≥ 0 |  |  | Läufe |
+| `preisuntergrenze.preise` | je Preisbaustein |  |  | Preisuntergrenze je Preisbaustein |
+
 ### `pruefvermerke`
 
 Abgehakte Prüfungen (src/pzt/pruefvermerke.js): gelten, solange die Prüfung denselben Text hat.
@@ -939,8 +951,14 @@ Eingefrorene Stände (src/varianten.js).
 | `staende[].eingaben` | Objekt (frei) | ja |  | Kopie der Eingaben |
 | `staende[].pruefsumme` | Text | ja |  | Prüfsumme der Eingaben |
 | `staende[].kennzahlen` | Objekt (frei) |  |  | Kennzahlen beim Einfrieren |
-| `staende[].stufe` | Auswahl: gesperrt, regulaer, vertriebsleitung, geschaeftsfuehrung |  |  | Freigabestufe der Überleitung beim Einfrieren |
+| `staende[].stufe` | Auswahl: gesperrt, regulaer, pruefen, vertriebsleitung, geschaeftsfuehrung |  |  | Freigabestufe der Überleitung beim Einfrieren |
 | `staende[].grund` | Text |  |  | Grund der Freigabestufe |
+| `staende[].freigabepunkte` | Objekt |  |  | Punkte, die beim Einfrieren zu prüfen waren (Nr. 97) |
+| `staende[].freigabepunkte.offen` | Liste |  |  | ohne Begründung |
+| `staende[].freigabepunkte.begruendet` | Liste |  |  | mit Begründung |
+| `staende[].freigabepunkte.begruendet[].text` | Text |  |  | Text der Prüfung |
+| `staende[].freigabepunkte.begruendet[].grund` | Text |  |  | Begründung |
+| `staende[].freigabepunkte.begruendet[].von` | Text |  |  | Kürzel der Person |
 | `staende[].freigabe` | Objekt |  |  | Freigabe nach vier Augen (Nr. 28) |
 | `staende[].freigabe.durch` | Text | ja |  | freigebende Person (nicht der Bearbeiter) |
 | `staende[].freigabe.rolle` | Auswahl: kalkulation, vertriebsleitung, geschaeftsfuehrung | ja |  | Rolle der freigebenden Person |
@@ -949,6 +967,7 @@ Eingefrorene Stände (src/varianten.js).
 | `staende[].freigabe.pruefsumme` | Text | ja |  | Prüfsumme des freigegebenen Stands |
 | `staende[].freigabe.kommentar` | Text |  |  | Kommentar |
 | `staende[].freigabe.annahmen` | Text |  |  | Entscheidung zu den Startwerten, die bei der Freigabe nicht bestätigt waren (Nr. 69) |
+| `staende[].freigabe.begruendung` | Text |  |  | Begründung zu den offenen Punkten der Freigabe (Nr. 97) |
 
 ### `ergebnis`
 

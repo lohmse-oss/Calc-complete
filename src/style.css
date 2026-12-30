@@ -569,6 +569,8 @@ dialog#dlg.breit { max-width: min(960px, 94vw); width: 960px; }
 .ue-dlg .dlg-k { max-height: 74vh; overflow: auto; }
 .ue-dlg h4 { margin: 16px 0 6px; font-size: 13px; color: var(--ink-brand); }
 .ue-sum { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
+.ue-achtung { margin: 0 0 10px; }
+.aend { max-height: 50vh; }
 .ue-dlg select { height: 28px; border: 1px solid var(--rand); border-radius: 6px; background-color: var(--feld); padding: 0 6px; max-width: 100%; }
 .ue-dlg td select { border-color: var(--rand-zelle); border-radius: 4px; }
 .ue-dlg .tw { max-height: 36vh; overflow: auto; }

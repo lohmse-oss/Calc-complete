@@ -78,7 +78,7 @@
     var d = { format: FORMAT, formatVersion: VERSION, erstellt: opt.erstellt || new Date().toISOString() };
     if (opt.werkzeug) d.werkzeug = opt.werkzeug;
     d.projekt = kopf(P, R);
-    d.stufe = { stufe: R.ueberleitung.freigabe.stufe, grund: R.ueberleitung.freigabe.grund };
+    d.stufe = { stufe: R.ueberleitung.freigabe.stufe, grund: R.ueberleitung.freigabe.grund + (opt.begruendung ? '; ' + opt.begruendung : '') };
     d.oto = oto(R.oto);
     d.laufzeit = laufzeit(R);
     d.jahre = jahre(R);

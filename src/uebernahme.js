@@ -1163,10 +1163,16 @@
     [['SOP', p.sop, z.sop], ['EOP', p.eop, z.eop]].forEach(function (f) { if (f[1] && f[2] && f[1] !== f[2]) ab.push(f[0] + ' ' + f[1] + ' statt ' + f[2]); });
     if (ab.length) hinweise.push('Projektdaten im Leitstand abweichend (die Kalkulation behält ihre): ' + ab.join(', '));
   }
-  // Gehört die Datei zu einem anderen Projekt? Verglichen wird die Projektkennung des Leitstands
+  // Gehört die Datei zu einem anderen Projekt? Verglichen wird die Projektkennung des Leitstands; fehlt sie auf einer Seite, die
+  // Nummer, ohne Nummer der Kunde (Nr. 99). Fehlt auch das, gibt es keinen Hinweis
   function anderesProjekt(N, U, hinweise) {
-    var a = kopfText((N.kopf || {}).kennung), b = kopfText((istObj(U.projekt) ? U.projekt : {}).kennung);
-    if (a && b && a !== b) hinweise.unshift('Achtung, anderes Projekt: Die Datei gehört laut Projektkennung nicht zu dieser Kalkulation');
+    var k = N.kopf || {}, p = istObj(U.projekt) ? U.projekt : {}, beide = function (f) { return kopfText(k[f]) && kopfText(p[f]); };
+    if (beide('kennung')) {
+      if (kopfText(k.kennung) !== kopfText(p.kennung)) hinweise.unshift('Achtung, anderes Projekt: Die Datei gehört laut Projektkennung nicht zu dieser Kalkulation');
+      return;
+    }
+    var f = beide('nummer') ? 'nummer' : beide('kunde') ? 'kunde' : null;
+    if (f && gNorm(kopfText(k[f])) !== gNorm(kopfText(p[f]))) hinweise.unshift('Achtung, vermutlich anderes Projekt: ' + (f === 'nummer' ? 'Nummer' : 'Kunde') + ' der Datei ' + kopfText(p[f]) + ', in der Kalkulation ' + kopfText(k[f]));
   }
   // Einen Preisbaustein der Vorgaben übernehmen: verknüpfen, Einheit beim Anlegen, Mengen mit Abgleich
   function lsBaustein(q, b, jahre, o, protokoll) {

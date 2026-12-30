@@ -3,6 +3,7 @@
  *
  *   diff(a, b), anwenden(a, patch)    Änderungen zwischen zwei Projektständen als JSON-Patch, Format wie src/delta.js im Prozessplaner
  *   unterschiede(a, b)                lesbare Liste der geänderten Eingaben: [{ pfad, alt, neu }]
+ *   fachlich(a, b)                    dieselbe Liste für Menschen: ohne Verwaltungsfelder und Rechenreste, Jahre je Feld in einer Zeile
  *   kennzahlen(R)                     Kennzahlen eines Ergebnisses von rechne() für Vergleich, Stand und Richtwerte
  *   variante(basis, name, aenderung)  Variante als Änderung gegenüber der Basis; aenderung = geändertes Projekt oder function (P) { … }
  *   projektDerVariante(basis, v)      Projekt einer Variante (Basis + Patch)
@@ -23,7 +24,7 @@
   var eigen = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   var K = root.PZKALK || (typeof require !== 'undefined' ? require('./kalk-kern.js') : null);
   var AN = root.PZKALKAN || (typeof require !== 'undefined' ? require('./annahmen.js') : null);
-  var VERWALTUNG = ['varianten', 'staende', 'ergebnis', 'pruefvermerke'];
+  var VERWALTUNG = ['varianten', 'staende', 'ergebnis', 'pruefvermerke', 'preisuntergrenze'];
 
   var KENNZAHLEN = [
     { id: 'laufzeitumsatz', label: 'Laufzeitumsatz', einheit: '€' },
@@ -110,6 +111,44 @@
     return out;
   }
 
+  // Rechenreste: Aus Stunden abgeleitete Gewichte und FTE unterscheiden sich nach jeder Übernahme in späten Stellen. Von Hand
+  // eingegebene Werte haben höchstens sechs Nachkommastellen; zwischen ihnen zählt jeder Unterschied
+  function krumm(v) { return Math.abs(v - Math.round(v * 1e6) / 1e6) > 1e-12 * Math.max(1, Math.abs(v)); }
+  function rauschen(a, b) {
+    if (zahl(a) && zahl(b)) { var d = Math.abs(a - b), g = Math.max(Math.abs(a), Math.abs(b)); return d <= 1e-9 * g || (d <= 1e-5 * g && (krumm(a) || krumm(b))); }
+    if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every(function (x, i) { return rauschen(x, b[i]); });
+    if (!istObj(a) || !istObj(b)) return gleich(a, b);
+    return Object.keys(Object.assign({}, a, b)).every(function (k) { return eigen(a, k) && eigen(b, k) && rauschen(a[k], b[k]); });
+  }
+  // Felder, die nur der Abgleich mit den Werkzeugen braucht
+  var TECHNISCH = /^(abgleich|uebersteuert|quellen|quelleFte|quelleStunden|funktionPzt|schichtmodellName|ffzTyp|lp|lpStandort|pzt|ls|kennung)$/;
+  function teileVonPfad(pfad) {
+    var T = [], re = /\[([^\]]+)\]|([^.[\]]+)/g, m;
+    while ((m = re.exec(pfad))) T.push(m[1] !== undefined ? { k: m[1], id: true } : { k: m[2] });
+    return T;
+  }
+  function eintragAn(P, T) {
+    var x = P;
+    for (var i = 0; i < T.length && T[i].id !== true; i++) x = (x || {})[T[i].k];
+    return i < T.length && Array.isArray(x) ? x.filter(function (y) { return String(y.id) === T[i].k; })[0] : undefined;
+  }
+  // Fachliche Änderungen (Nr. 98): ohne Verwaltungsfelder und Rechenreste, die Jahre eines Felds in einer Zeile
+  //   → [{ art: 'neu' | 'weg' | 'wert', teile: [{ k, id }], eintrag, alt, neu, jahre }]; mit jahre sind alt und neu je Jahr
+  function fachlich(a, b) {
+    var out = [], je = {};
+    unterschiede(a, b).forEach(function (u) {
+      var T = teileVonPfad(u.pfad), letzter = T[T.length - 1] || { k: '' };
+      if (T.some(function (t) { return !t.id && TECHNISCH.test(t.k); }) || rauschen(u.alt, u.neu)) return;
+      var e = { art: !letzter.id ? 'wert' : u.alt === undefined ? 'neu' : 'weg', teile: T, eintrag: eintragAn(b, T) || eintragAn(a, T), alt: u.alt, neu: u.neu };
+      var pos = -1; T.forEach(function (t, i) { if (!t.id && i > 0 && /^(19|20)\d\d$/.test(t.k)) pos = i; });
+      if (pos < 0) { out.push(e); return; }
+      var j = T[pos].k, key = JSON.stringify(T.filter(function (t, i) { return i !== pos; })), z = je[key];
+      if (!z) { z = je[key] = Object.assign(e, { teile: JSON.parse(key), alt: {}, neu: {}, jahre: [] }); out.push(z); }
+      z.jahre.push(j); z.alt[j] = u.alt; z.neu[j] = u.neu;
+    });
+    return out;
+  }
+
   // ───────────── Kennzahlen ─────────────
   function kennzahlen(R) {
     if (!R || R.gesperrt) return { gesperrt: true, fehler: R ? R.fehler : ['kein Ergebnis'] };
@@ -180,17 +219,19 @@
     }
     return ('0000000' + h1.toString(16)).slice(-8) + ('0000000' + h2.toString(16)).slice(-8);
   }
-  // meta = { titel, datum (JJJJ-MM-TT, Vorgabe heute), bearbeiter, stammdaten (Stand der Stammdaten), id }; o = { excel }
+  // meta = { titel, datum (JJJJ-MM-TT, Vorgabe heute), bearbeiter, stammdaten (Stand der Stammdaten), id, freigabepunkte: { offen: [Text], begruendet: [{ text, grund, von }] } }; o = { excel }
   function friere(P, meta, o) {
     meta = meta || {}; o = o || {};
     var E = eingaben(P), R = K.rechne(E, o);
     if (R.gesperrt) return { gesperrt: true, fehler: R.fehler };
     var datum = meta.datum || new Date().toISOString().slice(0, 10), summe = pruefsumme(E);
-    var fg = R.ueberleitung.freigabe;
+    var fg = R.ueberleitung.freigabe, offen = offenePunkte(meta);
     return { id: meta.id || 'stand-' + datum + '-' + summe.slice(0, 6), titel: meta.titel || '', datum: datum, bearbeiter: meta.bearbeiter || '',
       stammdaten: meta.stammdaten || P.stammdatenStand || '', excel: !!o.excel, eingaben: E, pruefsumme: summe, kennzahlen: kennzahlen(R),
-      stufe: fg.stufe, grund: fg.grund };
+      stufe: offen.length && fg.stufe === 'regulaer' ? 'pruefen' : fg.stufe, grund: fg.grund, freigabepunkte: meta.freigabepunkte ? copy(meta.freigabepunkte) : undefined };
   }
+  // Offene Punkte der Freigabe (Nr. 97): Preis unter der Preisuntergrenze, neuer Stand eines Werkzeugs nicht übernommen
+  function offenePunkte(x) { return (x && x.freigabepunkte && x.freigabepunkte.offen) || []; }
 
   // ───────────── Freigabe (vier Augen, Nr. 28) ─────────────
   // Freigegeben wird ein eingefrorener Stand, nie der Arbeitsstand. Die Stufe kommt aus der Überleitung (Nr. 11): regulär genügt eine
@@ -198,9 +239,9 @@
   // gibt niemand frei. Die Freigabe trägt die Prüfsumme; ändert sich der Stand danach, gilt sie nicht mehr.
   var ROLLEN = ['kalkulation', 'vertriebsleitung', 'geschaeftsfuehrung'];
   var ROLLE_LABEL = { kalkulation: 'Kalkulation', vertriebsleitung: 'Vertriebsleitung', geschaeftsfuehrung: 'Geschäftsführung' };
-  var MINDESTROLLE = { regulaer: 'kalkulation', vertriebsleitung: 'vertriebsleitung', geschaeftsfuehrung: 'geschaeftsfuehrung' };
+  var MINDESTROLLE = { regulaer: 'kalkulation', pruefen: 'kalkulation', vertriebsleitung: 'vertriebsleitung', geschaeftsfuehrung: 'geschaeftsfuehrung' };
   function person(x) { return String(x || '').trim().toLowerCase().replace(/\s+/g, ' '); }
-  // f = { durch, rolle, datum (JJJJ-MM-TT, Vorgabe heute), kommentar, annahmen (Entscheidung zu nicht bestätigten Startwerten, Nr. 69) }
+  // f = { durch, rolle, datum (JJJJ-MM-TT, Vorgabe heute), kommentar, annahmen (Entscheidung zu nicht bestätigten Startwerten, Nr. 69), begruendung (zu offenen Punkten der Freigabe, Nr. 97) }
   function rollePruefen(stand, stufe, rolle, fehler) {
     if (ROLLEN.indexOf(rolle) < 0) fehler.push('Rolle „' + (rolle || '') + '“ unbekannt (' + ROLLEN.join(', ') + ')');
     else if (MINDESTROLLE[stufe] && ROLLEN.indexOf(rolle) < ROLLEN.indexOf(MINDESTROLLE[stufe])) fehler.push('Stufe ' + stufe + ' braucht mindestens die ' + ROLLE_LABEL[MINDESTROLLE[stufe]] + ' (' + (stand.grund || '') + ')');
@@ -209,6 +250,11 @@
     var an = offeneAnnahmen(stand), t = String(text || '').trim();
     if (an.length && !t) fehler.push('Nicht bestätigte Planungsannahmen (' + an.map(function (a) { return a.label; }).join(', ') + '): Entscheidung dazu angeben');
     return an.length ? t : '';
+  }
+  function punkteEntscheid(stand, text, fehler) {
+    var L = offenePunkte(stand), t = String(text || '').trim();
+    if (L.length && !t) fehler.push('Zu prüfen (' + L.join('; ') + '): Begründung angeben');
+    return L.length ? t : '';
   }
   function offeneAnnahmen(stand) { return stand.excel ? [] : AN.offene(stand.eingaben); }
   function freigeben(stand, f) {
@@ -223,11 +269,12 @@
     else if (!person(stand.bearbeiter)) fehler.push('Der Stand nennt keinen Bearbeiter; ohne ihn ist das Vier-Augen-Prinzip nicht prüfbar');
     else if (person(f.durch) === person(stand.bearbeiter)) fehler.push('Vier Augen: ' + String(f.durch).trim().replace(/\s+/g, ' ') + ' hat den Stand bearbeitet und kann ihn nicht selbst freigeben');
     rollePruefen(stand, stufe, f.rolle, fehler);
-    var entscheid = annahmenEntscheid(stand, f.annahmen, fehler);
+    var entscheid = annahmenEntscheid(stand, f.annahmen, fehler), punkte = punkteEntscheid(stand, f.begruendung, fehler);
     if (fehler.length) return { ok: false, fehler: fehler, stufe: stufe };
     var neu = copy(stand);
     neu.freigabe = { durch: String(f.durch).trim(), rolle: f.rolle, datum: f.datum || new Date().toISOString().slice(0, 10), stufe: stufe, pruefsumme: stand.pruefsumme, kommentar: f.kommentar || '' };
     if (entscheid) neu.freigabe.annahmen = entscheid;
+    if (punkte) neu.freigabe.begruendung = punkte;
     return { ok: true, fehler: [], stufe: stufe, stand: neu };
   }
   function freigabeGueltig(stand) {
@@ -286,8 +333,8 @@
     return { werte: werte, hinweise: hinweise };
   }
 
-  var API = { diff: diff, anwenden: anwenden, unterschiede: unterschiede, kennzahlen: kennzahlen, abweichung: abweichung, variante: variante, projektDerVariante: projektDerVariante,
+  var API = { diff: diff, anwenden: anwenden, unterschiede: unterschiede, fachlich: fachlich, rauschen: rauschen, kennzahlen: kennzahlen, abweichung: abweichung, variante: variante, projektDerVariante: projektDerVariante,
     vergleiche: vergleiche, pruefsumme: pruefsumme, friere: friere, pruefeStand: pruefeStand, vergleicheStaende: vergleicheStaende, exportDaten: exportDaten,
-    richtwerte: richtwerte, freigeben: freigeben, offeneAnnahmen: offeneAnnahmen, freigabeGueltig: freigabeGueltig, KENNZAHLEN: KENNZAHLEN, RICHTWERTE: RICHTWERTE, ROLLEN: ROLLEN, ROLLE_LABEL: ROLLE_LABEL, MINDESTROLLE: MINDESTROLLE };
+    richtwerte: richtwerte, freigeben: freigeben, offeneAnnahmen: offeneAnnahmen, offenePunkte: offenePunkte, freigabeGueltig: freigabeGueltig, KENNZAHLEN: KENNZAHLEN, RICHTWERTE: RICHTWERTE, ROLLEN: ROLLEN, ROLLE_LABEL: ROLLE_LABEL, MINDESTROLLE: MINDESTROLLE };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKV = API;
 })(typeof window !== 'undefined' ? window : this);

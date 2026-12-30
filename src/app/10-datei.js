@@ -96,7 +96,7 @@
     // Enter in einem Feld legt leer an (sonst schickte das Formular den ersten Knopf, die Dateiauswahl)
     $('#ss').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); $('#dlg button[value="1"]').click(); } });
     antwort.then(function (w) {
-      if (w === 'ue') { S.neuAusUebergabe = true; $('#file-ue').click(); return; }
+      if (w === 'ue') { uebergabeWaehlen(); return; }
       if (w !== 'leer' && w !== 'grob') return;
       var t = function (id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
       var sop = t('ss-sop'), eop = t('ss-eop'), z = liesZahl(t('ss-ziel')), hin = [];

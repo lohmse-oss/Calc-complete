@@ -500,7 +500,8 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   ok(Math.abs((await st()).angebot - R.laufzeitumsatz.angebot) < 0.005, 'Option ändert den Laufzeitumsatz nicht');
   await geh('summary');
   const sm = await pg.textContent('#main');
-  ok(sm.includes('Optionszeitraum') && sm.includes('FTE') && sm.includes('Regiesätze') === sm.includes('Regiesätze'), 'Management-Summary mit Option und FTE');
+  ok(sm.includes('Optionszeitraum') && sm.includes('FTE') && sm.includes('Regiesätze') === sm.includes('Regiesätze'), 'Management-Summary mit Option und FTE'); ok(sm.includes('Umsatz je Stunde') && !sm.includes('Vollkosten-Stundensatz'), 'Umsatz ÷ Stunden heißt „Umsatz je Stunde“');
+  await geh('verteilung'); ok(/Fixanteil/.test(await pg.textContent('#main thead')) && /in ganzen Stellen/.test(await pg.textContent('#main')), 'Verteilung: Fixanteil und Sprung durch ganze Stellen erklärt'); await geh('preisblatt'); ok(/fixer Preisteil/.test(await pg.textContent('#main')), 'Preisblatt: fixer Preisteil');
   // Einfrieren, Freigabe (vier Augen), Angebot
   await geh('staende');
   await pg.fill('#st-titel', 'Runde 1'); await pg.fill('#st-bearb', 'Anna Kalk');
@@ -515,9 +516,14 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   ok(!(await pg.evaluate(() => window.KALK_TEST.S.P.staende[0].freigabe)), 'Keine Freigabe gespeichert');
   await pg.click('#main [data-act="st-freigeben"]'); await pg.waitForTimeout(100);
   ok(/Nicht bestätigt: .*Urlaub/.test(await pg.textContent('#dlg')), 'Freigabe nennt offene Planungsannahmen');
+  // Preis unter der Preisuntergrenze der Simulation (Nr. 97): Stufe „Zu prüfen“, Begründung Pflicht, keine Sperre
+  ok(stv[0].stufe === 'pruefen' && /unter der Preisuntergrenze/.test(stv[0].freigabepunkte.offen.join()) && !stv[0].eingaben.preisuntergrenze, 'Stand: Zu prüfen wegen der Preisuntergrenze');
+  await pg.fill('#fg-durch', 'Bernd Prüf'); await pg.fill('#fg-annahmen', 'gelten bis zur Vergabe'); await pg.click('#dlg button.prim'); await pg.waitForTimeout(150);
+  ok(/Begründung angeben/.test(await pg.textContent('#dlg')), 'ohne Begründung keine Freigabe'); await pg.keyboard.press('Escape'); await pg.waitForTimeout(80);
+  await pg.click('#main [data-act="st-freigeben"]'); await pg.waitForTimeout(100); await pg.fill('#fg-begruendung', 'Strategischer Preis');
   await pg.fill('#fg-durch', 'Bernd Prüf'); await pg.fill('#fg-annahmen', 'gelten bis zur Vergabe'); await pg.click('#dlg button.prim'); await pg.waitForTimeout(150);
   stv = await pg.evaluate(() => window.KALK_TEST.S.P.staende);
-  ok(stv[0].freigabe && stv[0].freigabe.durch === 'Bernd Prüf', 'Zweite Person gibt frei');
+  ok(stv[0].freigabe && stv[0].freigabe.durch === 'Bernd Prüf' && stv[0].freigabe.begruendung === 'Strategischer Preis', 'Zweite Person gibt frei');
   ok((await pg.textContent('#main')).includes('freigegeben'), 'Stand als freigegeben angezeigt');
   ok(!(await st()).pruef.some((t) => /^rot/.test(t)), 'Keine rote Prüfung nach der Freigabe');
   await geh('angebot');

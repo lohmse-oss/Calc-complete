@@ -22,7 +22,7 @@
     if (pzt) L.push(pzt);
     return L.map(function (e, i) {
       var n = typeof standort(e).name === 'string' ? standort(e).name : '';
-      return { i: i, e: e, quelle: UE.erkenne(e.daten), titel: e.titel + (n ? ' · ' + n : ''), stand: S.P ? UE.standZu(S.P, e.daten) : 'neu' };
+      return { i: i, e: e, quelle: UE.erkenne(e.daten), titel: e.titel + (n ? ' · ' + n : ''), stand: S.P && !S.neuAusUebergabe ? UE.standZu(S.P, e.daten) : 'neu' };
     });
   }
   function mappeGeaendert() { if (S.P) pruefenNeu(); zeichne(); }
@@ -46,13 +46,18 @@
     return MP.waehle().then(function (m) { if (m) return mappeSetzen(m, true); MAPPE_DANACH = null; return null; },
       function () { $('#file-mappe').click(); });   // ohne Ordnerzugriff des Browsers: Dateiauswahl des Ordners
   }
-  // Ohne geöffnete Kalkulation: aus einem Stand der Mappe eine neue Kalkulation beginnen
+  // Übergabe für eine neue Kalkulation: Ist eine Mappe mit Ständen verbunden, stehen diese zuerst, die Datei bleibt als zweiter Weg
+  function uebergabeWaehlen() {
+    if (MAPPE && mappeStaende().length) { mappeOhneAkte(); return; }
+    S.neuAusUebergabe = true; $('#file-ue').click();
+  }
+  // Aus einem Stand der Mappe eine neue Kalkulation beginnen
   function mappeOhneAkte() {
     var L = mappeStaende();
     if (!L.length) { frage('Projektmappe „' + MAPPE.name + '“', '<p>In diesem Ordner liegen noch keine Vorgaben des Leitstands und keine Übergabe des Prozesszeitentools oder des Lagerplaners.</p>'); return; }
     frage('Projektmappe „' + MAPPE.name + '“', '<p>Neue Kalkulation aus einem Stand der Mappe beginnen:</p><ul>' + L.map(function (x) { return '<li>' + esc(x.titel) + ' vom ' + esc(MP.wann(x.e.zeit)) + (x.e.von ? ', von ' + esc(x.e.von) : '') + '</li>'; }).join('') + '</ul>',
-      (L.length > 1 ? [{ wert: 'alle', text: 'Alle nacheinander', prim: true }] : []).concat(L.map(function (x, i) { return { wert: i, text: x.titel, prim: L.length === 1 }; }), [{ wert: null, text: 'Abbrechen' }]))
-      .then(function (i) { if (i === null) return; S.neuAusUebergabe = true; if (i === 'alle') { mappeAllesNeue(); return; } uebergabe(L[i].e.daten, L[i].e.name); });
+      (L.length > 1 ? [{ wert: 'alle', text: 'Alle nacheinander', prim: true }] : []).concat(L.map(function (x, i) { return { wert: i, text: x.titel, prim: L.length === 1 }; }), [{ wert: 'datei', text: 'Datei wählen …' }, { wert: null, text: 'Abbrechen' }]))
+      .then(function (i) { if (i === null) return; S.neuAusUebergabe = true; if (i === 'datei') { $('#file-ue').click(); return; } if (i === 'alle') { mappeAllesNeue(); return; } uebergabe(L[i].e.daten, L[i].e.name); });
   }
   AKTIONEN['mappe-waehlen'] = function () { mappeWaehlen(); };
   AKTIONEN['mappe-gemerkt'] = function () {
@@ -75,7 +80,11 @@
   $('#file-mappe').addEventListener('cancel', function () { MAPPE_DANACH = null; });
 
   // ───── Ergebnis der Kalkulation freigeben ─────
-  function ergebnisJetzt() { if (!ok()) return null; try { return ERG.ergebnis(S.P, S.R, { werkzeug: 'Kalkulationstool ' + VERSION }); } catch (e) { return null; } }
+  function ergebnisJetzt() {
+    if (!ok()) return null;
+    var L = freigabePunkte().begruendet;
+    try { return ERG.ergebnis(S.P, S.R, { werkzeug: 'Kalkulationstool ' + VERSION, begruendung: L.length ? begruendungText(L) : '' }); } catch (e) { return null; }
+  }
   // Letzte Freigabe des Ergebnisses in der Mappe und ob sie dem Arbeitsstand entspricht
   function ergebnisStand() {
     var e = MAPPE ? MP.neueste(MAPPE.eintraege, ERG.FORMAT) : null, d = e && ergebnisJetzt();
@@ -89,6 +98,9 @@
   }
   function ergebnisFreigeben() {
     var sperre = ergebnisSperre(); if (sperre) { melde(sperre); return Promise.resolve(null); }
+    return Promise.resolve(mitBegruendung(ergebnisAblegen));
+  }
+  function ergebnisAblegen() {
     var d = ergebnisJetzt();
     if (!d) { melde('Die Kalkulation ist gesperrt; erst die Fehler in den Prüfungen beheben.'); return Promise.resolve(null); }
     return ARBEIT.mit('Ergebnis wird freigegeben', function () { return MP.gibFrei(MAPPE && MAPPE.handle ? MAPPE : null, d, { von: MP.kuerzelLesen(), werkzeug: 'Kalkulationstool' }); }).then(function (r) {
@@ -142,7 +154,7 @@
     if (er.e && !er.gleich && ok()) add('info', 'Projektmappe: Das freigegebene Ergebnis der Kalkulation (' + MP.wann(er.e.zeit) + ') entspricht nicht dem Arbeitsstand', 'uebernahme', 'Abgleich');
     mappeStaende().forEach(function (x) {
       if (x.stand !== 'neu') return;
-      add(Q[x.quelle] ? 'gelb' : 'info', 'Projektmappe: ' + x.titel + (Q[x.quelle] ? ' liegt in einem neueren Stand vor' : ' liegt vor und ist noch nicht übernommen') + ' (' + MP.wann(x.e.zeit) + (x.e.von ? ', von ' + x.e.von : '') + ')', 'uebernahme', 'Abgleich');
+      add('gelb', 'Projektmappe: ' + x.titel + (Q[x.quelle] ? ' liegt in einem neueren Stand vor' : ' liegt vor und ist noch nicht übernommen') + ' (' + MP.wann(x.e.zeit) + (x.e.von ? ', von ' + x.e.von : '') + ')', 'uebernahme', 'Abgleich', { freigabe: true });
     });
   }
   // Beim Start: gemerkten Ordner öffnen, wenn der Browser das Leserecht noch führt; sonst bleibt er als Angebot in der Karte

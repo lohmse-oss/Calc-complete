@@ -43,20 +43,26 @@
   }
   function hakText(n) { return n + (n === 1 ? ' Prüfung' : ' Prüfungen'); }
   AKTIONEN['pf-haken'] = function (t) {
-    var cs = t.getAttribute('data-i').split(',').map(function (i) { return S.pruef[+i]; }).filter(function (c) { return c && pruefMeldung(c); }), d = $('#dlg'); if (!cs.length) return;
-    d.innerHTML = '<form method="dialog"><div class="dlg-k"><h3>' + hakText(cs.length) + ' abhaken</h3><p>' + esc(cs[0].text) + (cs.length > 1 ? ' … und ' + (cs.length - 1) + ' weitere' : '') + '</p>' +
+    var cs = t.getAttribute('data-i').split(',').map(function (i) { return S.pruef[+i]; }).filter(function (c) { return c && pruefMeldung(c); });
+    if (cs.length) hakDialog(cs, hakText(cs.length) + ' abhaken');
+  };
+  // Grund und Kürzel erfragen und an die Prüfungen schreiben; danach(true | false), wenn der Dialog zu ist
+  function hakDialog(cs, titelText, danach) {
+    var d = $('#dlg');
+    d.innerHTML = '<form method="dialog"><div class="dlg-k"><h3>' + esc(titelText) + '</h3><p>' + esc(cs[0].text) + (cs.length > 1 ? ' … und ' + (cs.length - 1) + ' weitere' : '') + '</p>' +
       '<div class="hak-felder"><label for="hak-grund">Grund</label><input type="text" id="hak-grund" maxlength="200" required pattern=".*\\S.*" autocomplete="off" placeholder="z. B. mit dem Kunden geklärt">' +
       '<label for="hak-kuerzel" title="Steht am Vermerk, zum Beispiel Ihre Initialen">Kürzel</label><input type="text" id="hak-kuerzel" maxlength="8" size="8" required pattern=".*[A-Za-z0-9].*" autocomplete="off" value="' + esc(MP.kuerzelLesen()) + '"></div>' +
       '<p class="hinweis" title="Ändern sich die Werte der Prüfung, ist sie wieder offen.">Gilt bis zur nächsten Änderung der Werte.</p></div>' +
       '<div class="dlg-f"><button type="button" class="btn" data-act="hak-zu">Abbrechen</button><button class="btn prim" value="ok">Abhaken</button></div></form>';
     d.onclose = function () {
-      if (d.returnValue !== 'ok') return;
+      if (d.returnValue !== 'ok') { if (danach) danach(false); return; }
       var von = MP.kuerzelSetzen($('#hak-kuerzel').value), grund = $('#hak-grund').value;
       aendere(function (P) { P.pruefvermerke = PV.setze(P.pruefvermerke, cs.map(pruefMeldung), grund, von); }, hakText(cs.length) + ' abgehakt');
       melde(hakText(cs.length) + ' abgehakt');
+      if (danach) danach(true);
     };
     d.returnValue = ''; d.showModal(); $('#hak-grund').focus();
-  };
+  }
   AKTIONEN['hak-zu'] = function () { $('#dlg').close(); };
   AKTIONEN['pf-offen'] = function (t) {
     var x = (S.geprueft || [])[+t.getAttribute('data-i')]; if (!x) return;

@@ -30,6 +30,11 @@
     return 'Angebot <b>' + euroVz(w.angebot) + '</b> · EBITA <b>' + euroVz(w.ebita) + '</b> · Marge <b>' + ppVz(w.marge) + '</b>' +
       (w.freigabe ? ' · Freigabe: <b>' + esc(FREIGABE[w.freigabe] || w.freigabe) + '</b>' : '');
   }
+  // Mengen: Bei kalkulierten Preisen sinkt mit der Menge der Preis, das Angebot ändert sich daher kaum (Nr. 98)
+  function mengenZusatz(el) {
+    var m = /^preise\.(\d+)\.mengen\b/.exec(el.getAttribute('data-p') || ''), p = m && (S.P.preise || [])[+m[1]], kt = p && ktVon(p.id);
+    return kt && kt.quelle === 'kalkulation' ? ' <span class="wk-h">Preis neu kalkuliert: gleiche Kosten auf mehr oder weniger Menge</span>' : '';
+  }
   function platziere(el) {
     var b = el.getBoundingClientRect();
     wkTip.hidden = false;
@@ -46,7 +51,7 @@
     var w = s && wirkungVon(el, s.wert);
     if (!w) { verbergeWirkung(); return; }
     wkFeld = el; wkTip.classList.remove('vorschau');
-    wkTip.innerHTML = '<span class="wk-k">' + s.text + ' →</span> ' + wirkungText(w);
+    wkTip.innerHTML = '<span class="wk-k">' + s.text + ' →</span> ' + wirkungText(w) + mengenZusatz(el);
     platziere(el);
   }
   // Tippen: Vorschau des eingegebenen Werts
@@ -58,7 +63,7 @@
     else {
       var w = wirkungVon(el, r.wert);
       if (!w) { verbergeWirkung(); return; }
-      wkTip.innerHTML = '<span class="wk-k">Vorschau</span> ' + wirkungText(w) + ' <span class="wk-h">Enter übernimmt · Esc verwirft</span>';
+      wkTip.innerHTML = '<span class="wk-k">Vorschau</span> ' + wirkungText(w) + mengenZusatz(el) + ' <span class="wk-h">Enter übernimmt · Esc verwirft</span>';
     }
     platziere(el);
   }

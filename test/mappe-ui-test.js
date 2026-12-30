@@ -50,7 +50,9 @@ function ok(cond, text) { assert.ok(cond, text); n++; }
   ok(/pzt-uebergabe-2026-12-12-100000-ml\.json \| ml \| 12\.12\.2026 \d\d:00 \| neu \| Übernehmen …$/.test(zp), 'Prozesszeitentool: der jüngere der beiden Stände');
   ok(/Projektmappe „Projekt Muster“: 2 Übergaben, 2 neu/.test(await pg.textContent('#toast')), 'Meldung nennt die Zahl der neuen Stände');
   let pr = await pg.evaluate(() => window.KALK_TEST.S.pruef.filter((p) => /^Projektmappe:/.test(p.text)).map((p) => p.ampel + ' ' + p.text));
-  ok(pr.length === 2 && pr.every((t) => /^info Projektmappe: .* liegt vor und ist noch nicht übernommen \(1[12]\.12\.2026/.test(t)), 'Prüfungen: Stände der Mappe als Auskunft, solange nichts übernommen ist');
+  ok(pr.length === 2 && pr.every((t) => /^gelb Projektmappe: .* liegt vor und ist noch nicht übernommen \(1[12]\.12\.2026/.test(t)), 'Prüfungen: noch nicht übernommene Stände der Mappe sind zu prüfen');
+  const stufe = () => pg.evaluate(() => (document.querySelector('.kstreifen') || document.body).textContent);
+  ok(/Zu prüfen/.test(await stufe()), 'Freigabestufe „Zu prüfen“, solange ein Stand nicht übernommen ist (Nr. 97)');
   if (process.env.KALK_BILDER) await (await pg.$('#mappe-karte')).screenshot({ path: path.join(process.env.KALK_BILDER, 'kalk-mappe-karte.png') });
 
   // ───── 2. Übernehmen über den bekannten Dialog ─────
@@ -139,7 +141,7 @@ function ok(cond, text) { assert.ok(cond, text); n++; }
   ({ ctx, pg } = await seite((baum) => { window.ORDNER = window.fakeOrdner('Projekt Muster', baum); window.showDirectoryPicker = async () => window.ORDNER; }, BAUM));
   await pg.evaluate(() => document.querySelector('[data-act="mappe-oeffnen"]').click());
   await staende(pg, 3); await pg.waitForTimeout(200);
-  ok(await pg.evaluate(() => document.querySelector('#dlg').open) && /Neue Kalkulation aus einem Stand der Mappe/.test(await pg.textContent('#dlg')) && (await pg.$$('#dlg .dlg-f button')).length === 4, 'ohne Kalkulation: alle nacheinander oder ein Stand der Mappe');
+  ok(await pg.evaluate(() => document.querySelector('#dlg').open) && /Neue Kalkulation aus einem Stand der Mappe/.test(await pg.textContent('#dlg')) && (await pg.$$('#dlg .dlg-f button')).length === 5, 'ohne Kalkulation: alle nacheinander oder ein Stand der Mappe');
   await pg.setViewportSize({ width: 1366, height: 900 });
   ok(await pg.evaluate(() => { const d = document.querySelector('#dlg').getBoundingClientRect(); return [...document.querySelectorAll('#dlg .dlg-f button')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= d.left && r.right <= d.right; }); }), 'alle Knöpfe des Dialogs liegen im Dialog');
   await pg.click('#dlg .dlg-f button >> nth=2'); await pg.waitForTimeout(250);
@@ -210,8 +212,21 @@ function ok(cond, text) { assert.ok(cond, text); n++; }
   ok(!!(await pg.evaluate(() => window.KALK_TEST.mappe())), 'vorher ist eine Mappe offen');
   await pg.evaluate(() => { const b = document.createElement('button'); b.setAttribute('data-act', 'neu'); b.id = 'tst-neu'; document.querySelector('#main').appendChild(b); }); await pg.click('#tst-neu', { force: true });
   await pg.waitForTimeout(150); if (!(await pg.$('#ss-name'))) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(150); }
+  // Übergabe wählen bei verbundener Mappe: zuerst deren Stände, die Datei als zweiter Weg (Nr. 99)
+  await pg.click('#dlg button.prim'); await pg.waitForTimeout(150);
+  ok(/Neue Kalkulation aus einem Stand der Mappe/.test(await pg.textContent('#dlg')) && /Datei wählen …/.test(await pg.textContent('#dlg .dlg-f')), 'Übergabe wählen bietet zuerst die Projektmappe an');
+  await pg.click('#dlg .dlg-f button:last-child'); await pg.waitForTimeout(100); await pg.click('#tst-neu', { force: true }); await pg.waitForTimeout(150);
+  if (!(await pg.$('#ss-name'))) { await pg.click('#dlg button.prim'); await pg.waitForTimeout(150); }
   await pg.fill('#ss-name', 'Anderes Projekt'); await pg.press('#ss-name', 'Enter'); await pg.waitForTimeout(150); await geh(pg, 'uebernahme');
   ok(!(await pg.evaluate(() => window.KALK_TEST.mappe())) && !(await pg.$('#mappe-tab')) && !!(await pg.$('[data-act="mappe-gemerkt"]')), 'Neue Kalkulation: Mappe des vorigen Projekts ist gelöst');
+  await pg.evaluate(() => window.KALK_TEST.aendere((P) => { P.quellen = { lagerplaner: { uebernommen: '2026-12-11T09:00:00.000Z' } }; }, 'Test')); await pg.waitForTimeout(150);
+  ok(await pg.textContent('[data-ue-stand="lagerplaner"]') === 'nicht verbunden' && await pg.textContent('[data-ue-stand="prozesszeitentool"]') === 'noch nicht übernommen', 'ohne Projektmappe: „nicht verbunden“ statt „übernommen“ (Nr. 99)');
+  // Gleichartige Übersteuerungen mit einer Begründung (Nr. 98)
+  await pg.evaluate(() => window.KALK_TEST.aendere((P) => { [1, 2, 3].forEach((k) => P.personal.push({ id: 'ub' + k, name: 'Funktion ' + k, schichtzuschlagSteuerfrei: 0.05, abgleich: { quelle: 'prozesszeitentool', werte: { schichtzuschlagSteuerfrei: 0.02 } } })); }, 'Test')); await geh(pg, 'pruefung');
+  const ub = '.pz:has-text("steuerfreier Schichtzuschlag weicht bei 3 Einträgen")';
+  ok((await pg.$$(ub)).length === 1 && !/schichtzuschlagSteuerfrei/.test(await pg.textContent('#main')), 'drei gleiche Übersteuerungen: eine Prüfung mit lesbarem Namen');
+  await pg.click(ub + ' [data-act="pf-fix"]'); await pg.waitForTimeout(100); await pg.fill('#ue-grund', 'Tarif seit Januar'); await pg.click('#dlg button.prim'); await pg.waitForTimeout(200);
+  ok(!(await pg.$(ub)) && await pg.evaluate(() => window.KALK_TEST.S.P.personal.filter((f) => (f.uebersteuert || {}).schichtzuschlagSteuerfrei === 'Tarif seit Januar').length === 3), 'gemeinsam begründet: Grund an allen drei Einträgen');
   await ctx.close();
 
   // ───── Längere Arbeit: kurz blitzt nichts auf, lang mit Fortschritt; Simulation im Hintergrund mit Anzeige ─────
@@ -239,7 +254,14 @@ function ok(cond, text) { assert.ok(cond, text); n++; }
   const [wahl] = await Promise.all([pg.waitForEvent('filechooser'), pg.click('#mappe-karte [data-act="mappe-waehlen"]')]);
   await wahl.setFiles(tmp); await staende(pg, 1); await pg.waitForTimeout(120);
   ok(/nur gelesen$/.test(await pg.textContent('[data-mappe-ordner]')) && (await pg.$$('#mappe-tab tbody tr')).length === 2 && /\| kt \|.*\| neu \|/.test(await zeile(pg, 'lp-uebergabe')), 'Dateiauswahl des Ordners: gelesen wird dasselbe (nur die Mappe und freigaben/)');
-  const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('#mappe-karte [data-act="mappe-ergebnis"]')]);
+  // Offener Punkt der Freigabe (Nr. 97): erst begründen, Abbrechen gibt nichts frei
+  await pg.click('#mappe-karte [data-act="mappe-ergebnis"]'); await pg.waitForTimeout(150);
+  ok(/Zu prüfen: Begründung für die Freigabe/.test(await pg.textContent('#dlg')), 'Stand nicht übernommen: Freigabe des Ergebnisses verlangt eine Begründung');
+  await pg.click('#dlg button[value="abbrechen"]').catch(() => pg.keyboard.press('Escape')); await pg.waitForTimeout(150);
+  ok(await pg.evaluate(() => !(window.KALK_TEST.S.P.pruefvermerke || []).length), 'Abbrechen vermerkt nichts');
+  await pg.click('#mappe-karte [data-act="mappe-ergebnis"]'); await pg.waitForTimeout(150); await pg.fill('#hak-grund', 'Flächen unverändert'); await pg.fill('#hak-kuerzel', 'ab');
+  const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('#dlg button[value="ok"]')]);
+  ok(/begründet: Flächen unverändert \(ab\)/.test(JSON.parse(fs.readFileSync(await dl.path(), 'utf8')).stufe.grund || ''), 'Ergebnis nennt die Begründung');
   ok(/_Kalkulation_Ergebnis_\d{4}-\d\d-\d\d-\d{4}\.json$/.test(dl.suggestedFilename()) && /heruntergeladen\. Die Datei in den Unterordner freigaben der Mappe legen/.test(await pg.textContent('#toast')), 'nur gelesen: Freigabe als Download mit Hinweis');
   await ctx.close(); fs.rmSync(tmp, { recursive: true, force: true });
 

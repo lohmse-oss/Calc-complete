@@ -4,8 +4,8 @@
   var RK_CACHE = { key: null };
   // Schlüssel der Rechnung: Projektakte ohne den festgehaltenen Risikosatz-Vorschlag (Begründung und Vermerk ändern keine Zahl)
   function rkSchluessel(P) {
-    if (!P.risiko || !P.risiko.vorschlag) return JSON.stringify(P);
-    var o = JSON.parse(JSON.stringify(P)); delete o.risiko.vorschlag; if (!Object.keys(o.risiko).length) delete o.risiko;
+    var o = Object.assign({}, P); delete o.preisuntergrenze;
+    if (P.risiko && P.risiko.vorschlag) { o.risiko = Object.assign({}, P.risiko); delete o.risiko.vorschlag; if (!Object.keys(o.risiko).length) delete o.risiko; }
     return JSON.stringify(o);
   }
   function rkDaten() {
@@ -105,9 +105,9 @@
         '<h3 style="margin-top:12px">Reicht der Risikosatz?</h3><div class="felder eng">' + anzeige('Risikosatz im Angebot', pct(rp.risikosatz, 2) + ' · ' + euro(rp.risikoBetrag)) +
         anzeige('nötig bei ' + pct(rp.sicherheit, 0) + ' Sicherheit', pct(rp.noetigerRisikosatz, 2)) + anzeige('nötiger Risikobetrag', rp.puffer === null ? '–' : euro(rp.puffer), { erkl: rp.pufferReicht === null ? '' : rp.pufferReicht ? 'im Angebot gedeckt' : 'im Angebot nicht gedeckt' }) +
         anzeige('Urteil', rp.urteil ? esc(rp.urteil) : '<span class="dim">kein Urteil</span>', { erkl: esc((rp.gruende || []).join('; ')) }) + '</div>' + rkVorschlagHtml() +
-        '<h3 style="margin-top:12px">Preisuntergrenze je Preisbaustein</h3><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th class="z">Preis</th><th class="z" title="Preis ohne Verhandlungsaufschlag">Walkaway</th><th class="z">Preisuntergrenze</th><th class="z">Spielraum zum Walkaway</th></tr></thead><tbody>' +
+        '<h3 style="margin-top:12px">Preisuntergrenze je Preisbaustein</h3><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th class="z">Preis</th><th class="z" title="Preis ohne Verhandlungsaufschlag">Walkaway</th><th class="z">Preisuntergrenze</th><th class="z" title="Preis − Preisuntergrenze">Spielraum</th></tr></thead><tbody>' +
         mc.preise.map(function (p) { var kt = ktVon(p.id); return '<tr><td class="name">' + esc(p.name) + '</td><td class="z">' + euroPreis(p.preis, kt) + '</td><td class="z">' + euroPreis(p.walkaway, kt) + '</td><td class="z">' + euroPreis(p.preisuntergrenze, kt) + '</td><td class="z' + (p.spielraum < 0 ? ' neg' : '') + '">' + euroPreis(p.spielraum, kt) + '</td></tr>'; }).join('') +
-        '</tbody></table></div><p class="hinweis tt" data-an="Preisuntergrenze">Preisuntergrenze: Preis, der bei ' + pct(rp.sicherheit, 0) + ' der Läufe die Selbstkosten, Umlagen und die Ziel-EBITA-Marge deckt. Negativer Spielraum: Schon der Walkaway liegt darunter.</p>' +
+        '</tbody></table></div><p class="hinweis tt" data-an="Preisuntergrenze">Preisuntergrenze: Preis, der bei ' + pct(rp.sicherheit, 0) + ' der Läufe Selbstkosten, Umlagen und Gewinn deckt; ohne Risikozuschlag, denn eingetretenes Risiko steckt schon in den Kosten des Laufs. Negativer Spielraum: Der Preis liegt darunter, die Freigabe heißt „Zu prüfen“ und verlangt eine Begründung.</p>' +
         '<h3 style="margin-top:12px">Einfluss auf das Ergebnis</h3><div class="tw"><table class="tb"><thead><tr><th>Parameter</th><th class="z">Rangkorrelation</th><th class="z">Anteil der Streuung</th></tr></thead><tbody>' +
         mc.einfluss.slice(0, 8).map(function (e) { return '<tr><td>' + esc(e.label) + '</td><td class="z">' + zahl(e.rho, 2) + '</td><td class="z">' + pct(e.anteil, 0) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
         (mc.hinweise.length ? '<ul class="hinweis">' + mc.hinweise.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '');
@@ -138,7 +138,7 @@
     'mc-rechnen': function (t) {
       t.disabled = true; t.textContent = 'rechnet …';
       var key = rkSchluessel(S.P), o = { n: 2000, seed: 4711 };
-      mcRechne(S.P, o, function (r) { S.mc = { key: key, r: r }; zeichne(); });
+      mcRechne(S.P, o, function (r) { S.mc = { key: key, r: r }; if (S.P && rkSchluessel(S.P) === key) untergrenzeMerken(r); else zeichne(); });
     },
     'rk-kalibrieren': function (t) {
       t.disabled = true; t.textContent = 'rechnet …';
@@ -149,7 +149,7 @@
       var k = rkKalibrierung(); if (!k || typeof k.satz !== 'number') return;
       aendere(function (P) {
         P.saetze = P.saetze || {}; P.saetze.standard = P.saetze.standard || {}; P.saetze.standard.risiko = k.satz;
-        P.risiko = P.risiko || {}; P.risiko.vorschlag = vorschlagDaten(k, true);
+        P.risiko = P.risiko || {}; P.risiko.vorschlag = vorschlagDaten(k, true); if (k.mc && k.konvergiert) P.preisuntergrenze = untergrenzeDaten(k.mc);
       }, 'Risikosatz aus der Simulation übernommen: ' + pct(k.bisher, 2) + ' → ' + pct(k.satz, 2));
       // Die letzte Runde der Kalibrierung ist die Simulation beim übernommenen Satz
       if (k.mc && k.konvergiert) { var key = rkSchluessel(S.P); S.mc = { key: key, r: k.mc }; S.rkKal = { key: key, k: k }; }
@@ -269,7 +269,7 @@
     var h = ansichtKopf(REG_BY.varianten, 'Hebel setzen, als Variante sichern und vergleichen; der Arbeitsstand bleibt unverändert, bis eine Variante übernommen wird.');
     if (!ok()) return h + '<div class="card"><p class="leer-text">Die Kalkulation ist gesperrt; erst die Fehler in den Prüfungen beheben.</p></div>';
     // Verhandlungsspielraum
-    var R = S.R, U = R.ueberleitung, L = R.laufzeitumsatz, ziel = U.zielWirksam, f = U.freigabe;
+    var R = S.R, U = R.ueberleitung, L = R.laufzeitumsatz, ziel = U.zielWirksam, f = freigabeJetzt();
     h += '<div class="card"><h3>Verhandlungsspielraum</h3><div class="felder eng">' + anzeige('Angebot (Laufzeitumsatz)', euro(L.angebot), { erkl: 'EBITA ' + pct(U.marge) }) +
       anzeige('Walkaway (Preis ohne Verhandlungsaufschlag)', euro(L.walkaway), { erkl: 'EBITA ' + pct(U.margeWalkaway) + ' · GP ' + pct(U.gpMargeWalkaway) }) + anzeige('Spielraum', euro(L.angebot - L.walkaway), { erkl: pct(L.angebot ? (L.angebot - L.walkaway) / L.angebot : null) + ' vom Angebot' }) +
       anzeige('Ziel-EBITA-Marge', istZahl(ziel) ? pct(ziel) : '–', { erkl: istZahl(ziel) && U.marge !== null ? 'Abstand ' + pct(U.marge - ziel) : 'nicht gesetzt' }) +

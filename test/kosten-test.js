@@ -83,4 +83,15 @@ const P0 = A.projekt(), R0 = R(P0);
   const a = WR.lies(P, 'Hier: ```json\n[{"pfad":"kalender.inflation","wert":0.021,"quelle":"Amt","stand":"2026-11-01"},{"pfad":"kalender.inflation","wert":2.1,"quelle":"Amt","stand":"2026-11-01"},{"pfad":"lohn.svAG","wert":0.21,"quelle":"","stand":"2026-11-01"},{"pfad":"kopf.name","wert":1,"quelle":"x","stand":"2026-11-01"}]\n```', 'v'); ok(a.vorschlaege.length === 1 && a.fehler.length === 3, 'Antwort geprüft: ' + a.fehler.join('; '));
   P.wertVorschlaege = a.vorschlaege; schemaOk(P, 'Register'); const vor = P.kalender.inflation, u = R(P).laufzeitumsatz.angebot; ok(P.kalender.inflation === vor, 'Vorschlag wirkt nicht'); ok(!WR.gibFrei(P, 'v-1', '', '2026-12-23'), 'Freigabe braucht einen Namen'); ok(WR.gibFrei(P, 'v-1', 'Prüfer', '2026-12-23') && P.kalender.inflation === 0.021, 'nach Freigabe wirksam'); ok(R(P).laufzeitumsatz.angebot !== u, 'und in der Rechnung'); ok(z('kalender.inflation', '2026-12-23') === 'gueltig' && P.wertVorschlaege[0].vorher === vor, 'Nachweis und alter Wert'); ok(WR.lies(P, 'nichts', 'v').fehler.length === 1, 'keine Liste');
 }
+// Pauschale mit Menge nur in einzelnen Jahren (Nr. 94): der volle Betrag steht in diesen Jahren, nichts entfällt
+{
+  const fl = (menge, sop) => { const P = { format: 'kalkulation', formatVersion: 1, zeitraum: { sop: sop || '2028-01-01', eop: '2030-12-31' }, kalender: { inflation: 0 }, saetze: { standard: { gewinn: 0.05 } },
+    positionen: [{ id: 'a', name: 'A', block: 'fremd', bezug: 'pauschal', preisMonat: 120000, menge }], preise: [{ id: 'p', name: 'P', art: 'stueck', mengen: { 2028: 1, 2029: 1, 2030: 1 } }], verteilung: { a: { anteile: { p: 1 } } } }, r = K.rechne(P); return r.gesperrt ? r : r.positionen[0].kosten; };
+  const s = (k) => [2028, 2029, 2030].reduce((a, j) => a + (k[j] || 0), 0);
+  let k = fl({ 2028: 1, 2029: 0, 2030: 0 }); ok(Math.abs(k[2028] - 120000) < 1e-6 && Math.abs(s(k) - 120000) < 1e-6, 'Menge nur im ersten Jahr: voller Betrag im ersten Jahr ' + JSON.stringify(k));
+  k = fl({ 2028: 0, 2029: 1, 2030: 1 }); ok(!k[2028] && Math.abs(k[2029] - 60000) < 1e-6 && Math.abs(k[2030] - 60000) < 1e-6, 'zwei Jahre: nach Monaten verteilt');
+  k = fl(1); ok(Math.abs(k[2028] - 40000) < 1e-6 && Math.abs(s(k) - 120000) < 1e-6, 'Menge in allen Jahren: wie bisher');
+  k = fl({ 2028: 1, 2029: 1, 2030: 0 }, '2028-07-01'); ok(Math.abs(k[2028] - 40000) < 1e-6 && Math.abs(k[2029] - 80000) < 1e-6, 'Teiljahr zählt mit seinen Monaten');
+  k = fl({ 2028: 0, 2029: 0, 2030: 0 }); ok(s(k) === 0, 'Menge überall 0: keine Kosten');
+}
 console.log('kosten-test: ' + (n - fails) + '/' + n + ' bestanden'); process.exit(fails ? 1 : 0);

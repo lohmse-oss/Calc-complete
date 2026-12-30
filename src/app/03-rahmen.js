@@ -35,7 +35,7 @@
     { id: 'risiko', g: 'bewertung', titel: 'Risiko & Szenarien', kurz: 'Kipppunkte, Tornado, Spannen, Ereignisse, Monte-Carlo', hilfe: 'Kipppunkte zeigen, ab welchem Wert eines Parameters die Ziel-EBITA-Marge bzw. das Ergebnis kippt. Der Tornado ordnet die Parameter nach Wirkung. Spannen und Ereignisse lassen sich je Projekt setzen; die Simulation prüft, ob der Risikosatz reicht. Ein Urteil gibt es erst mit Spannen aus der Nachkalkulation.' },
     { id: 'varianten', g: 'bewertung', titel: 'Varianten & Verhandlung', kurz: 'Hebel, Vergleich, Verhandlungsspielraum', hilfe: 'Eine Variante ist eine Änderung gegenüber dem Arbeitsstand (Mengen, Tarif, Inflation, Sätze, Personal, Miete). Die Tabelle stellt sie nebeneinander. Der Verhandlungsspielraum reicht vom Angebot bis zum Walkaway (Preis ohne Verhandlungsaufschlag); darunter beginnt die Freigabe durch Vertriebsleitung oder Geschäftsführung.' },
     { id: 'pruefung', g: 'abgabe', titel: 'Prüfungen & Überleitung', kurz: 'Ampel, Überleitung, Freigabestufe', hilfe: 'Fehler sperren die Freigabe. Die Überleitung erklärt jeden Euro zwischen kalkuliertem Umsatz und Laufzeitumsatz (Preis × Menge).' },
-    { id: 'summary', g: 'abgabe', titel: 'Management-Summary', kurz: 'OtO-Werte, GuV je Jahr, FTE, Vollkosten-Stundensatz, Option', hilfe: 'Die Werte für die Entscheidungsvorlage (OtO): Umsatz und EBITA p. a., Investitionen, Leasing, FTE, Vollkosten-Stundensatz, Regiesätze und der Optionszeitraum. Druckbar.' },
+    { id: 'summary', g: 'abgabe', titel: 'Management-Summary', kurz: 'OtO-Werte, GuV je Jahr, FTE, Umsatz je Stunde, Option', hilfe: 'Die Werte für die Entscheidungsvorlage (OtO): Umsatz und EBITA p. a., Investitionen, Leasing, FTE, Umsatz je Stunde, Regiesätze und der Optionszeitraum. Druckbar.' },
     { id: 'staende', g: 'abgabe', titel: 'Stände & Freigabe', kurz: 'Einfrieren, vier Augen, Angebotsrunden, Ausgang', hilfe: 'Abgegeben wird ein eingefrorener Stand, nie der Arbeitsstand. Einfrieren hält Eingaben, Kennzahlen und Freigabestufe mit Prüfsumme fest. Freigeben kann nur eine zweite Person mit der Rolle, die die Freigabestufe verlangt. Stände lassen sich vergleichen (Angebotsrunden). Nach der Entscheidung des Kunden den Ausgang festhalten.' },
     { id: 'angebot', g: 'abgabe', titel: 'Angebotsunterlage', kurz: 'Preisanlage, Kostenausweis, Druck', hilfe: 'Preisanlage aus einem freigegebenen Stand (mit Vermerk) oder als Entwurf aus dem Arbeitsstand. Der Kostenausweis im Format des Kunden (Open Book) ordnet die Kosten seinen Kategorien zu.' }
   ];
@@ -216,7 +216,8 @@
   function paar(a, b) { return '<div class="ks-pair' + (b ? '' : ' ks-full') + '">' + a + (b || '') + '</div>'; }
   function kennzahlen(R, P) {
     // Werte für Leiste, Startseite und Prüfung; R/P ohne Angabe: Arbeitsstand
-    if (!R) { if (!ok()) return null; R = S.R; P = S.P; }
+    var heuteStufe = null;
+    if (!R) { if (!ok()) return null; R = S.R; P = S.P; heuteStufe = freigabeJetzt(); }
     if (!R || R.gesperrt) return null;
     var U = R.ueberleitung, L = R.laufzeitumsatz, js = R.jahre, lzJ = R.laufzeitMonate / 12;
     var kosten = 0, ag = [], fteB = 0, fteN = 0, j0 = S.jahr === 'lz' ? js[0] : +S.jahr;
@@ -225,7 +226,7 @@
     var agS = summe(ag.map(function (x) { return x[1]; })), agM = agS ? summe(ag.map(function (x) { return x[0] * x[1]; })) / agS : null;
     var rot = U.zeilen.filter(function (z) { return z.ampel === 'rot'; }), luecke = -summe(rot.map(function (z) { return z.betrag; }));
     return { angebot: L.angebot, walkaway: L.walkaway, pa: L.angebot / lzJ, spanne: L.angebot - L.walkaway, marge: U.marge, margeW: U.margeWalkaway, ebita: U.ebita,
-      ziel: U.zielWirksam, zielRoh: P.zielmarge, gp: U.gpMarge, gpW: U.gpMargeWalkaway, gpMin: P.gpMindest, gpUnter: U.gpUnterschritten, freigabe: U.freigabe, kosten: kosten, kostenSicht: S.jahr === 'lz' ? kosten : kostenJahr(+S.jahr, R), fteB: fteB, fteN: fteN, ag: agM, jahrFte: j0,
+      ziel: U.zielWirksam, zielRoh: P.zielmarge, gp: U.gpMarge, gpW: U.gpMargeWalkaway, gpMin: P.gpMindest, gpUnter: U.gpUnterschritten, freigabe: heuteStufe || U.freigabe, kosten: kosten, kostenSicht: S.jahr === 'lz' ? kosten : kostenJahr(+S.jahr, R), fteB: fteB, fteN: fteN, ag: agM, jahrFte: j0,
       jahrDa: js.indexOf(j0) >= 0, luecke: luecke, rot: rot.length, kalkuliert: U.kalkuliert };
   }
 
@@ -259,7 +260,7 @@
     var t = art === 'pp' ? zahl(d * 100, 2) + ' Pp.' : art === 'fte' ? zahl(d, 2) : art === 'h' ? euro(d, 2) + '/h' : euroK(d);
     return '<span class="d" data-vz="' + (d > 0 ? '+' : '-') + '">' + (d > 0 ? '▲ +' : '▼ ') + t + '</span>';
   }
-  var FREIGABE = { regulaer: 'regulär', vertriebsleitung: 'Vertriebsleitung', geschaeftsfuehrung: 'Geschäftsführung', gesperrt: 'gesperrt' };
+  var FREIGABE = { regulaer: 'regulär', pruefen: 'Zu prüfen', vertriebsleitung: 'Vertriebsleitung', geschaeftsfuehrung: 'Geschäftsführung', gesperrt: 'gesperrt' };
   // Der Zustand der Marge steht auch als Wort im Tooltip, nicht nur in der Markierung
   function gpFarbe(k) { return k.gpUnter ? 'amber' : ''; }
   function gpZustand(k) { return !istZahl(k.gpMin) ? 'Mindestwert nicht gesetzt' : k.gpUnter ? 'unter ' + pct(k.gpMin) + ', Freigabe nötig' : 'mindestens ' + pct(k.gpMin); }
@@ -289,7 +290,7 @@
         '<h3 class="ks-group">Angebot</h3>' + paar(zelle('Angebot', '–'), zelle('Walkaway', '–')) + '<h3 class="ks-group">Marge</h3>' + paar(zelle('EBITA', '–'), zelle('Ziel-EBITA-Marge', '–')) + '</div>';
       a.innerHTML = h; S.streifen = ''; return;
     }
-    var farbeM = k.marge === null ? '' : (k.marge < 0 ? 'red' : (istZahl(k.ziel) ? (k.marge >= k.ziel ? 'green' : 'amber') : ''));
+    var farbeM = k.marge === null ? '' : (k.marge < 0 ? 'red' : (istZahl(k.ziel) ? (K.haeltZiel(k.marge, k.ziel) ? 'green' : 'amber') : ''));
     var margeWort = margeZustandWort(farbeM);
     var B = vergleichsBasis(), bk = B && !B.fehlt ? basisKennzahlen(B).k : null, D = function (f, art) { return bk && (f !== 'kostenSicht' || bk.jahrDa) && !(art === 'jahr' && (!bk.jahrDa || !k.jahrDa)) ? dlt(k[f], bk[f], art === 'jahr' ? undefined : art) : ''; };
     var Dj = function (f, art) { return bk && bk.jahrDa && k.jahrDa ? dlt(k[f], bk[f], art) : ''; };
@@ -307,7 +308,7 @@
     h += paar(zelle('GP-Marge', pct(k.gp), { go: 'zuschlaege', s: 'EBITA + HV + BU', titel: gpTitel(k), d: D('gp', 'pp') }),
       zelle('GP Walkaway', pct(k.gpW), { farbe: gpFarbe(k), go: 'projekt', s: gpZustand(k), titel: gpTitel(k), d: D('gpW', 'pp') }));
     var fgAlt = bk && bk.freigabe.stufe !== k.freigabe.stufe ? '<span class="d">vorher ' + esc(FREIGABE[bk.freigabe.stufe] || bk.freigabe.stufe) + '</span>' : '';
-    h += paar(zelle('Ziel-EBITA-Marge', istZahl(k.ziel) ? pct(k.ziel) : '–', { farbe: istZahl(k.ziel) ? '' : 'amber', go: 'projekt', titel: zielTitel(k), s: istZahl(k.ziel) ? (k.marge >= k.ziel ? 'gehalten' : 'unterschritten um ' + pct(k.ziel - k.marge)) : 'nicht gesetzt' }),
+    h += paar(zelle('Ziel-EBITA-Marge', istZahl(k.ziel) ? zielWert(k.zielRoh, k.ziel) : '–', { farbe: istZahl(k.ziel) ? '' : 'amber', go: 'projekt', titel: zielTitel(k), s: istZahl(k.ziel) ? zielText(k.marge, k.ziel) : 'nicht gesetzt' }),
       zelle('Freigabe', esc(FREIGABE[k.freigabe.stufe] || k.freigabe.stufe), { farbe: k.freigabe.stufe === 'gesperrt' ? 'red' : (k.freigabe.stufe === 'regulaer' ? 'green' : 'amber'), go: 'pruefung', s: esc(k.freigabe.grund), titel: k.freigabe.grund, d: fgAlt }));
     h += '<h3 class="ks-group">Kosten · ' + (S.jahr === 'lz' ? 'Laufzeit' : S.jahr) + '</h3>' + paar(zelle('Selbstkosten', euroK(k.kostenSicht), { go: 'zuschlaege', titel: 'Selbstkosten des Projekts: Kosten aller Kostenpositionen, ohne Umlagen für Hauptverwaltung, Business Unit und Niederlassung', d: D('kostenSicht') }),
       zelle('FTE brutto', zahl(k.fteB, 2), { go: 'personal', s: k.jahrFte + ' · netto ' + zahl(k.fteN, 2), d: Dj('fteB', 'fte') }));
@@ -320,16 +321,13 @@
   function zeigeVergleich() {
     var B = vergleichsBasis(); if (!B || B.fehlt) return;
     var c = basisKennzahlen(B), k = kennzahlen(), bk = c.k; if (!k || !bk) return;
-    var E = V.unterschiede(c.P, S.P);
+    var E = aendTabelle(c.P, S.P, 'Basis', 'Arbeitsstand', 80);
     var zeile = function (l, a, b, f, df) { return '<tr><td>' + l + '</td><td class="z">' + f(a) + '</td><td class="z">' + f(b) + '</td><td class="z">' + (istZahl(a) && istZahl(b) ? df(b - a) : '–') + '</td></tr>'; };
     var eu = function (v) { return euro(v); }, ev = function (d) { return euroVz(d); }, pp = function (d) { return ppVz(d); };
     var h = '<p class="hinweis">Basis: ' + esc(B.titel) + '. Abweichung = Arbeitsstand − Basis.</p><div class="tw"><table class="tb"><thead><tr><th>Kennzahl</th><th class="z">Basis</th><th class="z">Arbeitsstand</th><th class="z">Abweichung</th></tr></thead><tbody>' +
       zeile('Angebot (Laufzeit)', bk.angebot, k.angebot, eu, ev) + zeile('Walkaway', bk.walkaway, k.walkaway, eu, ev) + zeile('EBITA-Marge', bk.marge, k.marge, pct, pp) +
       zeile('EBITA', bk.ebita, k.ebita, eu, ev) + zeile('Selbstkosten (' + (S.jahr === 'lz' ? 'Laufzeit' : S.jahr) + ')', bk.kostenSicht, k.kostenSicht, eu, ev) + zeile('Nicht in Preisen', bk.luecke, k.luecke, eu, ev) +
-      '</tbody></table></div><h4 style="margin:12px 0 6px">Geänderte Eingaben (' + E.length + ')</h4>' +
-      (E.length ? '<div class="tw" style="max-height:40vh"><table class="tb"><thead><tr><th>Feld</th><th>Basis</th><th>Arbeitsstand</th></tr></thead><tbody>' + E.slice(0, 80).map(function (e) {
-        return '<tr><td><code>' + esc(e.pfad) + '</code></td><td>' + esc(kurzWert(e.alt)) + '</td><td>' + esc(kurzWert(e.neu)) + '</td></tr>';
-      }).join('') + '</tbody></table></div>' + (E.length > 80 ? '<p class="hinweis">… und ' + (E.length - 80) + ' weitere.</p>' : '') : '<p class="hinweis">Keine.</p>');
+      '</tbody></table></div><h4 style="margin:12px 0 6px">Geänderte Eingaben (' + E.anzahl + ')</h4>' + E.html;
     frage('Abweichung zu ' + B.titel, h, [{ wert: true, text: 'Schließen', prim: true }]);
   }
   function kostenJahr(j, R) { R = R || S.R; var s = 0; K.BLOECKE.forEach(function (b) { s += R.bloecke[b][j] ? R.bloecke[b][j].kosten : 0; }); var o = R.ueberleitung.optionen; return o && o.jeJahr[j] ? s - o.jeJahr[j].kosten : s; }

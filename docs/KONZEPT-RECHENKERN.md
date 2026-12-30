@@ -642,8 +642,8 @@ in einer Angebotsrunde verständlicher und belastbarer als eine Wahrscheinlichke
   - **Risikoprüfung** (Nr. 6): Ein Urteil („ausreichend“ oder „anpassen“) gibt es nur, wenn Zielmarge und Schwelle
     (`risikoschwelle`) gesetzt sind **und** jede verwendete Spanne aus der Nachkalkulation stammt. Sonst lautet die Grundlage
     „annahmen“: Das Ergebnis gilt „bei diesen Annahmen“, mit der Zahl der Vorschläge und Projektwerte als Begründung.
-  - Preissicht: Je Lauf rechnet der Kern die Stückpreise bei den simulierten Mengen und Kosten neu. Preisuntergrenze = Walkaway,
-    der in der gewählten Sicherheit die Kosten mit Zuschlägen deckt. Dazu der Spielraum vom Angebotspreis bis zur
+  - Preissicht: Je Lauf rechnet der Kern die Stückpreise bei den simulierten Mengen und Kosten neu. Preisuntergrenze = Preis,
+    der in der gewählten Sicherheit Selbstkosten, Umlagen und Gewinn deckt, ohne Risikozuschlag (Nr. 95). Dazu der Spielraum vom Angebotspreis bis zur
     Preisuntergrenze und bis zu den Selbstkosten.
 - **Laufzeit** für Fall A: Tornado rund 30 ms, Kipppunkte rund 0,3 s, 500 Läufe der Simulation rund 0,35 s, 10.000 je nach Rechner
   3 bis 6 s. Die Umstellung auf die gemeinsame Bewertung ist nicht langsamer als die frühere Simulation (gleicher Rechner).

@@ -197,9 +197,15 @@
     return h;
   };
 
+  var BAND_TEXT = 'Höchster Stückpreis im Band, neu gerechnet mit der geänderten Menge nur dieses Bausteins. Fixe Kosten mit Gewichten verteilen sich dabei neu auf alle Bausteine nach Gewicht × Menge; ein Teil wandert zu den übrigen.';
+  // Platzhalter im Fixanteil: was ohne Eingabe gilt
+  function fixPlatz(x, v, treiber) {
+    var r = rVon('positionen', x.id);
+    return r && r.folgt ? 'Menge' : treiber ? 'Gewichte' : v ? '100' : '';
+  }
   function regieTabelle(rs) {
     if (!rs || !rs.length) return '<p class="hinweis">Keine Leasinggeräte und kein Abrufbaustein mit Gerät.</p>';
-    return '<div class="tw"><table class="tb"><thead><tr><th>Gerät</th><th class="z">Anzahl</th><th class="z">Einsatzstunden je Gerät und Jahr</th><th class="z">Kosten je Stunde</th><th class="z">Vollkosten je Stunde</th></tr></thead><tbody>' +
+    return '<div class="tw"><table class="tb"><thead><tr><th>Gerät</th><th class="z">Anzahl</th><th class="z">Einsatzstunden je Gerät und Jahr</th><th class="z" title="ohne Strom, Wartung und andere Betriebskosten">Gerät je Stunde</th><th class="z" title="Gerät und Betriebskosten, ohne Zuschläge">mit Betriebskosten je Stunde</th></tr></thead><tbody>' +
       rs.map(function (r) { return '<tr><td class="name">' + esc(r.name || r.id) + '</td><td class="z">' + zahl(r.anzahl, 1) + '</td><td class="z">' + zahl(r.stunden, 0) + '</td><td class="z">' + euro(r.kostenStunde, 2) + '</td><td class="z">' + euro(r.vollkostenStunde, 2) + '</td></tr>'; }).join('') +
       '</tbody></table></div>';
   }
@@ -229,7 +235,7 @@
         '<label class="filter"><input type="checkbox" data-act="vt-filter"' + (nurOffen ? ' checked' : '') + '> nur offene</label></div>';
     }
     if (!pbs.length) return h + '<div class="card"><p class="leer-text">Zuerst Preisbausteine anlegen (' + schritt('preise') + ').</p></div>';
-    h += vtLagerLeiste() + '<div class="card">' + vtSammelLeiste(kp) + '<div class="tw"><table class="tb vt"><thead><tr><th>Kostenposition</th><th class="z">Kosten Laufzeit</th><th class="z" title="Fixanteil der Kosten: bleibt bei anderer Menge">Fix</th>' +
+    h += vtLagerLeiste() + '<div class="card">' + vtSammelLeiste(kp) + '<div class="tw"><table class="tb vt"><thead><tr><th>Kostenposition</th><th class="z">Kosten Laufzeit</th><th class="z" title="Anteil der Kosten dieser Position, der bei anderer Menge bleibt">Fixanteil</th>' +
       pbs.map(function (p) { return '<th class="z pb" title="' + esc(p.name || p.id) + '">' + esc(kuerze(p.name || p.id, 40)) + '</th>'; }).join('') + '<th class="z">Summe</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>';
     var zeilen = 0;
     VT_GRUPPEN.forEach(function (g) {
@@ -253,7 +259,7 @@
             '<td class="z' + (offen ? ' rot' : '') + '">' + (ra ? (offen ? 'offen' : pct(ra.summe, 0)) : '–') + '</td>';
         } else {
           var b = ['verteilung', x.id];
-          cells = '<td class="z ant">' + eingabe(b.concat('fix'), 'pct', { label: 'Fixanteil ' + x.name, platzhalter: treiber ? 'Treiber' : (v ? '100' : '') }) + '</td>' +
+          cells = '<td class="z ant">' + eingabe(b.concat('fix'), 'pct', { label: 'Fixanteil ' + x.name, platzhalter: fixPlatz(x, v, treiber) }) + '</td>' +
             pbs.map(function (p) {
               if (treiber) {
                 var tw = 0; Object.keys(v.treiber).forEach(function (id) { tw += (v.treiber[id] || 0) * jw((ktVon(id) || {}).menge, 0, 0); });
@@ -273,7 +279,7 @@
       h += '<tr class="grp" data-act="vt-grp" data-g="' + g[0] + '"><td colspan="' + (pbs.length + 5) + '">' + (auf ? '▾ ' : '▸ ') + esc(g[1]) + ' · ' + xs.length + (offenG ? ' · <span class="neg">' + offenG + ' offen</span>' : '') + '</td></tr>' + (auf ? rows : '');
     });
     if (nurOffen && !zeilen) h += '<tr><td colspan="' + (pbs.length + 5) + '" class="leer-text">Keine offene Kostenposition.</td></tr>';
-    h += '</tbody></table></div><p class="hinweis tt" data-an="Fix">Anteile in Prozent der Kosten einer Position; leere Felder sind 0. Fix: Anteil, der bei anderer Menge bleibt (100 % = alles fix). Gruppenkopf klappt ein. ' +
+    h += '</tbody></table></div><p class="hinweis tt" data-an="Fixanteil">Anteile in Prozent der Kosten einer Position; leere Felder sind 0. Fixanteil: Anteil der Kosten, der bei anderer Menge bleibt (100 = alles fix). Der Rest folgt der Menge, Personal mit Gewichten in ganzen Stellen: Die nächste volle Stelle kostet auf einmal, darum springt das Ergebnis; mit Fixanteil 100 entfällt der Sprung. „Menge“: Verbrauch je Einheit ist ganz variabel. Gruppenkopf klappt ein. ' +
       'Geschlüsselte Positionen rechnen ihre Anteile je Jahr aus der übrigen Verteilung; „lösen“ macht daraus feste Anteile.</p></div>';
     return h;
   };
@@ -454,7 +460,7 @@
       '<button type="button" class="btn" data-act="csv-preisblatt">Als CSV</button>');
     if (!R) return h + '<div class="card"><p class="leer-text">Rechnung gesperrt, siehe Prüfungen.</p></div>';
     var L = R.laufzeitumsatz, liste = R.kostentraeger;
-    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th>Abrechnung</th><th class="z">Menge Laufzeit</th><th class="z" title="Selbstkosten je Einheit">Kosten/<wbr>Einheit</th><th class="z">Preis</th><th class="z" title="Fixanteil des Preises je Einheit">davon fix</th><th class="z" title="Variabler Anteil des Preises je Einheit">variabel</th><th class="z">Umsatz</th></tr></thead><tbody>';
+    h += '<div class="card"><div class="tw"><table class="tb"><thead><tr><th>Preisbaustein</th><th>Abrechnung</th><th class="z">Menge Laufzeit</th><th class="z" title="Selbstkosten je Einheit">Kosten/<wbr>Einheit</th><th class="z">Preis</th><th class="z" title="Teil des Preises für Kosten, die bei anderer Menge bleiben: Fixanteile der Verteilung, angefangene Stellen und Mindestbesetzung">fixer Preisteil</th><th class="z" title="Teil des Preises für Kosten, die der Menge folgen">variabler Preisteil</th><th class="z">Umsatz</th></tr></thead><tbody>';
     liste.forEach(function (p) {
       var jeJahr = R.jahre.some(function (j) { return p.preise[j] !== p.preis && p.preise[j] !== null; });
       var getr = p.imLaufzeitumsatz ? '' : ' <span class="chip gelb">' + esc({ abruf: 'Abruf', unverbindlich: 'unverbindlich', alternative: 'Alternative', option: 'Option' }[p.getrennt] || p.getrennt) + '</span>';
@@ -464,7 +470,7 @@
         '<td class="z">' + euroPreis(p.preisFix, p) + '</td><td class="z">' + euroPreis(p.preisVariabel, p) + '</td><td class="z">' + euro(p.umsatz) + (p.imLaufzeitumsatz && L.angebot ? '<span class="sub">' + pct(p.umsatz / L.angebot) + '</span>' : '') + '</td>');
     });
     h += '</tbody><tfoot><tr><td colspan="7">Laufzeitumsatz <span class="dim">· Walkaway (Preis ohne Verhandlungsaufschlag) ' + euro(L.walkaway) + '</span></td><td class="z">' + euro(L.angebot) + '</td></tr></tfoot></table></div>' +
-      '<p class="hinweis tt">Fix und variabel je Einheit beziehen sich auf den kalkulierten Preis. Zeile wählen für Rechenweg, Kostenarten und Preis-Mengen-Kurve.</p></div>';
+      '<p class="hinweis tt">Fixer und variabler Preisteil beziehen sich auf den kalkulierten Preis. Zeile wählen für Rechenweg, Kostenarten und Preis-Mengen-Kurve.</p></div>';
     var p = liste.filter(function (x) { return x.id === sel; })[0];
     if (p) h += preisDetail(p);
     return h;
@@ -475,6 +481,9 @@
   function rechenwegVerweis(p) {
     if (p.quelle === 'staffel') return 'Staffel ' + esc(STAFFEL_ART[p.staffel.art]) + ': ' + esc(staffelText(p.staffel, p)) + '. Im Mittel des ersten Jahres <b>' + euroPreis(p.preis, p) + '</b>; kalkuliert wären ' + euroPreis(p.preisKalkuliert, p) + '.';
     return p.quelle === 'bezug' ? 'Preis aus Bezug auf einen anderen Preisbaustein (Anteil und Aufschlag), kalkuliert wären ' + euroPreis(p.preisKalkuliert, p) + '.' : '';
+  }
+  function bandTabelle(p) {
+    return (p.baender && p.baender.length ? '<h3 style="margin-top:12px">Bandpreise</h3><div class="tw"><table class="tb"><thead><tr><th>Band</th><th class="z" title="' + BAND_TEXT + '">Preis</th><th class="z" title="Menge im Band mit dem höchsten Stückpreis">bei Menge</th><th class="z" title="Preis ohne Verhandlungsaufschlag">Walkaway</th></tr></thead><tbody>' + p.baender.map(function (b) { return '<tr><td>' + pct(b.von, 0) + ' – ' + pct(b.bis, 0) + '</td><td class="z">' + euroPreis(b.preis, p) + '</td><td class="z">' + (istZahl(b.massgeblichBei) ? pct(b.massgeblichBei, 0) : '–') + '</td><td class="z">' + euroPreis(b.preisWalkaway, p) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '');
   }
   function preisDetail(p) {
     var h = '<div class="card detail"><div class="card-kopf"><h3>' + esc(p.name) + ' · Preis</h3><div class="aktionen">' + (p.auto ? '' : '<button type="button" class="btn klein" data-go="preise" data-sel="' + esc(p.id) + '">Baustein bearbeiten</button>') + '<button type="button" class="ib" data-act="zu" data-view="preisblatt" aria-label="Detail schließen">✕</button></div></div>';
@@ -491,7 +500,7 @@
     var ka = Object.keys(p.kostenarten || {}).filter(function (b) { return p.kostenarten[b]; }), ks = summe(ka.map(function (b) { return p.kostenarten[b]; }));
     h += '<div class="zwei" style="margin-top:12px"><div><h3>Preis-Mengen-Kurve</h3>' + kurve(p) + '</div><div><h3>Kostenarten</h3>' + (ka.length ? '<div class="tw"><table class="tb"><thead><tr><th>Kostenblock</th><th class="z">Selbstkosten</th><th class="z">Anteil</th></tr></thead><tbody>' +
       ka.map(function (b) { return '<tr><td>' + esc(TEXTE.block[b] || b) + '</td><td class="z">' + euro(p.kostenarten[b]) + '</td><td class="z">' + pct(p.kostenarten[b] / ks) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="leer-text">Keine Kosten verteilt.</p>') +
-      (p.baender && p.baender.length ? '<h3 style="margin-top:12px">Bandpreise</h3><div class="tw"><table class="tb"><thead><tr><th>Band</th><th class="z">Preis</th><th class="z" title="Preis ohne Verhandlungsaufschlag">Walkaway</th></tr></thead><tbody>' + p.baender.map(function (b) { return '<tr><td>' + pct(b.von, 0) + ' – ' + pct(b.bis, 0) + '</td><td class="z">' + euroPreis(b.preis, p) + '</td><td class="z">' + euroPreis(b.preisWalkaway, p) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
+      bandTabelle(p) +
       '</div></div></div>';
     return h;
   }

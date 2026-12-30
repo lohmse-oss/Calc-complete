@@ -130,7 +130,7 @@
   function zuschlag(kosten, s) {
     var g = num(s.gewinn), r = num(s.risiko), u = num(s.hv) + num(s.bu) + num(s.nl), v = num(s.verhandlung);
     var basis = kosten / (1 - g - r - u);
-    return { kosten: kosten, gewinn: basis * g, risiko: basis * r, umlagen: basis * u, hv: basis * num(s.hv), bu: basis * num(s.bu), nl: basis * num(s.nl),
+    return { kosten: kosten, gewinn: basis * g, risiko: basis * r, umlagen: basis * u, hv: basis * num(s.hv), bu: basis * num(s.bu), nl: basis * num(s.nl), ohneRisiko: kosten / (1 - g - u),
       umsatzOhneV: basis, verhandlung: basis / (1 - v) - basis, umsatzMitV: basis / (1 - v) };
   }
   // Sätze im Jahr j (Nr. 26): Übersteuerung der Kostenposition (eigen), dann des Kostenblocks, dann der Standard. Jeder Satz ist eine
@@ -655,9 +655,14 @@
   var BEZUG = ['monat', 'jahr', 'einmalig', 'leistung', 'nutzung', 'ereignis', 'pauschal', 'kilometer'], BEZUG_VERBRAUCH = ['leistung', 'nutzung', 'kilometer'];
   function bezugVon(p) { return p.bezug || 'monat'; }
   function einmalJahr(p, jahre) { return typeof p.jahr === 'number' ? p.jahr : jahre[0]; }
-  function bezugFaktor(p, j, ach) {
+  // Der Betrag verteilt sich nach Monaten auf die Jahre mit Menge (Nr. 94): Jahre mit Menge 0 bekommen nichts, es entfällt aber auch nichts
+  function pauschalFaktor(p, j, ach, ctx) {
+    var mit = ach.jahre.filter(function (y) { return num(wertJahr(ctx, p.menge, y, 1)) > 0; }), monate = sum(mit.map(function (y) { return ach.monate[y]; }));
+    return monate > 0 && mit.indexOf(j) >= 0 ? ach.monate[j] / monate : 0;
+  }
+  function bezugFaktor(p, j, ach, ctx) {
     var b = bezugVon(p);
-    if (b === 'pauschal') return ach.monate[j] / ach.laufzeitMonate;
+    if (b === 'pauschal') return pauschalFaktor(p, j, ach, ctx);
     if (b === 'ereignis' || BEZUG_VERBRAUCH.indexOf(b) >= 0) return 1;
     return b === 'einmalig' ? (j === einmalJahr(p, ach.jahre) ? 1 : 0) : b === 'jahr' ? ach.monate[j] / 12 : ach.monate[j];
   }
@@ -678,7 +683,7 @@
       var kosten = {}, ressource = {}, bezug = {}, preis = null, folgt = folgtBaustein(P, p);
       ach.jahre.forEach(function (j, i) {
         preis = i === 0 ? num(p.preisMonat) : (p.inflation ? preis * (1 + num(p.steigerung !== undefined ? jahresWert(p.steigerung, j, 0) : wertJahr(ctx, infl, j, 0, 'Inflation'))) : preis);
-        var f = bezugFaktor(p, j, ach), menge = f ? num(wertJahr(ctx, p.menge, j, 1, p.name + ' Menge')) : 0;
+        var f = bezugFaktor(p, j, ach, ctx), menge = f ? num(wertJahr(ctx, p.menge, j, 1, p.name + ' Menge')) : 0;
         var bm = bezugsmenge(P, p, j, ach, pers);
         if (bm !== null) { bezug[j] = { menge: bm, je: menge }; menge *= bm; }
         kosten[j] = preis * menge * f; ressource[j] = menge;
@@ -1233,7 +1238,7 @@
   }
 
   var UMLAGEN = ['hv', 'bu', 'nl'];
-  var A_FELDER = ['kosten', 'fix', 'personal', 'fest', 'umsatzMitV', 'umsatzOhneV', 'umsatzMitVFix', 'umsatzOhneVFix', 'gewinn', 'risiko', 'umlagen', 'hv', 'bu', 'nl', 'verhandlung', 'zinsen'];
+  var A_FELDER = ['ohneRisiko', 'kosten', 'fix', 'personal', 'fest', 'umsatzMitV', 'umsatzOhneV', 'umsatzMitVFix', 'umsatzOhneVFix', 'gewinn', 'risiko', 'umlagen', 'hv', 'bu', 'nl', 'verhandlung', 'zinsen'];
   function leer() { var a = { bloecke: {} }; A_FELDER.forEach(function (f) { a[f] = 0; }); return a; }
 
   // CBD: Kosten je Kostenposition und Jahr auf die Kostenträger; Zuschläge im Hundert mit den Sätzen des Kostenblocks (Mischsatz je Kostenträger)
@@ -1308,7 +1313,7 @@
           summe += q;
           t.zinsen += zins * q; t.kosten += kosten * q; t.fix += fix * q; if (pers) t.personal += kosten * q; if (fest) t.fest += kosten * q;
           t.umsatzMitV += z.umsatzMitV * q; t.umsatzOhneV += z.umsatzOhneV * q; t.umsatzMitVFix += zf.umsatzMitV * q; t.umsatzOhneVFix += zf.umsatzOhneV * q;
-          t.gewinn += z.gewinn * q; t.risiko += z.risiko * q; t.umlagen += z.umlagen * q; UMLAGEN.forEach(function (f) { t[f] += z[f] * q; }); t.verhandlung += z.verhandlung * q;
+          t.ohneRisiko += z.ohneRisiko * q; t.gewinn += z.gewinn * q; t.risiko += z.risiko * q; t.umlagen += z.umlagen * q; UMLAGEN.forEach(function (f) { t[f] += z[f] * q; }); t.verhandlung += z.verhandlung * q;
           t.bloecke[x.block] = (t.bloecke[x.block] || 0) + kosten * q;
           if (detail) {
             var d = t.pos[x.id] = t.pos[x.id] || {};
@@ -1748,6 +1753,9 @@
   function zielWirksam(P, E, excel) { return typeof P.zielmarge === 'number' ? P.zielmarge + (excel ? 0 : E.risikoQuote) : null; }
   // Freigabe (Nr. 11): rot sperrt; Walkaway unter der Mindest-GP-Marge gibt die Geschäftsführung frei; Preise unter der Kalkulation gibt
   // die Vertriebsleitung frei, solange die Zielmarge gehalten wird
+  // Gerundete Stückpreise treffen die Zielmarge selten genau: Bis 0,05 Prozentpunkte darunter gilt sie als gehalten (Nr. 96)
+  var ZIEL_TOLERANZ = 0.0005;
+  function haeltZiel(marge, ziel, excel) { return typeof marge === 'number' && typeof ziel === 'number' && marge >= ziel - (excel ? 1e-12 : ZIEL_TOLERANZ); }
   function freigabeStufe(P, zeilen, E, excel) {
     var rot = zeilen.filter(function (z) { return z.ampel === 'rot'; }), unter = zeilen.some(function (z) { return (z.art === 'hand' || z.art === 'staffel') && z.betrag < 0; });
     var ziel = E.zielWirksam = zielWirksam(P, E, excel), gpMin = P.gpMindest, gp = E.gpMargeWalkaway;
@@ -1756,7 +1764,7 @@
     if (E.gpUnterschritten) return { stufe: 'geschaeftsfuehrung', grund: 'Walkaway mit ' + pct(gp) + ' GP-Marge unter dem Mindestwert ' + pct(gpMin) };
     if (!unter) return { stufe: 'regulaer', grund: 'keine Preise unter der Kalkulation' };
     if (ziel === null) return { stufe: 'geschaeftsfuehrung', grund: 'Preise unter der Kalkulation; die Ziel-EBITA-Marge der Gesellschaft fehlt' };
-    var haelt = E.marge !== null && E.marge >= ziel - 1e-12;
+    var haelt = haeltZiel(E.marge, ziel, excel);
     return { stufe: haelt ? 'vertriebsleitung' : 'geschaeftsfuehrung', grund: 'Preise unter der Kalkulation; Ziel-EBITA-Marge ' + pct(ziel) + (haelt ? ' gehalten (' : ' unterschritten (') + (E.marge === null ? '–' : pct(E.marge)) + ')' };
   }
 
@@ -1844,11 +1852,11 @@
       out.kosten[j] = k; out.risiko[j] = r; out.umlagen[j] = u; out.zinsen[j] = zi; out.selbstkosten += k; out.zinsenSumme += zi;
     });
     liste.forEach(function (p) {
-      var K = 0, U = 0, W = 0, M = 0;
-      ach.jahre.forEach(function (j) { var a = Cs.A[p.id][j]; K += a.kosten; U += a.umsatzMitV; W += a.umsatzOhneV; M += num(scen[p.id][j]); });
+      var K = 0, U = 0, W = 0, M = 0, G = 0;
+      ach.jahre.forEach(function (j) { var a = Cs.A[p.id][j]; K += a.kosten; G += a.ohneRisiko; U += a.umsatzMitV; W += a.umsatzOhneV; M += num(scen[p.id][j]); });
       if (p.option && !p.imLaufzeitumsatz && !ctx.excel) ach.jahre.forEach(function (j) { var a = Cs.A[p.id][j]; out.optionen += a.kosten - a.zinsen; });   // ohne Zinsen, getrennt (Nr. 92)
       out.kostentraeger[p.id] = { menge: M, selbstkosten: K, umsatzKalkuliert: U, walkawayKalkuliert: W,
-        selbstkostenJeEinheit: M ? K / M : null, preisKalkuliert: M ? U / M : null, walkawayJeEinheit: M ? W / M : null };
+        selbstkostenJeEinheit: M ? K / M : null, preisKalkuliert: M ? U / M : null, walkawayJeEinheit: M ? W / M : null, untergrenzeJeEinheit: M ? G / M : null };
     });
     return out;
   }
@@ -2131,7 +2139,7 @@
     o = o || {}; return preisIndex(P, zeitachse(P.zeitraum.sop, P.zeitraum.eop, !!o.excel), regel, personalanteil, festanteil);
   }
 
-  var API = { wirksam: KZ.wirksam, KM: KM, BEZUG_VERBRAUCH: BEZUG_VERBRAUCH, SCHLUESSEL: SCHLUESSEL, STAFFEL_ARTEN: ST.ARTEN, STAFFEL_PERIODEN: ST.PERIODEN, RUNDUNG: RUNDUNG, rundePreis: rundePreis, staffelUmsatz: staffelUmsatz, ANLAUF_VORGABE: ANLAUF_VORGABE, SPITZE_ARTEN: SPITZE_ARTEN, SPITZE_VORGABE: SPITZE_VORGABE, monatsGewichte: monatsGewichte, rechne: rechneMitUmlauf, pruefe: pruefe, saetze: saetze, satzArt: satzArt, wirkungSaetze: wirkungSaetze, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
+  var API = { haeltZiel: haeltZiel, wirksam: KZ.wirksam, KM: KM, BEZUG_VERBRAUCH: BEZUG_VERBRAUCH, SCHLUESSEL: SCHLUESSEL, STAFFEL_ARTEN: ST.ARTEN, STAFFEL_PERIODEN: ST.PERIODEN, RUNDUNG: RUNDUNG, rundePreis: rundePreis, staffelUmsatz: staffelUmsatz, ANLAUF_VORGABE: ANLAUF_VORGABE, SPITZE_ARTEN: SPITZE_ARTEN, SPITZE_VORGABE: SPITZE_VORGABE, monatsGewichte: monatsGewichte, rechne: rechneMitUmlauf, pruefe: pruefe, saetze: saetze, satzArt: satzArt, wirkungSaetze: wirkungSaetze, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
     STELLEN_GRENZE: STELLEN_GRENZE, SV_GRENZE_STUNDE: SV_GRENZE_STUNDE, hoechstsatz3b: hoechstsatz3b, BLOECKE: BLOECKE, ARTEN: ARTEN, STATUS: STATUS, REGELN: REGELN, HERKUNFT: HERKUNFT, BEDARF: BEDARF, PAUSE: PAUSE, GEGENPROBE_TOLERANZ: GEGENPROBE_TOLERANZ, bedarfVon: bedarfVon, AUSWEIS: AUSWEIS, KOSTENARTEN: KOSTENARTEN,
     VERRECHNUNG: VERRECHNUNG, POS_BLOECKE: POS_BLOECKE, OPEX_ARTEN: OPEX_ARTEN, VERWERTUNG: VERWERTUNG, BEZUG: BEZUG, verwertungVon: verwertungVon, SATZ_FELDER: SATZ_FELDER, MARGEN: MARGEN, KRANK_VORGABE: KRANK_VORGABE, einmaligVon: einmaligVon };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALK = API;

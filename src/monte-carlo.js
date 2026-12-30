@@ -143,6 +143,14 @@
     return { paare: genutzt.map(function (g) { return { a: g.a, b: g.b, rho: g.rho }; }), hinweise: hinweise };
   }
 
+  // Preisbausteine mit Preisuntergrenze: kalkulierte und von Hand gesetzte Preise im Laufzeitumsatz
+  function mitUntergrenze(p) { return p.imLaufzeitumsatz && (p.quelle === 'kalkulation' || p.quelle === 'hand') && p.menge > 0; }
+  // Ändert sich der Preis je Jahr (Gleitklausel, Preis je Jahr), zählt für die Preisuntergrenze das Mittel über die Laufzeit
+  function mittlererPreis(p) {
+    var W = Object.keys(p.preise || {}).map(function (j) { return p.preise[j]; }).filter(ok);
+    return W.every(function (w) { return w === W[0]; }) || !(p.menge > 0) || !ok(p.umsatz) ? p.preis : p.umsatz / p.menge;
+  }
+
   // ───────────── Simulation ─────────────
   function simuliere(P, params, o) {
     o = o || {};
@@ -155,13 +163,13 @@
     var B = RS.basis(P);
     if (B.gesperrt) return B;
     var jahre = B.jahre, lzu0 = B.laufzeitumsatz, ris0 = B.risiko, ebitaPlan = B.ebita, ziel = ok(P.zielmarge) ? P.zielmarge : null;
-    var kalkPB = B.R0.kostentraeger.filter(function (p) { return p.imLaufzeitumsatz && p.quelle === 'kalkulation' && p.menge > 0; });
+    var kalkPB = B.R0.kostentraeger.filter(mitUntergrenze);
 
     var U = lhs(n, params.length + E.length, rng(seed)), X = params.map(function () { return []; }), EX = E.map(function () { return []; });
     var korr = korreliere(U, params, o.korrelationen || (P.risiko && P.risiko.korrelationen) || KORRELATION_VORSCHLAG);
     hinweise = hinweise.concat(korr.hinweise);
     var Y = { umsatz: [], selbstkosten: [], umlagen: [], ergebnis: [], marge: [] }, PR = {}, fehler = 0, bJ = 0, bAus = 0;
-    kalkPB.forEach(function (p) { PR[p.id] = { walkaway: [], preis: [], selbstkosten: [] }; });
+    kalkPB.forEach(function (p) { PR[p.id] = { untergrenze: [], walkaway: [], preis: [], selbstkosten: [] }; });
     for (var i = 0; i < n; i++) {
       var xs = params.map(function (p, k) { return ausU(p, U[i][k], o.verteilung); });
       var an = E.filter(function (e, k) { return U[i][params.length + k] < e.wahrscheinlichkeit; });
@@ -171,7 +179,7 @@
       E.forEach(function (e, k) { EX[k].push(an.indexOf(e) >= 0 ? 1 : 0); });
       Y.umsatz.push(L.umsatz); Y.selbstkosten.push(L.selbstkosten); Y.umlagen.push(L.umlagen); Y.ergebnis.push(L.ergebnis); Y.marge.push(L.marge);
       bJ += L.baender.jahre; bAus += L.baender.ausserhalb;
-      kalkPB.forEach(function (p) { var q = L.szenario.kostentraeger[p.id]; PR[p.id].walkaway.push(q.walkawayJeEinheit); PR[p.id].preis.push(q.preisKalkuliert); PR[p.id].selbstkosten.push(q.selbstkostenJeEinheit); });
+      kalkPB.forEach(function (p) { var q = L.szenario.kostentraeger[p.id]; PR[p.id].untergrenze.push(q.untergrenzeJeEinheit); PR[p.id].walkaway.push(q.walkawayJeEinheit); PR[p.id].preis.push(q.preisKalkuliert); PR[p.id].selbstkosten.push(q.selbstkostenJeEinheit); });
     }
 
     var stat = {}; Object.keys(Y).forEach(function (k) { stat[k] = statistik(Y[k]); });
@@ -188,11 +196,13 @@
       noetigerRisikosatz: bedarf === null || !lzu0 ? null : bedarf / lzu0, wahrscheinlichkeitZielVerfehlt: w.zielVerfehlt, schwelle: schwelle,
       grundlage: gl.kalibriert ? 'nachkalkulation' : 'annahmen', gruende: gl.gruende,
       urteil: !gl.kalibriert || schwelle === null || w.zielVerfehlt === null ? null : (w.zielVerfehlt <= schwelle ? 'ausreichend' : 'anpassen') };
+    // Preisuntergrenze ohne Risikozuschlag (Nr. 95): Eingetretenes Risiko steckt je Lauf schon in den Kosten (Nr. 6)
     var preise = kalkPB.map(function (p) {
-      var wa = PR[p.id].walkaway.filter(ok).sort(function (a, b) { return a - b; }), sk = PR[p.id].selbstkosten.filter(ok).sort(function (a, b) { return a - b; });
+      var wa = PR[p.id].untergrenze.filter(ok).sort(function (a, b) { return a - b; }), sk = PR[p.id].selbstkosten.filter(ok).sort(function (a, b) { return a - b; });
       var ug = wa.length ? cent(quantil(wa, sich), p.stellen) : null, skq = sk.length ? quantil(sk, sich) : null;
-      return { id: p.id, name: p.name, preis: p.preis, walkaway: p.preisWalkaway, preisuntergrenze: ug, selbstkostenBeiSicherheit: skq,
-        spielraum: ug === null || !ok(p.preis) ? null : p.preis - ug, spielraumBisSelbstkosten: skq === null || !ok(p.preis) ? null : p.preis - skq,
+      var preis = mittlererPreis(p);
+      return { id: p.id, name: p.name, preis: preis, walkaway: p.preisWalkaway, preisuntergrenze: ug, selbstkostenBeiSicherheit: skq,
+        spielraum: ug === null || !ok(preis) ? null : preis - ug, spielraumBisSelbstkosten: skq === null || !ok(preis) ? null : preis - skq,
         stat: { walkaway: statistik(PR[p.id].walkaway), preis: statistik(PR[p.id].preis), selbstkosten: statistik(PR[p.id].selbstkosten) } };
     });
     var einfluss = params.map(function (p, k) { return { id: p.id, label: p.label, gruppe: p.gruppe, typ: 'parameter', rho: spearman(X[k], Y.ergebnis), anteil: 0 }; })
@@ -298,7 +308,7 @@
     return { satz: v.satz, bisher: bisher, konvergiert: false, runden: runden, vorschlag: v, grund: 'Nach ' + maxR + ' Runden nicht konvergiert' };
   }
 
-  var API = { risikosatzVorschlag: risikosatzVorschlag, kalibriereRisikosatz: kalibriereRisikosatz, parameterVorschlag: RS.parameterVorschlag, simuliere: simuliere, wende: RS.wende, rng: rng, lhs: lhs, ausU: ausU, betaVerteilung: betaVerteilung, betaQuantil: betaQuantil,
+  var API = { mittlererPreis: mittlererPreis, risikosatzVorschlag: risikosatzVorschlag, kalibriereRisikosatz: kalibriereRisikosatz, parameterVorschlag: RS.parameterVorschlag, simuliere: simuliere, wende: RS.wende, rng: rng, lhs: lhs, ausU: ausU, betaVerteilung: betaVerteilung, betaQuantil: betaQuantil,
     quantil: quantil, statistik: statistik, spearman: spearman, korreliere: korreliere, normVerteilung: normVerteilung, normQuantil: normQuantil,
     KORRELATION_VORSCHLAG: KORRELATION_VORSCHLAG };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKMC = API;

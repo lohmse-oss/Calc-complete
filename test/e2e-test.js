@@ -462,7 +462,7 @@ function seiteHilfen() {
     ok(k[0] > 0 && dA.startsWith('▲'), 'U2: Richtung der Abweichung stimmt mit dem Kern (' + dA + ', ' + Math.round(k[0]) + ' €)');
     await pg.click('[data-act="vgl-zeigen"]'); await pg.waitForTimeout(120);
     const dlg = await pg.textContent('#dlg');
-    ok(dlg.includes('saetze.standard.gewinn') && dlg.includes('Geänderte Eingaben (1)'), 'U2: Dialog nennt die geänderte Eingabe');
+    ok(/Zuschläge · Standard · Gewinn/.test(dlg) && !dlg.includes('saetze.standard') && dlg.includes('Geänderte Eingaben (1)'), 'U2: Dialog nennt die geänderte Eingabe');
     await pg.click('#dlg button.prim'); await pg.waitForTimeout(80);
     await pg.selectOption('#ks-basis', 'stand'); await pg.evaluate(() => E2E.warte());
     ok((await pg.textContent('.ks-vgl-st')).includes('Noch kein Stand') && !(await pg.$$('.ks-cell .d')).length, 'U2: Basis „letzter Stand“ ohne Stand: Hinweis, keine Abweichung');
@@ -667,6 +667,9 @@ function seiteHilfen() {
     ok(leer && /^\+1 Pp\. →/.test(await pg.textContent('#wk-tip')), 'U3: leeres Jahresfeld rechnet vom geltenden Wert (' + leer + ')');
     await pg.evaluate(() => document.activeElement.blur()); await pg.waitForTimeout(30);
     ok(!(await pg.isVisible('#wk-tip')), 'U3: Hinweis verschwindet beim Verlassen');
+    // Mengen: Der Hinweis nennt, dass der kalkulierte Preis mitgeht (Nr. 98)
+    await pg.evaluate(() => E2E.geh('preise')); const mg = await pg.evaluate(() => { const S = window.KALK_TEST.S, el = [...document.querySelectorAll('#main input[data-p^="preise."][data-p*=".mengen"]')].find((x) => { const p = S.P.preise[+x.getAttribute('data-p').split('.')[1]], k = S.R.kostentraeger.find((q) => q.id === p.id); return x.value && k.quelle === 'kalkulation'; }); if (el) el.focus(); return !!el; });
+    await pg.waitForTimeout(80); ok(mg && /Preis neu kalkuliert/.test(await pg.textContent('#wk-tip')), 'Menge: Hinweis nennt den neu kalkulierten Preis (' + mg + ')'); await pg.evaluate(() => document.activeElement.blur());
   }
 
   // ── 15 Schnellstart aus einer Übergabe (U7 a) ──

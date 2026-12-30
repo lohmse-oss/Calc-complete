@@ -1531,6 +1531,52 @@ Gerechnet in `optionsKosten` und `optionsErgebnis`. Absicherung: `test/optionen-
 
 Gerechnet in `mindestJeJahr` und `volumenFaktor`. Absicherung: `test/optionen-test.js`, `test/uebernahme-ohne-tarif-test.js`.
 
+### 94 Pauschalen nur auf Jahre mit Menge
+
+- **Entscheidung (30.12.2026):** Die Berechnungsart „pauschal“ verteilt den Betrag nach Monaten nur auf Jahre mit Menge über 0. Vorher zählten auch Jahre ohne Menge mit, ihr Anteil entfiel ohne Meldung.
+- **Folge:** Kosten steigen in Projekten, deren Pauschale nicht in jedem Jahr eine Menge hat. Mit Menge in allen Jahren bleibt alles gleich.
+
+Gerechnet in `pauschalFaktor`. Absicherung: `test/kosten-test.js`.
+
+### 95 Preisuntergrenze ohne Risikozuschlag
+
+- **Entscheidung (30.12.2026):** Die Preisuntergrenze der Simulation deckt Selbstkosten, Umlagen und Gewinn. Der Risikozuschlag zählt nicht mit, denn eingetretenes Risiko steckt schon in den Kosten des Laufs (Nr. 6); vorher zählte es doppelt.
+- **Umfang:** kalkulierte und von Hand gesetzte Preise. Ändert sich ein Preis je Jahr, zählt das Mittel über die Laufzeit.
+- **Folge:** Die Untergrenze sinkt um den Risikozuschlag, der Spielraum steigt.
+
+Gerechnet in `src/monte-carlo.js`. Absicherung: `test/erweiterungen-test.js`.
+
+### 96 Zielmarge und Rundung der Preise
+
+- **Entscheidung (30.12.2026):** Die Zielmarge gilt als gehalten, wenn höchstens 0,05 Prozentpunkte fehlen. So viel macht die Rundung der Preise auf Cent aus; vorher hieß ein rein kalkuliertes Angebot „unterschritten“. Der Excel-Modus vergleicht genau.
+- **Anzeige:** Ziel der Gesellschaft und Risikozuschlag stehen getrennt („6,0 % + 2,0 % Risiko“), verglichen wird mit der Summe.
+
+Gerechnet in `haeltZiel`. Absicherung: `test/abgabe-test.js`.
+
+### 97 Freigabestufe „Zu prüfen“
+
+- **Entscheidung (30.12.2026):** Liegt ein Preis unter der Preisuntergrenze der letzten Simulation oder ein Stand in der Projektmappe ist noch nicht übernommen, heißt die Stufe „Zu prüfen“ statt „regulär“. Die Freigabe verlangt eine Begründung, gesperrt wird nichts. Die Stufen Vertriebsleitung und Geschäftsführung bleiben und nennen den Punkt mit.
+- **Begründung:** Abhaken der Prüfung mit Grund und Kürzel, beim Freigeben des Ergebnisses im selben Dialog, bei einem eingefrorenen Stand im Feld „Begründung“.
+- **Speicher:** Die Preisuntergrenze steht unter `preisuntergrenze` in der Projektakte und zählt nicht zu den Eingaben. Verglichen wird mit den aktuellen Preisen; nach geänderten Kosten gilt sie bis zur nächsten Simulation weiter.
+- **Grenze:** Ohne Simulation und ohne verbundene Projektmappe gibt es keinen Befund. Nach einer Simulation ist „Zu prüfen“ häufig, weil der Preis im Mittel und nicht mit 90 % Sicherheit deckt.
+
+Umgesetzt in `src/app/09k-freigabe.js`, `src/varianten.js`. Absicherung: `test/abgabe-test.js`, `test/ui-test.js`, `test/mappe-ui-test.js`.
+
+### 98 Lesbare Änderungen und gemeinsame Begründung
+
+- **Entscheidung (30.12.2026):** Der Vergleich der Angebotsrunden und mit dem Basisstand zeigt nur fachliche Änderungen: ohne Verwaltungsfelder und Rechenreste, mit den Bezeichnungen der Oberfläche, Jahre eines Felds in einer Zeile. Rechenreste sind Abweichungen unter einem Hunderttausendstel, wenn einer der Werte mehr als sechs Nachkommastellen hat.
+- **Übersteuerungen:** Dasselbe Feld an drei oder mehr Einträgen ist eine Prüfung und lässt sich mit einem Grund für alle begründen.
+
+Gerechnet in `V.fachlich`. Absicherung: `test/abgabe-test.js`, `test/e2e-test.js`, `test/mappe-ui-test.js`.
+
+### 99 Verbindung zur Projektmappe und Projektvergleich
+
+- **Entscheidung (30.12.2026):** Ohne verbundene Projektmappe steht an einer übernommenen Quelle „nicht verbunden“, denn ob es einen neueren Stand gibt, ist dann unbekannt.
+- **Anderes Projekt:** Fehlt auf einer Seite die Projektkennung, entscheidet die Projektnummer, ohne Nummer der Kunde. Der Hinweis steht oben im Dialog vor dem Übernehmen; er sperrt nicht.
+- **Neue Kalkulation:** „Übergabe wählen“ bietet zuerst die Stände der verbundenen Mappe an, die Datei bleibt als zweiter Weg.
+
+Absicherung: `test/uebernahme-leitstand-test.js`, `test/mappe-ui-test.js`.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

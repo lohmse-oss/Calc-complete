@@ -399,6 +399,10 @@
       }))
     }),
     stammdatenStand: T('Stand der Stammdaten, mit dem gerechnet wird'),
+    preisuntergrenze: objekt('Preisuntergrenze je Preisbaustein aus der letzten Simulation (Nr. 95, 97); zählt nicht zu den Eingaben', {
+      datum: feld('datum', 'Datum der Simulation'), sicherheit: ANTEIL('Sicherheit'), laeufe: SATZ('Läufe'),
+      preise: je('Preisuntergrenze je Preisbaustein', { art: 'text', name: 'Preisbaustein' }, Z('Preis in €'))
+    }),
     pruefvermerke: liste('Abgehakte Prüfungen (src/pzt/pruefvermerke.js): gelten, solange die Prüfung denselben Text hat', objekt('Vermerk', {
       stufe: T('Stufe der Prüfung (gelb, info)'), text: T('Text der Prüfung', { pflicht: true }), ort: T('Arbeitsschritt und Kennung des Eintrags'),
       grund: T('Grund', { pflicht: true }), von: T('Kürzel der Person'), zeit: T('Zeitpunkt (ISO)', { pflicht: true })
@@ -412,14 +416,19 @@
       bearbeiter: T('Bearbeiter'), stammdaten: T('Stand der Stammdaten'), excel: feld('bool', 'im Excel-Modus gerechnet'),
       eingaben: feld('roh', 'Kopie der Eingaben', { art: 'objekt', pflicht: true }), pruefsumme: T('Prüfsumme der Eingaben', { pflicht: true }),
       kennzahlen: feld('roh', 'Kennzahlen beim Einfrieren', { art: 'objekt' }),
-      stufe: feld('wahl', 'Freigabestufe der Überleitung beim Einfrieren', { werte: ['gesperrt', 'regulaer', 'vertriebsleitung', 'geschaeftsfuehrung'] }),
+      stufe: feld('wahl', 'Freigabestufe der Überleitung beim Einfrieren', { werte: ['gesperrt', 'regulaer', 'pruefen', 'vertriebsleitung', 'geschaeftsfuehrung'] }),
       grund: T('Grund der Freigabestufe'),
+      freigabepunkte: objekt('Punkte, die beim Einfrieren zu prüfen waren (Nr. 97)', {
+        offen: liste('ohne Begründung', T('Text der Prüfung')),
+        begruendet: liste('mit Begründung', objekt('Punkt', { text: T('Text der Prüfung'), grund: T('Begründung'), von: T('Kürzel der Person') }))
+      }),
       freigabe: objekt('Freigabe nach vier Augen (Nr. 28)', {
         durch: T('freigebende Person (nicht der Bearbeiter)', { pflicht: true }),
         rolle: feld('wahl', 'Rolle der freigebenden Person', { werte: ['kalkulation', 'vertriebsleitung', 'geschaeftsfuehrung'], pflicht: true }),
         datum: feld('datum', 'Datum der Freigabe'), stufe: T('Stufe zum Zeitpunkt der Freigabe'),
         pruefsumme: T('Prüfsumme des freigegebenen Stands', { pflicht: true }), kommentar: T('Kommentar'),
-        annahmen: T('Entscheidung zu den Startwerten, die bei der Freigabe nicht bestätigt waren (Nr. 69)')
+        annahmen: T('Entscheidung zu den Startwerten, die bei der Freigabe nicht bestätigt waren (Nr. 69)'),
+        begruendung: T('Begründung zu den offenen Punkten der Freigabe (Nr. 97)')
       })
     }), { raum: 'staende' }),
     ergebnis: objekt('Ausgang des Angebots für Richtwerte und Nachkalkulation (Nr. 29)', {
