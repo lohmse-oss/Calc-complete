@@ -1,19 +1,8 @@
   // ───── Geführter Ablauf mit der Projektmappe (Nr. 65) ─────
   // Neue Stände beim Zurückkehren in das Fenster erkennen; alles Neue nacheinander übernehmen. Jeder Dialog zeigt seine Änderungen:
-  // „Übernehmen“ führt zum nächsten Stand, „Abbrechen“ beendet die Folge.
+  // „Übernehmen“ und „Überspringen“ führen zum nächsten Stand, „Folge abbrechen“ beendet sie (09m-auswahl.js).
   function mappeNeues() { return mappeStaende().filter(function (x) { return x.stand === 'neu'; }); }
   function mappeNeuesText() { return mappeNeues().map(function (x) { return x.titel; }).join(', '); }
-  function mappeAllesNeue(nr, von) {
-    var L = mappeNeues(), d = $('#dlg'); if (!L.length) return;
-    nr = nr || 1; von = von || L.length;
-    uebergabe(L[0].e.daten, L[0].e.name);
-    if (!d.open) return;
-    if (von > 1) d.setAttribute('data-folge', nr + ' von ' + von);
-    d.addEventListener('close', function () {
-      d.removeAttribute('data-folge');
-      setTimeout(function () { var n = mappeNeues().length; if (n && n < L.length && !d.open) mappeAllesNeue(nr + 1, von); }, 0);
-    }, { once: true });
-  }
   AKTIONEN['mappe-alles'] = function () { $('#toast').classList.remove('an'); mappeAllesNeue(); };
 
   var MAPPE_LIEST = false;

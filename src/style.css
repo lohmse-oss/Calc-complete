@@ -894,6 +894,10 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
 .fa-annahme { font-size: 11.5px; color: var(--warn); cursor: help; }
 table.tb tr.sum > td { font-weight: 700; border-top: 1px solid var(--rand); background: var(--flaeche); }
 table.tb tr.neben > td { color: var(--muted); }
+table.tb tr.aus > td:not(:last-child) { color: var(--muted); text-decoration: line-through; }
+details.ue-aus { margin: 10px 0; }
+details.ue-aus > summary { cursor: pointer; }
+details.ue-aus select, details.ue-aus input { width: auto; }
 td .tt-an { border-bottom: 1px dotted var(--muted); cursor: help; }
 td.kurz-t { width: 40%; max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 table.guv td, table.guv th { white-space: nowrap; }

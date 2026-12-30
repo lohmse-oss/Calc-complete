@@ -1633,6 +1633,33 @@ Umgesetzt in `src/plan-guv.js` (`bereiche`), `src/app/09l-deckung.js`. Absicheru
 
 Umgesetzt in `src/plan-guv.js`, `src/risiko.js`, `src/app/06-leistung.js`, `src/app/09c-bewertung.js`, `src/app/09d-abgabe.js`. Absicherung: `test/block4-test.js`, `test/block4-ui-test.js`.
 
+### 107 Auswahl bei der Übernahme, Verzicht auf einen Stand
+
+- **Entscheidung (30.12.2026):** Aus der Übergabe des Lagerplaners lässt sich jede Position (Halle, Investition, Fahrzeugtyp) mit Grund auslassen, zum Beispiel „vom Kunden gestellt“. Die Auswahl bleibt je Standort für die nächste Übernahme gemerkt und lässt sich dort zurücknehmen. Wird eine schon übernommene Position ausgelassen, entfällt ihr Eintrag.
+- **Ganzer Stand:** „Nicht übernehmen …“ vermerkt eine Freigabe mit Grund. Sie gilt dann nicht mehr als neu; eine spätere Freigabe meldet sich wieder.
+- **„Alles Neue übernehmen“:** „Überspringen“ geht zum nächsten Stand, „Folge abbrechen“ beendet. Danach nennt eine Meldung die offenen Stände.
+- **Leitstand:** Ausgelassenes und Verzichtetes steht im Ergebnis (`quellen`) und gilt dort nicht als Abweichung. Preisbausteine ohne Personalkosten tragen `ohnePersonal`.
+
+Umgesetzt in `src/lager-auswahl.js`, `src/uebernahme.js`, `src/ergebnis.js`, `src/app/09m-auswahl.js`. Absicherung: `test/lager-test.js`, `test/auswahl-ui-test.js`.
+
+### 108 Regalanlage als ein Anlagegut
+
+- **Entscheidung (30.12.2026):** Rahmen, Balken, Roste, Schutz, Abnahme, Montage und Projektnebenkosten des Lagerplaners werden bei der Übernahme eine Position „Regalanlage“. Die Grenze für geringwertige Wirtschaftsgüter gilt für die ganze Anlage. Bodenmarkierung und Rückbau bleiben eigene Positionen. Die Teile stehen im Detail.
+- **Wirkung:** Kosten, Abschreibung und Zinsen bleiben gleich; es ändert sich nur die Aufteilung in Investition und GWG.
+- **Vorhandene Kalkulationen:** Einzeln übernommene Teile legt die nächste Übernahme zusammen. Eigene Preise, Begründungen, Verteilung und Restwerte bleiben; weichen Einstellungen der Teile ab, nennt ein Hinweis die geltende.
+- **Offen:** Bestätigung durch das Rechnungswesen.
+
+Umgesetzt in `src/lager-auswahl.js`, `src/uebernahme.js`. Absicherung: `test/lager-test.js`.
+
+### 109 Regiesätze je Rolle und Tagesart
+
+- **Entscheidung (30.12.2026):** Die Angebotsunterlage zeigt auf Wunsch je Rolle den Stundensatz für Mo–Fr, Nacht, Samstag, Sonntag und Feiertag, jeweils normal und als Überstunde, für ein Jahr oder im Mittel der Laufzeit; auch in der CSV-Datei. Voreinstellung: nicht zeigen, weil die Sätze den Stundenpreis offenlegen.
+- **Rechnung:** Kosten je Stunde ohne Schichtzuschlag + Grundlohn × Zuschlag der Tagesart mit Arbeitgeberanteil; in Deutschland der steuerfreie Teil nach § 3b EStG beitragsfrei (Nacht 25 %, Sonntag 50 %, Feiertag 125 %, Grundlohn bis 25 € je Stunde). Darauf Gemeinkosten und Zuschläge wie bei Abrufstunden (Nr. 24). Fremdpersonal rechnet mit Stundensatz und Zuschlägen des Dienstleisters, indirektes Personal ohne Gemeinkostenzuschlag.
+- **Überstunden:** eigener Zuschlag, ohne Angabe 25 %, zusätzlich zur Tagesart.
+- **Fehlt ein Zuschlagssatz**, steht „fehlt“ statt eines Betrags.
+
+Umgesetzt in `src/regiesaetze.js`, `src/app/09n-regiesaetze.js`, `src/app/09d-abgabe.js`. Absicherung: `test/regiesaetze-test.js`, `test/auswahl-ui-test.js`.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

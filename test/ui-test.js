@@ -159,18 +159,18 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   await pg.keyboard.press('Control+y'); await pg.waitForTimeout(100);
 
   // Übersteuern im Detail: Chip, gelb ohne Begründung, Begründung im Abgleich
-  const iFrame = await pg.evaluate(() => window.KALK_TEST.S.P.capex.findIndex((c) => c.id === 'lp-bom-frame'));
-  await geh('capex'); await pg.click('#main tr.wahl[data-id="lp-bom-frame"]'); await pg.waitForTimeout(80);
+  const iFrame = await pg.evaluate(() => window.KALK_TEST.S.P.capex.findIndex((c) => c.id === 'lp-bom-marking'));
+  await geh('capex'); await pg.click('#main tr.wahl[data-id="lp-bom-marking"]'); await pg.waitForTimeout(80);
   ok((await pg.textContent('#main .detail')).includes('Abgleich mit dem Lagerplaner'), 'Detail zeigt den Abgleich');
   await tippe('[data-p="capex.' + iFrame + '.preis"]', '50');
   s = await st();
-  ok(s.pruef.some((t) => /^gelb capex Übersteuert ohne Begründung: .*Stückpreis 50,00 € statt 48,00 € aus dem Lagerplaner/.test(t)), 'Übersteuert ohne Begründung ist gelb');
-  ok((await pg.textContent('#main tr.wahl[data-id="lp-bom-frame"]')).includes('übersteuert'), 'Chip „übersteuert“ in der Liste');
+  ok(s.pruef.some((t) => /^gelb capex Übersteuert ohne Begründung: .*Stückpreis 50,00 € statt 4,00 € aus dem Lagerplaner/.test(t)), 'Übersteuert ohne Begründung ist gelb');
+  ok((await pg.textContent('#main tr.wahl[data-id="lp-bom-marking"]')).includes('übersteuert'), 'Chip „übersteuert“ in der Liste');
   await tippe('[data-p="capex.' + iFrame + '.uebersteuert.preis"]', 'Rahmenvertrag 2027');
   ok(!(await st()).pruef.some((t) => /Übersteuert ohne Begründung/.test(t)), 'Mit Begründung nicht mehr gelb');
 
   // Neue Lieferung mit anderem Preis: Konflikt, der übersteuerte Wert bleibt
-  const LP2 = JSON.parse(JSON.stringify(LPU)); LP2.investitionen.find((x) => x.id === 'bom-frame').preis = 52;
+  const LP2 = JSON.parse(JSON.stringify(LPU)); LP2.investitionen.find((x) => x.id === 'bom-marking').preis = 52;
   await pg.setInputFiles('#file-ue', json('lager-2.json', LP2)); await pg.waitForTimeout(150);
   dlg = await pg.textContent('#dlg');
   ok((await pg.$$('#dlg [data-ue-k]')).length === 1 && dlg.includes('Rahmenvertrag 2027') && dlg.includes('52,00 €'), 'Konflikt mit Begründung und neuem Wert');
@@ -185,7 +185,7 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   ok(fr.preis === 52 && !fr.uebersteuert && !(await pg.textContent('#main')).includes('Übersteuerungen'), '„Wert des Werkzeugs“ nimmt die Lieferung');
 
   // Schwebender Abgleich (Pilot): Herkunftsmarke öffnet den Abgleich an der Zeile; Enter übernimmt, Esc nimmt zurück, Klick daneben schließt
-  const uA = (await st()).undo, KN = '#main [data-act="ue-pop"][data-k="capex:lp-bom-frame"]';
+  const uA = (await st()).undo, KN = '#main [data-act="ue-pop"][data-k="capex:lp-bom-marking"]';
   await geh('capex'); await tippe('[data-p="capex.' + iFrame + '.preis"]', '50');
   await pg.click(KN); await pg.waitForTimeout(80);
   const pop = await pg.evaluate((kn) => {
@@ -256,7 +256,7 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   await pg.click('#dlg button[value="ok"]'); await pg.waitForTimeout(150);
   await geh('verteilung');
   const nOffen = +(await pg.$eval('#vt-s-bereich option[value="alle"]', (e) => e.textContent)).replace(/\D/g, '');
-  ok(nOffen > 5 && (await pg.textContent('#main')).includes('stecken in keinem Preis'), 'Nach der Übernahme: Leiste „Offene verteilen“ mit ' + nOffen + ' Positionen');
+  ok(nOffen > 3 && (await pg.textContent('#main')).includes('stecken in keinem Preis'), 'Nach der Übernahme: Leiste „Offene verteilen“ mit ' + nOffen + ' Positionen');
   await pg.selectOption('#vt-s-art', 'schluessel:kosten'); await pg.click('#main [data-act="vt-sammel"]'); await pg.waitForTimeout(150);
   s = await st();
   const Rs = await pg.evaluate(() => window.KALK_TEST.S.R);

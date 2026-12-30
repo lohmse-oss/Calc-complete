@@ -44,11 +44,13 @@
       return { jahr: j, monate: rund(R.monate[j], 2), umsatz: rund(m.umsatz), selbstkosten: rund(m.selbstkosten), risiko: rund(m.risiko), umlagen: rund(m.umlagen), ebita: rund(m.ebita), marge: rund(m.marge, 4), grossProfit: rund(m.grossProfit), gpMarge: rund(m.gpMarge, 4) };
     });
   }
+  function nurSachkosten(k) { return !!k.selbstkosten && k.selbstkosten.gesamt > 0 && k.personalanteil === 0; }
   function preise(R) {
     return (R.kostentraeger || []).filter(function (k) { return k.aktiv !== false; }).map(function (k) {
       var p = { id: k.id, name: k.name || k.id, preise: jeJahr(k.preise, R.jahre, 4), mengen: jeJahr(k.mengen, R.jahre, 3), umsatz: rund(k.umsatz) };
       if (k.einheit) p.einheit = k.einheit;
       if (k.option) p.option = true;
+      if (nurSachkosten(k)) p.ohnePersonal = true;   // Fremdleistung oder Pauschale: braucht keine Prozesszeit
       if (k.imLaufzeitumsatz === false) p.imLaufzeitumsatz = false;
       return p;
     });

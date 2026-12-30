@@ -6,6 +6,8 @@ const UE = require('../src/uebernahme.js');
 const SC = require('../src/schema.js');
 const { g, projekt } = require('./fall-a.js');
 const U0 = require('./daten/lp-uebergabe-beispiel.json');
+// Regalteile werden ein Anlagegut (Nr. 108); der Abgleich je Feld ist an der Bodenmarkierung geprüft, das Entfernen am Rückbau
+{ const m = U0.investitionen.find((x) => x.id === 'bom-marking'); U0.summeInvestition += (48 - m.preis) * m.menge + 900; m.preis = 48; m.menge = 438; U0.investitionen.push({ id: 'rueckbau', name: 'Rückbau- und Demontage-Pauschale', menge: 1, einheit: 'pauschal', preis: 900, kategorie: m.kategorie }); }
 const PZT = require('./daten/pzt-uebergabe-beispiel.json');
 let fails = 0, n = 0;
 const ok = (bed, label) => { n++; if (!bed) { fails++; console.log('FEHLER', label); } };
@@ -26,8 +28,8 @@ ok(halle.inflation === true, 'Fläche: Inflation aus der Kalkulation bleibt');
 ok(A.zuordnung.find((z) => z.lp === 'halle').neu === false, 'Zuordnung meldet die Verknüpfung');
 const capexLp = N.capex.filter((c) => c.lp);
 near(capexLp.reduce((s, c) => s + c.preis * c.menge, 0), U0.summeInvestition, 'Investitionen aus dem Lagerplaner = CAPEX laut Stückliste', 0.05);
-ok(capexLp.length === U0.investitionen.length, 'Jede Investition der Stückliste angelegt');
-const frame = finde(N, 'lp-bom-frame');
+ok(capexLp.map((c) => c.lp).join() === 'regalanlage,bom-marking,rueckbau', 'Regalanlage als ein Anlagegut, Bodenmarkierung und Rückbau einzeln');
+const frame = finde(N, 'lp-bom-marking');
 ok(frame.vonJahr === 2028 && frame.bisJahr === 2030 && frame.zinsen === true && frame.kategorie === 'Regale & Lagertechnik', 'Neue Investition: Abschreibung über die Laufzeit, mit Zinsen, Kategorie');
 ok(frame.abgleich.werte.menge === frame.menge && frame.abgleich.werte.preis === 48, 'Abgleich hält die gelieferten Werte fest');
 const schub = finde(N, 'lp-ffz-schubmast');
@@ -51,30 +53,30 @@ ok(B2.aenderungen.length === 1 && B2.aenderungen[0].pfad === 'quellen.lagerplane
 
 // ───── Übersteuern, dann neu übernehmen ─────
 const N2 = copy(N);
-finde(N2, 'lp-bom-frame').preis = 50; finde(N2, 'lp-bom-frame').uebersteuert = { preis: 'Rahmenvertrag 2027' };
-finde(N2, 'lp-bom-frame').name = 'Regalrahmen'; finde(N2, 'lp-bom-frame').restwert = 500; finde(N2, 'lp-bom-frame').bisJahr = 2029;
+finde(N2, 'lp-bom-marking').preis = 50; finde(N2, 'lp-bom-marking').uebersteuert = { preis: 'Rahmenvertrag 2027' };
+finde(N2, 'lp-bom-marking').name = 'Regalrahmen'; finde(N2, 'lp-bom-marking').restwert = 500; finde(N2, 'lp-bom-marking').bisJahr = 2029;
 finde(N2, 'lp-ffz-schubmast').preisMonat = 650;
 const U2 = copy(U0);
 const ue = UE.uebersteuerungen(N2);
-ok(ue.length === 1 && ue[0].id === 'lp-bom-frame' && ue[0].feld === 'preis' && ue[0].wert === 50 && ue[0].geliefert === 48 && ue[0].begruendung === 'Rahmenvertrag 2027' && ue[0].quelle === 'lagerplaner', 'Übersteuerung erkannt (Preis der Kalkulation ist nicht übersteuert)');
+ok(ue.length === 1 && ue[0].id === 'lp-bom-marking' && ue[0].feld === 'preis' && ue[0].wert === 50 && ue[0].geliefert === 48 && ue[0].begruendung === 'Rahmenvertrag 2027' && ue[0].quelle === 'lagerplaner', 'Übersteuerung erkannt (Preis der Kalkulation ist nicht übersteuert)');
 const C = UE.uebernimmLager(N2, U2, { zuordnung: { halle: 'mi-halle' } });
-let fr = finde(C.projekt, 'lp-bom-frame');
+let fr = finde(C.projekt, 'lp-bom-marking');
 ok(fr.preis === 50 && fr.uebersteuert.preis === 'Rahmenvertrag 2027' && C.konflikte.length === 0, 'Werkzeug unverändert: Übersteuerung bleibt ohne Konflikt');
 ok(fr.name === 'Regalrahmen' && fr.restwert === 500 && fr.bisJahr === 2029, 'Felder der Kalkulation bleiben (Name, Restwert, Abschreibung)');
 ok(finde(C.projekt, 'lp-ffz-schubmast').preisMonat === 650, 'Leasingrate der Kalkulation bleibt');
-U2.investitionen.find((x) => x.id === 'bom-frame').preis = 52;
-U2.investitionen.find((x) => x.id === 'bom-frame').menge = 180;
+U2.investitionen.find((x) => x.id === 'bom-marking').preis = 52;
+U2.investitionen.find((x) => x.id === 'bom-marking').menge = 180;
 const D = UE.uebernimmLager(N2, U2, { zuordnung: { halle: 'mi-halle' } });
-fr = finde(D.projekt, 'lp-bom-frame');
+fr = finde(D.projekt, 'lp-bom-marking');
 ok(fr.preis === 50 && fr.menge === 180, 'Neue Lieferung: übersteuerter Preis bleibt, Menge folgt dem Lagerplaner');
 ok(D.konflikte.length === 1 && D.konflikte[0].feld === 'preis' && D.konflikte[0].kalkulation === 50 && D.konflikte[0].vorher === 48 && D.konflikte[0].jetzt === 52 && D.konflikte[0].begruendung === 'Rahmenvertrag 2027', 'Konflikt gemeldet: Kalkulation, vorher, jetzt, Begründung');
 ok(fr.abgleich.werte.preis === 52 && UE.uebersteuerungen(D.projekt)[0].geliefert === 52, 'Abgleich merkt sich die neue Lieferung');
 ok(D.hinweise.some((h) => /Regalrahmen: preis ist übersteuert und bleibt/.test(h)), 'Konflikt auch als Hinweis');
-const E1 = UE.uebernimmLager(N2, U2, { zuordnung: { halle: 'mi-halle' }, uebernehmen: ['lp-bom-frame.preis'] });
-fr = finde(E1.projekt, 'lp-bom-frame');
+const E1 = UE.uebernimmLager(N2, U2, { zuordnung: { halle: 'mi-halle' }, uebernehmen: ['lp-bom-marking.preis'] });
+fr = finde(E1.projekt, 'lp-bom-marking');
 ok(fr.preis === 52 && !fr.uebersteuert && E1.konflikte.length === 0, 'Einzeln übernommen: Wert des Werkzeugs, Begründung entfällt');
 const E2 = UE.uebernimmLager(N2, U2, { zuordnung: { halle: 'mi-halle' }, uebersteuerung: 'uebernehmen' });
-ok(finde(E2.projekt, 'lp-bom-frame').preis === 52 && UE.uebersteuerungen(E2.projekt).length === 0, 'Alle übernommen: keine Übersteuerung mehr');
+ok(finde(E2.projekt, 'lp-bom-marking').preis === 52 && UE.uebersteuerungen(E2.projekt).length === 0, 'Alle übernommen: keine Übersteuerung mehr');
 schemaOk(D.projekt, 'mit Übersteuerung');
 
 // ───── Miete ohne Angabe im Lagerplaner gehört der Kalkulation ─────
@@ -88,12 +90,12 @@ ok(finde(F2.projekt, 'lp-halle').preisMonat === 6.2 && F2.konflikte.length === 0
 
 // ───── Entfernen und Wechsel der Beschaffung ─────
 const U4 = copy(U0);
-U4.investitionen = U4.investitionen.filter((x) => x.id !== 'bom-grating');
+U4.investitionen = U4.investitionen.filter((x) => x.id !== 'rueckbau');
 U4.ffz.find((f) => f.typ === 'schubmast').beschaffung = 'kauf';
 U4.ffz.find((f) => f.typ === 'ameise').anzahl = 0;
-const N4 = copy(N); N4.verteilung['lp-bom-grating'] = { fix: 1, anteile: { pb3: 1 } };
+const N4 = copy(N); N4.verteilung['lp-rueckbau'] = { fix: 1, anteile: { pb3: 1 } };
 const G4 = UE.uebernimmLager(N4, U4, { zuordnung: { halle: 'mi-halle' } });
-ok(!finde(G4.projekt, 'lp-bom-grating') && !G4.projekt.verteilung['lp-bom-grating'] && G4.hinweise.some((h) => /Gitterroste.*nicht mehr aus dem Lagerplaner/.test(h)), 'Nicht mehr geliefert: entfernt samt Verteilung');
+ok(!finde(G4.projekt, 'lp-rueckbau') && !G4.projekt.verteilung['lp-rueckbau'] && G4.hinweise.some((h) => /Rückbau.*nicht mehr aus dem Lagerplaner/.test(h)), 'Nicht mehr geliefert: entfernt samt Verteilung');
 ok(!finde(G4.projekt, 'lp-ffz-ameise'), 'Anzahl 0: entfernt');
 const sm = G4.projekt.positionen.find((c) => c.lp === 'ffz-schubmast');
 ok(sm && sm.menge === 2 && !G4.projekt.capex.some((p) => p.lp === 'ffz-schubmast'), 'Kauf statt Leasing im Lagerplaner: der Eintrag bleibt Leasing, die Beschaffung führt die Kalkulation (Nr. 55)');
@@ -240,7 +242,7 @@ ok(UE.uebernimmLager(projekt(), {}).hinweise[0] === 'Keine Übergabe des Lagerpl
   ok(q.lager.stellplaetze === 1700 && q.lager.bestand === 1100, 'Zwei Standorte: Lagerbasis = Summe der Standorte');
   ok(RB.hinweise.some((h) => /2 Standorte übernommen \(Standort A, Standort B\)/.test(h)), 'Zwei Standorte: Hinweis nennt beide');
   // Erneute Übergabe von A ohne eine Investition: nur A verliert sie, B bleibt
-  const weg = U0.investitionen[0].id;
+  const weg = 'bom-marking';
   const RA2 = UE.uebernimmLager(NB, mit('standort-a', 'Standort A', (U) => { U.investitionen = U.investitionen.filter((x) => x.id !== weg); }), {});
   const N2 = RA2.projekt;
   ok(!N2.capex.some((e) => e.lp === 'standort-a/' + weg) && N2.capex.some((e) => e.lp === 'standort-b/' + weg), 'Erneute Übergabe: entfernt nur beim eigenen Standort');
@@ -274,6 +276,50 @@ ok(UE.uebernimmLager(projekt(), {}).hinweise[0] === 'Keine Übergabe des Lagerpl
   schemaOk(N, 'Fehlende Angaben');
   const leer = UE.uebernimmLager(erst, Object.assign(ffzU({ anzahl: 0 }), { investitionen: [] }), {}).projekt;
   ok(!geraet(leer) && !invest(leer).length && !leer.quellen.lagerplaner.fehlt, 'Eine 0 ohne Kennzeichen gilt als Angabe: Einträge entfallen');
+}
+
+// ───── Regal als ein Anlagegut (Nr. 108) ─────
+{
+  const LA = require('../src/lager-auswahl.js'), o = { zuordnung: { halle: 'mi-halle' } }, regal = N.capex.find((c) => c.lp === 'regalanlage');
+  const soll = U0.investitionen.filter((x) => !['bom-marking', 'rueckbau'].includes(x.id)).reduce((s, x) => s + x.preis * x.menge, 0);
+  near(regal.preis, soll, 'Regalanlage: Preis = Summe der Teile mit Montage und Zuschlägen', 0.01);
+  ok(regal.menge === 1 && regal.teile.length === U0.investitionen.length - 2 && /^Rahmen.*: 168 × 48 €$/.test(regal.teile[0]), 'Regalanlage: Teile als Text');
+  ok(LA.regalAnlage([{ id: 'bom-marking', menge: 5, preis: 4 }]).anlage === null, 'ohne Regalrahmen (Blocklager) keine Regalanlage');
+  // GWG: Die Teile lagen einzeln unter 1.000 €, das Regal liegt darüber
+  const oto = K.rechne(N).oto; ok(oto.invest >= soll, 'Regalanlage zählt als Investition, nicht als GWG');
+  // Altbestand mit einzelnen Teilen: eine Position, gleiche Kosten, eigener Preis und Verteilung bleiben
+  const Nalt = copy(N); Nalt.capex = Nalt.capex.filter((c) => c.lp !== 'regalanlage');
+  U0.investitionen.filter((x) => !['bom-marking', 'rueckbau'].includes(x.id)).forEach((x) => Nalt.capex.push({ id: 'lp-' + x.id.toLowerCase(), name: x.name, kategorie: x.kategorie, vonJahr: 2028, bisJahr: 2030, zinsen: true, menge: x.menge, preis: x.preis, lp: x.id, abgleich: { werte: { menge: x.menge, preis: x.preis } } }));
+  delete Nalt.verteilung['lp-regalanlage']; Nalt.capex.forEach((c) => { if (c.lp) Nalt.verteilung[c.id] = { fix: 1, anteile: { pb3: 1 } }; });
+  const kosten = (P) => K.rechne(P).capex.reduce((s, c) => s + Object.values(c.kosten).reduce((a, b) => a + b, 0), 0);
+  const M = UE.uebernimmLager(Nalt, U0, o), RM = M.projekt.capex.filter((c) => c.lp === 'regalanlage');
+  ok(RM.length === 1 && !M.projekt.capex.some((c) => /bom-(frame|beam)/.test(c.lp || '')) && M.konflikte.length === 0, 'Altbestand: Teile zusammengelegt, ohne Konflikt');
+  near(kosten(M.projekt), kosten(Nalt), 'Altbestand: gleiche Kosten', 0.05); ok(JSON.stringify(M.projekt.verteilung[RM[0].id]) === JSON.stringify({ fix: 1, anteile: { pb3: 1 } }), 'Altbestand: Verteilung bleibt');
+  ok(Object.keys(M.projekt.verteilung).every((id) => finde(M.projekt, id) || (M.projekt.personal || []).concat(M.projekt.overhead || []).some((x) => x.id === id)), 'Altbestand: keine Verteilung ohne Eintrag'); schemaOk(M.projekt, 'Altbestand');
+  const Ne = copy(Nalt), tr = Ne.capex.find((c) => c.lp === 'bom-beamPair'); tr.preis = 30; tr.uebersteuert = { preis: 'Angebot Händler' };
+  const Me = UE.uebernimmLager(Ne, U0, o).projekt.capex.find((c) => c.lp === 'regalanlage');
+  near(Me.preis, soll + 4 * tr.menge, 'Altbestand: eigener Preis bleibt in der Summe', 0.01); ok(Me.uebersteuert.preis === 'Angebot Händler' && UE.uebersteuerungen({ capex: [Me] }).length === 1, 'Altbestand: Begründung bleibt');
+}
+
+// ───── Auswahl je Position und Verzicht auf den Stand (Nr. 107) ─────
+{
+  const o = (a) => ({ zuordnung: { halle: 'mi-halle' }, auslassen: a }), KS = 'vom Kunden gestellt', erst = UE.uebernimmLager(projekt(), U0, o({ regalanlage: KS, 'ffz-schubmast': 'schon vorhanden' })), P1 = erst.projekt, q = P1.quellen.lagerplaner;
+  ok(!P1.capex.some((c) => c.lp === 'regalanlage') && !P1.positionen.some((c) => c.lp === 'ffz-schubmast') && P1.capex.some((c) => c.lp === 'bom-marking'), 'ausgelassen: nicht angelegt, der Rest schon');
+  ok(q.ausgelassen.length === 2 && q.ausgelassen[0].grund === KS && q.ausgelassen[0].wert > 0 && q.ausgelassen[1].typ === 'schubmast' && q.ausgelassen[1].anzahl === 2, 'ausgelassen: mit Grund und Umfang vermerkt'); schemaOk(P1, 'Auswahl');
+  ok(erst.posten.length === 4 + U0.ffz.filter((f) => f.anzahl > 0).length && erst.posten.find((p) => p.lp === 'halle').m2 === 4320, 'alle Positionen stehen zur Wahl');
+  const nochmal = UE.uebernimmLager(P1, U0, {}); ok(!nochmal.projekt.capex.some((c) => c.lp === 'regalanlage') && nochmal.projekt.quellen.lagerplaner.ausgelassen.length === 2, 'nächste Übernahme: Auswahl bleibt gemerkt');
+  const wieder = UE.uebernimmLager(P1, U0, o({})); ok(wieder.projekt.capex.some((c) => c.lp === 'regalanlage') && !wieder.projekt.quellen.lagerplaner.ausgelassen, 'Auswahl zurückgenommen: wieder da');
+  const spaeter = UE.uebernimmLager(N, U0, o({ regalanlage: KS, halle: KS })); ok(!spaeter.projekt.capex.some((c) => c.lp === 'regalanlage') && spaeter.hinweise.some((h) => /Regalanlage: bewusst nicht übernommen \(vom Kunden gestellt\) und wurde entfernt/.test(h)), 'später ausgelassen: entfernt, Hinweis nennt den Grund');
+  ok(!spaeter.projekt.positionen.some((p) => /^halle/.test(p.lp || '')), 'Fläche ausgelassen: auch Nebenkosten');
+  // Zwei Standorte: Auswahl je Standort
+  const S = (id) => { const U = copy(U0); U.projekt.standort = { id, name: id.toUpperCase() }; return U; };
+  const a = UE.uebernimmLager(projekt(), S('a'), { auslassen: { 'a/regalanlage': KS } }).projekt, b = UE.uebernimmLager(a, S('b'), {}).projekt;
+  ok(b.capex.filter((c) => /regalanlage$/.test(c.lp || '')).map((c) => c.lp).join() === 'b/regalanlage' && b.quellen.lagerplaner.standorte.a.ausgelassen.length === 1 && !b.quellen.lagerplaner.ausgelassen, 'Standorte: Auswahl je Standort'); schemaOk(b, 'Auswahl je Standort');
+  // Ganzer Stand
+  const Uf = Object.assign(copy(U0), { freigabe: { zeit: '2026-12-20T10:00:00Z' } }), Pv = projekt();
+  ok(UE.standZu(Pv, Uf) === 'neu', 'ohne Vermerk neu'); UE.setzeVerzicht(Pv, Uf, 'lagerplaner', 'Kunde stellt das Lager'); ok(UE.standZu(Pv, Uf) === 'verzicht' && UE.verzicht(Pv, Uf, 'lagerplaner').grund === 'Kunde stellt das Lager', 'Verzicht mit Grund'); schemaOk(Pv, 'Verzicht');
+  ok(UE.standZu(Pv, Object.assign(copy(Uf), { freigabe: { zeit: '2026-12-21T10:00:00Z' } })) === 'neu', 'eine spätere Freigabe ist wieder neu');
+  UE.setzeVerzicht(Pv, Uf, 'lagerplaner', ''); ok(!Pv.quellen.verzicht && UE.standZu(Pv, Uf) === 'neu', 'Verzicht zurückgenommen');
 }
 
 console.log(fails ? fails + ' von ' + n + ' Prüfungen fehlgeschlagen' : 'Übernahme aus dem Lagerplaner und Abgleich: alle ' + n + ' Prüfungen bestanden');

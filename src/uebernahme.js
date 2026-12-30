@@ -84,6 +84,7 @@
   'use strict';
   var K = root.PZKALK || (typeof require !== 'undefined' ? require('./kalk-kern.js') : null);
   var V = root.PZKALKV || (typeof require !== 'undefined' ? require('./varianten.js') : null);
+  var LA = root.PZKALKLA || (typeof require !== 'undefined' ? require('./lager-auswahl.js') : null);
   // Prozesszeitentool: Formatversion 1 (mit Brutto-FTE, Arbeitszeit je Kopf, Schichtzuschlag) und 2 (ohne Tarif: Personenstunden und
   // Zeitstruktur, Brutto-FTE und Schichtzuschlag rechnet die Kalkulation; ENTSCHEIDUNGEN Abschnitt P). Lagerplaner: Formatversion 1.
   var QUELLE = 'prozesszeitentool', LP = 'lagerplaner', LS = 'leitstand', FORMAT_VERSION = 1, PZT_VERSION = 2;
@@ -184,6 +185,11 @@
   // Stand einer Übergabe gegenüber der letzten Übernahme (für die Projektmappe):
   // 'neu' = noch nicht übernommen oder jünger, 'uebernommen' = dieselbe Freigabe, 'aelter', 'unklar' = ohne Zeitangabe abgelegt.
   // Lagerplaner mit Standorten: verglichen wird mit der Übernahme desselben Standorts.
+  // 'verzicht' = bewusst nicht übernommen, mit Grund vermerkt (Nr. 107).
+  function standVermerkt(P, U) {
+    var s = standZu(P, U), art = erkenne(U);
+    return s === 'neu' && art && P && LA.verzicht(P, U, art) ? 'verzicht' : s;
+  }
   function standZu(P, U) {
     var art = erkenne(U), Q = art && P && istObj(P.quellen) ? P.quellen[art] : null; if (!istObj(Q)) return 'neu';
     if (art === LP && istObj(Q.standorte)) {
@@ -1034,6 +1040,7 @@
       if (alt) hinweise.push(alt + ' Einträge einer früheren Übergabe ohne Standort gehören jetzt zum Standort ' + st.name);
     }
     function schluessel(id) { return st ? st.id + '/' + id : id; }
+    var AW = LA.auswahl({ N: N, U: U, o: o, stId: stId, key: schluessel, name: function (t) { return st ? st.name + ' · ' + t : t; }, hinweise: hinweise }); U = AW.U;
     // liste: 'capex' | 'positionen'; vorlage: neuer Eintrag ohne führende Felder; fuehrend: { Feld: Wert }
     // typ (nur Flurförderzeuge): Ein Gerät gleichen Typs aus dem Prozesszeitentool (pzt, ffzTyp oder gleicher Name) wird derselbe
     // Eintrag, statt doppelt zu zählen. Der Lagerplaner liefert den Typ und einen Vorschlag für die Beschaffung; die Anzahl führt
@@ -1090,6 +1097,7 @@
     (U.investitionen || []).forEach(function (x) {
       if (!zahlOk(x.menge)) return;
       var e = eintrag(x.id, 'capex', { name: x.name || x.id, kategorie: x.kategorie || 'Regale & Lagertechnik', vonJahr: j0, bisJahr: j1, zinsen: true }, { menge: x.menge, preis: ok(x.preis) ? x.preis : undefined });
+      if (x.teile) e.teile = x.teile;
       if (!zahlOk(e.preis)) hinweise.push((e.name || e.id) + ': Stückpreis fehlt');
     });
     (U.ffz || []).forEach(function (f) {
@@ -1115,12 +1123,13 @@
       gAnzahlHinweis(e, f.anzahl, hinweise);
     });
     // Einträge, die der Lagerplaner nicht mehr liefert
+    var stText = st ? ' (' + st.name + ')' : '';
     ['capex', 'positionen'].forEach(function (l) {
       N[l] = N[l].filter(function (e) {
         if (genutzt[e.id] || !vomStandort(e, stId)) return true;   // andere Standorte bleiben
         if (angabeFehlt(U, l, e, schluessel)) { hinweise.push((e.name || e.id) + ': Angabe fehlt im Lagerplaner, der bisherige Wert bleibt; prüfen'); return true; }
-        if (e.pzt) { delete e.lp; delete e.lpStandort; hinweise.push((e.name || e.id) + ': kommt nicht mehr aus dem Lagerplaner' + (st ? ' (' + st.name + ')' : '') + ' und bleibt als Gerät des Prozesszeitentools'); return true; }
-        hinweise.push((e.name || e.id) + ': kommt nicht mehr aus dem Lagerplaner' + (st ? ' (' + st.name + ')' : '') + ' und wurde entfernt');
+        var lp = e.lp; if (e.pzt) { delete e.lp; delete e.lpStandort; hinweise.push((e.name || e.id) + LA.wegText(AW, lp, stText) + ' und bleibt als Gerät des Prozesszeitentools'); return true; }
+        hinweise.push((e.name || e.id) + LA.wegText(AW, lp, stText) + ' und wurde entfernt');
         if (N.verteilung && N.verteilung[e.id]) delete N.verteilung[e.id];
         return false;
       });
@@ -1131,18 +1140,18 @@
     if (nu && vorNu && vorNu.id && vorNu.id !== nu.id) hinweise.push('Nutzungsszenario im Lagerplaner geändert: ' + (vorNu.name || vorNu.id) + ' → ' + nu.name);
     if (nu && nu.abweichungen) hinweise.push('Nutzungsszenario „' + nu.name + '“: ' + nu.abweichungen.length + ' Eingabe' + (nu.abweichungen.length > 1 ? 'n weichen' : ' weicht') + ' von den Prämissen ab (' + nu.abweichungen.join('; ') + ')');
     var stand = { erstellt: U.erstellt, preisstand: U.preisstand && U.preisstand.datum, nutzung: nu || undefined, lager: lagerbasis(U.lager), freigabe: freigabeAus(U),
-      machbarkeit: mh.machbarkeit, hinweise: mh.hinweise, fehlt: fehltAus(U) };
+      machbarkeit: mh.machbarkeit, hinweise: mh.hinweise, fehlt: fehltAus(U), ausgelassen: AW.liste.length ? AW.liste : undefined };
     if (st) {   // je Standort vermerken; die Lagerbasis ist die Summe über alle Standorte
       var alle = {}; Object.keys(vorSt).forEach(function (k) { alle[k] = copy(vorSt[k]); });
       var eigen = { name: st.name }; if (o.zeit) eigen.uebernommen = o.zeit; if (o.datei) eigen.datei = o.datei;
       Object.keys(stand).forEach(function (k) { if (stand[k] !== undefined && stand[k] !== '') eigen[k] = stand[k]; });
       alle[st.id] = eigen;
       stand.lager = lagerSumme(Object.keys(alle).map(function (k) { return alle[k].lager; }));
-      stand.standorte = alle;
+      stand.standorte = alle; delete stand.ausgelassen;   // steht je Standort
       if (Object.keys(alle).length > 1) hinweise.push('Lagerplaner: ' + Object.keys(alle).length + ' Standorte übernommen (' + Object.keys(alle).map(function (k) { return alle[k].name || k; }).join(', ') + ')');
     }
     vermerke(N, LP, o, stand);
-    return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: zuordnung, konflikte: konflikte };
+    return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: zuordnung, konflikte: konflikte, posten: AW.posten };
   }
 
   // ───── Vorgaben aus dem Leitstand (Format ls-vorgaben) ─────
@@ -1250,6 +1259,6 @@
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: [], konflikte: konflikte, preisbausteine: liste };
   }
 
-  var API = { bereinige: bereinige, wechsleBeschaffung: wechsleBeschaffung, uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebernimmLeitstand: uebernimmLeitstand, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, standZu: standZu, machbarkeitText: machbarkeitText, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, LS: LS, PZT_VERSION: PZT_VERSION, FORMAT_VERSION: FORMAT_VERSION };
+  var API = { bereinige: bereinige, wechsleBeschaffung: wechsleBeschaffung, uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebernimmLeitstand: uebernimmLeitstand, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, standZu: standVermerkt, verzicht: LA.verzicht, setzeVerzicht: LA.setzeVerzicht, machbarkeitText: machbarkeitText, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, LS: LS, PZT_VERSION: PZT_VERSION, FORMAT_VERSION: FORMAT_VERSION };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKUE = API;
 })(typeof window !== 'undefined' ? window : this);

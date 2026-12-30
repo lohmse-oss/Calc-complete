@@ -48,6 +48,11 @@ Stand der Übernahmen aus den Planungswerkzeugen.
 | Feld | Typ | Pflicht | Verweis | Erklärung |
 |---|---|---|---|---|
 | `quellen` | Objekt |  |  | Stand der Übernahmen aus den Planungswerkzeugen |
+| `quellen.verzicht` | Liste |  |  | Stände, die bewusst nicht übernommen sind (Nr. 107); je Werkzeug und Standort der letzte |
+| `quellen.verzicht[].quelle` | Auswahl: leitstand, prozesszeitentool, lagerplaner |  |  | Werkzeug |
+| `quellen.verzicht[].zeit` | Text |  |  | Zeitpunkt der Freigabe, ohne Freigabe der Erstellung |
+| `quellen.verzicht[].standort` | Text |  |  | Kennung des Standorts (Lagerplaner) |
+| `quellen.verzicht[].grund` | Text |  |  | Grund |
 | `quellen.leitstand` | Objekt |  |  | Letzte Übernahme aus dem Leitstand |
 | `quellen.leitstand.uebernommen` | Text |  |  | Zeitpunkt der Übernahme |
 | `quellen.leitstand.datei` | Text |  |  | Dateiname |
@@ -112,6 +117,15 @@ Stand der Übernahmen aus den Planungswerkzeugen.
 | `quellen.lagerplaner.fehlt` | Objekt |  |  | Angaben, die im Lagerplaner fehlen (nicht 0) |
 | `quellen.lagerplaner.fehlt.investitionen` | ja/nein |  |  | Investitionen fehlen, weil es kein machbares Layout gibt |
 | `quellen.lagerplaner.fehlt.ffz` | Liste |  |  | Flurförderzeuge ohne eingetragene Anzahl |
+| `quellen.lagerplaner.ausgelassen` | Liste |  |  | Positionen des Lagerplaners, die bewusst nicht übernommen sind |
+| `quellen.lagerplaner.ausgelassen[].lp` | Text |  |  | Kennung im Lagerplaner |
+| `quellen.lagerplaner.ausgelassen[].name` | Text |  |  | Bezeichnung |
+| `quellen.lagerplaner.ausgelassen[].art` | Auswahl: flaeche, investition, fahrzeug |  |  | Art der Position |
+| `quellen.lagerplaner.ausgelassen[].m2` | Zahl ≥ 0 |  |  | Fläche in m² |
+| `quellen.lagerplaner.ausgelassen[].wert` | Zahl ≥ 0 |  |  | Investition in € |
+| `quellen.lagerplaner.ausgelassen[].typ` | Text |  |  | Fahrzeugtyp |
+| `quellen.lagerplaner.ausgelassen[].anzahl` | Zahl ≥ 0 |  |  | Anzahl |
+| `quellen.lagerplaner.ausgelassen[].grund` | Text |  |  | Grund, z. B. vom Kunden gestellt |
 | `quellen.lagerplaner.standorte` | je Standort |  |  | Übernahmen je Standort (je Standort eine Planungsdatei); lager ist dann die Summe über die Standorte |
 | `quellen.lagerplaner.standorte.*.uebernommen` | Text |  |  | Zeitpunkt der Übernahme |
 | `quellen.lagerplaner.standorte.*.datei` | Text |  |  | Dateiname |
@@ -145,6 +159,15 @@ Stand der Übernahmen aus den Planungswerkzeugen.
 | `quellen.lagerplaner.standorte.*.fehlt` | Objekt |  |  | Angaben, die im Lagerplaner fehlen (nicht 0) |
 | `quellen.lagerplaner.standorte.*.fehlt.investitionen` | ja/nein |  |  | Investitionen fehlen, weil es kein machbares Layout gibt |
 | `quellen.lagerplaner.standorte.*.fehlt.ffz` | Liste |  |  | Flurförderzeuge ohne eingetragene Anzahl |
+| `quellen.lagerplaner.standorte.*.ausgelassen` | Liste |  |  | Positionen des Lagerplaners, die bewusst nicht übernommen sind |
+| `quellen.lagerplaner.standorte.*.ausgelassen[].lp` | Text |  |  | Kennung im Lagerplaner |
+| `quellen.lagerplaner.standorte.*.ausgelassen[].name` | Text |  |  | Bezeichnung |
+| `quellen.lagerplaner.standorte.*.ausgelassen[].art` | Auswahl: flaeche, investition, fahrzeug |  |  | Art der Position |
+| `quellen.lagerplaner.standorte.*.ausgelassen[].m2` | Zahl ≥ 0 |  |  | Fläche in m² |
+| `quellen.lagerplaner.standorte.*.ausgelassen[].wert` | Zahl ≥ 0 |  |  | Investition in € |
+| `quellen.lagerplaner.standorte.*.ausgelassen[].typ` | Text |  |  | Fahrzeugtyp |
+| `quellen.lagerplaner.standorte.*.ausgelassen[].anzahl` | Zahl ≥ 0 |  |  | Anzahl |
+| `quellen.lagerplaner.standorte.*.ausgelassen[].grund` | Text |  |  | Grund, z. B. vom Kunden gestellt |
 
 ### `zeitraum`
 
@@ -226,6 +249,7 @@ Abrufstunden (Nr. 24).
 | `abruf` | Objekt |  |  | Abrufstunden (Nr. 24) |
 | `abruf.gemeinkosten` | Zahl 0–1 |  |  | Gemeinkostenzuschlag auf den Stundensatz; ohne Angabe indirekte ÷ direkte Personalkosten (Vollkosten) |
 | `abruf.begruendung` | Text |  |  | Begründung, wenn der Satz unter dem kalkulierten liegt |
+| `abruf.ueberstunden` | Zahl ≥ 0 |  |  | Überstundenzuschlag der Regiesätze je Rolle, ohne Angabe 25 % (Nr. 109) |
 | `abruf.ffzAuslastung` | Zahl 0–1 |  |  | Auslastung der Geräte für den Regiesatz: geplante Belastung (Einsatzstunden ÷ verfügbare Stunden), nicht die technische Verfügbarkeit; ohne Angabe 40 % (V6.1 OPEX AI5) |
 | `abruf.ffzBetriebskosten` | Zahl ≥ 0 |  |  | Betriebskostenzuschlag auf den Regiesatz, ohne Angabe 20 % (V6.1 OPEX AJ5) |
 | `abruf.ffzSchichten` | Zahl ≥ 0 |  |  | Schichten je Tag für den Regiesatz, ohne Angabe 1 (V6.1 COCKPIT D22) |
@@ -495,6 +519,7 @@ Investitionen.
 | `capex[].abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
 | `capex[].abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |
 | `capex[].uebersteuert` | je Feld |  |  | Begründung je übersteuertem Feld |
+| `capex[].teile` | Liste |  |  | Teile des Anlageguts laut Lagerplaner, z. B. Rahmen und Traversen der Regalanlage (Nr. 108) |
 | `capex[].richtwert` | Text |  |  | lagerplaner: Kaufpreis ist ein Richtwert des Lagerplaners je Fahrzeugtyp; entfällt, wenn der Wert bestätigt ist |
 
 ### `positionen`

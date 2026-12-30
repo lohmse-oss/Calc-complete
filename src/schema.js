@@ -73,6 +73,9 @@
     gruende: liste('harte Konflikte', T('Grund')), plaetze: objekt('Plätze je Lagerart', { regal: PLATZBEDARF('Regal'), block: PLATZBEDARF('Block') }) }),
     hinweise: liste('Hinweise des Lagerplaners aus der Übergabe', T('Hinweis')),
     fehlt: objekt('Angaben, die im Lagerplaner fehlen (nicht 0)', { investitionen: feld('bool', 'Investitionen fehlen, weil es kein machbares Layout gibt'), ffz: liste('Flurförderzeuge ohne eingetragene Anzahl', T('Gerät')) }) };
+  // Bewusst nicht übernommene Positionen und Stände (Nr. 107): Der Leitstand zeigt den Grund und rechnet sie aus dem Vergleich heraus
+  var AUSGELASSEN = liste('Positionen des Lagerplaners, die bewusst nicht übernommen sind', objekt('Position', { lp: T('Kennung im Lagerplaner'), name: T('Bezeichnung'), art: feld('wahl', 'Art der Position', { werte: ['flaeche', 'investition', 'fahrzeug'] }),
+    m2: Z('Fläche in m²', { min: 0 }), wert: Z('Investition in €', { min: 0 }), typ: T('Fahrzeugtyp'), anzahl: Z('Anzahl', { min: 0 }), grund: T('Grund, z. B. vom Kunden gestellt') }));
   var SATZBLOCK = mit({}, SATZFELDER); SATZBLOCK.handling = HANDLING; SATZBLOCK.istkosten = ISTKOSTEN; SATZBLOCK.begruendung = T('Begründung der Abweichung vom Standard (Satzmatrix)');
 
   var SCHEMA = objekt('Projektakte der Kalkulation', {
@@ -82,12 +85,13 @@
       preiseBis: feld('datum', 'Die angebotenen Preise gelten bis zu diesem Tag (Nr. 106); steht in der Preisanlage'),
       frei: feld('bool', 'Projektkopf vom Leitstand gelöst: Projekt, Kunde, Standort und Nummer pflegt die Kalkulation')
     }),
-    quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { leitstand: QUELLSTAND('Leitstand', { kopf: objekt('Projektkopf laut Vorgaben des Leitstands', { name: T('Projekt'), kunde: T('Kunde'), standort: T('Standort'), nummer: T('Nummer') }), laufzeit: objekt('Laufzeit laut Vorgaben des Leitstands, zum Vergleich mit der Laufzeit der Kalkulation', { sop: T('Start (SOP)'), eop: T('Ende (EOP)') }) }), prozesszeitentool: QUELLSTAND('Prozesszeitentool', { mengenVariante: T('Variante des Mengengerüsts im Prozesszeitentool, aus der die Übergabe stammt'),
+    quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { verzicht: liste('Stände, die bewusst nicht übernommen sind (Nr. 107); je Werkzeug und Standort der letzte', objekt('Stand', { quelle: feld('wahl', 'Werkzeug', { werte: ['leitstand', 'prozesszeitentool', 'lagerplaner'] }),
+      zeit: T('Zeitpunkt der Freigabe, ohne Freigabe der Erstellung'), standort: T('Kennung des Standorts (Lagerplaner)'), grund: T('Grund') })), leitstand: QUELLSTAND('Leitstand', { kopf: objekt('Projektkopf laut Vorgaben des Leitstands', { name: T('Projekt'), kunde: T('Kunde'), standort: T('Standort'), nummer: T('Nummer') }), laufzeit: objekt('Laufzeit laut Vorgaben des Leitstands, zum Vergleich mit der Laufzeit der Kalkulation', { sop: T('Start (SOP)'), eop: T('Ende (EOP)') }) }), prozesszeitentool: QUELLSTAND('Prozesszeitentool', { mengenVariante: T('Variante des Mengengerüsts im Prozesszeitentool, aus der die Übergabe stammt'),
       pause: objekt('Pausenregelung der Planung im Prozesszeitentool (Übergabe ohne Tarif)', { regel: feld('wahl', 'gemeinsam: alle pausieren zugleich, die Arbeit ruht; versetzt: die Pause wird abgelöst', { werte: ['gemeinsam', 'versetzt'] }),
         minutenJeSchicht: Z('Pause je Schicht in Minuten', { min: 0 }), schichtzeit: Z('Arbeitszeit je Schicht ohne Pause in Stunden', { min: 0 }) }),
-      betrieb: objekt('Land und Region der Feiertage in der Planung, Vorschlag für den Kalender (Nr. 68)', { land: T('Land (Kürzel)'), region: T('Region bzw. Bundesland (Kürzel)') }) }), lagerplaner: QUELLSTAND('Lagerplaner', { nutzung: NUTZUNG, lager: LAGERBASIS, machbarkeit: LAGERSTAND.machbarkeit, hinweise: LAGERSTAND.hinweise, fehlt: LAGERSTAND.fehlt,
+      betrieb: objekt('Land und Region der Feiertage in der Planung, Vorschlag für den Kalender (Nr. 68)', { land: T('Land (Kürzel)'), region: T('Region bzw. Bundesland (Kürzel)') }) }), lagerplaner: QUELLSTAND('Lagerplaner', { nutzung: NUTZUNG, lager: LAGERBASIS, machbarkeit: LAGERSTAND.machbarkeit, hinweise: LAGERSTAND.hinweise, fehlt: LAGERSTAND.fehlt, ausgelassen: AUSGELASSEN,
       standorte: je('Übernahmen je Standort (je Standort eine Planungsdatei); lager ist dann die Summe über die Standorte', { art: 'text', name: 'Standort' },
-        QUELLSTAND('Lagerplaner für einen Standort', { name: T('Name des Standorts'), nutzung: NUTZUNG, lager: LAGERBASIS, machbarkeit: LAGERSTAND.machbarkeit, hinweise: LAGERSTAND.hinweise, fehlt: LAGERSTAND.fehlt })) }) }),
+        QUELLSTAND('Lagerplaner für einen Standort', { name: T('Name des Standorts'), nutzung: NUTZUNG, lager: LAGERBASIS, machbarkeit: LAGERSTAND.machbarkeit, hinweise: LAGERSTAND.hinweise, fehlt: LAGERSTAND.fehlt, ausgelassen: AUSGELASSEN })) }) }),
     zeitraum: objekt('Laufzeit des Angebots', {
       sop: feld('datum', 'Start der Produktion (Start of Production)', { pflicht: true }),
       eop: feld('datum', 'Ende der Laufzeit (End of Production)', { pflicht: true }),
@@ -112,6 +116,7 @@
     abruf: objekt('Abrufstunden (Nr. 24)', {
       gemeinkosten: ANTEIL('Gemeinkostenzuschlag auf den Stundensatz; ohne Angabe indirekte ÷ direkte Personalkosten (Vollkosten)'),
       begruendung: T('Begründung, wenn der Satz unter dem kalkulierten liegt'),
+      ueberstunden: SATZ('Überstundenzuschlag der Regiesätze je Rolle, ohne Angabe 25 % (Nr. 109)'),
       ffzAuslastung: ANTEIL('Auslastung der Geräte für den Regiesatz: geplante Belastung (Einsatzstunden ÷ verfügbare Stunden), nicht die technische Verfügbarkeit; ohne Angabe 40 % (V6.1 OPEX AI5)'),
       ffzBetriebskosten: SATZ('Betriebskostenzuschlag auf den Regiesatz, ohne Angabe 20 % (V6.1 OPEX AJ5)'),
       ffzSchichten: SATZ('Schichten je Tag für den Regiesatz, ohne Angabe 1 (V6.1 COCKPIT D22)')
@@ -220,6 +225,7 @@
       zinsen: feld('bool', 'kalkulatorische Zinsen rechnen'), los: LOS(), saetze: SATZ_POSITION(),
       lp: T('Kennung im Lagerplaner (Übernahme), bei Standorten Standort/Kennung'), lpStandort: T('Standort im Lagerplaner (Übernahme mehrerer Standorte)'),
       pzt: T('Kennung des Geräts im Prozesszeitentool (Übernahme)'), einsatzstunden: JW('Einsatzstunden aller Geräte je Jahr aus dem Prozesszeitentool (Nr. 104); Grundlage des Regiesatzes und der Positionen je Einsatzstunde', { min: 0 }), ffzTyp: T('Typ des Flurförderzeugs wie im Lagerplaner (aus dem Prozesszeitentool)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(),
+      teile: liste('Teile des Anlageguts laut Lagerplaner, z. B. Rahmen und Traversen der Regalanlage (Nr. 108)', T('Teil')),
       richtwert: T('lagerplaner: Kaufpreis ist ein Richtwert des Lagerplaners je Fahrzeugtyp; entfällt, wenn der Wert bestätigt ist')
     }), { raum: 'kostenposition' }),
     positionen: liste('Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse', objekt('Position', {

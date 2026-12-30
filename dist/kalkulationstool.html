@@ -900,6 +900,10 @@ table.tb.jraster td.name { padding-left: 8px; max-width: 220px; overflow: hidden
 .fa-annahme { font-size: 11.5px; color: var(--warn); cursor: help; }
 table.tb tr.sum > td { font-weight: 700; border-top: 1px solid var(--rand); background: var(--flaeche); }
 table.tb tr.neben > td { color: var(--muted); }
+table.tb tr.aus > td:not(:last-child) { color: var(--muted); text-decoration: line-through; }
+details.ue-aus { margin: 10px 0; }
+details.ue-aus > summary { cursor: pointer; }
+details.ue-aus select, details.ue-aus input { width: auto; }
 td .tt-an { border-bottom: 1px dotted var(--muted); cursor: help; }
 td.kurz-t { width: 40%; max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 table.guv td, table.guv th { white-space: nowrap; }
@@ -977,7 +981,7 @@ table.guv td, table.guv th { white-space: nowrap; }
 <dialog id="dlg"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="tipp-kasten" class="tipp-kasten" role="tooltip" hidden></div>
-<!-- Rechenkern (src/kalk-kern.js), Schema der Projektakte (src/schema.js), Varianten (src/varianten.js), Übernahme und Abgleich (src/uebernahme.js),
+<!-- Rechenkern (src/kalk-kern.js), Schema der Projektakte (src/schema.js), Varianten (src/varianten.js), Übernahme und Abgleich (src/uebernahme.js mit src/lager-auswahl.js),
      Risiko und Monte-Carlo (src/risiko.js, src/monte-carlo.js), Stammdaten (src/stammdaten.js, in der Oberfläche abgeschaltet) -->
 <script id="js-staffel">/* Staffelpreise eines Preisbausteins (KALK-22, ENTSCHEIDUNGEN Nr. 77). Reine Funktionen; Browser: window.PZKALKST (lädt vor dem Kern), Node: require.
  *
@@ -3565,6 +3569,9 @@ table.guv td, table.guv th { white-space: nowrap; }
     gruende: liste('harte Konflikte', T('Grund')), plaetze: objekt('Plätze je Lagerart', { regal: PLATZBEDARF('Regal'), block: PLATZBEDARF('Block') }) }),
     hinweise: liste('Hinweise des Lagerplaners aus der Übergabe', T('Hinweis')),
     fehlt: objekt('Angaben, die im Lagerplaner fehlen (nicht 0)', { investitionen: feld('bool', 'Investitionen fehlen, weil es kein machbares Layout gibt'), ffz: liste('Flurförderzeuge ohne eingetragene Anzahl', T('Gerät')) }) };
+  // Bewusst nicht übernommene Positionen und Stände (Nr. 107): Der Leitstand zeigt den Grund und rechnet sie aus dem Vergleich heraus
+  var AUSGELASSEN = liste('Positionen des Lagerplaners, die bewusst nicht übernommen sind', objekt('Position', { lp: T('Kennung im Lagerplaner'), name: T('Bezeichnung'), art: feld('wahl', 'Art der Position', { werte: ['flaeche', 'investition', 'fahrzeug'] }),
+    m2: Z('Fläche in m²', { min: 0 }), wert: Z('Investition in €', { min: 0 }), typ: T('Fahrzeugtyp'), anzahl: Z('Anzahl', { min: 0 }), grund: T('Grund, z. B. vom Kunden gestellt') }));
   var SATZBLOCK = mit({}, SATZFELDER); SATZBLOCK.handling = HANDLING; SATZBLOCK.istkosten = ISTKOSTEN; SATZBLOCK.begruendung = T('Begründung der Abweichung vom Standard (Satzmatrix)');
 
   var SCHEMA = objekt('Projektakte der Kalkulation', {
@@ -3574,12 +3581,13 @@ table.guv td, table.guv th { white-space: nowrap; }
       preiseBis: feld('datum', 'Die angebotenen Preise gelten bis zu diesem Tag (Nr. 106); steht in der Preisanlage'),
       frei: feld('bool', 'Projektkopf vom Leitstand gelöst: Projekt, Kunde, Standort und Nummer pflegt die Kalkulation')
     }),
-    quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { leitstand: QUELLSTAND('Leitstand', { kopf: objekt('Projektkopf laut Vorgaben des Leitstands', { name: T('Projekt'), kunde: T('Kunde'), standort: T('Standort'), nummer: T('Nummer') }), laufzeit: objekt('Laufzeit laut Vorgaben des Leitstands, zum Vergleich mit der Laufzeit der Kalkulation', { sop: T('Start (SOP)'), eop: T('Ende (EOP)') }) }), prozesszeitentool: QUELLSTAND('Prozesszeitentool', { mengenVariante: T('Variante des Mengengerüsts im Prozesszeitentool, aus der die Übergabe stammt'),
+    quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { verzicht: liste('Stände, die bewusst nicht übernommen sind (Nr. 107); je Werkzeug und Standort der letzte', objekt('Stand', { quelle: feld('wahl', 'Werkzeug', { werte: ['leitstand', 'prozesszeitentool', 'lagerplaner'] }),
+      zeit: T('Zeitpunkt der Freigabe, ohne Freigabe der Erstellung'), standort: T('Kennung des Standorts (Lagerplaner)'), grund: T('Grund') })), leitstand: QUELLSTAND('Leitstand', { kopf: objekt('Projektkopf laut Vorgaben des Leitstands', { name: T('Projekt'), kunde: T('Kunde'), standort: T('Standort'), nummer: T('Nummer') }), laufzeit: objekt('Laufzeit laut Vorgaben des Leitstands, zum Vergleich mit der Laufzeit der Kalkulation', { sop: T('Start (SOP)'), eop: T('Ende (EOP)') }) }), prozesszeitentool: QUELLSTAND('Prozesszeitentool', { mengenVariante: T('Variante des Mengengerüsts im Prozesszeitentool, aus der die Übergabe stammt'),
       pause: objekt('Pausenregelung der Planung im Prozesszeitentool (Übergabe ohne Tarif)', { regel: feld('wahl', 'gemeinsam: alle pausieren zugleich, die Arbeit ruht; versetzt: die Pause wird abgelöst', { werte: ['gemeinsam', 'versetzt'] }),
         minutenJeSchicht: Z('Pause je Schicht in Minuten', { min: 0 }), schichtzeit: Z('Arbeitszeit je Schicht ohne Pause in Stunden', { min: 0 }) }),
-      betrieb: objekt('Land und Region der Feiertage in der Planung, Vorschlag für den Kalender (Nr. 68)', { land: T('Land (Kürzel)'), region: T('Region bzw. Bundesland (Kürzel)') }) }), lagerplaner: QUELLSTAND('Lagerplaner', { nutzung: NUTZUNG, lager: LAGERBASIS, machbarkeit: LAGERSTAND.machbarkeit, hinweise: LAGERSTAND.hinweise, fehlt: LAGERSTAND.fehlt,
+      betrieb: objekt('Land und Region der Feiertage in der Planung, Vorschlag für den Kalender (Nr. 68)', { land: T('Land (Kürzel)'), region: T('Region bzw. Bundesland (Kürzel)') }) }), lagerplaner: QUELLSTAND('Lagerplaner', { nutzung: NUTZUNG, lager: LAGERBASIS, machbarkeit: LAGERSTAND.machbarkeit, hinweise: LAGERSTAND.hinweise, fehlt: LAGERSTAND.fehlt, ausgelassen: AUSGELASSEN,
       standorte: je('Übernahmen je Standort (je Standort eine Planungsdatei); lager ist dann die Summe über die Standorte', { art: 'text', name: 'Standort' },
-        QUELLSTAND('Lagerplaner für einen Standort', { name: T('Name des Standorts'), nutzung: NUTZUNG, lager: LAGERBASIS, machbarkeit: LAGERSTAND.machbarkeit, hinweise: LAGERSTAND.hinweise, fehlt: LAGERSTAND.fehlt })) }) }),
+        QUELLSTAND('Lagerplaner für einen Standort', { name: T('Name des Standorts'), nutzung: NUTZUNG, lager: LAGERBASIS, machbarkeit: LAGERSTAND.machbarkeit, hinweise: LAGERSTAND.hinweise, fehlt: LAGERSTAND.fehlt, ausgelassen: AUSGELASSEN })) }) }),
     zeitraum: objekt('Laufzeit des Angebots', {
       sop: feld('datum', 'Start der Produktion (Start of Production)', { pflicht: true }),
       eop: feld('datum', 'Ende der Laufzeit (End of Production)', { pflicht: true }),
@@ -3604,6 +3612,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     abruf: objekt('Abrufstunden (Nr. 24)', {
       gemeinkosten: ANTEIL('Gemeinkostenzuschlag auf den Stundensatz; ohne Angabe indirekte ÷ direkte Personalkosten (Vollkosten)'),
       begruendung: T('Begründung, wenn der Satz unter dem kalkulierten liegt'),
+      ueberstunden: SATZ('Überstundenzuschlag der Regiesätze je Rolle, ohne Angabe 25 % (Nr. 109)'),
       ffzAuslastung: ANTEIL('Auslastung der Geräte für den Regiesatz: geplante Belastung (Einsatzstunden ÷ verfügbare Stunden), nicht die technische Verfügbarkeit; ohne Angabe 40 % (V6.1 OPEX AI5)'),
       ffzBetriebskosten: SATZ('Betriebskostenzuschlag auf den Regiesatz, ohne Angabe 20 % (V6.1 OPEX AJ5)'),
       ffzSchichten: SATZ('Schichten je Tag für den Regiesatz, ohne Angabe 1 (V6.1 COCKPIT D22)')
@@ -3712,6 +3721,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       zinsen: feld('bool', 'kalkulatorische Zinsen rechnen'), los: LOS(), saetze: SATZ_POSITION(),
       lp: T('Kennung im Lagerplaner (Übernahme), bei Standorten Standort/Kennung'), lpStandort: T('Standort im Lagerplaner (Übernahme mehrerer Standorte)'),
       pzt: T('Kennung des Geräts im Prozesszeitentool (Übernahme)'), einsatzstunden: JW('Einsatzstunden aller Geräte je Jahr aus dem Prozesszeitentool (Nr. 104); Grundlage des Regiesatzes und der Positionen je Einsatzstunde', { min: 0 }), ffzTyp: T('Typ des Flurförderzeugs wie im Lagerplaner (aus dem Prozesszeitentool)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(),
+      teile: liste('Teile des Anlageguts laut Lagerplaner, z. B. Rahmen und Traversen der Regalanlage (Nr. 108)', T('Teil')),
       richtwert: T('lagerplaner: Kaufpreis ist ein Richtwert des Lagerplaners je Fahrzeugtyp; entfällt, wenn der Wert bestätigt ist')
     }), { raum: 'kostenposition' }),
     positionen: liste('Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse', objekt('Position', {
@@ -4432,6 +4442,72 @@ table.guv td, table.guv th { white-space: nowrap; }
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKGUV = API;
 })(typeof window !== 'undefined' ? window : this);
 </script>
+<script>/* Regiesätze je Rolle und Tagesart für die Angebotsunterlage (ENTSCHEIDUNGEN Nr. 109). Reine Rechnung auf dem Ergebnis des Kerns.
+ *
+ * Eigenes Personal: Kosten je Einsatzstunde ohne Schichtzuschlag + Grundlohn × Zuschlag der Tagesart (mit Arbeitgeberanteil, der
+ * steuerfreie Teil nach § 3b EStG in Deutschland ohne, außer Unfallversicherung), darauf Gemeinkostenzuschlag und Zuschläge des
+ * Personals wie bei Abrufstunden (Nr. 24). Bezahlte Abwesenheit wie in der Kalkulation. Fremdpersonal: Stundensatz × (1 + Zuschlag).
+ * Indirektes Personal: Kosten je Stelle ÷ produktive Stunden, ohne Gemeinkostenzuschlag.
+ * Überstunde: Der Überstundenzuschlag kommt zum Zuschlag der Tagesart hinzu. Fehlt ein Zuschlagssatz, ist der Regiesatz null.
+ *
+ *   tabelle(P, R, jahr) → { zeilen: [{ id, name, art, normal: { werktag, nacht, samstag, sonntag, feiertag }, ueber: { … } }], fehlt: [Tagesart], ueberstunden }
+ *                         jahr = Jahr oder 'lz' (Mittel der Laufzeit nach Monaten)
+ */
+(function (root) {
+  'use strict';
+  var K = root.PZKALK || (typeof require !== 'undefined' ? require('./kalk-kern.js') : null);
+  var TAGESARTEN = [['werktag', 'Mo–Fr'], ['nacht', 'Mo–Fr Nacht'], ['samstag', 'Samstag'], ['sonntag', 'Sonntag'], ['feiertag', 'Feiertag']];
+  var FREI = { nacht: 0.25, sonntag: 0.5, feiertag: 1.25 }, FREI_GRENZE = 25, UEBERSTUNDEN = 0.25;   // Höchstsätze § 3b EStG, Grundlohn bis 25 €/h beitragsfrei
+
+  function ok(v) { return typeof v === 'number' && isFinite(v); }
+  function num(v) { return ok(v) ? v : 0; }
+  function deutsch(P) { var l = (P.zuschlagswerk || {}).land || (P.kalender || {}).land; return !l || String(l).toUpperCase() === 'DE'; }
+  // Zuschlag der Tagesart: Zahl oder null, wenn er nicht angegeben ist
+  function satzVon(S, art) { if (art === 'werktag') return 0; return S && ok(S[art]) ? S[art] : null; }
+  function jeArt(f) { var o = {}; TAGESARTEN.forEach(function (t) { o[t[0]] = f(t[0]); }); return o; }
+
+  // Kosten je Stunde als Funktion (Tagesart, Überstundenzuschlag)
+  function eigen(c, x, j) {
+    var L = c.P.lohn || {}, z = x.jahre[j], sv = num(L.svAG), svFrei = Math.max(0, sv - num(L.uvAG)), basis = z.agLohnStunde - z.schichtzuschlag * (1 + sv) + num(z.svErsparnis);
+    return function (art, ue) {
+      var s = satzVon(c.saetze, art); if (s === null) return null;
+      var frei = c.de ? Math.min(s, num(FREI[art])) : 0;
+      return (basis + z.grundlohn * (s + ue) * (1 + sv) - Math.min(z.grundlohn, FREI_GRENZE) * frei * svFrei) * (1 + num(z.pausenQuote)) * (1 + c.gk);
+    };
+  }
+  function fremd(c, x, j) {
+    var f = (c.P.personal || []).filter(function (y) { return y.id === x.id; })[0] || {}, S = (f.abrechnung || {}).zuschlaege;
+    return function (art, ue) { var s = satzVon(S, art); return s === null ? null : x.stundensatz[j] * (1 + s + ue); };
+  }
+  function indirekt(c, x, j) {
+    var z = x.jahre[j], kal = c.R.kalender[j], sv = num((c.P.lohn || {}).svAG), std = kal.prodStunden, grund = std > 0 ? z.gehalt / (std * (1 + num(kal.quoteBezahlteAbwesenheit))) : 0;
+    return function (art, ue) { var s = satzVon(c.saetze, art); return s === null || !(std > 0) ? null : z.jeFte / (1 + num(z.vertretung)) / std + grund * (s + ue) * (1 + sv); };
+  }
+  var KOSTEN = { personal: eigen, fremdpersonal: fremd, overhead: indirekt };
+
+  // Mittel über die Jahre nach Monaten; ein Jahr ohne Satz macht den Wert zu null
+  function mittel(c, x, art, ue) {
+    var s = 0, m = 0, leer = false;
+    c.jahre.forEach(function (j) {
+      var k = KOSTEN[x.typ](c, x, j)(art, ue); if (k === null) { leer = true; return; }
+      s += K.zuschlag(k, K.saetze(c.P, x.block, j, x.saetze)).umsatzMitV * c.R.monate[j]; m += c.R.monate[j];
+    });
+    return leer || !m ? null : s / m;
+  }
+  function zeile(c, x) {
+    return { id: x.id, name: x.name || x.id, art: x.typ, normal: jeArt(function (a) { return mittel(c, x, a, 0); }), ueber: jeArt(function (a) { return mittel(c, x, a, c.ue); }) };
+  }
+  function tabelle(P0, R, jahr) {
+    var P = K.wirksam(P0, R.jahre), AB = P.abruf || {}, G = R.ueberleitung.abrufGemeinkosten || {};
+    var c = { P: P, R: R, jahre: jahr === 'lz' || jahr === undefined ? R.jahre : [+jahr], saetze: (P.zuschlagswerk || {}).saetze, de: deutsch(P), gk: num(G.satz), ue: ok(AB.ueberstunden) ? AB.ueberstunden : UEBERSTUNDEN };
+    var Z = R.personal.concat(R.overhead).map(function (x) { return zeile(c, x); });
+    return { zeilen: Z, ueberstunden: c.ue, fehlt: TAGESARTEN.filter(function (t) { return Z.some(function (z) { return z.normal[t[0]] === null; }); }).map(function (t) { return t[1]; }) };
+  }
+
+  var API = { TAGESARTEN: TAGESARTEN, UEBERSTUNDEN: UEBERSTUNDEN, tabelle: tabelle };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKRS = API;
+})(typeof window !== 'undefined' ? window : this);
+</script>
 <script>/* Rückrechnung von Zielvorgaben des Kunden (Target Pricing, Nr. 70), Vorschlag der NL-Umlage (Nr. 72) und gleich verteilte Kosten (Nr. 68).
  * Reine Funktionen; keine davon ändert einen Preis oder Satz. Browser: window.PZKALKZIEL, Node: require.
  *
@@ -5060,6 +5136,107 @@ table.guv td, table.guv th { white-space: nowrap; }
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKV = API;
 })(typeof window !== 'undefined' ? window : this);
 </script>
+<script>/* Auswahl aus der Übergabe des Lagerplaners (ENTSCHEIDUNGEN Nr. 107 und 108), vor der Übernahme in src/uebernahme.js.
+ *
+ * regalAnlage(liste)       → { liste, anlage }: Rahmen, Traversen, Zubehör, Abnahme, Montage und Zuschläge der Stückliste werden ein
+ *                            Anlagegut „Regalanlage“ (Menge 1). Einzeln lägen die Teile unter der GWG-Grenze. Bodenmarkierung und
+ *                            Rückbau bleiben eigene Einträge; ohne Regalrahmen bleibt alles, wie es ist.
+ * altbestand(c)            früher einzeln übernommene Regalteile der Kalkulation zu dieser Position zusammenlegen
+ * auswahl(c)               → { U, liste, grund(lp) }: Übergabe ohne die Positionen, die bewusst nicht übernommen werden
+ * verzicht(P, U)           Vermerk „diesen Stand bewusst nicht übernehmen“ zu einer Übergabe oder null
+ */
+(function (root) {
+  'use strict';
+  var ANLAGE = 'regalanlage', NAME = 'Regalanlage', RAHMEN = 'bom-frame', OHNE_GRUND = 'ohne Angabe';
+  var NEBENKOSTEN = ['montage', 'preissteigerung', 'projektnebenkosten'];
+
+  function ok(v) { return typeof v === 'number' && isFinite(v); }
+  function num(v) { return ok(v) ? v : 0; }
+  function istObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+  function rund(v) { return Math.round(v * 100) / 100; }
+  function kurz(lp) { return String(lp || '').replace(/^.*\//, ''); }   // Kennung ohne Standort
+  function zahl(v) { return num(v).toLocaleString('de-DE', { maximumFractionDigits: 2 }); }
+  function wert(x) { return num(x.preis) * num(x.menge); }
+  function summe(L, f) { return L.reduce(function (s, x) { return s + f(x); }, 0); }
+
+  // ───── Regal als ein Anlagegut ─────
+  function istTeil(id) { return (/^bom-/.test(id) && id !== 'bom-marking') || NEBENKOSTEN.indexOf(id) >= 0; }
+  function teilText(x) { return (x.name || x.id) + ': ' + (x.einheit === 'pauschal' ? '' : zahl(x.menge) + ' × ') + (ok(x.preis) && x.preis > 0 ? zahl(x.preis) + ' €' : 'ohne Preis'); }
+  function regalAnlage(liste) {
+    var L = Array.isArray(liste) ? liste : [], teile = L.filter(function (x) { return istTeil(x.id) && num(x.menge) > 0; });
+    if (!teile.some(function (x) { return x.id === RAHMEN; })) return { liste: L, anlage: null };
+    var preis = rund(summe(teile, wert)), a = { id: ANLAGE, name: NAME, menge: 1, einheit: 'pauschal', kategorie: teile[0].kategorie, teile: teile.map(teilText) };
+    if (preis > 0) a.preis = preis;
+    a.ohnePreis = teile.filter(function (x) { return !(x.preis > 0); }).map(function (x) { return x.name || x.id; });
+    return { liste: [a].concat(L.filter(function (x) { return !istTeil(x.id); })), anlage: a };
+  }
+
+  // Werte, die der Lagerplaner zuletzt geliefert hat (ohne festgehaltene Werte gelten die der Kalkulation)
+  function geliefert(e) { var w = istObj(e.abgleich) && istObj(e.abgleich.werte) ? e.abgleich.werte : e; return num(w.preis) * num(w.menge); }
+  function einstellungen(e) { return JSON.stringify(['nutzungsdauer', 'verwertung', 'vonJahr', 'bisJahr', 'einsatzBisJahr', 'zinsen', 'los', 'saetze'].map(function (f) { return e[f] === undefined ? null : e[f]; })); }
+  function begruendungen(teile) {
+    var T = []; teile.forEach(function (e) { var u = e.uebersteuert || {}; Object.keys(u).forEach(function (f) { if (u[f] && T.indexOf(u[f]) < 0) T.push(u[f]); }); });
+    return T.join('; ');
+  }
+  // c = { N, key(id), name(text), hinweise }. Das teuerste Teil trägt den Eintrag weiter, seine Verteilung gilt für das ganze Regal
+  function altbestand(c) {
+    var teile = c.N.capex.filter(function (e) { return e.lp && istTeil(kurz(e.lp)) && e.lp === c.key(kurz(e.lp)); });
+    if (!teile.length || c.N.capex.some(function (e) { return e.lp === c.key(ANLAGE); })) return;
+    var haupt = teile.slice().sort(function (a, b) { return wert(b) - wert(a); })[0], eigen = rund(summe(teile, wert)), alt = rund(summe(teile, geliefert)), rest = rund(summe(teile, function (e) { return num(e.restwert); }));
+    var gleich = teile.every(function (e) { return einstellungen(e) === einstellungen(haupt); }), vt = c.N.verteilung || {}, grund = begruendungen(teile);
+    var vtGleich = teile.every(function (e) { return JSON.stringify(vt[e.id]) === JSON.stringify(vt[haupt.id]); });
+    if (!gleich || !vtGleich) c.hinweise.push(NAME + ': Die bisherigen Teile hatten verschiedene Angaben; es gelten die von „' + (haupt.name || haupt.id) + '“, bitte prüfen');
+    c.N.capex = c.N.capex.filter(function (e) { return e === haupt || teile.indexOf(e) < 0; });
+    teile.forEach(function (e) { if (e !== haupt) delete vt[e.id]; });
+    haupt.lp = c.key(ANLAGE); haupt.name = c.name(NAME); haupt.menge = 1; haupt.preis = eigen;
+    haupt.abgleich = { werte: { menge: 1, preis: alt } }; delete haupt.uebersteuert;
+    if (rest > 0) haupt.restwert = rest;
+    if (eigen !== alt && grund) haupt.uebersteuert = { preis: grund };
+  }
+
+  // ───── Positionen, die bewusst nicht übernommen werden ─────
+  function stand(P, stId) { var q = istObj(P.quellen) && istObj(P.quellen.lagerplaner) ? P.quellen.lagerplaner : {}; return stId ? (istObj(q.standorte) && q.standorte[stId]) || {} : q; }
+  function gemerkt(P, stId) { var m = {}; (stand(P, stId).ausgelassen || []).forEach(function (a) { m[a.lp] = a.grund; }); return m; }
+  function flaechenPosten(x, lp) { return { lp: lp, name: x.name || x.id, art: 'flaeche', m2: num(x.m2) }; }
+  function investPosten(x, lp) { return { lp: lp, name: x.name || x.id, art: 'investition', wert: rund(wert(x)) }; }
+  function ffzPosten(x, lp) { return { lp: lp, name: x.name || x.id, art: 'fahrzeug', typ: x.typ || x.id, anzahl: num(x.anzahl) }; }
+  // Alle Positionen der Übergabe, die etwas enthalten, in der Reihenfolge der Übergabe
+  function posten(U, key) {
+    return [].concat((U.flaechen || []).filter(function (x) { return x.m2 > 0; }).map(function (x) { return flaechenPosten(x, key(x.id)); }),
+      (U.investitionen || []).filter(function (x) { return x.menge > 0; }).map(function (x) { return investPosten(x, key(x.id)); }),
+      (U.ffz || []).filter(function (x) { return x.anzahl > 0; }).map(function (x) { return ffzPosten(x, key(x.id)); }));
+  }
+  // c = { N, U, o, stId, key, name, hinweise }; o.auslassen = { Kennung: Grund }, ohne Angabe gilt der Vermerk der letzten Übernahme
+  function auswahl(c) {
+    var aus = istObj(c.o.auslassen) ? c.o.auslassen : gemerkt(c.N, c.stId), U = {}, r = regalAnlage(c.U.investitionen);
+    Object.keys(c.U).forEach(function (k) { U[k] = c.U[k]; });
+    if (r.anlage) { U.investitionen = r.liste; altbestand(c); if (r.anlage.ohnePreis.length) c.hinweise.push(NAME + ': ohne Stückpreis im Lagerplaner: ' + r.anlage.ohnePreis.join(', ')); }
+    function weg(lp) { return Object.prototype.hasOwnProperty.call(aus, lp); }
+    var alle = posten(U, c.key), L = alle.filter(function (p) { return weg(p.lp); }).map(function (p) { p.grund = String(aus[p.lp] || '').trim() || OHNE_GRUND; return p; });
+    ['flaechen', 'investitionen', 'ffz'].forEach(function (f) { if (Array.isArray(U[f])) U[f] = U[f].filter(function (x) { return !weg(c.key(x.id)); }); });
+    return { U: U, posten: alle, liste: L, grund: function (lp) { var k = String(lp || '').replace(/-nk$/, ''), p = L.filter(function (x) { return x.lp === lp || x.lp === k; })[0]; return p ? p.grund : ''; } };
+  }
+  // Text, warum ein Eintrag aus der Kalkulation geht
+  function wegText(A, lp, standort) { var g = A.grund(lp); return g ? ': bewusst nicht übernommen (' + g + ')' : ': kommt nicht mehr aus dem Lagerplaner' + standort; }
+
+  // ───── Ganzer Stand bewusst nicht übernommen ─────
+  function kennung(U) { return { zeit: istObj(U.freigabe) && typeof U.freigabe.zeit === 'string' ? U.freigabe.zeit : U.erstellt, standort: istObj(U.projekt) && istObj(U.projekt.standort) && U.projekt.standort.id || '' }; }
+  function verzicht(P, U, art) {
+    var k = kennung(U), L = istObj(P.quellen) && Array.isArray(P.quellen.verzicht) ? P.quellen.verzicht : [];
+    return (k.zeit && L.filter(function (v) { return v.quelle === art && v.zeit === k.zeit && (v.standort || '') === k.standort; })[0]) || null;
+  }
+  // Vermerk setzen (grund) oder löschen (grund leer); je Werkzeug und Standort gilt nur der letzte
+  function setzeVerzicht(P, U, art, grund) {
+    if (!grund && !istObj(P.quellen)) return;
+    var k = kennung(U), q = P.quellen = istObj(P.quellen) ? P.quellen : {}, L = (q.verzicht || []).filter(function (v) { return v.quelle !== art || (v.standort || '') !== k.standort; });
+    if (grund && k.zeit) { var v = { quelle: art, zeit: k.zeit, grund: grund }; if (k.standort) v.standort = k.standort; L.push(v); }
+    if (L.length) q.verzicht = L; else delete q.verzicht;
+  }
+
+  var API = { ANLAGE: ANLAGE, regalAnlage: regalAnlage, auswahl: auswahl, wegText: wegText, verzicht: verzicht, setzeVerzicht: setzeVerzicht };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKLA = API;
+})(typeof window !== 'undefined' ? window : this);
+</script>
 <script>/* Übernahme aus dem Prozesszeitentool und dem Lagerplaner (KONZEPT-RECHENKERN.md Abschnitt 7 und 10, ENTSCHEIDUNGEN Nr. 16).
  * Reine Funktionen ohne Oberfläche; Browser: window.PZKALKUE (lädt nach window.PZKALK und window.PZKALKV), Node: require.
  *
@@ -5146,6 +5323,7 @@ table.guv td, table.guv th { white-space: nowrap; }
   'use strict';
   var K = root.PZKALK || (typeof require !== 'undefined' ? require('./kalk-kern.js') : null);
   var V = root.PZKALKV || (typeof require !== 'undefined' ? require('./varianten.js') : null);
+  var LA = root.PZKALKLA || (typeof require !== 'undefined' ? require('./lager-auswahl.js') : null);
   // Prozesszeitentool: Formatversion 1 (mit Brutto-FTE, Arbeitszeit je Kopf, Schichtzuschlag) und 2 (ohne Tarif: Personenstunden und
   // Zeitstruktur, Brutto-FTE und Schichtzuschlag rechnet die Kalkulation; ENTSCHEIDUNGEN Abschnitt P). Lagerplaner: Formatversion 1.
   var QUELLE = 'prozesszeitentool', LP = 'lagerplaner', LS = 'leitstand', FORMAT_VERSION = 1, PZT_VERSION = 2;
@@ -5246,6 +5424,11 @@ table.guv td, table.guv th { white-space: nowrap; }
   // Stand einer Übergabe gegenüber der letzten Übernahme (für die Projektmappe):
   // 'neu' = noch nicht übernommen oder jünger, 'uebernommen' = dieselbe Freigabe, 'aelter', 'unklar' = ohne Zeitangabe abgelegt.
   // Lagerplaner mit Standorten: verglichen wird mit der Übernahme desselben Standorts.
+  // 'verzicht' = bewusst nicht übernommen, mit Grund vermerkt (Nr. 107).
+  function standVermerkt(P, U) {
+    var s = standZu(P, U), art = erkenne(U);
+    return s === 'neu' && art && P && LA.verzicht(P, U, art) ? 'verzicht' : s;
+  }
   function standZu(P, U) {
     var art = erkenne(U), Q = art && P && istObj(P.quellen) ? P.quellen[art] : null; if (!istObj(Q)) return 'neu';
     if (art === LP && istObj(Q.standorte)) {
@@ -6096,6 +6279,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       if (alt) hinweise.push(alt + ' Einträge einer früheren Übergabe ohne Standort gehören jetzt zum Standort ' + st.name);
     }
     function schluessel(id) { return st ? st.id + '/' + id : id; }
+    var AW = LA.auswahl({ N: N, U: U, o: o, stId: stId, key: schluessel, name: function (t) { return st ? st.name + ' · ' + t : t; }, hinweise: hinweise }); U = AW.U;
     // liste: 'capex' | 'positionen'; vorlage: neuer Eintrag ohne führende Felder; fuehrend: { Feld: Wert }
     // typ (nur Flurförderzeuge): Ein Gerät gleichen Typs aus dem Prozesszeitentool (pzt, ffzTyp oder gleicher Name) wird derselbe
     // Eintrag, statt doppelt zu zählen. Der Lagerplaner liefert den Typ und einen Vorschlag für die Beschaffung; die Anzahl führt
@@ -6152,6 +6336,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     (U.investitionen || []).forEach(function (x) {
       if (!zahlOk(x.menge)) return;
       var e = eintrag(x.id, 'capex', { name: x.name || x.id, kategorie: x.kategorie || 'Regale & Lagertechnik', vonJahr: j0, bisJahr: j1, zinsen: true }, { menge: x.menge, preis: ok(x.preis) ? x.preis : undefined });
+      if (x.teile) e.teile = x.teile;
       if (!zahlOk(e.preis)) hinweise.push((e.name || e.id) + ': Stückpreis fehlt');
     });
     (U.ffz || []).forEach(function (f) {
@@ -6177,12 +6362,13 @@ table.guv td, table.guv th { white-space: nowrap; }
       gAnzahlHinweis(e, f.anzahl, hinweise);
     });
     // Einträge, die der Lagerplaner nicht mehr liefert
+    var stText = st ? ' (' + st.name + ')' : '';
     ['capex', 'positionen'].forEach(function (l) {
       N[l] = N[l].filter(function (e) {
         if (genutzt[e.id] || !vomStandort(e, stId)) return true;   // andere Standorte bleiben
         if (angabeFehlt(U, l, e, schluessel)) { hinweise.push((e.name || e.id) + ': Angabe fehlt im Lagerplaner, der bisherige Wert bleibt; prüfen'); return true; }
-        if (e.pzt) { delete e.lp; delete e.lpStandort; hinweise.push((e.name || e.id) + ': kommt nicht mehr aus dem Lagerplaner' + (st ? ' (' + st.name + ')' : '') + ' und bleibt als Gerät des Prozesszeitentools'); return true; }
-        hinweise.push((e.name || e.id) + ': kommt nicht mehr aus dem Lagerplaner' + (st ? ' (' + st.name + ')' : '') + ' und wurde entfernt');
+        var lp = e.lp; if (e.pzt) { delete e.lp; delete e.lpStandort; hinweise.push((e.name || e.id) + LA.wegText(AW, lp, stText) + ' und bleibt als Gerät des Prozesszeitentools'); return true; }
+        hinweise.push((e.name || e.id) + LA.wegText(AW, lp, stText) + ' und wurde entfernt');
         if (N.verteilung && N.verteilung[e.id]) delete N.verteilung[e.id];
         return false;
       });
@@ -6193,18 +6379,18 @@ table.guv td, table.guv th { white-space: nowrap; }
     if (nu && vorNu && vorNu.id && vorNu.id !== nu.id) hinweise.push('Nutzungsszenario im Lagerplaner geändert: ' + (vorNu.name || vorNu.id) + ' → ' + nu.name);
     if (nu && nu.abweichungen) hinweise.push('Nutzungsszenario „' + nu.name + '“: ' + nu.abweichungen.length + ' Eingabe' + (nu.abweichungen.length > 1 ? 'n weichen' : ' weicht') + ' von den Prämissen ab (' + nu.abweichungen.join('; ') + ')');
     var stand = { erstellt: U.erstellt, preisstand: U.preisstand && U.preisstand.datum, nutzung: nu || undefined, lager: lagerbasis(U.lager), freigabe: freigabeAus(U),
-      machbarkeit: mh.machbarkeit, hinweise: mh.hinweise, fehlt: fehltAus(U) };
+      machbarkeit: mh.machbarkeit, hinweise: mh.hinweise, fehlt: fehltAus(U), ausgelassen: AW.liste.length ? AW.liste : undefined };
     if (st) {   // je Standort vermerken; die Lagerbasis ist die Summe über alle Standorte
       var alle = {}; Object.keys(vorSt).forEach(function (k) { alle[k] = copy(vorSt[k]); });
       var eigen = { name: st.name }; if (o.zeit) eigen.uebernommen = o.zeit; if (o.datei) eigen.datei = o.datei;
       Object.keys(stand).forEach(function (k) { if (stand[k] !== undefined && stand[k] !== '') eigen[k] = stand[k]; });
       alle[st.id] = eigen;
       stand.lager = lagerSumme(Object.keys(alle).map(function (k) { return alle[k].lager; }));
-      stand.standorte = alle;
+      stand.standorte = alle; delete stand.ausgelassen;   // steht je Standort
       if (Object.keys(alle).length > 1) hinweise.push('Lagerplaner: ' + Object.keys(alle).length + ' Standorte übernommen (' + Object.keys(alle).map(function (k) { return alle[k].name || k; }).join(', ') + ')');
     }
     vermerke(N, LP, o, stand);
-    return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: zuordnung, konflikte: konflikte };
+    return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: zuordnung, konflikte: konflikte, posten: AW.posten };
   }
 
   // ───── Vorgaben aus dem Leitstand (Format ls-vorgaben) ─────
@@ -6312,7 +6498,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: [], konflikte: konflikte, preisbausteine: liste };
   }
 
-  var API = { bereinige: bereinige, wechsleBeschaffung: wechsleBeschaffung, uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebernimmLeitstand: uebernimmLeitstand, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, standZu: standZu, machbarkeitText: machbarkeitText, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, LS: LS, PZT_VERSION: PZT_VERSION, FORMAT_VERSION: FORMAT_VERSION };
+  var API = { bereinige: bereinige, wechsleBeschaffung: wechsleBeschaffung, uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebernimmLeitstand: uebernimmLeitstand, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, standZu: standVermerkt, verzicht: LA.verzicht, setzeVerzicht: LA.setzeVerzicht, machbarkeitText: machbarkeitText, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, LS: LS, PZT_VERSION: PZT_VERSION, FORMAT_VERSION: FORMAT_VERSION };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKUE = API;
 })(typeof window !== 'undefined' ? window : this);
 </script>
@@ -7621,11 +7807,13 @@ table.guv td, table.guv th { white-space: nowrap; }
       return { jahr: j, monate: rund(R.monate[j], 2), umsatz: rund(m.umsatz), selbstkosten: rund(m.selbstkosten), risiko: rund(m.risiko), umlagen: rund(m.umlagen), ebita: rund(m.ebita), marge: rund(m.marge, 4), grossProfit: rund(m.grossProfit), gpMarge: rund(m.gpMarge, 4) };
     });
   }
+  function nurSachkosten(k) { return !!k.selbstkosten && k.selbstkosten.gesamt > 0 && k.personalanteil === 0; }
   function preise(R) {
     return (R.kostentraeger || []).filter(function (k) { return k.aktiv !== false; }).map(function (k) {
       var p = { id: k.id, name: k.name || k.id, preise: jeJahr(k.preise, R.jahre, 4), mengen: jeJahr(k.mengen, R.jahre, 3), umsatz: rund(k.umsatz) };
       if (k.einheit) p.einheit = k.einheit;
       if (k.option) p.option = true;
+      if (nurSachkosten(k)) p.ohnePersonal = true;   // Fremdleistung oder Pauschale: braucht keine Prozesszeit
       if (k.imLaufzeitumsatz === false) p.imLaufzeitumsatz = false;
       return p;
     });
@@ -12506,7 +12694,7 @@ document.addEventListener('keydown', function (e) {
         feld(b.concat('preis'), 'Stückpreis', 'euro', { dez: 2 }) + feld(b.concat('menge'), 'Menge', 'zahl', { platzhalter: '1' }) +
         feld(b.concat('vonJahr'), 'Einsatz ab', 'wahl', { werte: jo, leer: 'wählen', nach: 'jahrZahl' }) + cxNutzungsFelder(b, c, jo) +
         feld(b.concat('einsatzBisJahr'), 'Einsatz bis', 'wahl', { werte: jo, leer: 'Ende der Laufzeit', nach: 'jahrZahl', erkl: 'Wartung und gebundenes Kapital laufen bis hier' }) +
-        feld(b.concat('zinsen'), 'Zinsen', 'bool', { text: 'kalkulatorische Zinsen rechnen', erkl: 'auf das gebundene Kapital: Mittel aus Anfangs- und Endbestand je Monat × Zins ÷ 12' }) + infoFelder('capex', feld(b.concat('kategorie'), 'Kategorie', 'text', { platzhalter: 'z. B. FFZ & Fahrzeuge' }) + losFeld(b)) + '</div>' + abgleichBox('capex', i) + zuschlagBox('capex', i);
+        feld(b.concat('zinsen'), 'Zinsen', 'bool', { text: 'kalkulatorische Zinsen rechnen', erkl: 'auf das gebundene Kapital: Mittel aus Anfangs- und Endbestand je Monat × Zins ÷ 12' }) + infoFelder('capex', feld(b.concat('kategorie'), 'Kategorie', 'text', { platzhalter: 'z. B. FFZ & Fahrzeuge' }) + losFeld(b)) + '</div>' + cxTeile(c) + abgleichBox('capex', i) + zuschlagBox('capex', i);
       if (r) h += '<h3 style="margin-top:14px">Zeitstrahl</h3><div class="tw"><table class="tb"><thead><tr><th>Jahr</th><th class="z">Abschreibung</th><th class="z">Wartung</th><th class="z">Zinsen</th><th class="z">Restwert</th><th class="z">Kosten</th></tr></thead><tbody>' +
         js.map(function (j) { var z = r.jahre[j]; return '<tr><td>' + j + '</td><td class="z">' + euro(z.afa) + '</td><td class="z">' + euro(z.wartung) + '</td><td class="z">' + euro(z.zinsen) + '</td><td class="z">' + (z.restwert ? '− ' + euro(z.restwert) : euro(0)) + '</td><td class="z">' + euro(r.kosten[j]) + '</td></tr>'; }).join('') +
         '</tbody></table></div><p class="hinweis tt">Kosten = Abschreibung + Wartung + Zinsen − Restwert (anteilig je Monat der Abschreibung). Wert ' + euro(r.wert) + ' über ' + zahl(r.monate, 1) + ' Monate, Einsatz ' + zahl(r.einsatzMonate, 1) + ' Monate, Wert am Ende ' + euro(r.restbuchwert) + ' (' + TEXTE.verwertung[r.fall] + ').</p>';
@@ -14405,7 +14593,7 @@ document.addEventListener('keydown', function (e) {
     Object.keys(QUELLEN).forEach(function (q) {
       if (Q[q] && Q[q].uebernommen) add('info', 'Übernahme aus ' + QUELLEN[q].dem + ' vom ' + datumZeit(Q[q].uebernommen) + (Q[q].datei ? ' (' + Q[q].datei + ')' : '') + (Q[q].preisstand ? ', Preisstand ' + Q[q].preisstand : ''), 'uebernahme', 'Abgleich');
     });
-    mappePruefungen(add);
+    mappePruefungen(add); ausPruefungen(add);
     // Nutzungsszenario des Lagerplaners: Abweichungen von seinen Prämissen sind Annahmen der Lagerplanung, die das Angebot trägt
     var nu = Q.lagerplaner && Q.lagerplaner.nutzung;
     if (nu && nu.abweichungen && nu.abweichungen.length) add('info', 'Lagerplanung „' + (nu.name || nu.id) + '“ weicht von den Prämissen des Szenarios ab: ' + nu.abweichungen.join('; '), 'uebernahme', 'Abgleich');
@@ -14429,7 +14617,7 @@ document.addEventListener('keydown', function (e) {
       return '<div class="card quelle"><div class="card-kopf"><h3>' + esc(QUELLEN[q].titel) + '</h3><div class="aktionen">' + ueStandChip(q, st || n) + '</div></div>' +
         '<p class="hinweis tt">' + esc(QUELLEN[q].liefert) + '</p><div class="felder eng" style="margin-top:10px">' +
         anzeige('Übernommen', st && st.uebernommen ? esc(datumZeit(st.uebernommen)) : '–') + anzeige('Datei', st && st.datei ? esc(st.datei) : '–') +
-        (q === 'lagerplaner' ? lagerAnzeige() + anzeige('Erstellt im Lagerplaner', st && st.erstellt ? esc(datumZeit(st.erstellt)) : '–') + anzeige('Preisstand', st && st.preisstand ? esc(st.preisstand) : '–') +
+        (q === 'lagerplaner' ? lagerAnzeige() + ausAnzeige() + anzeige('Erstellt im Lagerplaner', st && st.erstellt ? esc(datumZeit(st.erstellt)) : '–') + anzeige('Preisstand', st && st.preisstand ? esc(st.preisstand) : '–') +
           anzeige('Nutzungsszenario', st && st.nutzung ? esc(st.nutzung.name || st.nutzung.id) + (st.nutzung.abweichungen ? ' <span class="chip gelb" title="' + esc(st.nutzung.abweichungen.join('; ')) + '">' + anz(st.nutzung.abweichungen.length, 'Abweichung', 'Abweichungen') + '</span>' : '') : '–') : '') +
         anzeige('Verknüpfte Einträge', String(n)) + anzeige('Übersteuert', nu ? '<span class="amber">' + nu + '</span>' : '0') + '</div>' +
         '<p class="hinweis tt">Die Kalkulation pflegt: ' + esc(QUELLEN[q].pflegt) + '.</p></div>';
@@ -14546,14 +14734,14 @@ document.addEventListener('keydown', function (e) {
     UD = { U: U, art: art, name: name, vorschlag: {}, pbVorschlag: {}, gVorschlag: {}, o: { zeit: new Date().toISOString(), datei: name, zuordnung: {}, lohngruppen: {}, uebernehmen: [], preisbausteine: {}, geraete: {}, geraeteZuordnung: {} } };
     // Ohne eigene Preisbausteine schlägt der Dialog vor, die des Prozesszeitentools anzulegen
     if (art === 'prozesszeitentool' && !(S.P.preise || []).length) (U.pbs || []).forEach(function (p) { UD.o.preisbausteine[p.id] = 'neu'; UD.pbVorschlag[p.id] = true; });
-    ueRechne(); ueVorschlaege(); ueGeraeteVorschlaege(); ueRechne();
+    ueRechne(); ausVorgabe(); ueVorschlaege(); ueGeraeteVorschlaege(); ueRechne();
     var d = $('#dlg');
     d.classList.add('breit');
     zeichneUeDialog();
     d.onclose = function () {
       d.classList.remove('breit'); d.onchange = null;
       var D = UD; UD = null;
-      if (d.returnValue === 'ok') wendeUebernahmeAn(D);
+      ueFertig(D, d.returnValue || 'abbrechen');
     };
     d.onchange = ueDialogAenderung;
     d.returnValue = ''; d.showModal(); erklDialog(d);
@@ -14561,7 +14749,8 @@ document.addEventListener('keydown', function (e) {
   }
   function ueDialogAenderung(e) {
     var el = e.target, k;
-    if ((k = el.getAttribute('data-ue-z')) !== null) { if (el.value) UD.o.zuordnung[k] = el.value; else delete UD.o.zuordnung[k]; delete UD.vorschlag[k]; }
+    if (ausAenderung(el)) k = null;
+    else if ((k = el.getAttribute('data-ue-z')) !== null) { if (el.value) UD.o.zuordnung[k] = el.value; else delete UD.o.zuordnung[k]; delete UD.vorschlag[k]; }
     else if ((k = el.getAttribute('data-ue-pb')) !== null) { UD.o.preisbausteine[k] = el.value; delete UD.pbVorschlag[k]; }
     else if ((k = el.getAttribute('data-ue-g')) !== null) {
       delete UD.o.geraete[k]; delete UD.o.geraeteZuordnung[k]; delete UD.gVorschlag[k];
@@ -14585,14 +14774,14 @@ document.addEventListener('keydown', function (e) {
   }
   function ueStelle(el) {
     if (!el || !$('#dlg').contains(el)) return '';
-    var a = ['data-ue-z', 'data-ue-pb', 'data-ue-g', 'data-ue-lg', 'data-ue-k', 'value'].filter(function (x) { return el.hasAttribute(x) && (x !== 'value' || el.tagName === 'BUTTON'); })[0];
+    var a = ['data-ue-z', 'data-ue-pb', 'data-ue-g', 'data-ue-lg', 'data-ue-k', 'data-ue-aus', 'data-ue-ausgrund', 'value'].filter(function (x) { return el.hasAttribute(x) && (x !== 'value' || el.tagName === 'BUTTON'); })[0];
     return a ? '[' + a + '="' + el.getAttribute(a).replace(/"/g, '\\"') + '"]' : el.hasAttribute('data-ue-alle') ? '[data-ue-alle]' : '';
   }
   document.addEventListener('pointerdown', function () { ueZeiger = true; }, true);
   ['pointerup', 'pointercancel'].forEach(function (a) { document.addEventListener(a, function () { ueZeiger = false; if (ueOffen) setTimeout(ueZeichneOffen, 0); }, true); });
 
   // Lesbare Änderungen aus V.unterschiede (Verwaltungsfelder des Abgleichs ausgeblendet)
-  var UE_STILL = ['abgleich', 'uebersteuert', 'quelleFte', 'funktionPzt', 'schichtmodellName', 'ffzTyp'];
+  var UE_STILL = ['abgleich', 'uebersteuert', 'quelleFte', 'funktionPzt', 'schichtmodellName', 'ffzTyp', 'teile'];
   function ueGeaendert(a) { return !V.rauschen(a.alt, a.neu); }
   function ueAenderungen(r) {
     var out = [], gesehen = {};
@@ -14705,6 +14894,7 @@ document.addEventListener('keydown', function (e) {
       (n('link') ? '<span class="chip">' + n('link') + ' verknüpft</span>' : '') + (n('vt') ? '<span class="chip">' + anz(n('vt'), 'Verteilung', 'Verteilungen') + '</span>' : '') +
       '<span class="chip ' + (D.konflikte.length ? 'gelb' : 'ok') + '">' + anz(D.konflikte.length, 'Konflikt', 'Konflikte') + '</span></div>';
 
+    h += ausTabelle(r);
     // Zuordnung: neue Einträge, mit Vorschlag nach Namen; beim Prozesszeitentool die Lohngruppe neuer Funktionen
     var pzt = D.art === 'prozesszeitentool', zAlle = r.zuordnung.filter(function (z) { return z.neu || D.o.zuordnung[ueSchluessel(z)]; });
     // Beim Lagerplaner nur Einträge, für die es einen bestehenden Eintrag zum Verknüpfen gibt; die übrigen werden neu angelegt
@@ -14777,17 +14967,17 @@ document.addEventListener('keydown', function (e) {
     }).join('') + (A.length > MAX ? '<li>… und ' + (A.length - MAX) + ' weitere</li>' : '') + '</ul>' : '<p class="leer-text">Keine Änderung: Die Kalkulation entspricht bereits dieser Übergabe.</p>');
     var hw = ueHinweise(r.hinweise.filter(function (t) { return t.indexOf(' ist übersteuert und bleibt') < 0 && !/^Achtung/.test(t); }));
     if (hw.length) h += '<h4>Hinweise (' + hw.length + ')</h4><ul class="dlg-liste">' + hw.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>';
-    h += '</div><div class="dlg-f"><button class="btn" value="abbrechen">Abbrechen</button><button class="btn prim" value="ok">' + (A.length ? 'Übernehmen' : 'Stand vermerken') + '</button></div></form>';
+    h += '</div><div class="dlg-f">' + ueKnoepfe(A.length) + '</div></form>';
     $('#dlg').innerHTML = h;
   }
   function anz(k, eins, mehr) { return k + ' ' + (k === 1 ? eins : mehr); }
   function ueLpName(id) {
-    var U = UD.U, x = (U.flaechen || []).concat(U.investitionen || [], U.ffz || []).filter(function (y) { return y.id === id; })[0];
-    return x ? x.name || id : id;
+    var U = UD.U, x = (U.flaechen || []).concat(U.investitionen || [], U.ffz || []).filter(function (y) { return y.id === String(id).replace(/^.*\//, ''); })[0];
+    return x ? x.name || id : (UD.r.posten || []).filter(function (y) { return y.lp === id; }).map(function (y) { return y.name; })[0] || id;
   }
   function wendeUebernahmeAn(D) {
     var A = ueAenderungen(D.r), Qt = QUELLEN[D.art];
-    aendere(function () { S.P = D.r.projekt; }, 'Übernahme aus ' + Qt.dem);
+    aendere(function () { UE.setzeVerzicht(D.r.projekt, D.U, D.art, ''); S.P = D.r.projekt; }, 'Übernahme aus ' + Qt.dem);
     geheZu('uebernahme');
     melde(A.length ? 'Übernommen aus ' + Qt.dem + ': ' + A.length + ' Änderung' + (A.length === 1 ? '' : 'en') : 'Stand der Übernahme vermerkt');
   }
@@ -15278,15 +15468,15 @@ document.addEventListener('keydown', function (e) {
     if (!s && id !== 'entwurf') s = L.filter(V.freigabeGueltig).slice(-1)[0];
     return s || null;
   }
+  function angebotErgebnis(st) { return st ? K.rechne(st.eingaben, { excel: st.excel }) : S.R; }
   ANSICHTEN.angebot = function () {
-    var P = S.P, L = P.staende || [], st = angebotQuelle(), E = V.exportDaten(st || P);
+    var P = S.P, L = P.staende || [], st = angebotQuelle(), E = V.exportDaten(st || P), EP = st ? st.eingaben : P, R = E.gesperrt ? null : angebotErgebnis(st);
     var h = ansichtKopf(REG_BY.angebot, 'Preisanlage aus einem freigegebenen Stand; aus dem Arbeitsstand entsteht nur ein Entwurf.',
       '<button type="button" class="btn" data-act="csv-angebot">Preisanlage (CSV)</button><button type="button" class="btn" data-act="drucken">Drucken …</button>');
     h += '<div class="card no-print"><div class="felder eng"><div class="feld"><label for="ang-quelle">Grundlage</label><select id="ang-quelle" data-angq="1">' +
       L.map(function (x) { return '<option value="' + esc(x.id) + '"' + (st === x ? ' selected' : '') + '>' + esc(x.titel || x.id) + ' (' + datumDe(x.datum) + ')' + (V.freigabeGueltig(x) ? ' · freigegeben' : ' · nicht freigegeben') + '</option>'; }).join('') +
-      '<option value="entwurf"' + (!st ? ' selected' : '') + '>Arbeitsstand (Entwurf)</option></select></div></div></div>';
+      '<option value="entwurf"' + (!st ? ' selected' : '') + '>Arbeitsstand (Entwurf)</option></select></div>' + rsEingaben(R, st) + '</div></div>';
     if (E.gesperrt) return h + '<div class="card"><p class="leer-text">' + esc(E.fehler.join('; ')) + '</p></div>';
-    var EP = st ? st.eingaben : P, R = st ? K.rechne(st.eingaben, { excel: st.excel }) : S.R;
     var js = Object.keys((E.preise[0] || {}).preise || {}).map(Number), fest = js.length > 1 && E.preise.every(function (p) { return js.every(function (j) { return p.preise[j] === p.preise[js[0]]; }); });
     var plan = E.preise.filter(function (p) { return p.imLaufzeitumsatz; }), sonst = E.preise.filter(function (p) { return !p.imLaufzeitumsatz; });
     var stellen = function (p) { var r = R && !R.gesperrt ? R.kostentraeger.filter(function (x) { return x.id === p.id; })[0] : null; return r || { stellen: 2 }; };
@@ -15307,7 +15497,7 @@ document.addEventListener('keydown', function (e) {
       (sonst.length ? '<h3 style="margin-top:12px">Leistungen auf Abruf, Optionen, unverbindlich</h3>' + tab(sonst, false) : '') +
       (R && R.option && !R.option.fehler ? '<h3 style="margin-top:12px">Optionszeitraum bis ' + datumDe(R.option.bis) + '</h3><div class="tw"><table class="tb"><thead><tr><th>Leistung</th>' + R.option.jahre.map(function (j) { return '<th class="z">' + j + (R.option.monate[j] < 12 ? ' (' + zahl(R.option.monate[j], 0) + ' Mon.)' : '') + '</th>'; }).join('') + '</tr></thead><tbody>' +
         R.option.preise.map(function (p) { return '<tr><td class="name">' + esc(p.name) + '</td>' + R.option.jahre.map(function (j) { return '<td class="z">' + euroPreis(p.preise[j], stellen(p)) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '') +
-      '<p class="vermerk">' + esc(E.vermerk) + (E.stand ? ' · Prüfsumme ' + esc(E.stand.pruefsumme) : '') + (R && !R.gesperrt && rwVermerk(EP, R) ? '<br><span id="ang-rw">' + esc(rwVermerk(EP, R)) + '</span>' : '') + '</p></div>';
+      rsKarte(EP, R) + '<p class="vermerk">' + esc(E.vermerk) + (E.stand ? ' · Prüfsumme ' + esc(E.stand.pruefsumme) : '') + (R && !R.gesperrt && rwVermerk(EP, R) ? '<br><span id="ang-rw">' + esc(rwVermerk(EP, R)) + '</span>' : '') + '</p></div>';
     h += kostenausweisKarte();
     return h;
   };
@@ -15338,6 +15528,7 @@ document.addEventListener('keydown', function (e) {
     var z = [['Nr', 'Leistung', 'Einheit', 'Status', 'Im Laufzeitumsatz'].concat(js.map(function (j) { return 'Preis ' + j; }), js.map(function (j) { return 'Menge ' + j; }))];
     E.preise.forEach(function (p, i) { z.push([i + 1, p.name, p.einheit || '', TEXTE.status[p.status] || p.status, p.imLaufzeitumsatz ? 'ja' : 'nein'].concat(js.map(function (j) { return p.preise[j]; }), js.map(function (j) { return (p.mengen || {})[j]; }))); });
     E.preise.filter(function (p) { return p.staffel; }).forEach(function (p) { z.push(['', p.name, 'Staffel ' + STAFFEL_ART[p.staffel.art] + ' ' + STAFFEL_PERIODE[p.staffel.periode || 'jahr'], staffelText(p.staffel, { stellen: 4 })]); });
+    z = z.concat(rsCsv(st ? st.eingaben : S.P, angebotErgebnis(st)));
     z.push([], ['', 'Laufzeitumsatz', '', '', '', E.laufzeitumsatz.angebot], ['', E.vermerk]);
     var bis = ((st ? st.eingaben : S.P).zeitraum || {}).preiseBis; if (bis) z.push(['', 'Preise gelten bis', datumDe(bis)]);
     herunterladen(dateiName(E.entwurf ? 'Preisanlage-Entwurf' : 'Preisanlage', '.csv'), csv(z), 'text/csv;charset=utf-8');
@@ -15653,7 +15844,7 @@ document.addEventListener('keydown', function (e) {
       '<button type="button" class="btn klein" data-act="mappe-waehlen">Anderen Ordner wählen …</button></div></div>';
     h += '<div class="tw"><table class="tb" id="mappe-tab"><thead><tr><th>Stand</th><th>von</th><th>freigegeben</th><th>in der Kalkulation</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
       L.map(function (x) {
-        return '<tr data-mappe="' + esc(x.e.format) + '"><td class="name">' + esc(x.titel) + '<span class="sub">' + esc(x.e.pfad) + '</span></td><td>' + (x.e.von ? esc(x.e.von) : x.e.freigegeben ? '–' : 'von Hand abgelegt') + '</td><td>' + esc(MP.wann(x.e.zeit)) + '</td><td>' + MAPPE_STAND[x.stand] + '</td>' +
+        return '<tr data-mappe="' + esc(x.e.format) + '"><td class="name">' + esc(x.titel) + '<span class="sub">' + esc(x.e.pfad) + '</span></td><td>' + (x.e.von ? esc(x.e.von) : x.e.freigegeben ? '–' : 'von Hand abgelegt') + '</td><td>' + esc(MP.wann(x.e.zeit)) + '</td><td>' + (MAPPE_STAND[x.stand] || verzichtChip(x)) + '</td>' +
           '<td class="c"><button type="button" class="btn klein' + (x.stand === 'neu' ? ' prim' : '') + '" data-act="mappe-nimm" data-i="' + x.i + '">' + (x.stand === 'uebernommen' ? 'Erneut übernehmen …' : 'Übernehmen …') + '</button></td></tr>';
       }).join('') + ergebnisZeile() + '</tbody></table></div>';
     if (!L.length) h += '<p class="leer-text">In diesem Ordner liegen noch keine Vorgaben des Leitstands und keine Übergabe des Prozesszeitentools oder des Lagerplaners.</p>';
@@ -15755,20 +15946,9 @@ document.addEventListener('keydown', function (e) {
 
   // ───── Geführter Ablauf mit der Projektmappe (Nr. 65) ─────
   // Neue Stände beim Zurückkehren in das Fenster erkennen; alles Neue nacheinander übernehmen. Jeder Dialog zeigt seine Änderungen:
-  // „Übernehmen“ führt zum nächsten Stand, „Abbrechen“ beendet die Folge.
+  // „Übernehmen“ und „Überspringen“ führen zum nächsten Stand, „Folge abbrechen“ beendet sie (09m-auswahl.js).
   function mappeNeues() { return mappeStaende().filter(function (x) { return x.stand === 'neu'; }); }
   function mappeNeuesText() { return mappeNeues().map(function (x) { return x.titel; }).join(', '); }
-  function mappeAllesNeue(nr, von) {
-    var L = mappeNeues(), d = $('#dlg'); if (!L.length) return;
-    nr = nr || 1; von = von || L.length;
-    uebergabe(L[0].e.daten, L[0].e.name);
-    if (!d.open) return;
-    if (von > 1) d.setAttribute('data-folge', nr + ' von ' + von);
-    d.addEventListener('close', function () {
-      d.removeAttribute('data-folge');
-      setTimeout(function () { var n = mappeNeues().length; if (n && n < L.length && !d.open) mappeAllesNeue(nr + 1, von); }, 0);
-    }, { once: true });
-  }
   AKTIONEN['mappe-alles'] = function () { $('#toast').classList.remove('an'); mappeAllesNeue(); };
 
   var MAPPE_LIEST = false;
@@ -16003,6 +16183,129 @@ document.addEventListener('keydown', function (e) {
       zeile('Umlagen + Risiko + Gewinn', Z.aufschlag, function (v) { return euro(v); }, 'Umsatz − Selbstkosten ohne kalkulatorische Zinsen') + zeile('davon Anteil am Umsatz', Z.aufschlagAnteil, function (v) { return pct(v); }) + '</tbody></table></div>' +
       (Z.jeFte.length ? '<details class="rw"><summary>Einheiten je FTE und Jahr</summary>' + kopf('Preisbaustein') + Z.jeFte.map(function (p) { return zeile(p.name + (p.einheit ? ' (' + p.einheit + ')' : ''), p.je, function (v) { return zahl(v, 0); }, 'Menge ÷ FTE, die auf diesen Preisbaustein verteilt sind; angebrochene Jahre auf ein volles Jahr gerechnet'); }).join('') + '</tbody></table></div></details>' : '') + '</div>';
   }
+
+  // ───── Auswahl je Position und Verzicht auf einen Stand (ENTSCHEIDUNGEN Nr. 107; src/lager-auswahl.js) ─────
+  var AUS_GRUND = ['vom Kunden gestellt', 'schon vorhanden', 'Dienstleister stellt'], AUS_ANDERER = 'anderer Grund';
+  var UE_FOLGE = null;   // laufende Folge „Alles Neue übernehmen“: { nr, von, weiter }
+
+  // Kennungen mit Grund aus der letzten Übernahme; ab hier führt der Dialog die Auswahl
+  function ausVorgabe() { UD.o.auslassen = {}; (UD.r.posten || []).forEach(function (p) { if (p.grund) UD.o.auslassen[p.lp] = p.grund; }); }
+  function ausUmfang(p) { return p.art === 'flaeche' ? zahl(p.m2, 0) + ' m²' : p.art === 'fahrzeug' ? anz(p.anzahl, 'Fahrzeug', 'Fahrzeuge') : euro(p.wert); }
+  function ausZeile(p) {
+    var g = UD.o.auslassen[p.lp], frei = g !== undefined && AUS_GRUND.indexOf(g) < 0;
+    var opt = function (v, t, an) { return '<option value="' + esc(v) + '"' + (an ? ' selected' : '') + '>' + esc(t) + '</option>'; };
+    return '<tr' + (g === undefined ? '' : ' class="aus"') + '><td class="name">' + esc(p.name) + '</td><td class="z">' + ausUmfang(p) + '</td><td><select data-ue-aus="' + esc(p.lp) + '" aria-label="' + esc('Übernahme ' + p.name) + '">' + opt('', 'übernehmen', g === undefined) +
+      AUS_GRUND.map(function (t) { return opt(t, 'nicht: ' + t, g === t); }).join('') + opt(AUS_ANDERER, 'nicht: ' + AUS_ANDERER, frei) + '</select>' +
+      (frei ? ' <input type="text" data-ue-ausgrund="' + esc(p.lp) + '" value="' + esc(g === AUS_ANDERER ? '' : g) + '" placeholder="Grund" maxlength="120" aria-label="' + esc('Grund ' + p.name) + '">' : '') + '</td></tr>';
+  }
+  function ausTabelle(r) {
+    var L = r.posten || [], n = L.filter(function (p) { return UD.o.auslassen[p.lp] !== undefined; }).length; if (!L.length) return '';
+    return '<details class="ue-aus"' + (n || UD.ausOffen ? ' open' : '') + '><summary>Positionen auswählen <span class="chip' + (n ? ' gelb' : '') + '">' + (n ? n + ' von ' + L.length + ' nicht übernommen' : L.length + ' werden übernommen') + '</span></summary>' +
+      '<p class="hinweis tt">Was der Kunde stellt oder schon da ist, gehört nicht in den Preis. Der Grund bleibt für die nächste Übernahme gemerkt und steht im Leitstand.</p>' +
+      '<div class="tw"><table class="tb" id="ue-auswahl"><thead><tr><th>Position</th><th class="z">Umfang</th><th>Übernahme</th></tr></thead><tbody>' + L.map(ausZeile).join('') + '</tbody></table></div></details>';
+  }
+  // Änderung im Dialog; true, wenn das Feld hierher gehört
+  function ausAenderung(el) {
+    var k = el.getAttribute('data-ue-aus'), g = el.getAttribute('data-ue-ausgrund');
+    if (k === null && g === null) return false;
+    UD.ausOffen = true;
+    if (g !== null) UD.o.auslassen[g] = el.value.trim() || AUS_ANDERER;
+    else if (el.value) UD.o.auslassen[k] = el.value; else delete UD.o.auslassen[k];
+    return true;
+  }
+
+  // Knöpfe des Dialogs: in einer Folge geht „Überspringen“ zum nächsten Stand, der Stand bleibt „neu“
+  function ueKnoepfe(n) {
+    return '<button class="btn" value="abbrechen">' + (UE_FOLGE ? 'Folge abbrechen' : 'Abbrechen') + '</button><button class="btn" value="verzicht" title="Diesen Stand mit Grund als bewusst nicht übernommen vermerken">Nicht übernehmen …</button>' +
+      (UE_FOLGE ? '<button class="btn" value="skip" title="Zum nächsten Stand; dieser bleibt offen">Überspringen</button>' : '') + '<button class="btn prim" value="ok">' + (n ? 'Übernehmen' : 'Stand vermerken') + '</button>';
+  }
+  function ueVerzicht(D) {
+    var html = '<p>' + esc(D.name) + '</p><p class="hinweis tt">Der Stand gilt dann nicht mehr als neu, und der Leitstand zeigt den Grund. Eine spätere Freigabe meldet sich wieder.</p><div class="felder eng"><div class="feld breit"><label for="vz-grund">Grund</label><input type="text" id="vz-grund" maxlength="200" list="vz-liste" autocomplete="off"><datalist id="vz-liste">' +
+      ['Kunde stellt Lager und Ausstattung', 'Angebot rechnet bewusst mit der bisherigen Fassung'].map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist></div></div>';
+    return frage('Stand nicht übernehmen', html, [{ wert: true, text: 'Vermerken', prim: true }, { wert: null, text: 'Abbrechen' }]).then(function (w) {
+      var t = String(($('#vz-grund') || {}).value || '').trim();
+      if (!w || !t) { if (w) melde('Ohne Grund nichts vermerkt'); return false; }
+      aendere(function (P) { UE.setzeVerzicht(P, D.U, D.art, t); }, 'Stand bewusst nicht übernommen');
+      melde('Vermerkt: ' + D.name + ' bewusst nicht übernommen');
+      return true;
+    });
+  }
+  // Nach dem Dialog: übernehmen, verzichten oder nichts; eine Folge geht danach weiter
+  function ueFertig(D, wahl) {
+    var F = UE_FOLGE; UE_FOLGE = null;
+    if (wahl === 'ok') wendeUebernahmeAn(D);
+    var p = wahl === 'verzicht' ? new Promise(function (res) { setTimeout(function () { ueVerzicht(D).then(res); }, 0); }) : Promise.resolve(true);
+    p.then(function (getan) { if (F) setTimeout(function () { F.weiter(getan ? wahl : 'skip'); }, 0); });
+  }
+
+  // ───── Alles Neue nacheinander ─────
+  // F = { L: Stände, i, offen: [Titel], getan }
+  function mappeSchritt(F) {
+    var x = F.L[F.i], d = $('#dlg');
+    function weiter(wahl) {
+      if (wahl !== 'ok' && wahl !== 'verzicht') F.offen.push(x.titel); else F.getan++;
+      F.i++;
+      if (wahl === 'abbrechen') { F.offen = F.offen.concat(F.L.slice(F.i).map(function (y) { return y.titel; })); F.i = F.L.length; }
+      if (F.i < F.L.length) mappeSchritt(F); else mappeFolgeEnde(F);
+    }
+    UE_FOLGE = F.L.length > 1 ? { nr: F.i + 1, von: F.L.length, weiter: weiter } : null;
+    if (UE_FOLGE) d.setAttribute('data-folge', UE_FOLGE.nr + ' von ' + UE_FOLGE.von);
+    uebergabe(x.e.daten, x.e.name);
+    if (UD || !UE_FOLGE) return;
+    UE_FOLGE = null;   // Meldung statt Abgleich, z. B. leere Übergabe
+    if (d.open) d.addEventListener('close', function () { setTimeout(function () { weiter('skip'); }, 0); }, { once: true }); else weiter('skip');
+  }
+  function mappeFolgeEnde(F) {
+    $('#dlg').removeAttribute('data-folge');
+    if (F.offen.length) melde(F.getan + ' von ' + F.L.length + ' Ständen erledigt. Noch offen: ' + F.offen.join(', '));
+  }
+  function mappeAllesNeue() { var L = mappeNeues(); if (L.length) mappeSchritt({ L: L, i: 0, offen: [], getan: 0 }); }
+
+  // ───── Anzeige und Prüfungen ─────
+  function ausListe() { return lagerStaende().reduce(function (l, o) { return l.concat((o.st.ausgelassen || []).map(function (p) { return p.name + ' (' + p.grund + ')'; })); }, []); }
+  function ausAnzeige() { var L = ausListe(); return L.length ? anzeige('Nicht übernommen', '<span class="chip" id="ue-aus-chip" title="' + esc(L.join('; ')) + '">' + anz(L.length, 'Position', 'Positionen') + '</span>') : ''; }
+  function ausPruefungen(add) {
+    var L = ausListe(); if (L.length) add('info', 'Aus dem Lagerplaner bewusst nicht übernommen: ' + L.join('; '), 'uebernahme', 'Abgleich');
+    ((S.P.quellen || {}).verzicht || []).forEach(function (v) { add('info', 'Stand aus ' + QUELLEN[v.quelle].dem + ' vom ' + datumZeit(v.zeit) + ' bewusst nicht übernommen: ' + v.grund, 'uebernahme', 'Abgleich'); });
+  }
+  function verzichtChip(x) { var v = UE.verzicht(S.P, x.e.daten, x.quelle) || {}; return '<span class="chip" title="' + esc(v.grund || '') + '">bewusst nicht übernommen</span>'; }
+  // Teile der Regalanlage (Nr. 108) im Detail der Investition
+  function cxTeile(c) { return (c.teile || []).length ? '<p class="hinweis tt" id="cx-teile">Ein Anlagegut aus: ' + esc(c.teile.join('; ')) + '. Der Lagerplaner liefert die Summe; die GWG-Grenze gilt für die ganze Anlage.</p>' : ''; }
+
+  // ───── Regiesätze je Rolle und Tagesart in der Angebotsunterlage (ENTSCHEIDUNGEN Nr. 109; src/regiesaetze.js) ─────
+  // Gezeigt nur auf Wunsch: Nicht jeder Kunde fragt danach, und die Sätze legen den Stundenpreis offen.
+  var REGIE = window.PZKALKRS;
+  function rsWahl(R) {
+    var an = S.rsJahr || ''; if (an && an !== 'lz' && R.jahre.indexOf(+an) < 0) an = S.rsJahr = '';
+    return '<div class="feld"><label for="ang-regie">Regiesätze je Rolle</label><select id="ang-regie" data-angr="1">' + [['', 'nicht zeigen'], ['lz', 'Mittel der Laufzeit']].concat(R.jahre.map(function (j) { return [String(j), String(j)]; })).map(function (w) {
+      return '<option value="' + w[0] + '"' + (w[0] === an ? ' selected' : '') + '>' + w[1] + '</option>'; }).join('') + '</select></div>';
+  }
+  function rsEingaben(R, st) {
+    if (!R || R.gesperrt) return '';
+    return rsWahl(R) + (S.rsJahr && !st ? feld('abruf.ueberstunden', 'Überstundenzuschlag', 'pct', { platzhalter: zeigWert(REGIE.UEBERSTUNDEN, 'pct'), erkl: 'kommt zum Zuschlag der Tagesart hinzu' }) : '');
+  }
+  function rsZelle(v) { return '<td class="z">' + (v === null ? '<span class="amber" title="Zuschlagssatz fehlt">fehlt</span>' : euro(v, 2)) + '</td>'; }
+  function rsZeilen(z) {
+    var art = function (f) { return REGIE.TAGESARTEN.map(function (t) { return rsZelle(z[f][t[0]]); }).join(''); };
+    return '<tr data-rs="' + esc(z.id) + '"><td class="name">' + esc(z.name) + '</td><td>normal</td>' + art('normal') + '</tr><tr><td></td><td>Überstunde</td>' + art('ueber') + '</tr>';
+  }
+  function rsKarte(EP, R) {
+    if (!S.rsJahr || !R || R.gesperrt) return '';
+    var T = REGIE.tabelle(EP, R, S.rsJahr); if (!T.zeilen.length) return '';
+    return '<h3 style="margin-top:12px">Regiesätze je Stunde' + (S.rsJahr === 'lz' ? '' : ' ' + esc(S.rsJahr)) + '</h3><p class="hinweis tt no-print">Stundenkosten der Rolle mit dem Zuschlag der Tagesart, Gemeinkosten und den Zuschlägen des Personals, wie bei Abrufstunden. Indirektes Personal ohne Gemeinkostenzuschlag.</p>' +
+      (T.fehlt.length ? '<p class="no-print" id="rs-fehlt"><span class="chip gelb">Zu prüfen</span> Zuschlagssatz fehlt: ' + esc(T.fehlt.join(', ')) + '. <button type="button" class="btn klein" data-go="kalender">Zuschläge eintragen</button></p>' : '') +
+      '<div class="tw"><table class="tb" id="rs-tabelle"><thead><tr><th>Rolle</th><th>Stunde</th>' + REGIE.TAGESARTEN.map(function (t) { return '<th class="z">' + t[1] + '</th>'; }).join('') + '</tr></thead><tbody>' + T.zeilen.map(rsZeilen).join('') + '</tbody></table></div>';
+  }
+  // Zeilen für die Preisanlage als CSV
+  function rsCsv(EP, R) {
+    if (!S.rsJahr || !R || R.gesperrt) return [];
+    var z = [[], ['', 'Regiesätze je Stunde ' + (S.rsJahr === 'lz' ? '(Mittel der Laufzeit)' : S.rsJahr), 'Stunde'].concat(REGIE.TAGESARTEN.map(function (t) { return t[1]; }))];
+    REGIE.tabelle(EP, R, S.rsJahr).zeilen.forEach(function (x) {
+      [['normal', 'normal'], ['ueber', 'Überstunde']].forEach(function (f) { z.push(['', x.name, f[1]].concat(REGIE.TAGESARTEN.map(function (t) { var v = x[f[0]][t[0]]; return v === null ? 'fehlt' : Math.round(v * 100) / 100; }))); });
+    });
+    return z;
+  }
+  document.addEventListener('change', function (e) { if (e.target.id === 'ang-regie') { S.rsJahr = e.target.value; zeichne(); } });
 
   /* Datei: Speichern (.calc.json), Öffnen, Neu, Beispiel, Export als CSV, Drucken und der Start der Oberfläche.
    * Diese Teildatei schließt den gemeinsamen Gültigkeitsbereich und muss die letzte bleiben. */

@@ -138,15 +138,15 @@
     if (!s && id !== 'entwurf') s = L.filter(V.freigabeGueltig).slice(-1)[0];
     return s || null;
   }
+  function angebotErgebnis(st) { return st ? K.rechne(st.eingaben, { excel: st.excel }) : S.R; }
   ANSICHTEN.angebot = function () {
-    var P = S.P, L = P.staende || [], st = angebotQuelle(), E = V.exportDaten(st || P);
+    var P = S.P, L = P.staende || [], st = angebotQuelle(), E = V.exportDaten(st || P), EP = st ? st.eingaben : P, R = E.gesperrt ? null : angebotErgebnis(st);
     var h = ansichtKopf(REG_BY.angebot, 'Preisanlage aus einem freigegebenen Stand; aus dem Arbeitsstand entsteht nur ein Entwurf.',
       '<button type="button" class="btn" data-act="csv-angebot">Preisanlage (CSV)</button><button type="button" class="btn" data-act="drucken">Drucken …</button>');
     h += '<div class="card no-print"><div class="felder eng"><div class="feld"><label for="ang-quelle">Grundlage</label><select id="ang-quelle" data-angq="1">' +
       L.map(function (x) { return '<option value="' + esc(x.id) + '"' + (st === x ? ' selected' : '') + '>' + esc(x.titel || x.id) + ' (' + datumDe(x.datum) + ')' + (V.freigabeGueltig(x) ? ' · freigegeben' : ' · nicht freigegeben') + '</option>'; }).join('') +
-      '<option value="entwurf"' + (!st ? ' selected' : '') + '>Arbeitsstand (Entwurf)</option></select></div></div></div>';
+      '<option value="entwurf"' + (!st ? ' selected' : '') + '>Arbeitsstand (Entwurf)</option></select></div>' + rsEingaben(R, st) + '</div></div>';
     if (E.gesperrt) return h + '<div class="card"><p class="leer-text">' + esc(E.fehler.join('; ')) + '</p></div>';
-    var EP = st ? st.eingaben : P, R = st ? K.rechne(st.eingaben, { excel: st.excel }) : S.R;
     var js = Object.keys((E.preise[0] || {}).preise || {}).map(Number), fest = js.length > 1 && E.preise.every(function (p) { return js.every(function (j) { return p.preise[j] === p.preise[js[0]]; }); });
     var plan = E.preise.filter(function (p) { return p.imLaufzeitumsatz; }), sonst = E.preise.filter(function (p) { return !p.imLaufzeitumsatz; });
     var stellen = function (p) { var r = R && !R.gesperrt ? R.kostentraeger.filter(function (x) { return x.id === p.id; })[0] : null; return r || { stellen: 2 }; };
@@ -167,7 +167,7 @@
       (sonst.length ? '<h3 style="margin-top:12px">Leistungen auf Abruf, Optionen, unverbindlich</h3>' + tab(sonst, false) : '') +
       (R && R.option && !R.option.fehler ? '<h3 style="margin-top:12px">Optionszeitraum bis ' + datumDe(R.option.bis) + '</h3><div class="tw"><table class="tb"><thead><tr><th>Leistung</th>' + R.option.jahre.map(function (j) { return '<th class="z">' + j + (R.option.monate[j] < 12 ? ' (' + zahl(R.option.monate[j], 0) + ' Mon.)' : '') + '</th>'; }).join('') + '</tr></thead><tbody>' +
         R.option.preise.map(function (p) { return '<tr><td class="name">' + esc(p.name) + '</td>' + R.option.jahre.map(function (j) { return '<td class="z">' + euroPreis(p.preise[j], stellen(p)) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '') +
-      '<p class="vermerk">' + esc(E.vermerk) + (E.stand ? ' · Prüfsumme ' + esc(E.stand.pruefsumme) : '') + (R && !R.gesperrt && rwVermerk(EP, R) ? '<br><span id="ang-rw">' + esc(rwVermerk(EP, R)) + '</span>' : '') + '</p></div>';
+      rsKarte(EP, R) + '<p class="vermerk">' + esc(E.vermerk) + (E.stand ? ' · Prüfsumme ' + esc(E.stand.pruefsumme) : '') + (R && !R.gesperrt && rwVermerk(EP, R) ? '<br><span id="ang-rw">' + esc(rwVermerk(EP, R)) + '</span>' : '') + '</p></div>';
     h += kostenausweisKarte();
     return h;
   };
@@ -198,6 +198,7 @@
     var z = [['Nr', 'Leistung', 'Einheit', 'Status', 'Im Laufzeitumsatz'].concat(js.map(function (j) { return 'Preis ' + j; }), js.map(function (j) { return 'Menge ' + j; }))];
     E.preise.forEach(function (p, i) { z.push([i + 1, p.name, p.einheit || '', TEXTE.status[p.status] || p.status, p.imLaufzeitumsatz ? 'ja' : 'nein'].concat(js.map(function (j) { return p.preise[j]; }), js.map(function (j) { return (p.mengen || {})[j]; }))); });
     E.preise.filter(function (p) { return p.staffel; }).forEach(function (p) { z.push(['', p.name, 'Staffel ' + STAFFEL_ART[p.staffel.art] + ' ' + STAFFEL_PERIODE[p.staffel.periode || 'jahr'], staffelText(p.staffel, { stellen: 4 })]); });
+    z = z.concat(rsCsv(st ? st.eingaben : S.P, angebotErgebnis(st)));
     z.push([], ['', 'Laufzeitumsatz', '', '', '', E.laufzeitumsatz.angebot], ['', E.vermerk]);
     var bis = ((st ? st.eingaben : S.P).zeitraum || {}).preiseBis; if (bis) z.push(['', 'Preise gelten bis', datumDe(bis)]);
     herunterladen(dateiName(E.entwurf ? 'Preisanlage-Entwurf' : 'Preisanlage', '.csv'), csv(z), 'text/csv;charset=utf-8');
