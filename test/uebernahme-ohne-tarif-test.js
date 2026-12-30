@@ -205,5 +205,32 @@ ok(mf(UE.uebernimm(MX.projekt, copy(UP), {}).projekt, 0).mindestbesetzungStunden
 const PX = copy(PB); PX.lohn.pause = 'manchmal';
 ok(K.pruefe(PX).fehler.some((t) => /Lohn Pause: „manchmal“ unbekannt/.test(t)) && SC.pruefe(PX).fehler.length > 0, 'unbekannte Angabe zur Pause: Kern und Schema melden sie');
 
+// --- Funktion mit neuem Schichtmodell: Eintrag, Lohngruppe und Zulage bleiben ---
+{
+  const eins = UE.uebernimm(projektPzt(), U2, { zeit: '2026-12-30T10:00:00.000Z', datei: 'a.json', lohngruppen: LG }).projekt;
+  const U = copy(U2), z = U.zeilen.find((x) => U.zeilen.filter((y) => y.funktionId === x.funktionId).length === 1), altId = z.id;
+  const p = eins.personal.find((x) => x.pzt === altId), vt = JSON.stringify(eins.verteilung[p.id]);
+  p.zulage = 1.5;
+  z.schichtmodell = 'Standort B'; z.id = z.funktionId + '|Standort B'; z.abdeckungsStunden[2029] = 0;
+  const r = UE.uebernimm(eins, U, { zeit: '2026-12-30T11:00:00.000Z', datei: 'b.json' }), q = r.projekt.personal.find((x) => x.pzt === z.id);
+  ok(q && q.id === p.id && q.lg === p.lg && q.zulage === 1.5, 'Neues Schichtmodell: Eintrag bleibt mit Lohngruppe und Zulage');
+  ok(q && /\(Standort B\)$/.test(q.name), 'Name nennt das neue Schichtmodell');
+  ok(vt === JSON.stringify(r.projekt.verteilung[p.id]), 'Verteilung bleibt');
+  ok(r.projekt.personal.length === eins.personal.length && r.zuordnung.every((x) => !x.neu), 'Nichts neu angelegt, nichts entfernt');
+  ok(r.hinweise.some((h) => /Schichtmodell im Prozesszeitentool geändert/.test(h)), 'Hinweis auf das geänderte Schichtmodell');
+  // Zwei neue Zeilen derselben Funktion: nicht eindeutig, der Nutzer ordnet zu
+  const V = copy(U), w = copy(z); w.schichtmodell = 'Standort C'; w.id = w.funktionId + '|Standort C'; V.zeilen.push(w);
+  const zwei = UE.uebernimm(eins, V, { zeit: '2026-12-30T11:00:00.000Z', datei: 'c.json' });
+  ok(zwei.zuordnung.filter((x) => x.neu).length === 2, 'Zwei neue Zeilen derselben Funktion bleiben zur Zuordnung offen');
+}
+// --- Jahr ohne Personenstunden: Zuschlag 0 statt Vorjahr ---
+{
+  const P = projektPzt(); P.zuschlagswerk = copy(WERK);
+  const U = copy(U2); U.zeilen.forEach((z) => { z.abdeckungsStunden[2029] = 0; z.fteNetto[2029] = 0; if (z.einsatz) delete z.einsatz[2029]; });
+  const r = UE.uebernimm(P, U, { zeit: '2026-12-30T10:00:00.000Z', datei: 'a.json', lohngruppen: LG }).projekt;
+  const mit = r.personal.filter((x) => x.schichtzuschlag && typeof x.schichtzuschlag === 'object');
+  ok(mit.length > 0 && mit.every((x) => x.schichtzuschlag[2029] === 0), 'Zuschlag in einem Jahr ohne Stunden ist 0');
+}
+
 console.log(fails ? fails + ' von ' + n + ' Prüfungen fehlgeschlagen' : 'Übernahme ohne Tarif: ' + n + ' Prüfungen bestanden');
 process.exit(fails ? 1 : 0);

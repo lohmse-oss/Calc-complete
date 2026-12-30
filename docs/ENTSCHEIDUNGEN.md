@@ -1577,6 +1577,14 @@ Gerechnet in `V.fachlich`. Absicherung: `test/abgabe-test.js`, `test/e2e-test.js
 
 Absicherung: `test/uebernahme-leitstand-test.js`, `test/mappe-ui-test.js`.
 
+### 100 Funktion mit neuem Schichtmodell
+
+- **Entscheidung (30.12.2026):** Bekommt eine Funktion im Prozesszeitentool ein anderes Schichtmodell, bleibt ihr Eintrag in der Kalkulation bestehen: Lohngruppe, Zulagen und Kennung bleiben, der Hinweis nennt das neue Schichtmodell. Bisher entfernte die Übernahme den Eintrag und legte ihn ohne Lohngruppe neu an; der Lohn dieser Köpfe fehlte dann.
+- **Nur eindeutig:** Das gilt bei genau einer entfallenen und einer neuen Zeile derselben Funktion. Teilt sich eine Funktion auf mehrere Schichtmodelle, ordnet der Nutzer im Dialog zu.
+- **Jahre ohne Stunden:** Hat eine Funktion in einem Jahr keine Personenstunden, ist ihr Schichtzuschlag dort 0. Die Meldung „wie Vorjahr übernommen“ entfällt.
+
+Absicherung: `test/uebernahme-ohne-tarif-test.js`.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

@@ -720,6 +720,27 @@
     if (e.pzt && Math.round(anzahl) !== m) hinweise.push((e.name || e.id) + ': Der Lagerplaner nennt ' + (Math.round(anzahl * 100) / 100) + ', die Anzahl führt das Prozesszeitentool (' + m + '). Im Lagerplaner die Übergabe des Prozesszeitentools übernehmen, damit beide Stände übereinstimmen');
   }
 
+  // Dieselbe Funktion unter neuem Schichtmodell (z. B. eigener Betrieb je Standort): Die Zeilen-Id des Prozesszeitentools ändert sich,
+  // die Funktion bleibt. Nur eindeutig (eine alte, eine neue Zeile) behält der Eintrag Lohngruppe, Zulagen und Verteilung.
+  function umgezogen(personal, da, zeilen, z, zielId, hinweise) {
+    if (zielId || !z.funktionId) return undefined;
+    var vor = z.funktionId + '|', ids = {};
+    zeilen.forEach(function (x) { ids[x.id] = 1; });
+    var alt = personal.filter(function (x) { return x.pzt && !ids[x.pzt] && String(x.pzt).indexOf(vor) === 0; });
+    var neue = zeilen.filter(function (x) { return x.funktionId === z.funktionId && !da[x.id]; });
+    if (alt.length !== 1 || neue.length !== 1) return undefined;
+    var f = alt[0], zusatz = ' (' + (f.schichtmodellName || '') + ')', name = f.name;
+    if (f.schichtmodellName && name.slice(-zusatz.length) === zusatz) f.name = name.slice(0, -zusatz.length) + (z.schichtmodell ? ' (' + z.schichtmodell + ')' : '');
+    hinweise.push(name + ': Schichtmodell im Prozesszeitentool geändert, jetzt ' + (z.schichtmodell || 'ohne Namen') + '; Lohngruppe und Zulagen bleiben');
+    return f;
+  }
+  // Zuschlag in Jahren ohne Personenstunden (z. B. geschlossener Standort): 0 statt Wert des Vorjahrs
+  function ohneStundenNull(reihe, z, jahre) {
+    if (!reihe || typeof reihe !== 'object' || !z.abdeckungsStunden) return reihe;
+    jahre.forEach(function (y) { if (z.abdeckungsStunden[y] === 0 && reihe[y] === undefined) reihe[y] = 0; });
+    return reihe;
+  }
+
   function uebernimm(P, U, o) {
     o = o || {};
     var N = copy(P), hinweise = [], zuordnung = [], konflikte = [], q = { konflikte: konflikte, hinweise: hinweise }, vtModus = o.verteilung || 'vorschlag';
@@ -838,11 +859,12 @@
       N.verteilung[f.id] = v;
       return true;
     }
-    var genutzt = {}, lgNeu = [];
+    var genutzt = {}, lgNeu = [], vorherDa = {};
+    N.personal.forEach(function (x) { if (x.pzt) vorherDa[x.pzt] = 1; });
     U.zeilen.forEach(function (z) {
       if (!(z.fteBrutto && Object.keys(z.fteBrutto).some(function (y) { return ok(z.fteBrutto[y]) && z.fteBrutto[y] > 0; })) &&
           !(z.abdeckungsStunden && Object.keys(z.abdeckungsStunden).some(function (y) { return z.abdeckungsStunden[y] > 0; }))) return;
-      var zielId = (o.zuordnung || {})[z.id], f = N.personal.filter(function (x) { return x.pzt === z.id || (zielId && x.id === zielId); })[0], neu = !f;
+      var zielId = (o.zuordnung || {})[z.id], f = N.personal.filter(function (x) { return x.pzt === z.id || (zielId && x.id === zielId); })[0] || umgezogen(N.personal, vorherDa, U.zeilen, z, zielId, hinweise), neu = !f;
       if (neu) {
         var id = 'pzt-' + slug(z.funktionId + '-' + z.schichtmodell + (z.land ? '-' + z.land : '')), k = 2;
         while (N.personal.some(function (x) { return x.id === id; })) id = 'pzt-' + slug(z.funktionId + '-' + z.schichtmodell) + '-' + (k++);
@@ -883,6 +905,7 @@
         if (zw) { szU = zw.anteil; sfU = zw.steuerfrei || undefined; ausStruktur = true; }
         else if (!werk) { var pr = zuschlagAus(z, PROBE); if (pr && Object.keys(pr.anteil).some(function (y) { return pr.anteil[y] > 0; })) ohneWerk.push(f.name); }
       }
+      szU = ohneStundenNull(szU, z, jahreU); sfU = ohneStundenNull(sfU, z, jahreU);
       abgleichen(f, { fteBrutto: jahresreihe(z.fteBrutto, jahreU) || undefined, fteNetto: jahresreihe(z.fteNetto, jahreU) || undefined,
         stunden: jahresreihe(z.abdeckungsStunden, jahreU) || undefined, schichtzuschlag: szU, schichtzuschlagSteuerfrei: sfU }, o, q);
       pauseAus(f, z, jahreU); mindestAus(f, z, jahreU); zeitartenAus(f, z, jahreU);
