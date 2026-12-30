@@ -35,6 +35,11 @@ die Werte eines Projekts im Format der Stammdaten; die Felder stehen in `src/sta
 
 Offen ist außerdem, **wer die Stammdaten pflegt und wie sie verteilt werden** (Datei je Gesellschaft mit Stand, siehe Betrieb).
 
+**Vorschlag für die Pflegeregel** (aus dem Literaturabgleich, Punkt S10 in [LITERATURABGLEICH-ORIGINALE.md](LITERATURABGLEICH-ORIGINALE.md);
+noch keine Entscheidung): Sätze einmal im Jahr neu festlegen, dazwischen nur bei starker Abweichung ändern (Schönsleben,
+Integrales Logistikmanagement, 2011, S. 778–779). Werte aus früheren Angeboten erst ab mehreren Fällen „Richtwert“ nennen, davor
+„Einzelfall“; das gilt für die Historie früherer Angebote und für die Richtwerttabelle der Grobkalkulation (Abschnitt 2).
+
 ## 2 Fachliche Bestätigungen
 
 | Punkt | Wer | Stand im Tool |
@@ -82,7 +87,7 @@ Offen ist außerdem, **wer die Stammdaten pflegt und wie sie verteilt werden** (
 | Verteilung | eine HTML-Datei, offline; zentral ablegen (Teams/SharePoint) mit Versionsnummer oder als interne Web-Seite? |
 | Ablage der Projektakten | `.calc.json` je Angebot; Ablageort und Namensregel festlegen, damit Historie und Nachkalkulation sie finden |
 | Freigabe | Rolle wird eingetragen, nicht geprüft (keine Anmeldung). Reicht das als Sicherung gegen Versehen, oder braucht es eine zentrale Ablage mit Berechtigungen? |
-| Stammdaten | wer pflegt, wie oft, wie kommt die Datei zu den Kalkulatoren (siehe 1) |
+| Stammdaten | wer pflegt, wie oft, wie kommt die Datei zu den Kalkulatoren (siehe 1; dort ein Vorschlag für die Pflegeregel aus dem Literaturabgleich, noch keine Entscheidung) |
 | Schulung | Verfahrensanweisung auf der Startseite; Termin mit den Pilot-Kalkulatoren |
 
 ## 6a Nachweise und Werte zu Nr. 77 bis 86

@@ -110,7 +110,7 @@
     abruf: objekt('Abrufstunden (Nr. 24)', {
       gemeinkosten: ANTEIL('Gemeinkostenzuschlag auf den Stundensatz; ohne Angabe indirekte ÷ direkte Personalkosten (Vollkosten)'),
       begruendung: T('Begründung, wenn der Satz unter dem kalkulierten liegt'),
-      ffzAuslastung: ANTEIL('Auslastung der Geräte für den Regiesatz, ohne Angabe 40 % (V6.1 OPEX AI5)'),
+      ffzAuslastung: ANTEIL('Auslastung der Geräte für den Regiesatz: geplante Belastung (Einsatzstunden ÷ verfügbare Stunden), nicht die technische Verfügbarkeit; ohne Angabe 40 % (V6.1 OPEX AI5)'),
       ffzBetriebskosten: SATZ('Betriebskostenzuschlag auf den Regiesatz, ohne Angabe 20 % (V6.1 OPEX AJ5)'),
       ffzSchichten: SATZ('Schichten je Tag für den Regiesatz, ohne Angabe 1 (V6.1 COCKPIT D22)')
     }),
@@ -211,7 +211,7 @@
       id: T('Kennung (Namensraum der Kostenpositionen)', { pflicht: true }), name: T('Bezeichnung'), kategorie: T('Kategorie'),
       preis: SATZ('Stückpreis'), menge: SATZ('Menge'), vonJahr: feld('ganz', 'erstes Jahr der Abschreibung', { pflicht: true }), bisJahr: feld('ganz', 'letztes Jahr der Abschreibung; entfällt mit Nutzungsdauer'),
       nutzungsdauer: SATZ('wirtschaftliche Nutzungsdauer in Monaten (Nr. 60); ohne Angabe Abschreibung über vonJahr bis bisJahr im Vertrag'),
-      verwertung: feld('wahl', 'Was nach dem Einsatz geschieht: weiter (Weiterverwendung, nur Wertverzehr im Vertrag), verkauf (Verkauf oder Rücknahme zum Restwert), keine (Vertrag trägt alles); ohne Angabe aus Restwert und Nutzungsdauer', { werte: K.VERWERTUNG }),
+      verwertung: feld('wahl', 'Was nach dem Einsatz geschieht: weiter (Weiterverwendung, nur Wertverzehr im Vertrag; nur wenn das Gerät ohne Umbau bei einem anderen Kunden einsetzbar ist), verkauf (Verkauf oder Rücknahme zum Restwert), keine (Vertrag trägt alles); ohne Angabe aus Restwert und Nutzungsdauer', { werte: K.VERWERTUNG }),
       einsatzBisJahr: feld('ganz', 'Einsatz bis zu diesem Jahr; ohne Angabe bis zum Ende des Projekts, auch über die Abschreibung hinaus (Nr. 17)'), restwert: SATZ('Nettoerlös bei Verkauf oder Rücknahme am Ende des Einsatzes, nach Kosten der Verwertung'),
       zinsen: feld('bool', 'kalkulatorische Zinsen rechnen'), los: LOS(), saetze: SATZ_POSITION(),
       lp: T('Kennung im Lagerplaner (Übernahme), bei Standorten Standort/Kennung'), lpStandort: T('Standort im Lagerplaner (Übernahme mehrerer Standorte)'),

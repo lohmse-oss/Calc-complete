@@ -51,6 +51,7 @@ Monte-Carlo-Simulation.
 | Bedienkonzept | `docs/KONZEPT-UX.md` |
 | Entscheidungen für den Umbau des Kerns, Nr. 1–30 (Stand 11.12.2026) | `docs/ENTSCHEIDUNGEN.md` |
 | Offene Punkte mit Zuständigkeit (Stammdaten, Werte, Pilot, Betrieb) | `docs/OFFENE-PUNKTE.md` |
+| Literaturabgleich an den Originalen (29.12.2026): neun Fachquellen im Volltext gegen Code und Dokumentation gelesen, alle Fundstellen gegengelesen; keine Änderung an Code oder Werten | `docs/LITERATURABGLEICH-ORIGINALE.md`, Anhang `docs/LITERATURABGLEICH-ORIGINALE-ANHANG.md` |
 
 **Oberfläche:** `dist/kalkulationstool.html` im Browser öffnen (Doppelklick genügt), dann „Beispiel öffnen“ oder „Neue
 Kalkulation“. Gespeichert wird als Datei; bis dahin hält der Browser einen Entwurf. Übergaben der Planungswerkzeuge lädt

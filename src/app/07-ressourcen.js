@@ -229,7 +229,7 @@
     var fall = K.verwertungVon(c), nd = c.nutzungsdauer > 0;
     return feld(b.concat('nutzungsdauer'), 'Nutzungsdauer', 'zahl', { einheit: 'Mon.', platzhalter: 'fehlt', erkl: 'wirtschaftliche Nutzungsdauer; ohne Angabe verteilt sich der Wert auf die Jahre im Vertrag' }) +
       (nd ? '' : feld(b.concat('bisJahr'), 'Abschreibung bis', 'wahl', { werte: jo, leer: 'wählen', nach: 'jahrZahl' })) +
-      feld(b.concat('verwertung'), 'Nach dem Einsatz', 'wahl', { werte: werteVon(TEXTE.verwertung, K.VERWERTUNG), leer: TEXTE.verwertung[fall] + ' (abgeleitet)', erkl: 'Weiterverwendung: Der Vertrag trägt nur den Wertverzehr seiner Monate. Verkauf oder Rücknahme: Anschaffungswert − Nettoerlös. Keine: Der Vertrag trägt alles.' }) +
+      feld(b.concat('verwertung'), 'Nach dem Einsatz', 'wahl', { werte: werteVon(TEXTE.verwertung, K.VERWERTUNG), leer: TEXTE.verwertung[fall] + ' (abgeleitet)', erkl: 'Weiterverwendung: Der Vertrag trägt nur den Wertverzehr seiner Monate. Nur wählen, wenn das Gerät ohne Umbau bei einem anderen Kunden einsetzbar ist. Verkauf oder Rücknahme: Anschaffungswert − Nettoerlös. Keine: Der Vertrag trägt alles.' }) +
       (fall === 'verkauf' || c.restwert > 0 ? feld(b.concat('restwert'), 'Nettoerlös am Ende', 'euro', { dez: 0, erkl: 'nach Kosten der Verwertung' }) : '');
   }
   NACH_AENDERUNG.jahrZahl = function (P, p, v) { if (typeof v === 'string') setze(P, p, +v); };

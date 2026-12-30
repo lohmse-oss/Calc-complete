@@ -2682,6 +2682,8 @@ table.guv td, table.guv th { white-space: nowrap; }
   // Regiesatz eines Geräts (OPEX-Position oder Investition): Kosten je Jahr ÷ Anzahl ÷ Einsatzstunden × (1 + Betriebskosten).
   // Einsatzstunden = Arbeitstage des Kunden × Schichten × Stunden je Tag × Auslastung (V6.1: COCKPIT D19, D22, D21; OPEX AI5, AJ5:
   // Auslastung 40 %, Betriebskosten 20 %). Im Mittel der Laufzeit wie die Mappe, dazu je Jahr für die Preise.
+  // Auslastung meint die geplante Belastung des Geräts (Einsatzstunden ÷ verfügbare Stunden), nicht die technische Verfügbarkeit
+  // (Kostensatz aus Kosten ÷ geplanter Belastung: Schönsleben, Integrales Logistikmanagement, 2011, S. 779 und 784).
   function regieDaten(P, ach, alle, id) {
     var x = byId(alle, id); if (!x) return null;
     var AB = P.abruf || {}, k = P.kalender || {}, q = byId(P.positionen, id) || byId(P.capex, id) || {};
@@ -3505,7 +3507,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     abruf: objekt('Abrufstunden (Nr. 24)', {
       gemeinkosten: ANTEIL('Gemeinkostenzuschlag auf den Stundensatz; ohne Angabe indirekte ÷ direkte Personalkosten (Vollkosten)'),
       begruendung: T('Begründung, wenn der Satz unter dem kalkulierten liegt'),
-      ffzAuslastung: ANTEIL('Auslastung der Geräte für den Regiesatz, ohne Angabe 40 % (V6.1 OPEX AI5)'),
+      ffzAuslastung: ANTEIL('Auslastung der Geräte für den Regiesatz: geplante Belastung (Einsatzstunden ÷ verfügbare Stunden), nicht die technische Verfügbarkeit; ohne Angabe 40 % (V6.1 OPEX AI5)'),
       ffzBetriebskosten: SATZ('Betriebskostenzuschlag auf den Regiesatz, ohne Angabe 20 % (V6.1 OPEX AJ5)'),
       ffzSchichten: SATZ('Schichten je Tag für den Regiesatz, ohne Angabe 1 (V6.1 COCKPIT D22)')
     }),
@@ -3606,7 +3608,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       id: T('Kennung (Namensraum der Kostenpositionen)', { pflicht: true }), name: T('Bezeichnung'), kategorie: T('Kategorie'),
       preis: SATZ('Stückpreis'), menge: SATZ('Menge'), vonJahr: feld('ganz', 'erstes Jahr der Abschreibung', { pflicht: true }), bisJahr: feld('ganz', 'letztes Jahr der Abschreibung; entfällt mit Nutzungsdauer'),
       nutzungsdauer: SATZ('wirtschaftliche Nutzungsdauer in Monaten (Nr. 60); ohne Angabe Abschreibung über vonJahr bis bisJahr im Vertrag'),
-      verwertung: feld('wahl', 'Was nach dem Einsatz geschieht: weiter (Weiterverwendung, nur Wertverzehr im Vertrag), verkauf (Verkauf oder Rücknahme zum Restwert), keine (Vertrag trägt alles); ohne Angabe aus Restwert und Nutzungsdauer', { werte: K.VERWERTUNG }),
+      verwertung: feld('wahl', 'Was nach dem Einsatz geschieht: weiter (Weiterverwendung, nur Wertverzehr im Vertrag; nur wenn das Gerät ohne Umbau bei einem anderen Kunden einsetzbar ist), verkauf (Verkauf oder Rücknahme zum Restwert), keine (Vertrag trägt alles); ohne Angabe aus Restwert und Nutzungsdauer', { werte: K.VERWERTUNG }),
       einsatzBisJahr: feld('ganz', 'Einsatz bis zu diesem Jahr; ohne Angabe bis zum Ende des Projekts, auch über die Abschreibung hinaus (Nr. 17)'), restwert: SATZ('Nettoerlös bei Verkauf oder Rücknahme am Ende des Einsatzes, nach Kosten der Verwertung'),
       zinsen: feld('bool', 'kalkulatorische Zinsen rechnen'), los: LOS(), saetze: SATZ_POSITION(),
       lp: T('Kennung im Lagerplaner (Übernahme), bei Standorten Standort/Kennung'), lpStandort: T('Standort im Lagerplaner (Übernahme mehrerer Standorte)'),
@@ -10161,7 +10163,7 @@ document.addEventListener('keydown', function (e) {
     var fgAlt = bk && bk.freigabe.stufe !== k.freigabe.stufe ? '<span class="d">vorher ' + esc(FREIGABE[bk.freigabe.stufe] || bk.freigabe.stufe) + '</span>' : '';
     h += paar(zelle('Ziel-EBITA-Marge', istZahl(k.ziel) ? pct(k.ziel) : '–', { farbe: istZahl(k.ziel) ? '' : 'amber', go: 'projekt', titel: zielTitel(k), s: istZahl(k.ziel) ? (k.marge >= k.ziel ? 'gehalten' : 'unterschritten um ' + pct(k.ziel - k.marge)) : 'nicht gesetzt' }),
       zelle('Freigabe', esc(FREIGABE[k.freigabe.stufe] || k.freigabe.stufe), { farbe: k.freigabe.stufe === 'gesperrt' ? 'red' : (k.freigabe.stufe === 'regulaer' ? 'green' : 'amber'), go: 'pruefung', s: esc(k.freigabe.grund), titel: k.freigabe.grund, d: fgAlt }));
-    h += '<h3 class="ks-group">Kosten · ' + (S.jahr === 'lz' ? 'Laufzeit' : S.jahr) + '</h3>' + paar(zelle('Selbstkosten', euroK(k.kostenSicht), { go: 'zuschlaege', d: D('kostenSicht') }),
+    h += '<h3 class="ks-group">Kosten · ' + (S.jahr === 'lz' ? 'Laufzeit' : S.jahr) + '</h3>' + paar(zelle('Selbstkosten', euroK(k.kostenSicht), { go: 'zuschlaege', titel: 'Selbstkosten des Projekts: Kosten aller Kostenpositionen, ohne Umlagen für Hauptverwaltung, Business Unit und Niederlassung', d: D('kostenSicht') }),
       zelle('FTE brutto', zahl(k.fteB, 2), { go: 'personal', s: k.jahrFte + ' · netto ' + zahl(k.fteN, 2), d: Dj('fteB', 'fte') }));
     h += paar(zelle('AG-Lohn Ø', k.ag === null ? '–' : euro(k.ag, 2) + '/h', { go: 'personal', s: 'direktes Personal ' + k.jahrFte + ', nach FTE gewichtet', d: Dj('ag', 'h') }),
       zelle('Nicht in Preisen', k.luecke > 0.5 ? euroK(k.luecke) : '0 €', { farbe: k.luecke > 0.5 ? 'red' : '', go: 'verteilung', s: k.rot ? k.rot + ' Fehlerzeile' + (k.rot === 1 ? '' : 'n') : 'alles verteilt', titel: 'Umsatz, der in keinem Preis steckt (Fehlerzeilen der Überleitung)', d: D('luecke') }));
@@ -11651,7 +11653,8 @@ document.addEventListener('keydown', function (e) {
     var h = '<div class="card detail"><div class="card-kopf"><h3>' + esc(p.name || p.id) + ' · Detail</h3><div class="aktionen"><span class="dim">Kennung ' + esc(p.id) + '</span>' +
       '<button type="button" class="btn klein weg" data-act="pb-weg" data-i="' + i + '">Löschen</button><button type="button" class="ib" data-act="zu" aria-label="Detail schließen">✕</button></div></div>';
     h += '<div class="felder">' + feld(b.concat('name'), 'Bezeichnung', 'text') +
-      feld(b.concat('art'), 'Abrechnungsart', 'wahl', { werte: werteVon(TEXTE.art, K.ARTEN), leer: 'je Stück (Standard)' }) + feld(b.concat('einheit'), 'Einheit', 'text', { platzhalter: 'z. B. Palette' }) +
+      feld(b.concat('art'), 'Abrechnungsart', 'wahl', { werte: werteVon(TEXTE.art, K.ARTEN), leer: 'je Stück (Standard)', erkl: 'Wer je Erzeugnis des Kunden abrechnet, etwa je Fahrzeug, trägt auch Änderungen im Teilemix; dann Fixanteil und Kipppunkt ansehen. Bei Preisen je Teil oder je Fahrzeug die Teile je Behälter (Füllgrad) als Annahme im Angebot nennen.' }) +
+      feld(b.concat('einheit'), 'Einheit', 'text', { platzhalter: 'z. B. Palette', erkl: 'Eine gute Einheit hängt eng mit den Kosten zusammen und wird im Betrieb ohnehin gezählt. Leistungen mit sehr ungleichem Aufwand je Einheit trennen.' }) +
       feld(b.concat('status'), 'Mengenstatus', 'wahl', { werte: werteVon(TEXTE.status, K.STATUS), leer: 'Planmenge (Standard)' }) +
       feld(b.concat('preisregel'), 'Preisregel', 'wahl', { werte: werteVon(TEXTE.regel, K.REGELN), leer: 'wie das Angebot' }) +
       verlauf(b.concat('mengen'), 'Planmenge je Jahr', 'zahl', { erkl: p.art === 'monat' || p.art === 'jahr' || p.art === 'einmal' ? 'leer: aus der Abrechnungsart (Monate, Jahre, einmal)' : '' }) +
@@ -12117,7 +12120,7 @@ document.addEventListener('keydown', function (e) {
     var fall = K.verwertungVon(c), nd = c.nutzungsdauer > 0;
     return feld(b.concat('nutzungsdauer'), 'Nutzungsdauer', 'zahl', { einheit: 'Mon.', platzhalter: 'fehlt', erkl: 'wirtschaftliche Nutzungsdauer; ohne Angabe verteilt sich der Wert auf die Jahre im Vertrag' }) +
       (nd ? '' : feld(b.concat('bisJahr'), 'Abschreibung bis', 'wahl', { werte: jo, leer: 'wählen', nach: 'jahrZahl' })) +
-      feld(b.concat('verwertung'), 'Nach dem Einsatz', 'wahl', { werte: werteVon(TEXTE.verwertung, K.VERWERTUNG), leer: TEXTE.verwertung[fall] + ' (abgeleitet)', erkl: 'Weiterverwendung: Der Vertrag trägt nur den Wertverzehr seiner Monate. Verkauf oder Rücknahme: Anschaffungswert − Nettoerlös. Keine: Der Vertrag trägt alles.' }) +
+      feld(b.concat('verwertung'), 'Nach dem Einsatz', 'wahl', { werte: werteVon(TEXTE.verwertung, K.VERWERTUNG), leer: TEXTE.verwertung[fall] + ' (abgeleitet)', erkl: 'Weiterverwendung: Der Vertrag trägt nur den Wertverzehr seiner Monate. Nur wählen, wenn das Gerät ohne Umbau bei einem anderen Kunden einsetzbar ist. Verkauf oder Rücknahme: Anschaffungswert − Nettoerlös. Keine: Der Vertrag trägt alles.' }) +
       (fall === 'verkauf' || c.restwert > 0 ? feld(b.concat('restwert'), 'Nettoerlös am Ende', 'euro', { dez: 0, erkl: 'nach Kosten der Verwertung' }) : '');
   }
   NACH_AENDERUNG.jahrZahl = function (P, p, v) { if (typeof v === 'string') setze(P, p, +v); };
@@ -12922,7 +12925,7 @@ document.addEventListener('keydown', function (e) {
     h += '<div class="card"><h3>Preisbildung über die Laufzeit</h3><div class="wf" role="table" aria-label="Wasserfall der Preisbildung">' + stufen.map(function (x) {
       return '<div class="zr" role="row"><div class="wl' + (x.sum ? ' sum' : '') + '" role="rowheader">' + esc(x.l) + '</div><div class="wb" role="cell"><i class="' + (x.sum ? 'sum' : '') + '" style="left:' + (x.a / max * 100).toFixed(3) + '%;width:' + Math.max(x.w / max * 100, 0.3).toFixed(3) + '%" tabindex="0" data-dia="' + esc(euro(x.w) + '|' + x.l.replace(/^[=+−] /, '') + (x.sum ? '' : '|' + pct(x.w / t.mitV) + ' vom Angebot')) + '"></i></div>' +
         '<div class="wv' + (x.sum ? ' sum' : '') + '" role="cell">' + euro(x.w) + (x.s ? '<small>' + esc(x.s) + '</small>' : '') + '</div></div>';
-    }).join('') + '</div><p class="hinweis tt">EBITA = Umsatz − Selbstkosten ohne kalkulatorische Zinsen − Umlagen vom angebotenen Umsatz. Gross Profit = EBITA + HV + BU. Der Risikozuschlag ist Preisbestandteil, kein Aufwand. Maßgeblich ist der Laufzeitumsatz aus gerundeten Preisen × Planmengen.' +
+    }).join('') + '</div><p class="hinweis tt">EBITA = Umsatz − Selbstkosten ohne kalkulatorische Zinsen − Umlagen vom angebotenen Umsatz. Gross Profit = EBITA + HV + BU. Der Risikozuschlag ist Preisbestandteil, kein Aufwand. Maßgeblich ist der Laufzeitumsatz aus gerundeten Preisen × Planmengen. Selbstkosten sind die Kosten des Projekts, ohne Umlagen für Hauptverwaltung, Business Unit und Niederlassung; das Lehrbuch zählt Verwaltung und Vertrieb dazu.' +
       (t.zinsen ? ' Die kalkulatorischen Zinsen (' + euro(t.zinsen) + ') stecken in den Selbstkosten und damit in den Preisen, sind aber keine Aufwendungen und zählen nicht gegen das EBITA.' : '') + '</p></div>';
     // Abrufstunden zu Vollkosten (Nr. 24)
     var AG = U.abrufGemeinkosten || {}, ABR = P.abruf || {}, unter = typeof ABR.gemeinkosten === 'number' && ABR.gemeinkosten < AG.kalkuliert - 1e-9;
@@ -12931,7 +12934,7 @@ document.addEventListener('keydown', function (e) {
       feld('abruf.begruendung', 'Begründung', 'text', { klasse: unter && !ABR.begruendung ? 'fehlt' : '', platzhalter: unter ? 'Begründung fehlt' : 'nur bei kleinerem Satz' }) + '</div>' +
       '<p class="hinweis tt">Abrufstunden werden zu Vollkosten bepreist: AG-Lohn der Funktion × (1 + Gemeinkostenzuschlag ' + pct(AG.satz || 0) + '), darauf die Zuschläge im Hundert. Der Zuschlag deckt Teamleitung, Disposition und Arbeitsmittel des Standorts; derselbe Satz dient für Nachträge. Ein kleinerer Satz (Teilkosten) braucht eine Begründung und steht gelb in der Überleitung.</p>' +
       '<h3 style="margin-top:14px">Regiesätze der Geräte</h3><div class="felder eng">' +
-      feld('abruf.ffzAuslastung', 'Auslastung', 'pct', { platzhalter: '40', erkl: 'Anteil der Einsatzzeit, in der das Gerät genutzt wird' }) +
+      feld('abruf.ffzAuslastung', 'Auslastung', 'pct', { platzhalter: '40', erkl: 'Geplante Belastung des Geräts: Einsatzstunden ÷ verfügbare Stunden. Nicht die technische Verfügbarkeit.' }) +
       feld('abruf.ffzBetriebskosten', 'Betriebskosten', 'pct', { platzhalter: '20', erkl: 'Zuschlag für Energie, Reifen, Schäden' }) +
       feld('abruf.ffzSchichten', 'Schichten je Tag', 'zahl', { platzhalter: '1' }) + '</div>' + regieTabelle(S.R.regiesaetze) +
       '<p class="hinweis tt">Regiesatz = Kosten des Geräts je Jahr ÷ Anzahl ÷ (Arbeitstage Kunde × Schichten × Stunden je Tag × Auslastung), Vollkosten mit Betriebskosten (wie OPEX der Mappe V6.1). Ein Preisbaustein mit Status Abruf und Gerät rechnet damit seinen Stundenpreis.</p></div>';
@@ -14363,7 +14366,7 @@ document.addEventListener('keydown', function (e) {
           '<td class="z">' + eingabe(b.concat('hi'), typ, { klasse: 'zelle', label: p.label + ' obere Grenze', einheit: art === 'faktor' ? '% Plan' : art === 'delta' ? 'Pp.' : 'Tage' }) + '</td>' +
           '<td>' + eingabe(b.concat('begruendung'), 'text', { klasse: 'zelle' + (L[i].begruendung ? '' : ' fehl-leer'), label: p.label + ' Begründung', platzhalter: 'Quelle der Spanne' }) + '</td>' +
           '<td class="c"><button type="button" class="btn klein" data-act="rk-vorschlag" data-id="' + esc(p.id) + '" title="Spanne des Projekts entfernen">Vorschlag</button></td></tr>';
-      }).join('') + '</tbody></table></div><p class="hinweis tt">Vorschläge liegen symmetrisch um den Plan. Spannen aus der Nachkalkulation laufender Projekte kommen mit den Stammdaten der Gesellschaft; erst mit ihnen gibt die Simulation ein Urteil über den Risikosatz.</p></div>';
+      }).join('') + '</tbody></table></div><p class="hinweis tt">Vorschläge liegen symmetrisch um den Plan, bei den Mengen ±10 %. Hat der Standort nur einen Kunden, die Mengenspanne aus dessen Abrufverhalten begründen und nicht beim Vorschlag belassen. Spannen aus der Nachkalkulation laufender Projekte kommen mit den Stammdaten der Gesellschaft; erst mit ihnen gibt die Simulation ein Urteil über den Risikosatz.</p></div>';
     // Ereignisse (in Light nur, wenn genutzt)
     var E = (P.risiko && P.risiko.ereignisse) || [];
     if (zeige('ereignisse')) {

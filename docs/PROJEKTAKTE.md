@@ -221,7 +221,7 @@ Abrufstunden (Nr. 24).
 | `abruf` | Objekt |  |  | Abrufstunden (Nr. 24) |
 | `abruf.gemeinkosten` | Zahl 0–1 |  |  | Gemeinkostenzuschlag auf den Stundensatz; ohne Angabe indirekte ÷ direkte Personalkosten (Vollkosten) |
 | `abruf.begruendung` | Text |  |  | Begründung, wenn der Satz unter dem kalkulierten liegt |
-| `abruf.ffzAuslastung` | Zahl 0–1 |  |  | Auslastung der Geräte für den Regiesatz, ohne Angabe 40 % (V6.1 OPEX AI5) |
+| `abruf.ffzAuslastung` | Zahl 0–1 |  |  | Auslastung der Geräte für den Regiesatz: geplante Belastung (Einsatzstunden ÷ verfügbare Stunden), nicht die technische Verfügbarkeit; ohne Angabe 40 % (V6.1 OPEX AI5) |
 | `abruf.ffzBetriebskosten` | Zahl ≥ 0 |  |  | Betriebskostenzuschlag auf den Regiesatz, ohne Angabe 20 % (V6.1 OPEX AJ5) |
 | `abruf.ffzSchichten` | Zahl ≥ 0 |  |  | Schichten je Tag für den Regiesatz, ohne Angabe 1 (V6.1 COCKPIT D22) |
 
@@ -463,7 +463,7 @@ Investitionen.
 | `capex[].vonJahr` | ganze Zahl | ja |  | erstes Jahr der Abschreibung |
 | `capex[].bisJahr` | ganze Zahl |  |  | letztes Jahr der Abschreibung; entfällt mit Nutzungsdauer |
 | `capex[].nutzungsdauer` | Zahl ≥ 0 |  |  | wirtschaftliche Nutzungsdauer in Monaten (Nr. 60); ohne Angabe Abschreibung über vonJahr bis bisJahr im Vertrag |
-| `capex[].verwertung` | Auswahl: weiter, verkauf, keine |  |  | Was nach dem Einsatz geschieht: weiter (Weiterverwendung, nur Wertverzehr im Vertrag), verkauf (Verkauf oder Rücknahme zum Restwert), keine (Vertrag trägt alles); ohne Angabe aus Restwert und Nutzungsdauer |
+| `capex[].verwertung` | Auswahl: weiter, verkauf, keine |  |  | Was nach dem Einsatz geschieht: weiter (Weiterverwendung, nur Wertverzehr im Vertrag; nur wenn das Gerät ohne Umbau bei einem anderen Kunden einsetzbar ist), verkauf (Verkauf oder Rücknahme zum Restwert), keine (Vertrag trägt alles); ohne Angabe aus Restwert und Nutzungsdauer |
 | `capex[].einsatzBisJahr` | ganze Zahl |  |  | Einsatz bis zu diesem Jahr; ohne Angabe bis zum Ende des Projekts, auch über die Abschreibung hinaus (Nr. 17) |
 | `capex[].restwert` | Zahl ≥ 0 |  |  | Nettoerlös bei Verkauf oder Rücknahme am Ende des Einsatzes, nach Kosten der Verwertung |
 | `capex[].zinsen` | ja/nein |  |  | kalkulatorische Zinsen rechnen |
