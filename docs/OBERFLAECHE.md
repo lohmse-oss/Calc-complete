@@ -107,6 +107,16 @@ Für selten geänderte Werte, die viel Breite kosten, etwa Jahresreihen. Die Zel
 - Enter oder „Fertig“ übernimmt, Esc nimmt alle Änderungen seit dem Öffnen zurück, ein Klick daneben schließt. Es ist nur ein Feld offen.
 - Nicht für Werte, die bei der Hauptaufgabe jedes Mal gebraucht werden.
 
+## Längere Arbeit
+
+- Was länger als 0,3 s dauern kann, zeigt eine Anzeige mit bewegtem Zeichen, kurzem Text (was läuft) und Fortschritt „3 von 12“. Ist kein
+  Fortschritt bekannt, steht ab 3 s die verstrichene Zeit. Kürzere Vorgänge blitzen nicht auf.
+- Die Bewegung läuft weiter, während die Seite rechnet (CSS nur auf `transform` und `opacity`). Bei verringerter Bewegung wechselt die
+  Helligkeit. Vorleseprogramme melden den Text einmal (`role="status"`).
+- Alte Werte sind als „Wird neu berechnet“ oder „Veraltet“ gekennzeichnet. Speichern, Übergabe, Export und Druck warten auf das gültige
+  Ergebnis, auch wenn währenddessen eine neue Eingabe kommt. Dafür gibt es eigene Tests.
+- Rechnen im Hintergrund mit *Abbrechen* ist keine Pflicht, sondern nur dort vorgesehen, wo gemessene Wartezeiten die Arbeit stören.
+
 ## Geführter Ablauf und Abhaken
 
 - **Nächster Schritt:** genau einer, mit Knopf. Reihenfolge: neue Stände der Mappe, Fehler, offene Arbeitsschritte, Warnungen, Freigabe.
