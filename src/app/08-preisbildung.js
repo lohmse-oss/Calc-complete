@@ -213,6 +213,11 @@
     return out;
   }
   var VT_GRUPPEN = [['personal', 'Personal direkt'], ['fremdpersonal', 'Fremdpersonal'], ['overhead', 'Indirekte Personalkosten'], ['capex', 'Investitionen'], ['opex', 'Betrieb & Leasing'], ['miete', 'Flächen & Miete'], ['fremd', 'Fremdleistungen'], ['sopro', 'Sonderprozesse'], ['implementierung', 'Implementierung']];
+  // Mindestbesetzung laut Prozesszeitentool als Tooltip: Dieser Teil bleibt bei weniger Menge
+  function vtMindest(id) {
+    var x = ok() ? S.R.personal.filter(function (p) { return p.id === id; })[0] : null, a = x && x.mindestAnteil ? S.R.jahre.map(function (j) { return x.mindestAnteil[j] || 0; }) : [], lo = Math.min.apply(null, a), hi = Math.max.apply(null, a);
+    return a.length && hi > 0 ? ' title="Mindestbesetzung laut Prozesszeitentool: ' + (hi - lo > 0.005 ? pct(lo, 0) + ' bis ' : '') + pct(hi, 0) + ' der Stunden. Sie bleiben bei weniger Menge."' : '';
+  }
   ANSICHTEN.verteilung = function () {
     var P = S.P, R = ok() ? S.R : null, vt = P.verteilung || {}, pbs = (P.preise || []), nurOffen = !!S.filter.vtOffen;
     var kp = kostenpositionen(), k = R ? kennzahlen() : null;
@@ -259,7 +264,7 @@
             }).join('') +
             '<td class="z' + (offen ? ' rot' : '') + '">' + (treiber ? 'Treiber' : (v ? pct(s, 0) : 'offen')) + '</td>';
         }
-        rows += '<tr class="' + (offen ? 'offen' : '') + '"><td class="name">' + esc(x.name) + (v && v.quelle === 'prozesszeitentool' ? ' <span class="chip pzt">PZT</span>' : '') + (v && v.korrektur ? ' <span class="chip abw" title="Korrektur von Hand">Korr.</span>' : '') +
+        rows += '<tr class="' + (offen ? 'offen' : '') + '"><td class="name">' + esc(x.name) + (v && v.quelle === 'prozesszeitentool' ? ' <span class="chip pzt"' + vtMindest(x.id) + '>PZT</span>' : '') + (v && v.korrektur ? ' <span class="chip abw" title="Korrektur von Hand">Korr.</span>' : '') +
           (sk ? ' <span class="chip sl" title="' + esc(sk.erkl) + '">' + esc(sk.text) + '</span>' : '') + '</td><td class="z">' + (x.kosten === null ? '–' : euro(x.kosten)) + '</td>' + cells +
           '<td class="c">' + (sonder || treiber ? '' : sk ? '<button type="button" class="btn klein" data-act="vt-loesen" data-id="' + esc(x.id) + '" title="Schlüssel lösen: die heutigen Anteile werden feste Anteile zum Bearbeiten">lösen</button>'
             : '<button type="button" class="btn klein" data-act="vt-gleich" data-id="' + esc(x.id) + '" title="gleichmäßig auf alle Plan-Preisbausteine mit Menge">gleich</button>' +

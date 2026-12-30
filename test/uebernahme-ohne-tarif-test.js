@@ -195,6 +195,13 @@ const ZX = UE.uebernimm(projektPause('unbezahlt'), Z0, { lohngruppen: LG }), zf 
 ok(zf(0)[J[0]] === undefined && !!zf(0)[J[1]] && zf(1) === undefined && zf(2) === undefined && ZX.hinweise.some((h) => /zeitarten/.test(h)), 'falsche Summe und unlesbare Zeitarten: übergangen und benannt, der Rest bleibt');
 const R1 = K.rechne(ZX.projekt), R2 = K.rechne(UE.uebernimm(projektPause('unbezahlt'), copy(UP), { lohngruppen: LG }).projekt);
 ok(R1.personal.every((p, i) => J.every((y) => p.kosten[y] === R2.personal[i].kosten[y])), 'Zeitarten ändern keine Kosten');
+// Mindestbesetzung (Nr. 93): fest an der Funktion, Unlesbares entfällt, eine Übergabe ohne sie nimmt sie wieder weg; bei Planmenge gleiche Kosten
+const MB = copy(UP), mf = (P, i) => P.personal.find((f) => f.pzt === UP.zeilen[i].id); MB.zeilen[0].mindestbesetzungStunden = { [J[0]]: UP.zeilen[0].abdeckungsStunden[J[0]] / 2 }; MB.zeilen[1].mindestbesetzungStunden = { [J[0]]: -5, [J[1]]: 'x' };
+const MX = UE.uebernimm(projektPause('unbezahlt'), copy(MB), { lohngruppen: LG }), RM = K.rechne(MX.projekt);
+ok(mf(MX.projekt, 0).mindestbesetzungStunden[J[0]] > 0 && mf(MX.projekt, 1).mindestbesetzungStunden === undefined && SC.pruefe(MX.projekt).fehler.length === 0, 'Mindestbesetzung: lesbare Stunden an der Funktion, Projektakte gültig');
+near(RM.personal.find((p) => p.id === mf(MX.projekt, 0).id).mindestAnteil[J[0]], 0.5, 'Mindestbesetzung bindet die Hälfte der Stunden', 1e-6);
+ok(RM.personal.every((p, i) => J.every((y) => p.kosten[y] === R2.personal[i].kosten[y])), 'Mindestbesetzung ändert die Kosten der Planmenge nicht');
+ok(mf(UE.uebernimm(MX.projekt, copy(UP), {}).projekt, 0).mindestbesetzungStunden === undefined, 'neue Übergabe ohne Mindestbesetzung: Feld entfällt');
 const PX = copy(PB); PX.lohn.pause = 'manchmal';
 ok(K.pruefe(PX).fehler.some((t) => /Lohn Pause: „manchmal“ unbekannt/.test(t)) && SC.pruefe(PX).fehler.length > 0, 'unbekannte Angabe zur Pause: Kern und Schema melden sie');
 

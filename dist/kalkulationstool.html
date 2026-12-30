@@ -1666,7 +1666,7 @@ table.guv td, table.guv th { white-space: nowrap; }
         kosten[j] = k; ressource[j] = brutto; stundensatz[j] = ag * (1 + pz.quote);
       });
       return { id: f.id, name: f.name, typ: 'personal', block: 'personal', saetze: f.saetze || null, herkunft: 'eigen', bedarf: modus, ohneAnlauf: ohneAnl, ohneSaison: ohneSai,
-        quelleFte: modus === 'pzt' ? 'prozesszeitentool' : modus === 'netto' ? 'bruttofaktor' : modus, jahre: zeilen, kosten: kosten, ressource: ressource, stundensatz: stundensatz };
+        quelleFte: modus === 'pzt' ? 'prozesszeitentool' : modus === 'netto' ? 'bruttofaktor' : modus, jahre: zeilen, kosten: kosten, ressource: ressource, stundensatz: stundensatz, mindestAnteil: mindestJeJahr(f, ach.jahre) };
     });
   }
 
@@ -1690,7 +1690,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     });
     if (geschaetzt) ctx.fremdGeschaetzt.push(f.name);
     return { id: f.id, name: f.name, typ: 'fremdpersonal', block: 'fremdpersonal', saetze: f.saetze || null, herkunft: 'fremd', dienstleister: f.dienstleister || '',
-      quelleStunden: geschaetzt ? 'fte' : (f.pzt ? 'prozesszeitentool' : 'hand'), ohneAnlauf: ohneAnl, jahre: zeilen, kosten: kosten, ressource: ressource, stundensatz: stundensatz, mindestKosten: mindest };
+      quelleStunden: geschaetzt ? 'fte' : (f.pzt ? 'prozesszeitentool' : 'hand'), ohneAnlauf: ohneAnl, jahre: zeilen, kosten: kosten, ressource: ressource, stundensatz: stundensatz, mindestKosten: mindest, mindestAnteil: mindestJeJahr(f, ach.jahre) };
   }
   // Satz des Dienstleisters: genannter Jahreswert, sonst Vorjahr mit Steigerung
   function fremdSatz(f, i, j, vorjahr, ctx) {
@@ -2509,7 +2509,17 @@ table.guv td, table.guv th { white-space: nowrap; }
     var f = volumenFaktor(x, v, plan, scen, j);
     return typeof v.fix === 'number' ? v.fix + (1 - v.fix) * f : f;
   }
+  // Mindestbesetzung aus dem Prozesszeitentool (Nr. 93): Anteil der Einsatzstunden, der bei jeder Menge bleibt; ein Wert in der Verteilung geht vor
+  function mindestJeJahr(f, jahre) {
+    var M = f.mindestbesetzungStunden, a = {}; if (!M) return null;
+    jahre.forEach(function (j) { var h = num(jahresWert(f.stunden, j, 0)); a[j] = h > 0 ? Math.min(1, num(M[j]) / h) : 0; });
+    return a;
+  }
   function volumenFaktor(x, v, plan, scen, j) {
+    var f = stufenFaktor(x, v, plan, scen, j), eigen = v.mindest !== undefined && v.mindest !== null;
+    return x.mindestAnteil && !eigen ? Math.max(f, num(x.mindestAnteil[j])) : f;
+  }
+  function stufenFaktor(x, v, plan, scen, j) {
     var d0 = 0, d1 = 0;
     Object.keys(v.treiber).forEach(function (id) { var w = num(v.treiber[id]); d0 += w * num((plan[id] || {})[j]); if (scen) d1 += w * num((scen[id] || {})[j]); });
     if (!x.ressource) return typeof v.fix === 'number' && d0 > 0 ? d1 / d0 : 1;
@@ -3619,6 +3629,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       schichtzuschlagSteuerfrei: JW('steuerfreier Teil des Schichtzuschlags je Jahr nach § 3b EStG (sonst aus dem Schichtmodell)', { nur: NUR_EIGEN }),
       stunden: JW('Einsatz- bzw. Abdeckungsstunden je Jahr', { min: 0 }),
       pausenStunden: JW('Pausenstunden je Jahr aus dem Prozesszeitentool (Übergabe ohne Tarif); sie liegen außerhalb der Einsatzstunden und zählen nur bei bezahlter Pause (`lohn.pause`) zur bezahlten Zeit', { nur: NUR_EIGEN, min: 0 }),
+      mindestbesetzungStunden: JW('davon Stunden der Mindestbesetzung je Jahr aus dem Prozesszeitentool (Nr. 93); sie bleiben bei weniger Menge', { min: 0 }),
       zeitarten: je('Einsatzstunden je Jahr und Zeitart aus dem Prozesszeitentool (Übergabe ohne Tarif, Nr. 67); Summe = Einsatzstunden; beim Fremdpersonal Grundlage der vereinbarten Zuschläge (Nr. 81), sonst nur zur Anzeige', { art: 'jahr', name: 'Jahr' }, objekt('Stunden je Zeitart', {
         werktag: Z('Werktag, Tag', { min: 0 }), werktagNacht: Z('Werktag, Nacht', { min: 0 }), samstag: Z('Samstag, Tag', { min: 0 }), samstagNacht: Z('Samstag, Nacht', { min: 0 }),
         sonntag: Z('Sonntag, Tag', { min: 0 }), sonntagNacht: Z('Sonntag, Nacht', { min: 0 }), feiertag: Z('Feiertag, Tag', { min: 0 }), feiertagNacht: Z('Feiertag, Nacht', { min: 0 })
@@ -5156,6 +5167,11 @@ table.guv td, table.guv th { white-space: nowrap; }
     var r = {}; jahre.forEach(function (y) { var v = (z.pausenStunden || {})[y]; if (ok(v) && v > 0) r[y] = v; });
     if (Object.keys(r).length) f.pausenStunden = r; else delete f.pausenStunden;
   }
+  // Stunden der Mindestbesetzung (Nr. 93): fehlen sie, kennt die Übergabe sie nicht oder es gibt keine
+  function mindestAus(f, z, jahre) {
+    var r = {}; jahre.forEach(function (y) { var v = (z.mindestbesetzungStunden || {})[y]; if (ok(v) && v > 0) r[y] = v; });
+    if (Object.keys(r).length) f.mindestbesetzungStunden = r; else delete f.mindestbesetzungStunden;
+  }
   // Stunden je Zeitart lesen: nur bekannte Zeitarten mit Werten über 0; eine Summe neben den Personenstunden wird benannt und übergangen
   var ZEITARTEN = ['werktag', 'werktagNacht', 'samstag', 'samstagNacht', 'sonntag', 'sonntagNacht', 'feiertag', 'feiertagNacht'];
   function zeitartenLesen(z, merke, glatt) {
@@ -5198,7 +5214,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       hinweise.push('Stunden je Tag: Die Kalkulation rechnet je Anwesenheitstag mit ' + stundenText(tag) + ' h Arbeitszeit, das Prozesszeitentool plant ' + stundenText(p.schichtzeit) + ' h Arbeitszeit je Schicht (jeweils ohne Pause)' +
         '. Bei abweichenden Werten passen die Brutto-FTE nicht zur Planung; Stunden je Tag unter Kalender, Lohn & Schicht prüfen');
   }
-  var PZT_REIHEN = ['koepfe', 'stunden', 'abdeckungsStunden', 'fteNetto', 'fteBrutto', 'zuschlagAnteil', 'zuschlagSteuerfreiAnteil', 'pausenStunden', 'anwesenheitsStunden'];
+  var PZT_REIHEN = ['koepfe', 'stunden', 'abdeckungsStunden', 'fteNetto', 'fteBrutto', 'zuschlagAnteil', 'zuschlagSteuerfreiAnteil', 'pausenStunden', 'anwesenheitsStunden', 'mindestbesetzungStunden'];
   var LP_LISTEN = { flaechen: { text: ['name'], zahl: ['m2', 'mieteM2Monat', 'nebenkostenM2Monat'] }, investitionen: { text: ['name', 'einheit', 'kategorie'], zahl: ['menge', 'preis'] },
     ffz: { text: ['name', 'typ', 'beschaffung'], zahl: ['anzahl', 'laufzeitMonate', 'preisMonat', 'preis'] } };
   function istObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
@@ -5757,7 +5773,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       }
       abgleichen(f, { fteBrutto: jahresreihe(z.fteBrutto, jahreU) || undefined, fteNetto: jahresreihe(z.fteNetto, jahreU) || undefined,
         stunden: jahresreihe(z.abdeckungsStunden, jahreU) || undefined, schichtzuschlag: szU, schichtzuschlagSteuerfrei: sfU }, o, q);
-      pauseAus(f, z, jahreU); zeitartenAus(f, z, jahreU);
+      pauseAus(f, z, jahreU); mindestAus(f, z, jahreU); zeitartenAus(f, z, jahreU);
       if (f.schichtzuschlag && f.schichtmodell) hinweise.push(f.name + ': Schichtzuschlag kommt ' + (ausStruktur ? 'aus der Zeitstruktur des Prozesszeitentools mit dem Zuschlagswerk der Kalkulation' : 'aus dem Prozesszeitentool') + ', das Schichtmodell der Kalkulation gilt nur noch im Excel-Modus');
       zuordnung.push({ zeile: z.id, personal: f.id, name: f.name, neu: neu });
 
@@ -13034,6 +13050,11 @@ document.addEventListener('keydown', function (e) {
     return out;
   }
   var VT_GRUPPEN = [['personal', 'Personal direkt'], ['fremdpersonal', 'Fremdpersonal'], ['overhead', 'Indirekte Personalkosten'], ['capex', 'Investitionen'], ['opex', 'Betrieb & Leasing'], ['miete', 'Flächen & Miete'], ['fremd', 'Fremdleistungen'], ['sopro', 'Sonderprozesse'], ['implementierung', 'Implementierung']];
+  // Mindestbesetzung laut Prozesszeitentool als Tooltip: Dieser Teil bleibt bei weniger Menge
+  function vtMindest(id) {
+    var x = ok() ? S.R.personal.filter(function (p) { return p.id === id; })[0] : null, a = x && x.mindestAnteil ? S.R.jahre.map(function (j) { return x.mindestAnteil[j] || 0; }) : [], lo = Math.min.apply(null, a), hi = Math.max.apply(null, a);
+    return a.length && hi > 0 ? ' title="Mindestbesetzung laut Prozesszeitentool: ' + (hi - lo > 0.005 ? pct(lo, 0) + ' bis ' : '') + pct(hi, 0) + ' der Stunden. Sie bleiben bei weniger Menge."' : '';
+  }
   ANSICHTEN.verteilung = function () {
     var P = S.P, R = ok() ? S.R : null, vt = P.verteilung || {}, pbs = (P.preise || []), nurOffen = !!S.filter.vtOffen;
     var kp = kostenpositionen(), k = R ? kennzahlen() : null;
@@ -13080,7 +13101,7 @@ document.addEventListener('keydown', function (e) {
             }).join('') +
             '<td class="z' + (offen ? ' rot' : '') + '">' + (treiber ? 'Treiber' : (v ? pct(s, 0) : 'offen')) + '</td>';
         }
-        rows += '<tr class="' + (offen ? 'offen' : '') + '"><td class="name">' + esc(x.name) + (v && v.quelle === 'prozesszeitentool' ? ' <span class="chip pzt">PZT</span>' : '') + (v && v.korrektur ? ' <span class="chip abw" title="Korrektur von Hand">Korr.</span>' : '') +
+        rows += '<tr class="' + (offen ? 'offen' : '') + '"><td class="name">' + esc(x.name) + (v && v.quelle === 'prozesszeitentool' ? ' <span class="chip pzt"' + vtMindest(x.id) + '>PZT</span>' : '') + (v && v.korrektur ? ' <span class="chip abw" title="Korrektur von Hand">Korr.</span>' : '') +
           (sk ? ' <span class="chip sl" title="' + esc(sk.erkl) + '">' + esc(sk.text) + '</span>' : '') + '</td><td class="z">' + (x.kosten === null ? '–' : euro(x.kosten)) + '</td>' + cells +
           '<td class="c">' + (sonder || treiber ? '' : sk ? '<button type="button" class="btn klein" data-act="vt-loesen" data-id="' + esc(x.id) + '" title="Schlüssel lösen: die heutigen Anteile werden feste Anteile zum Bearbeiten">lösen</button>'
             : '<button type="button" class="btn klein" data-act="vt-gleich" data-id="' + esc(x.id) + '" title="gleichmäßig auf alle Plan-Preisbausteine mit Menge">gleich</button>' +

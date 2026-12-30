@@ -364,6 +364,7 @@ Direktes Personal: Eigenpersonal mit Lohnkette oder Fremdpersonal mit Stundensat
 | `personal[].schichtzuschlagSteuerfrei` | Zahl oder Zahl je Jahr |  |  | steuerfreier Teil des Schichtzuschlags je Jahr nach § 3b EStG (sonst aus dem Schichtmodell) (nur bei herkunft eigen) |
 | `personal[].stunden` | Zahl ≥ 0 oder je Jahr |  |  | Einsatz- bzw. Abdeckungsstunden je Jahr |
 | `personal[].pausenStunden` | Zahl ≥ 0 oder je Jahr |  |  | Pausenstunden je Jahr aus dem Prozesszeitentool (Übergabe ohne Tarif); sie liegen außerhalb der Einsatzstunden und zählen nur bei bezahlter Pause (`lohn.pause`) zur bezahlten Zeit (nur bei herkunft eigen) |
+| `personal[].mindestbesetzungStunden` | Zahl ≥ 0 oder je Jahr |  |  | davon Stunden der Mindestbesetzung je Jahr aus dem Prozesszeitentool (Nr. 93); sie bleiben bei weniger Menge |
 | `personal[].zeitarten` | je Jahr |  |  | Einsatzstunden je Jahr und Zeitart aus dem Prozesszeitentool (Übergabe ohne Tarif, Nr. 67); Summe = Einsatzstunden; beim Fremdpersonal Grundlage der vereinbarten Zuschläge (Nr. 81), sonst nur zur Anzeige |
 | `personal[].zeitarten.*.werktag` | Zahl ≥ 0 |  |  | Werktag, Tag |
 | `personal[].zeitarten.*.werktagNacht` | Zahl ≥ 0 |  |  | Werktag, Nacht |

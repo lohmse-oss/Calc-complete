@@ -42,5 +42,12 @@ near(rechne(mitFix(0.4)).kostentraeger[0].selbstkosten.fix, 90000, 'fixe Selbstk
 const erg = (fix) => { const B2 = RI.basis(mitFix(fix)), p = [{ id: 'menge.alle', art: 'faktor' }]; return RI.lauf(B2, p, [0.9], []).ergebnis; };
 near(erg(0) - erg(1), 20000, 'Risiko: 10 % weniger Menge trifft das Ergebnis um die fixen Kosten', 1);
 
+// ── Mindestbesetzung aus dem Prozesszeitentool (Nr. 93): 10.000 h im Jahr zu 30 €, davon 9.500 h gebunden ──
+const mitMind = (h, v) => { const P = projekt(); P.positionen = P.positionen.slice(1); P.personal = [{ id: 'f', name: 'F', herkunft: 'fremd', stundensatz: 30, steigerung: 0, stunden: je(10000) }]; if (h) P.personal[0].mindestbesetzungStunden = je(h);
+  delete P.verteilung.a; P.verteilung.f = Object.assign({ quelle: 'prozesszeitentool', treiber: { pa: 10 } }, v); return P; };
+near(kosten(mitMind(), 0.9), 540000, 'ohne Mindestbesetzung folgt das Personal ganz'); near(kosten(mitMind(9500), 0.9), 570000, 'Mindestbesetzung hält 95 % der Stunden');
+near(kosten(mitMind(9500), 0.98), 588000, 'über der Mindestbesetzung folgt das Personal'); near(kosten(mitMind(9500, { mindest: 0 }), 0.9), 540000, 'Wert in der Verteilung geht vor');
+near(rechne(mitMind(9500)).ueberleitung.ebita, rechne(mitMind()).ueberleitung.ebita, 'Planmenge unverändert'); near(rechne(mitMind(9500)).kostentraeger[0].selbstkosten.fix, 580000, 'fixe Selbstkosten enthalten die Mindestbesetzung');
+
 console.log(fails ? fails + ' von ' + n + ' FEHLER' : 'Optionstest: ' + n + ' Prüfungen bestanden');
 process.exit(fails ? 1 : 0);

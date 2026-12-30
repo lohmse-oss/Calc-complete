@@ -279,6 +279,11 @@
     var r = {}; jahre.forEach(function (y) { var v = (z.pausenStunden || {})[y]; if (ok(v) && v > 0) r[y] = v; });
     if (Object.keys(r).length) f.pausenStunden = r; else delete f.pausenStunden;
   }
+  // Stunden der Mindestbesetzung (Nr. 93): fehlen sie, kennt die Übergabe sie nicht oder es gibt keine
+  function mindestAus(f, z, jahre) {
+    var r = {}; jahre.forEach(function (y) { var v = (z.mindestbesetzungStunden || {})[y]; if (ok(v) && v > 0) r[y] = v; });
+    if (Object.keys(r).length) f.mindestbesetzungStunden = r; else delete f.mindestbesetzungStunden;
+  }
   // Stunden je Zeitart lesen: nur bekannte Zeitarten mit Werten über 0; eine Summe neben den Personenstunden wird benannt und übergangen
   var ZEITARTEN = ['werktag', 'werktagNacht', 'samstag', 'samstagNacht', 'sonntag', 'sonntagNacht', 'feiertag', 'feiertagNacht'];
   function zeitartenLesen(z, merke, glatt) {
@@ -321,7 +326,7 @@
       hinweise.push('Stunden je Tag: Die Kalkulation rechnet je Anwesenheitstag mit ' + stundenText(tag) + ' h Arbeitszeit, das Prozesszeitentool plant ' + stundenText(p.schichtzeit) + ' h Arbeitszeit je Schicht (jeweils ohne Pause)' +
         '. Bei abweichenden Werten passen die Brutto-FTE nicht zur Planung; Stunden je Tag unter Kalender, Lohn & Schicht prüfen');
   }
-  var PZT_REIHEN = ['koepfe', 'stunden', 'abdeckungsStunden', 'fteNetto', 'fteBrutto', 'zuschlagAnteil', 'zuschlagSteuerfreiAnteil', 'pausenStunden', 'anwesenheitsStunden'];
+  var PZT_REIHEN = ['koepfe', 'stunden', 'abdeckungsStunden', 'fteNetto', 'fteBrutto', 'zuschlagAnteil', 'zuschlagSteuerfreiAnteil', 'pausenStunden', 'anwesenheitsStunden', 'mindestbesetzungStunden'];
   var LP_LISTEN = { flaechen: { text: ['name'], zahl: ['m2', 'mieteM2Monat', 'nebenkostenM2Monat'] }, investitionen: { text: ['name', 'einheit', 'kategorie'], zahl: ['menge', 'preis'] },
     ffz: { text: ['name', 'typ', 'beschaffung'], zahl: ['anzahl', 'laufzeitMonate', 'preisMonat', 'preis'] } };
   function istObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
@@ -880,7 +885,7 @@
       }
       abgleichen(f, { fteBrutto: jahresreihe(z.fteBrutto, jahreU) || undefined, fteNetto: jahresreihe(z.fteNetto, jahreU) || undefined,
         stunden: jahresreihe(z.abdeckungsStunden, jahreU) || undefined, schichtzuschlag: szU, schichtzuschlagSteuerfrei: sfU }, o, q);
-      pauseAus(f, z, jahreU); zeitartenAus(f, z, jahreU);
+      pauseAus(f, z, jahreU); mindestAus(f, z, jahreU); zeitartenAus(f, z, jahreU);
       if (f.schichtzuschlag && f.schichtmodell) hinweise.push(f.name + ': Schichtzuschlag kommt ' + (ausStruktur ? 'aus der Zeitstruktur des Prozesszeitentools mit dem Zuschlagswerk der Kalkulation' : 'aus dem Prozesszeitentool') + ', das Schichtmodell der Kalkulation gilt nur noch im Excel-Modus');
       zuordnung.push({ zeile: z.id, personal: f.id, name: f.name, neu: neu });
 

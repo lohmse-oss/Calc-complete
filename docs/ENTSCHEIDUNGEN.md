@@ -1508,7 +1508,7 @@ Gerechnet in `src/kilometer.js`. Absicherung: `test/kilometer-test.js`, `test/ko
 
 - **Entscheidung (30.12.2026):** Hat eine Kostenposition Treiber und einen gesetzten Fixanteil, bleibt der fixe Teil bei anderer Menge stehen; nur der Rest folgt dem Treibervolumen. Vorher blieb der Fixanteil neben Treibern ohne Wirkung.
 - **Folge:** Kipppunkte, Tornado, Simulation, Bandpreise, Staffeln und Selbstkosten bei Mindestmenge ändern sich. Preise und EBITA bei Planmenge bleiben gleich.
-- **Grenze:** Die Mindestbesetzung wirkt, wenn sie in der Verteilung eingetragen ist. Die Übergabe des Prozesszeitentools nennt sie noch nicht.
+- **Mindestbesetzung:** siehe Nr. 93.
 
 Gerechnet in `treiberFaktor`. Absicherung: `test/optionen-test.js`.
 
@@ -1521,6 +1521,15 @@ Gerechnet in `treiberFaktor`. Absicherung: `test/optionen-test.js`.
 - **Unverändert:** Optionszeitraum über das Vertragsende (Nr. 27), Abrufpositionen, unverbindliche Mengen, Excel-Modus.
 
 Gerechnet in `optionsKosten` und `optionsErgebnis`. Absicherung: `test/optionen-test.js`.
+
+### 93 Mindestbesetzung aus dem Prozesszeitentool
+
+- **Entscheidung (30.12.2026):** Die Übergabe nennt je Zeile und Jahr die Stunden der Mindestbesetzung (`mindestbesetzungStunden`). Bei weniger Menge fallen die Personalkosten nicht unter diesen Anteil. Ein Mindestwert in der Verteilung (`verteilung.mindest`) geht vor.
+- **Wirkung:** Kipppunkte, Tornado, Simulation, Bandpreise, Staffeln und die Aufteilung in fixe und variable Kosten. Preise und EBITA bei Planmenge bleiben gleich.
+- **Altbestand:** Ohne neue Übernahme aus dem Prozesszeitentool rechnet ein Projekt wie bisher.
+- **Grenze:** Die Leitung über die Spanne zählt nicht als Mindestbesetzung.
+
+Gerechnet in `mindestJeJahr` und `volumenFaktor`. Absicherung: `test/optionen-test.js`, `test/uebernahme-ohne-tarif-test.js`.
 
 ## Noch offen (Werte, keine Grundsatzfragen)
 

@@ -74,6 +74,10 @@ bei bezahlter Pause zahlt die Kalkulation Arbeit und Pause. Dateien ohne diese F
 Jede Stunde steht in genau einer Zeitart (Feiertag vor Sonntag vor Samstag), die Summe ist `abdeckungsStunden`. Die Nachtzeit
 nennt `betrieb.nacht` = `{ von: 22, bis: 6 }`. Keine Sätze, keine Beträge. Dateien ohne diese Felder bleiben lesbar.
 
+**Mindestbesetzung** (seit 30.12.2026, Format bleibt v2, ENTSCHEIDUNGEN Nr. 93): `zeilen[].mindestbesetzungStunden` je Jahr nennt
+den Teil von `abdeckungsStunden`, den Mindestbesetzung und feste Stellen binden, gleich ob die Menge ihn ausfüllt. Ohne
+Mindestbesetzung fehlt das Feld. Ältere Dateien bleiben lesbar.
+
 **Block `geraete`** (seit 18.12.2026, Format bleibt v2, ENTSCHEIDUNGEN Nr. 51): je Gerät `id`, `name`, `verfuegbarkeit`, optional
 `ffzTyp` (Fahrzeugtyp des Lagerplaners), `anzahl` und `einsatzstunden` je Jahr, `anteile` je Jahr und Preisbaustein. Keine
 Geldwerte. Die Kalkulation legt je Gerät mit Bedarf eine Leasingposition im Betrieb an (auf Wunsch eine Investition mit dem

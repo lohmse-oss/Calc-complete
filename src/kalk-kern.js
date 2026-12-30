@@ -351,7 +351,7 @@
         kosten[j] = k; ressource[j] = brutto; stundensatz[j] = ag * (1 + pz.quote);
       });
       return { id: f.id, name: f.name, typ: 'personal', block: 'personal', saetze: f.saetze || null, herkunft: 'eigen', bedarf: modus, ohneAnlauf: ohneAnl, ohneSaison: ohneSai,
-        quelleFte: modus === 'pzt' ? 'prozesszeitentool' : modus === 'netto' ? 'bruttofaktor' : modus, jahre: zeilen, kosten: kosten, ressource: ressource, stundensatz: stundensatz };
+        quelleFte: modus === 'pzt' ? 'prozesszeitentool' : modus === 'netto' ? 'bruttofaktor' : modus, jahre: zeilen, kosten: kosten, ressource: ressource, stundensatz: stundensatz, mindestAnteil: mindestJeJahr(f, ach.jahre) };
     });
   }
 
@@ -375,7 +375,7 @@
     });
     if (geschaetzt) ctx.fremdGeschaetzt.push(f.name);
     return { id: f.id, name: f.name, typ: 'fremdpersonal', block: 'fremdpersonal', saetze: f.saetze || null, herkunft: 'fremd', dienstleister: f.dienstleister || '',
-      quelleStunden: geschaetzt ? 'fte' : (f.pzt ? 'prozesszeitentool' : 'hand'), ohneAnlauf: ohneAnl, jahre: zeilen, kosten: kosten, ressource: ressource, stundensatz: stundensatz, mindestKosten: mindest };
+      quelleStunden: geschaetzt ? 'fte' : (f.pzt ? 'prozesszeitentool' : 'hand'), ohneAnlauf: ohneAnl, jahre: zeilen, kosten: kosten, ressource: ressource, stundensatz: stundensatz, mindestKosten: mindest, mindestAnteil: mindestJeJahr(f, ach.jahre) };
   }
   // Satz des Dienstleisters: genannter Jahreswert, sonst Vorjahr mit Steigerung
   function fremdSatz(f, i, j, vorjahr, ctx) {
@@ -1194,7 +1194,17 @@
     var f = volumenFaktor(x, v, plan, scen, j);
     return typeof v.fix === 'number' ? v.fix + (1 - v.fix) * f : f;
   }
+  // Mindestbesetzung aus dem Prozesszeitentool (Nr. 93): Anteil der Einsatzstunden, der bei jeder Menge bleibt; ein Wert in der Verteilung geht vor
+  function mindestJeJahr(f, jahre) {
+    var M = f.mindestbesetzungStunden, a = {}; if (!M) return null;
+    jahre.forEach(function (j) { var h = num(jahresWert(f.stunden, j, 0)); a[j] = h > 0 ? Math.min(1, num(M[j]) / h) : 0; });
+    return a;
+  }
   function volumenFaktor(x, v, plan, scen, j) {
+    var f = stufenFaktor(x, v, plan, scen, j), eigen = v.mindest !== undefined && v.mindest !== null;
+    return x.mindestAnteil && !eigen ? Math.max(f, num(x.mindestAnteil[j])) : f;
+  }
+  function stufenFaktor(x, v, plan, scen, j) {
     var d0 = 0, d1 = 0;
     Object.keys(v.treiber).forEach(function (id) { var w = num(v.treiber[id]); d0 += w * num((plan[id] || {})[j]); if (scen) d1 += w * num((scen[id] || {})[j]); });
     if (!x.ressource) return typeof v.fix === 'number' && d0 > 0 ? d1 / d0 : 1;
