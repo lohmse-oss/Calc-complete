@@ -414,6 +414,12 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   ok(Pn.lohn.tarif[5] === 0 && Pn.personal.some((f) => f.lg === 5), 'Neue Lohngruppe aus dem Dialog im Tarif angelegt und der Funktion zugeordnet');
   ok(Pn.preise.map((x) => x.id).join() === 'pb-we,pb-ko,pb-va' && Pn.personal.every((f) => Pn.verteilung[f.id] && Pn.verteilung[f.id].quelle === 'prozesszeitentool'), 'Preisbausteine angelegt, Verteilung je Funktion vorgeschlagen');
   // Abschnitt N: Bedarf je Funktion, Arbeitszeit je Kopf aus dem Prozesszeitentool, Kalender gilt nur für die übrigen
+  // Gewicht von Hand: gilt als eigene Verteilung, die nächste Übernahme überschreibt sie nicht
+  await geh('verteilung');
+  const vtSel = '#main input[data-p*=".treiber."], #main input[data-p*=".anteile."]', vtId = await pg.$eval(vtSel, (e) => e.getAttribute('data-p').split('.')[1]), herkunft = () => pg.evaluate((k) => window.KALK_TEST.S.P.verteilung[k].quelle || '', vtId);
+  const vt0 = await herkunft(); await pg.fill(vtSel, '0,5'); await pg.keyboard.press('Tab'); await pg.waitForTimeout(150);
+  ok(vt0 === 'prozesszeitentool' && await herkunft() === '', 'Gewicht von Hand geändert: Verteilung gilt als eigene');
+  await pg.keyboard.press('Control+z'); await pg.waitForTimeout(150); ok(await herkunft() === 'prozesszeitentool', 'Strg+Z stellt die Herkunft wieder her');
   await pg.evaluate(() => window.KALK_TEST.aendere((P) => { P.personal.forEach((f) => { if (f.lg === undefined) f.lg = 5; }); }, 'Lohngruppe')); await pg.waitForTimeout(120);
   ok(Pn.personal.every((f) => f.bedarf === 'pzt' && f.arbeitszeit) && await pg.evaluate(() => window.KALK_TEST.S.R.personal.every((x) => x.bedarf === 'pzt' && Object.values(x.jahre).every((z) => z.kalender === 'prozesszeitentool'))),
     'Übernahme: Bedarf „pzt“, produktive Stunden je Kopf aus der Übergabe');

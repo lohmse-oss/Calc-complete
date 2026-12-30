@@ -420,9 +420,11 @@
       // Jahr dort wie die nächste Stufe gilt
       if (typeof m === 'number') { var o = {}, all = el.getAttribute('data-jall'); (all ? all.split(',') : [el.getAttribute('data-j0')]).forEach(function (j) { o[j] = m; }); setze(P, vl, o); }
     }
-    setze(P, p, wert);
+    setze(P, p, wert); vtVonHand(P, pfad(p));
     if (el.hasAttribute('data-nach')) NACH_AENDERUNG[el.getAttribute('data-nach')](P, p, wert);
   }
+  // Gewichte und Anteile von Hand: Die Verteilung gilt dann als eigene, die nächste Übernahme aus dem Prozesszeitentool ersetzt sie nicht mehr
+  function vtVonHand(P, p) { if (p[0] === 'verteilung' && (p[2] === 'treiber' || p[2] === 'anteile')) delete ((P.verteilung || {})[p[1]] || {}).quelle; }
   var NACH_AENDERUNG = {};
   // Wert für Verlauf und Meldung, wie ihn das Feld zeigt: Prozent mit %, Euro mit €, Auswahl mit ihrem Text, leer als „leer“
   function wertText(el, v) {

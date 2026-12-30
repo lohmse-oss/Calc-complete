@@ -808,7 +808,7 @@
     function verteile(f, anteile, stundenJ) {
       if (vtModus === 'keine' || !anteile || !Object.keys(anteile).length) return false;
       var alt = N.verteilung[f.id];
-      if (alt && alt.quelle !== QUELLE && vtModus !== 'ersetzen') { hinweise.push(f.name + ': Verteilung von Hand bleibt; der Vorschlag aus dem Prozesszeitentool wird nicht übernommen'); return false; }
+      if (alt && alt.quelle !== QUELLE && vtModus !== 'ersetzen') { hinweise.push(f.name + ': Verteilung von Hand bleibt; der Vorschlag aus dem Prozesszeitentool wird nicht übernommen (Verteilung löschen, um ihn zu erhalten)'); return false; }
       var h = {}, hGes = 0, ohne = {};
       jahreU.forEach(function (y) {
         var a = anteile[y]; if (!a) return;
@@ -829,7 +829,7 @@
       var v = { quelle: QUELLE };
       if (mitMenge) v.treiber = tr;
       else { v.anteile = {}; Object.keys(h).forEach(function (pb) { v.anteile[pb] = h[pb] / hGes; }); hinweise.push(f.name + ': Preisbausteine ohne Mengen, Verteilung nach Stundenanteil statt Treiber'); }
-      if (alt) ['mindest', 'stufe', 'korrektur'].forEach(function (k2) { if (alt[k2] !== undefined) v[k2] = alt[k2]; });
+      if (alt) ['mindest', 'stufe', 'korrektur', 'fix', 'begruendung'].forEach(function (k2) { if (alt[k2] !== undefined) v[k2] = alt[k2]; });
       N.verteilung[f.id] = v;
       return true;
     }

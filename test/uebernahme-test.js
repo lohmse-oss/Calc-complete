@@ -84,6 +84,7 @@ N2.personal.push({ id: 'manuell', name: 'Springer', lg: 6, fteBrutto: { 2027: 1 
 const U2 = copy(U0);
 zeile(U2, 'f2|MO-FR 2').fteBrutto[2028] += 1;
 U2.zeilen = U2.zeilen.filter((z) => z.id !== 'f3|24/7');
+N2.verteilung['pzt-f2-mo-fr-2'].fix = 0.4;
 const B = UE.uebernimm(N2, U2), NB = B.projekt;
 const b2 = NB.personal.find((f) => f.id === 'pzt-f2-mo-fr-2');
 near(b2.fteBrutto[2028], z2.fteBrutto[2028] + 1, 'Brutto-FTE aktualisiert');
@@ -92,6 +93,7 @@ ok(!NB.personal.some((f) => f.id === 'pzt-f3-24-7') && !NB.verteilung['pzt-f3-24
 ok(NB.personal.some((f) => f.id === 'manuell'), 'Einträge ohne Verknüpfung bleiben');
 ok(NB.verteilung['pzt-f1-mo-fr-2'].anteile['pb-we'] === 1 && B.hinweise.some((h) => /Staplerfahrer \(MO-FR 2\): Verteilung von Hand bleibt/.test(h)), 'Verteilung von Hand bleibt');
 ok(NB.verteilung['pzt-f2-mo-fr-2'].quelle === 'prozesszeitentool', 'Vorschlag des Prozesszeitentools wird erneuert');
+ok(NB.verteilung['pzt-f2-mo-fr-2'].fix === 0.4, 'Fixanteil von Hand bleibt beim Erneuern des Vorschlags');
 const d = B.aenderungen.find((x) => x.pfad === 'personal[pzt-f2-mo-fr-2].fteBrutto.2028');
 ok(d && d.neu - d.alt === 1, 'Änderungsliste mit alt und neu');
 const C = UE.uebernimm(N2, U2, { verteilung: 'ersetzen' });

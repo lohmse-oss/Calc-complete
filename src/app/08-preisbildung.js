@@ -403,7 +403,7 @@
     var id = t.getAttribute('data-id'), r = ok() && S.R.verteilungSchluessel && S.R.verteilungSchluessel[id];
     if (!r) { melde('Die Anteile stehen erst nach einer gültigen Rechnung fest'); return; }
     aendere(function (P) {
-      var v = P.verteilung[id]; delete v.schluessel; delete v.wie; delete v.korrektur;
+      var v = P.verteilung[id]; delete v.schluessel; delete v.wie; delete v.korrektur; delete v.quelle;
       v.anteile = festeAnteile(r.anteile);
     }, 'Schlüssel gelöst: feste Anteile');
   };
@@ -430,7 +430,7 @@
     var id = t.getAttribute('data-id'), v = (S.P.verteilung || {})[id];
     var a = v && vtRestAnteile(v, vtGleichZiele());
     if (!a) { melde('Kein Rest zu verteilen'); return; }
-    aendere(function (P) { P.verteilung[id].anteile = a; }, 'Verteilung: Rest auf 100 %');
+    aendere(function (P) { P.verteilung[id].anteile = a; delete P.verteilung[id].quelle; }, 'Verteilung: Rest auf 100 %');
   };
   AKTIONEN['vt-gleich'] = function (t) {
     var id = t.getAttribute('data-id'), ziele = vtGleichZiele();
@@ -438,7 +438,7 @@
     aendere(function (P) {
       var v = (P.verteilung = P.verteilung || {})[id] = P.verteilung[id] || {};
       v.anteile = vtGleichAnteile(ziele);
-      delete v.treiber; delete v.schluessel; delete v.wie;
+      delete v.treiber; delete v.schluessel; delete v.wie; delete v.quelle;
     }, 'Verteilung gleichmäßig');
   };
 
