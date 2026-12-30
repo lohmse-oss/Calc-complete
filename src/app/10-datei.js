@@ -54,15 +54,12 @@
   }
   function oeffneDatei(file) {
     if (zuGross(file)) return;
-    var fr = new FileReader();
-    fr.onload = function () {
-      var text = String(fr.result), d = null;
+    ARBEIT.mit('„' + file.name + '“ wird geöffnet', function () { return file.text(); }).then(function (text) {
+      var d = null;
       try { d = JSON.parse(text); } catch (e) { /* meldet SC.lies */ }
       if (d && UE.erkenne(d)) { uebergabe(d, file.name); return; }
       verwerfenOk().then(function (weiter) { if (weiter) oeffneText(text, file.name); });
-    };
-    fr.onerror = function () { frage('Datei lässt sich nicht lesen', '<p>' + esc(file.name) + '</p>'); };
-    fr.readAsText(file);
+    }, function () { frage('Datei lässt sich nicht lesen', '<p>' + esc(file.name) + '</p>'); });
   }
 
   // Leere Kalkulation: Laufzeit drei Jahre ab dem nächsten Jahr, Kalender mit üblichen Werten, Sätze noch leer

@@ -3,7 +3,7 @@
   // Prozesszeitentool, im Lagerplaner und im Leitstand). Die Kalkulation liest: Sie zeigt je Übergabe (auch die Vorgaben des Leitstands) den neuesten Stand der Mappe, ob er neuer ist
   // als die letzte Übernahme, und übernimmt ihn über den bekannten Dialog mit Abgleich. Sie gibt ihr Ergebnis frei (Format
   // kalk-ergebnis, src/ergebnis.js, ENTSCHEIDUNGEN Nr. 56), das der Leitstand anzeigt.
-  var MP = window.PZMAPPE, ERG = window.PZKALKERG;
+  var MP = window.PZMAPPE, ARBEIT = window.PZARBEIT, ERG = window.PZKALKERG;
   var MAPPE = null;          // offene Mappe { name, handle | null, eintraege, fehler }
   var MAPPE_GEMERKT = null;  // gemerkter Ordner, den der Browser erst nach einem Klick wieder öffnet
   var MAPPE_DANACH = null;   // was nach dem Einlesen folgt (Auswahl ohne geöffnete Kalkulation)
@@ -28,8 +28,11 @@
   function mappeGeaendert() { if (S.P) pruefenNeu(); zeichne(); }
   function mappeLesen(laut) {
     if (!MAPPE) return Promise.resolve();
-    return MP.lies(MAPPE).then(function (r) { MAPPE.eintraege = r.eintraege; MAPPE.fehler = r.fehler; }, function (e) { MAPPE.eintraege = MAPPE.eintraege || []; MAPPE.fehler = ['Der Ordner ist nicht lesbar: ' + (e && e.message || e)]; })
+    var m = MAPPE;
+    return ARBEIT.mit('Projektmappe wird gelesen', function (a) { return MP.lies(m, function (n, alle) { a.stand(n + ' von ' + alle); }); })
+      .then(function (r) { m.eintraege = r.eintraege; m.fehler = r.fehler; }, function (e) { m.eintraege = m.eintraege || []; m.fehler = ['Der Ordner ist nicht lesbar: ' + (e && e.message || e)]; })
       .then(function () {
+        if (MAPPE !== m) return;   // inzwischen einen anderen Ordner gewählt
         mappeGeaendert();
         var n = mappeStaende().filter(function (x) { return x.stand === 'neu'; }).length;
         if (laut) melde('Projektmappe „' + MAPPE.name + '“: ' + (MAPPE.eintraege.length ? anz(mappeStaende().length, 'Übergabe', 'Übergaben') + (n ? ', ' + n + ' neu' : '') : 'noch keine Übergabe'));
@@ -86,7 +89,7 @@
     var sperre = ergebnisSperre(); if (sperre) { melde(sperre); return Promise.resolve(null); }
     var d = ergebnisJetzt();
     if (!d) { melde('Die Kalkulation ist gesperrt; erst die Fehler in den Prüfungen beheben.'); return Promise.resolve(null); }
-    return MP.gibFrei(MAPPE && MAPPE.handle ? MAPPE : null, d, { von: MP.kuerzelLesen(), werkzeug: 'Kalkulationstool' }).then(function (r) {
+    return ARBEIT.mit('Ergebnis wird freigegeben', function () { return MP.gibFrei(MAPPE && MAPPE.handle ? MAPPE : null, d, { von: MP.kuerzelLesen(), werkzeug: 'Kalkulationstool' }); }).then(function (r) {
       if (r.ok) { melde('Ergebnis in die Projektmappe „' + MAPPE.name + '“ freigegeben: ' + r.pfad); return mappeLesen(false).then(function () { return r; }); }
       herunterladen(r.name, r.inhalt, 'application/json');
       melde(r.grund === 'kein-ordner' ? 'Ohne Ordner mit Schreibzugriff: Ergebnis als ' + r.name + ' heruntergeladen. Die Datei in den Unterordner freigaben der Mappe legen.' : 'Freigabe nicht möglich (' + r.meldung + '): Ergebnis als ' + r.name + ' heruntergeladen.');
