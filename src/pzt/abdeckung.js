@@ -390,6 +390,24 @@
     }
     return { gr: gr, n: n };
   }
+  // Köpfe über die Schichten eines Tages verteilt: zusammen so viele, wie die Stunden brauchen (4,08 → 2 + 2 + 1); jede Schicht mit Menge bekommt mindestens einen.
+  // l = [{ bedarf, dauer }] → [Köpfe]
+  function koepfeJeTag(l) {
+    var soll = l.reduce(function (a, x) { return a + x.bedarf * x.dauer; }, 0), p = l.map(function (x) { return x.bedarf > 1e-9 ? Math.max(1, Math.floor(x.bedarf + 1e-9)) : 0; });
+    function ist() { return l.reduce(function (a, x, i) { return a + p[i] * x.dauer; }, 0); }
+    while (ist() < soll - 1e-6) {
+      var k = -1; l.forEach(function (x, i) { if (x.dauer > 0 && x.bedarf > 1e-9 && (k < 0 || x.bedarf - p[i] > l[k].bedarf - p[k] + 1e-9)) k = i; });
+      if (k < 0) break; p[k]++;
+    }
+    return p;
+  }
+  // Rundung der Köpfe einer Schicht (z.runden): Regelfall je Schicht aufrunden; „tag“ über die Schichten des Tages; „gemeinsam“ mit dem Faktor aus rundeGemeinsam()
+  function schichtKoepfe(z, g, einheit, bedarf) {
+    if (z.gemeinsam) return function (w, be, mi) { return Math.max(mi, be) * ((z.gemeinsam.faktor[g.wt] || {})[w.block] || 1); };
+    if (z.runden !== 'tag') return function (w, be) { return ceilTo(be, einheit); };
+    var p = koepfeJeTag(g.fen.map(function (w) { return { bedarf: bedarf(w), dauer: w.dauer }; }));
+    return function (w) { return p[g.fen.indexOf(w)]; };
+  }
   function tagesJahrSchicht(regime, jahr, o, z, hAnw, einheit) {
     var sg = z.schichtGewichte; if (!Array.isArray(sg) || sg.length !== 7) return null;
     var tg = gemerkt('g', [regime, jahr, o || null], function () { return schichtTage(regime, jahr, o); }), gr = tg.gr, n = tg.n, mind = z.mindest || {};
@@ -398,15 +416,16 @@
     if (!(zs > 0)) return null;
     var bl = {}, tab = [{}, {}, {}, {}, {}, {}, {}], bed = [{}, {}, {}, {}, {}, {}, {}], mit = [{}, {}, {}, {}, {}, {}, {}], abd = 0, std = 0, mStd = 0;
     Object.keys(gr).forEach(function (k) {
-      var g = gr[k];
+      var g = gr[k], plan = schichtKoepfe(z, g, einheit, function (w) { return hAnw * gew(g, w) / zs / w.dauer; });
       g.fen.forEach(function (w) {
-        var b = w.block, be = hAnw * gew(g, w) / zs / w.dauer, mi = mindZahl(mind[b], g.wt), ohne = ceilTo(be, einheit), pos = Math.max(mi, ohne);
+        var b = w.block, be = hAnw * gew(g, w) / zs / w.dauer, mi = mindZahl(mind[b], g.wt), ohne = plan(w, be, mi), pos = Math.max(mi, ohne);
         if (mi > 0) mit[g.wt][b] = Math.max(mit[g.wt][b] || 0, mi);
         if (mi > ohne) mStd += (mi - ohne) * w.dauer * g.c;
         var B = bl[b] = bl[b] || { stunden: 0, abd: 0, bedarf: 0, pos: 0 }; B.stunden += w.dauer * g.c; B.abd += pos * w.dauer * g.c; B.bedarf = Math.max(B.bedarf, be); B.pos = Math.max(B.pos, pos);
         abd += pos * w.dauer * g.c; std += w.dauer * g.c; tab[g.wt][b] = Math.max(tab[g.wt][b] || 0, pos); bed[g.wt][b] = Math.max(bed[g.wt][b] || 0, be);
       });
     });
+    if (z.gemeinsam) Object.keys(bl).forEach(function (b) { bl[b].pos = (tab[z.gemeinsam.tag[b]] || {})[b] || 0; });   // Köpfe am stärksten Tag: Die Summe über die Bereiche ist ganz
     return { abd: abd, bloecke: bl, tabelle: tab, bedarf: bed, mindest: mit, mindestStunden: mStd, betriebstage: n.slice(), tage: n.reduce(function (a, x) { return a + x; }, 0), stunden: std };
   }
 
@@ -471,11 +490,13 @@
   // Positionen je Block ohne eigene Tagesverteilung: Bedarf = Anwesenheit × Anteil ÷ Blockstunden (mit Pausenregelung: Prozessstunden ÷ nutzbarer Anteil)
   function standardBloecke(bo, z, hAnw, einheit, PW) {
     var namen = Object.keys(bo.bloecke), summeBh = namen.reduce(function (a, b) { return a + bo.bloecke[b]; }, 0), anteile = z.anteile || {}, aSum = namen.reduce(function (a, b) { return a + (num(anteile[b]) || 0); }, 0);
-    return namen.map(function (b) {
+    var l = namen.map(function (b) {
       var bh = bo.bloecke[b], ant = aSum > 0 ? (num(anteile[b]) || 0) / aSum : (summeBh ? bh / summeBh : 0), pf = PW ? PW.bloecke[b] : null, hB = pf ? PW.hPz / pf.nutz + PW.hPr : hAnw;
       var bedarf = bh > 0 ? hB * ant / bh : 0, mi = mindMax((z.mindest || {})[b]);
       return { name: b, stunden: bh, anteil: ant, bedarf: bedarf, mindest: mi, positionen: bh > 0 ? Math.max(mi, ceilTo(bedarf, einheit)) : 0 };
     });
+    if (z.runden === 'tag') koepfeJeTag(l.map(function (x) { return { bedarf: x.bedarf, dauer: x.stunden }; })).forEach(function (n, i) { l[i].positionen = Math.max(l[i].mindest, n); });
+    return l;
   }
   function tagesBloecke(td, z) {
     return Object.keys(td.bloecke).map(function (b) { var B = td.bloecke[b]; return { name: b, stunden: B.stunden, anteil: td.abd > 0 ? B.abd / td.abd : 0, bedarf: B.bedarf, mindest: mindMax((z.mindest || {})[b]), positionen: B.pos, mittel: B.stunden > 0 ? B.abd / B.stunden : 0 }; });
@@ -577,14 +598,34 @@
     var eigen = z.land !== undefined && z.land !== null && z.land !== '';
     return { land: eigen ? z.land : e.land, region: eigen ? z.region : e.region, von: e.von, bis: e.bis, feiertage: e.feiertage, wochen: e.wochen, pause: e.pause };
   }
+  // Funktionen, die ihre Bereiche gemeinsam besetzen (z.runden 'gemeinsam'): Der Bedarf wird je Wochentag und Schicht erst über alle Bereiche summiert und dann aufgerundet;
+  // jeder Bereich trägt seinen Anteil. Voraussetzung ist das Wochenraster (gleiche Schichten in allen Bereichen). An Feiertagen, an denen nur ein Teil der Bereiche läuft, gilt derselbe Faktor.
+  function rundeGemeinsam(e, jahr) {
+    var gr = {}; (e.zeilen || []).forEach(function (z) {
+      if (z.runden !== 'gemeinsam' || !z.schichtGewichte || z.profil || !(e.regime || {})[z.regime] || !(e.tarife || {})[z.tarif]) return;
+      var k = z.funktionId + '|' + wirksamesLand(z, e); (gr[k] = gr[k] || []).push(z);
+    });
+    var fak = {}, n = 0;
+    Object.keys(gr).forEach(function (k) {
+      if (gr[k].length < 2) return; var sum = [{}, {}, {}, {}, {}, {}, {}];
+      gr[k].forEach(function (z) {
+        var t = zeile(Object.assign({}, z, { einheit: 0, runden: '' }), e.regime[z.regime], e.tarife[z.tarif], jahr, zeilenOptionen(z, e)).wochentage;
+        ((t && t.tabelle) || []).forEach(function (b, d) { Object.keys(b).forEach(function (n) { sum[d][n] = (sum[d][n] || 0) + b[n]; }); });
+      });
+      var f = sum.map(function (b) { var o = {}; Object.keys(b).forEach(function (n) { o[n] = b[n] > 0 ? ceilTo(b[n], 1) / b[n] : 1; }); return o; });
+      var tag = {}; sum.forEach(function (b, d) { Object.keys(b).forEach(function (n) { if (tag[n] === undefined || ceilTo(b[n], 1) > ceilTo(sum[tag[n]][n], 1) + 1e-9) tag[n] = d; }); });   // stärkster Tag je Schicht, für alle Bereiche derselbe
+      gr[k].forEach(function (z) { fak[z.id] = { faktor: f, tag: tag }; n++; });
+    });
+    return n ? Object.assign({}, e, { zeilen: e.zeilen.map(function (z) { return fak[z.id] ? Object.assign({}, z, { gemeinsam: fak[z.id] }) : z; }) }) : e;
+  }
   function rechne(e) {
-    e = e || {}; var jahr = +e.jahr;
+    e = rundeGemeinsam(e || {}, +e.jahr); var jahr = +e.jahr;
     var kontext = {};   // je Zeilen-Id: Regime, Optionen und Zuschlagsregel, damit die Leitung ihren Zuschlag nachrechnen kann
     var zeilen = (e.zeilen || []).map(function (z) {
       var rg = (e.regime || {})[z.regime], tf = (e.tarife || {})[z.tarif]; if (!rg || !tf) return { id: z.id, funktionId: z.funktionId, funktion: z.funktion, bereich: z.bereich, fehler: !rg ? 'Regime „' + z.regime + '“ fehlt' : 'Tarif „' + z.tarif + '“ fehlt' };
       var oz = zeilenOptionen(z, e), zz = zeile(z, rg, tf, jahr, oz);
       kontext[z.id] = { rg: rg, o: oz, regel: z.zuschlagRegel };
-      zz.spanne = z.spanne; zz.fuehrt = z.fuehrt; zz.spanneSchicht = z.spanneSchicht; zz.gruppe = z.gruppe;   // E4/E11: durchgereicht für Pool-Key und Leitung
+      zz.runden = z.runden; zz.spanne = z.spanne; zz.fuehrt = z.fuehrt; zz.spanneSchicht = z.spanneSchicht; zz.gruppe = z.gruppe;   // E4/E11: durchgereicht für Pool-Key und Leitung
       return zz;
     });
     // E11 Leitung: je Bereich und Block = ceil(Positionen der geführten Qualifikationen / Spanne); bei spanneSchicht mindestens 1, wenn geführt wird.
