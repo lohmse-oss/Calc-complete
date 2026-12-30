@@ -265,6 +265,7 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   ok((await pg.$$('#main .chip.sl')).length === nOffen && (await pg.$$('#main [data-act="vt-loesen"]')).length === nOffen, 'Geschlüsselte Zeilen mit Chip und „lösen“');
   const lid = Object.keys(Rs.verteilungSchluessel)[0];
   await pg.click('#main [data-act="vt-loesen"][data-id="' + lid + '"]'); await pg.waitForTimeout(120);
+  ok(await pg.evaluate((id) => Math.abs(Object.values(window.KALK_TEST.S.P.verteilung[id].anteile).reduce((x, y) => x + y, 0) - 1) < 1e-9, lid), 'gelöste Anteile ergeben genau 100 %');
   ok(await pg.evaluate((id) => { const v = window.KALK_TEST.S.P.verteilung[id]; return !v.schluessel && Math.abs(Object.values(v.anteile).reduce((a, b) => a + b, 0) - 1) < 1e-5; }, lid), '„lösen“ macht feste Anteile');
   await pg.keyboard.press('Control+z'); await pg.waitForTimeout(120);
   ok(await pg.evaluate((id) => window.KALK_TEST.S.P.verteilung[id].schluessel === 'kosten', lid), 'Strg+Z nimmt „lösen“ zurück');

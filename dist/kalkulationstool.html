@@ -13149,12 +13149,19 @@ document.addEventListener('keydown', function (e) {
     }, 'Preisbaustein Lagerung auf Mittelbestand umgestellt');
     melde('Preisbaustein Lagerung rechnet jetzt mit ' + vtLagerText(q));
   };
+  // Auf sechs Stellen gerundet; den Rundungsrest trägt der größte Anteil, damit 100 % genau 100 % bleiben
+  function festeAnteile(anteile) {
+    var a = {}, ids = Object.keys(anteile).filter(function (pb) { return anteile[pb] > 1e-9; }), voll = 0, rund = 0, max = null;
+    ids.forEach(function (pb) { a[pb] = Math.round(anteile[pb] * 1e6) / 1e6; voll += anteile[pb]; rund += a[pb]; if (max === null || a[pb] > a[max]) max = pb; });
+    if (max !== null) a[max] = Math.round((a[max] + Math.round(voll * 1e6) / 1e6 - rund) * 1e6) / 1e6;
+    return a;
+  }
   AKTIONEN['vt-loesen'] = function (t) {
     var id = t.getAttribute('data-id'), r = ok() && S.R.verteilungSchluessel && S.R.verteilungSchluessel[id];
     if (!r) { melde('Die Anteile stehen erst nach einer gültigen Rechnung fest'); return; }
     aendere(function (P) {
       var v = P.verteilung[id]; delete v.schluessel; delete v.wie; delete v.korrektur;
-      v.anteile = {}; Object.keys(r.anteile).forEach(function (pb) { if (r.anteile[pb] > 1e-9) v.anteile[pb] = Math.round(r.anteile[pb] * 1e6) / 1e6; });
+      v.anteile = festeAnteile(r.anteile);
     }, 'Schlüssel gelöst: feste Anteile');
   };
   function vtGleichZiele() { return (S.P.preise || []).filter(function (p) { var kt = ktVon(p.id); return kt ? kt.imLaufzeitumsatz && kt.menge > 0 : true; }); }
