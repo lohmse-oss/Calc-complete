@@ -2,6 +2,11 @@
    * Kostenausweis im Format des Kunden. Abgegeben wird ein eingefrorener Stand; der Arbeitsstand ergibt nur einen Entwurf. */
   var ROLLEN_TEXT = { kalkulation: 'Kalkulation', vertriebsleitung: 'Vertriebsleitung', geschaeftsfuehrung: 'Geschäftsführung' };
   var ERGEBNIS_TEXT = { offen: 'offen', gewonnen: 'gewonnen', verloren: 'verloren', zurueckgezogen: 'zurückgezogen' };
+  // Knapp verfehlt sieht gerundet wie gehalten aus: Dann steht der Abstand mit drei Stellen dabei
+  function zielText(U) {
+    if (U.marge >= U.zielWirksam) return 'gehalten';
+    var d = U.zielWirksam - U.marge; return 'unterschritten um ' + pct(d, d < 0.0005 ? 3 : 1);
+  }
   function datumDe(d) { return d && /^\d{4}-\d\d-\d\d$/.test(d) ? d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4) : (d || '–'); }
   function waehrungsWert(v) { var o = S.R.oto; return o.waehrung && o.waehrung !== 'EUR' ? zahl(v * (o.kurs || 1), 0) + ' ' + esc(o.waehrung) : euro(v); }
 
@@ -22,7 +27,7 @@
       '<tr><td>GP-Marge</td><td class="z">' + pct(O.angebot.gpMarge) + '</td><td class="z">' + pct(O.walkaway.gpMarge) + '</td></tr>' +
       '</tbody></table></div><div class="felder eng" style="margin-top:10px">' + anzeige('Investitionen', waehrungsWert(O.invest), { erkl: 'zuzüglich GWG ' + waehrungsWert(O.gwg) + ' (bis ' + euro(O.gwgGrenze) + ' je Stück)' }) +
       anzeige('Leasing p. a.', waehrungsWert(O.leasing)) + anzeige('Laufzeitumsatz', euro(R.laufzeitumsatz.angebot), { erkl: 'EBITA ' + euro(U.ebita) + ' · ' + pct(U.marge) }) +
-      anzeige('Ziel-EBITA-Marge', istZahl(P.zielmarge) ? pct(U.zielWirksam) : '–', { erkl: istZahl(P.zielmarge) ? (U.marge >= U.zielWirksam ? 'gehalten' : 'unterschritten') : 'nicht gesetzt' }) + '</div></div>';
+      anzeige('Ziel-EBITA-Marge', istZahl(P.zielmarge) ? pct(U.zielWirksam) : '–', { erkl: istZahl(P.zielmarge) ? zielText(U) : 'nicht gesetzt' }) + '</div></div>';
     h += '<div class="card"><h3>Personal und Stundensätze</h3><div class="felder eng">' + anzeige('FTE gesamt', zahl(O.fte.gesamt, 2), { erkl: 'direkt ' + zahl(O.fte.direkt, 2) + ' · indirekt ' + zahl(O.fte.indirekt, 2) + ' (Mittel der Laufzeit)' }) +
       anzeige('Netto-Stunden je FTE', zahl(O.nettoStunden, 1), { erkl: 'produktive Stunden je Jahr' }) + anzeige('Vollkosten-Stundensatz', euro(O.vollkostenStundensatz, 2), { erkl: 'Umsatz p. a. ÷ (FTE × Netto-Stunden)' }) +
       anzeige('Umsatz je FTE und Jahr', euro(O.umsatzJeFte)) + '</div>' + (R.regiesaetze.length ? '<h3 style="margin-top:12px">Regiesätze der Geräte</h3>' + regieTabelle(R.regiesaetze) : '') + '</div>';

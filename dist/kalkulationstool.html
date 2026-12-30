@@ -3477,7 +3477,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       bearbeiter: T('Bearbeiter der Kalkulation'), kennung: T('Projektkennung des Leitstands, bleibt bei Umbenennung gleich'),
       frei: feld('bool', 'Projektkopf vom Leitstand gelöst: Projekt, Kunde, Standort und Nummer pflegt die Kalkulation')
     }),
-    quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { leitstand: QUELLSTAND('Leitstand', { kopf: objekt('Projektkopf laut Vorgaben des Leitstands', { name: T('Projekt'), kunde: T('Kunde'), standort: T('Standort'), nummer: T('Nummer') }) }), prozesszeitentool: QUELLSTAND('Prozesszeitentool', { mengenVariante: T('Variante des Mengengerüsts im Prozesszeitentool, aus der die Übergabe stammt'),
+    quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { leitstand: QUELLSTAND('Leitstand', { kopf: objekt('Projektkopf laut Vorgaben des Leitstands', { name: T('Projekt'), kunde: T('Kunde'), standort: T('Standort'), nummer: T('Nummer') }), laufzeit: objekt('Laufzeit laut Vorgaben des Leitstands, zum Vergleich mit der Laufzeit der Kalkulation', { sop: T('Start (SOP)'), eop: T('Ende (EOP)') }) }), prozesszeitentool: QUELLSTAND('Prozesszeitentool', { mengenVariante: T('Variante des Mengengerüsts im Prozesszeitentool, aus der die Übergabe stammt'),
       pause: objekt('Pausenregelung der Planung im Prozesszeitentool (Übergabe ohne Tarif)', { regel: feld('wahl', 'gemeinsam: alle pausieren zugleich, die Arbeit ruht; versetzt: die Pause wird abgelöst', { werte: ['gemeinsam', 'versetzt'] }),
         minutenJeSchicht: Z('Pause je Schicht in Minuten', { min: 0 }), schichtzeit: Z('Arbeitszeit je Schicht ohne Pause in Stunden', { min: 0 }) }),
       betrieb: objekt('Land und Region der Feiertage in der Planung, Vorschlag für den Kalender (Nr. 68)', { land: T('Land (Kürzel)'), region: T('Region bzw. Bundesland (Kürzel)') }) }), lagerplaner: QUELLSTAND('Lagerplaner', { nutzung: NUTZUNG, lager: LAGERBASIS, machbarkeit: LAGERSTAND.machbarkeit, hinweise: LAGERSTAND.hinweise, fehlt: LAGERSTAND.fehlt,
@@ -5971,6 +5971,10 @@ table.guv td, table.guv th { white-space: nowrap; }
     LS_KOPF.forEach(function (f) { if (kopfText(p[f[0]])) k[f[0]] = kopfText(p[f[0]]); });
     return k;
   }
+  function laufzeitAus(U) {
+    var p = istObj(U.projekt) ? U.projekt : {};
+    return kopfText(p.sop) && kopfText(p.eop) ? { sop: kopfText(p.sop), eop: kopfText(p.eop) } : undefined;
+  }
   function lsProjekt(N, U, hinweise) {
     var p = istObj(U.projekt) ? U.projekt : {}, k = kopfAus(U), z = N.zeitraum || {}, ab = [];
     N.kopf = N.kopf || {};
@@ -6011,7 +6015,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     if (neu.length) hinweise.push((neu.length === 1 ? 'Preisbaustein ' + neu[0] : neu.length + ' Preisbausteine') + ' aus dem Leitstand angelegt' + (neu.length > 1 ? ' (' + neu.join(', ') + ')' : '') + ': Abrechnungsart und Preise fehlen noch');
     anderesProjekt(N, U, hinweise);
     lsProjekt(N, U, hinweise);
-    vermerke(N, LS, o, { kopf: kopfAus(U), erstellt: typeof U.erstellt === 'string' ? U.erstellt : undefined, freigabe: freigabeAus(U) });
+    vermerke(N, LS, o, { kopf: kopfAus(U), laufzeit: laufzeitAus(U), erstellt: typeof U.erstellt === 'string' ? U.erstellt : undefined, freigabe: freigabeAus(U) });
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: [], konflikte: konflikte, preisbausteine: liste };
   }
 
@@ -13535,6 +13539,12 @@ document.addEventListener('keydown', function (e) {
   function gpPruefung(P, add) {
     if (typeof P.gpMindest !== 'number') add('info', 'Mindest-GP-Marge fehlt: Der Walkaway wird nicht geprüft; Wert der Gesellschaft unter Projekt & Zeitraum eintragen', 'projekt', 'Regel', { feld: 'gpMindest' });
   }
+  // Laufzeit der Kalkulation gegen die Vorgaben des Leitstands: Die Kalkulation führt, die Abweichung bleibt aber sichtbar
+  function laufzeitPruefung(P, add) {
+    var v = ((P.quellen || {}).leitstand || {}).laufzeit, z = P.zeitraum || {};
+    if (!v || !z.sop || !z.eop || (v.sop === z.sop && v.eop === z.eop)) return;
+    add('gelb', 'Laufzeit weicht von den Vorgaben des Leitstands ab: gerechnet wird ' + datumDe(z.sop) + ' bis ' + datumDe(z.eop) + ', vorgegeben ist ' + datumDe(v.sop) + ' bis ' + datumDe(v.eop), 'projekt', 'Regel', { feld: 'zeitraum.sop' });
+  }
   // Einsatzstunden nachts, am Wochenende oder an Feiertagen aus dem Prozesszeitentool, aber kein Schichtzuschlag an der Funktion
   function ohneZuschlag(f) {
     if (f.herkunft === 'fremd' || f.schichtmodell || (f.schichtzuschlag !== undefined && f.schichtzuschlag !== null)) return false;
@@ -13580,7 +13590,7 @@ document.addEventListener('keydown', function (e) {
     if (!(P.preise || []).length) add('gelb', 'Noch kein Preisbaustein: Ohne Preise gibt es keinen Laufzeitumsatz', 'preise', 'Regel');
     if (typeof P.zielmarge !== 'number') add('gelb', 'Ziel-EBITA-Marge der Gesellschaft fehlt: Die Freigabe kann Preise unter der Kalkulation nicht einstufen', 'projekt', 'Regel', { feld: 'zielmarge' });
     gpPruefung(P, add);
-    [zuschlagPruefung, annahmenPruefung, planungPruefungen, wertePruefung, indexPruefung, beitragPruefung, overheadPruefung, massnahmenPruefung, abrechnungPruefung].forEach(function (f) { f(P, add); });
+    [laufzeitPruefung, zuschlagPruefung, annahmenPruefung, planungPruefungen, wertePruefung, indexPruefung, beitragPruefung, overheadPruefung, massnahmenPruefung, abrechnungPruefung].forEach(function (f) { f(P, add); });
     [zielPruefungen, vorschlagPruefungen, einmaligPruefungen, guvPruefung].forEach(function (f) { f(P, R, add); });
     var st = (P.saetze || {}).standard || {};
     if (!K.SATZ_FELDER.some(function (f) { return st[f]; })) add('gelb', 'Standardsätze der Gesellschaft fehlen: Gewinn, Risiko und Umlagen sind 0', 'zuschlaege', 'Regel', { feld: 'saetze.standard.gewinn' });
@@ -14667,6 +14677,11 @@ document.addEventListener('keydown', function (e) {
    * Kostenausweis im Format des Kunden. Abgegeben wird ein eingefrorener Stand; der Arbeitsstand ergibt nur einen Entwurf. */
   var ROLLEN_TEXT = { kalkulation: 'Kalkulation', vertriebsleitung: 'Vertriebsleitung', geschaeftsfuehrung: 'Geschäftsführung' };
   var ERGEBNIS_TEXT = { offen: 'offen', gewonnen: 'gewonnen', verloren: 'verloren', zurueckgezogen: 'zurückgezogen' };
+  // Knapp verfehlt sieht gerundet wie gehalten aus: Dann steht der Abstand mit drei Stellen dabei
+  function zielText(U) {
+    if (U.marge >= U.zielWirksam) return 'gehalten';
+    var d = U.zielWirksam - U.marge; return 'unterschritten um ' + pct(d, d < 0.0005 ? 3 : 1);
+  }
   function datumDe(d) { return d && /^\d{4}-\d\d-\d\d$/.test(d) ? d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4) : (d || '–'); }
   function waehrungsWert(v) { var o = S.R.oto; return o.waehrung && o.waehrung !== 'EUR' ? zahl(v * (o.kurs || 1), 0) + ' ' + esc(o.waehrung) : euro(v); }
 
@@ -14687,7 +14702,7 @@ document.addEventListener('keydown', function (e) {
       '<tr><td>GP-Marge</td><td class="z">' + pct(O.angebot.gpMarge) + '</td><td class="z">' + pct(O.walkaway.gpMarge) + '</td></tr>' +
       '</tbody></table></div><div class="felder eng" style="margin-top:10px">' + anzeige('Investitionen', waehrungsWert(O.invest), { erkl: 'zuzüglich GWG ' + waehrungsWert(O.gwg) + ' (bis ' + euro(O.gwgGrenze) + ' je Stück)' }) +
       anzeige('Leasing p. a.', waehrungsWert(O.leasing)) + anzeige('Laufzeitumsatz', euro(R.laufzeitumsatz.angebot), { erkl: 'EBITA ' + euro(U.ebita) + ' · ' + pct(U.marge) }) +
-      anzeige('Ziel-EBITA-Marge', istZahl(P.zielmarge) ? pct(U.zielWirksam) : '–', { erkl: istZahl(P.zielmarge) ? (U.marge >= U.zielWirksam ? 'gehalten' : 'unterschritten') : 'nicht gesetzt' }) + '</div></div>';
+      anzeige('Ziel-EBITA-Marge', istZahl(P.zielmarge) ? pct(U.zielWirksam) : '–', { erkl: istZahl(P.zielmarge) ? zielText(U) : 'nicht gesetzt' }) + '</div></div>';
     h += '<div class="card"><h3>Personal und Stundensätze</h3><div class="felder eng">' + anzeige('FTE gesamt', zahl(O.fte.gesamt, 2), { erkl: 'direkt ' + zahl(O.fte.direkt, 2) + ' · indirekt ' + zahl(O.fte.indirekt, 2) + ' (Mittel der Laufzeit)' }) +
       anzeige('Netto-Stunden je FTE', zahl(O.nettoStunden, 1), { erkl: 'produktive Stunden je Jahr' }) + anzeige('Vollkosten-Stundensatz', euro(O.vollkostenStundensatz, 2), { erkl: 'Umsatz p. a. ÷ (FTE × Netto-Stunden)' }) +
       anzeige('Umsatz je FTE und Jahr', euro(O.umsatzJeFte)) + '</div>' + (R.regiesaetze.length ? '<h3 style="margin-top:12px">Regiesätze der Geräte</h3>' + regieTabelle(R.regiesaetze) : '') + '</div>';

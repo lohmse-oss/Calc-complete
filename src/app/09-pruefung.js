@@ -72,6 +72,12 @@
   function gpPruefung(P, add) {
     if (typeof P.gpMindest !== 'number') add('info', 'Mindest-GP-Marge fehlt: Der Walkaway wird nicht geprüft; Wert der Gesellschaft unter Projekt & Zeitraum eintragen', 'projekt', 'Regel', { feld: 'gpMindest' });
   }
+  // Laufzeit der Kalkulation gegen die Vorgaben des Leitstands: Die Kalkulation führt, die Abweichung bleibt aber sichtbar
+  function laufzeitPruefung(P, add) {
+    var v = ((P.quellen || {}).leitstand || {}).laufzeit, z = P.zeitraum || {};
+    if (!v || !z.sop || !z.eop || (v.sop === z.sop && v.eop === z.eop)) return;
+    add('gelb', 'Laufzeit weicht von den Vorgaben des Leitstands ab: gerechnet wird ' + datumDe(z.sop) + ' bis ' + datumDe(z.eop) + ', vorgegeben ist ' + datumDe(v.sop) + ' bis ' + datumDe(v.eop), 'projekt', 'Regel', { feld: 'zeitraum.sop' });
+  }
   // Einsatzstunden nachts, am Wochenende oder an Feiertagen aus dem Prozesszeitentool, aber kein Schichtzuschlag an der Funktion
   function ohneZuschlag(f) {
     if (f.herkunft === 'fremd' || f.schichtmodell || (f.schichtzuschlag !== undefined && f.schichtzuschlag !== null)) return false;
@@ -117,7 +123,7 @@
     if (!(P.preise || []).length) add('gelb', 'Noch kein Preisbaustein: Ohne Preise gibt es keinen Laufzeitumsatz', 'preise', 'Regel');
     if (typeof P.zielmarge !== 'number') add('gelb', 'Ziel-EBITA-Marge der Gesellschaft fehlt: Die Freigabe kann Preise unter der Kalkulation nicht einstufen', 'projekt', 'Regel', { feld: 'zielmarge' });
     gpPruefung(P, add);
-    [zuschlagPruefung, annahmenPruefung, planungPruefungen, wertePruefung, indexPruefung, beitragPruefung, overheadPruefung, massnahmenPruefung, abrechnungPruefung].forEach(function (f) { f(P, add); });
+    [laufzeitPruefung, zuschlagPruefung, annahmenPruefung, planungPruefungen, wertePruefung, indexPruefung, beitragPruefung, overheadPruefung, massnahmenPruefung, abrechnungPruefung].forEach(function (f) { f(P, add); });
     [zielPruefungen, vorschlagPruefungen, einmaligPruefungen, guvPruefung].forEach(function (f) { f(P, R, add); });
     var st = (P.saetze || {}).standard || {};
     if (!K.SATZ_FELDER.some(function (f) { return st[f]; })) add('gelb', 'Standardsätze der Gesellschaft fehlen: Gewinn, Risiko und Umlagen sind 0', 'zuschlaege', 'Regel', { feld: 'saetze.standard.gewinn' });

@@ -60,6 +60,9 @@ Stand der Übernahmen aus den Planungswerkzeugen.
 | `quellen.leitstand.kopf.kunde` | Text |  |  | Kunde |
 | `quellen.leitstand.kopf.standort` | Text |  |  | Standort |
 | `quellen.leitstand.kopf.nummer` | Text |  |  | Nummer |
+| `quellen.leitstand.laufzeit` | Objekt |  |  | Laufzeit laut Vorgaben des Leitstands, zum Vergleich mit der Laufzeit der Kalkulation |
+| `quellen.leitstand.laufzeit.sop` | Text |  |  | Start (SOP) |
+| `quellen.leitstand.laufzeit.eop` | Text |  |  | Ende (EOP) |
 | `quellen.prozesszeitentool` | Objekt |  |  | Letzte Übernahme aus dem Prozesszeitentool |
 | `quellen.prozesszeitentool.uebernommen` | Text |  |  | Zeitpunkt der Übernahme |
 | `quellen.prozesszeitentool.datei` | Text |  |  | Dateiname |

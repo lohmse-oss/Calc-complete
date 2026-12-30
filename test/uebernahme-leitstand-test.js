@@ -39,6 +39,7 @@ ok(r.projekt.zeitraum.sop === P.zeitraum.sop && r.projekt.kopf.name === D.projek
   const pz = UE.bereinige({ format: 'pzt-uebergabe', formatVersion: 2, zeilen: [], projekt: { name: 'P', standort: 'Hamburg', kennung: 'p-1' } });
   ok(pz.projekt.standort === 'Hamburg' && !(pz._lesehinweise || []).length, 'Prozesszeitentool: Standort als Text ohne Lesehinweis');
 }
+ok(JSON.stringify(Object.keys(r.projekt.quellen.leitstand.laufzeit || {})) === '["sop","eop"]', 'Laufzeit der Vorgaben vermerkt');
 ok(r.projekt.quellen.leitstand.freigabe.von === 'ls' && r.projekt.quellen.leitstand.uebernommen === O.zeit, 'Stand der Übernahme vermerkt');
 ok(UE.standZu(r.projekt, D) === 'uebernommen' && UE.standZu(r.projekt, Object.assign(copy(D), { freigabe: { zeit: '2026-12-18T12:00:00.000Z', von: 'ls' } })) === 'neu', 'Projektmappe: dieselbe Freigabe übernommen, eine jüngere neu');
 ok(SC.pruefe(r.projekt).fehler.length === 0, 'Projektakte gültig ' + JSON.stringify(SC.pruefe(r.projekt).fehler).slice(0, 300));

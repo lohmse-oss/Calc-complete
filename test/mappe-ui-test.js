@@ -201,6 +201,9 @@ function ok(cond, text) { assert.ok(cond, text); n++; }
   ok((await P0()).g === hk.g - 1, 'geänderte Meldung ist wieder offen, die übrigen bleiben geprüft');
   // Nachtstunden ohne Schichtzuschlag bleiben als Prüfung sichtbar, bis der Zuschlag da ist
   const nacht = (zuschlag) => pg.evaluate((z) => { window.KALK_TEST.aendere((P) => { const f = P.personal[0]; delete f.schichtmodell; f.zeitarten = { 2027: { werktag: 100, werktagNacht: 50 } }; if (z === null) delete f.schichtzuschlag; else f.schichtzuschlag = { 2027: z }; }, 'Test'); }, zuschlag);
+  const laufzeit = (eop) => pg.evaluate((e) => { window.KALK_TEST.aendere((P) => { P.quellen = P.quellen || {}; P.quellen.leitstand = Object.assign({}, P.quellen.leitstand, { laufzeit: { sop: P.zeitraum.sop, eop: e || P.zeitraum.eop } }); }, 'Test'); }, eop);
+  await laufzeit('2039-12-31'); await geh(pg, 'pruefung'); ok(/Laufzeit weicht von den Vorgaben des Leitstands ab: .* bis 31\.12\.2039/.test(await pg.textContent('#main')), 'Prüfung: Laufzeit weicht von den Vorgaben ab');
+  await laufzeit(null); await pg.waitForTimeout(150); ok(!/Laufzeit weicht/.test(await pg.textContent('#main')), 'gleiche Laufzeit: keine Prüfung');
   await nacht(null); await geh(pg, 'pruefung'); ok(/Schichtzuschlag fehlt: 1 Funktion arbeitet nachts/.test(await pg.textContent('#main')), 'Prüfung: Nachtstunden ohne Schichtzuschlag');
   await nacht(0.08); await pg.waitForTimeout(150); ok(!/Schichtzuschlag fehlt/.test(await pg.textContent('#main')), 'mit Schichtzuschlag keine Prüfung');
   // Neue Kalkulation: Die Mappe des vorigen Projekts wird gelöst und bleibt als Angebot

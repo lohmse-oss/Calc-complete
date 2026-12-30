@@ -1145,6 +1145,10 @@
     LS_KOPF.forEach(function (f) { if (kopfText(p[f[0]])) k[f[0]] = kopfText(p[f[0]]); });
     return k;
   }
+  function laufzeitAus(U) {
+    var p = istObj(U.projekt) ? U.projekt : {};
+    return kopfText(p.sop) && kopfText(p.eop) ? { sop: kopfText(p.sop), eop: kopfText(p.eop) } : undefined;
+  }
   function lsProjekt(N, U, hinweise) {
     var p = istObj(U.projekt) ? U.projekt : {}, k = kopfAus(U), z = N.zeitraum || {}, ab = [];
     N.kopf = N.kopf || {};
@@ -1185,7 +1189,7 @@
     if (neu.length) hinweise.push((neu.length === 1 ? 'Preisbaustein ' + neu[0] : neu.length + ' Preisbausteine') + ' aus dem Leitstand angelegt' + (neu.length > 1 ? ' (' + neu.join(', ') + ')' : '') + ': Abrechnungsart und Preise fehlen noch');
     anderesProjekt(N, U, hinweise);
     lsProjekt(N, U, hinweise);
-    vermerke(N, LS, o, { kopf: kopfAus(U), erstellt: typeof U.erstellt === 'string' ? U.erstellt : undefined, freigabe: freigabeAus(U) });
+    vermerke(N, LS, o, { kopf: kopfAus(U), laufzeit: laufzeitAus(U), erstellt: typeof U.erstellt === 'string' ? U.erstellt : undefined, freigabe: freigabeAus(U) });
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: [], konflikte: konflikte, preisbausteine: liste };
   }
 
