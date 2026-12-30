@@ -34,6 +34,7 @@
     var r = []; for (var d = 0; d < 7; d++) r.push(Math.max(mindZahl(a, d), mindZahl(b, d))); return r;
   }
   function ceilTo(x, step) { return !(step > 0) ? x : Math.ceil(Math.round(x / step * 1e9) / 1e9) * step; }
+  var TAG_MS = 86400000;
   function utc(y, m, d) { return new Date(Date.UTC(y, m, d)); }
   function p2(n) { return (n < 10 ? '0' : '') + n; }
   function key(d) { return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()); }
@@ -47,8 +48,8 @@
   function wochentag(d) { var w = d.getUTCDay(); return w === 0 ? 7 : w; }
   // ISO 8601: Woche beginnt am Montag, KW 1 enthält den ersten Donnerstag. Anfang Januar kann noch KW 52/53, Ende Dezember schon KW 1 sein.
   function isoWoche(d) {
-    var t = utc(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); t.setUTCDate(t.getUTCDate() + 4 - wochentag(t));
-    var j = t.getUTCFullYear(); return { jahr: j, kw: Math.ceil(((t - utc(j, 0, 1)) / 86400000 + 1) / 7) };
+    var tag = Math.floor(d.getTime() / TAG_MS), don = tag + 4 - wochentag(d), j = new Date(don * TAG_MS).getUTCFullYear();   // der Donnerstag der Woche bestimmt Jahr und Nummer
+    return { jahr: j, kw: Math.ceil((don - Date.UTC(j, 0, 1) / TAG_MS + 1) / 7) };
   }
   function kwImJahr(jahr) { return isoWoche(utc(jahr, 11, 28)).kw; }   // der 28. Dezember liegt immer in der letzten Woche
   function zeit(v) {
@@ -77,8 +78,8 @@
   }
   // Tagprofil eines Datums: Datumsausnahme vor Feiertagsregel vor Wochenprofil; normal = Profil ohne Feiertagsregel (zeigt, was am Feiertag entfällt)
   function tagFuer(regime, d, feier) {
-    var k = key(d), ex = regime.ausnahmen || {}, i, a;
-    for (i = (ex.tage || []).length - 1; i >= 0; i--) { a = ex.tage[i]; var von = zeitpunkt(a.von), bis = zeitpunkt(a.bis || a.von); if (von !== null && bis !== null && d >= von && d <= bis) return { tag: a.tag === undefined ? null : a.tag, art: 'ausnahme' }; }
+    var k = key(d), ms = d.getTime(), ex = regime.ausnahmen || {}, i, a;
+    for (i = (ex.tage || []).length - 1; i >= 0; i--) { a = ex.tage[i]; var von = zeitpunkt(a.von), bis = zeitpunkt(a.bis || a.von); if (von !== null && bis !== null && ms >= von && ms <= bis) return { tag: a.tag === undefined ? null : a.tag, art: 'ausnahme' }; }
     var f = feier[k], regel = ex.feiertag === undefined ? 'betrieb' : ex.feiertag, wid = wocheFuerKw(regime, isoWoche(d).kw), w = wid && regime.woche && regime.woche[wid], normal = w ? (w.tage || [])[wochentag(d) - 1] || null : null;
     if (f !== undefined && regel !== 'betrieb') return { tag: regel === 'ruhe' ? null : regel, art: 'feiertag', name: f, normal: normal };
     return { tag: normal, art: f !== undefined ? 'feiertagBetrieb' : 'regel', name: f, normal: normal };
@@ -116,14 +117,16 @@
   function betriebK(regime, jahr, o) { return KAL ? gemerkt('b', [regime, jahr, o || null], function () { return betrieb(regime, jahr, o); }) : betrieb(regime, jahr, o); }
   function betrieb(regime, jahr, o) {
     o = o || {}; var r = bereich(jahr, o), feier = feiertageMap(o, jahr), res = { jahr: jahr, stunden: 0, bloecke: {}, perWochentag: [0, 0, 0, 0, 0, 0, 0], perKw: {}, betriebstage: 0, kalendertage: 0, feiertageBetrieb: 0, feiertageRuhe: 0, wochen: null };
+    // Je Tagprofil einmal gelesen: Das Jahr hat 365 Tage, aber nur wenige verschiedene Tagprofile
+    var infos = new Map(), info = function (id) { var x = infos.get(id); if (x === undefined) { x = id && regime.tage && regime.tage[id] ? tagInfo(regime.tage[id]) : null; infos.set(id, x); } return x; };
     if (o.wochen !== undefined && o.wochen !== null) {
       var rw = regelwoche(regime), wo = num(o.wochen) || 0; res.wochen = wo; res.stunden = rw.stunden * wo; res.betriebstage = rw.tage * wo;
       Object.keys(rw.bloecke).forEach(function (b) { res.bloecke[b] = rw.bloecke[b] * wo; }); res.perWochentag = rw.perWochentag.map(function (h) { return h * wo; }); return res;
     }
     for (var d = r.von; d <= r.bis; d = utc(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)) {
-      var t = tagFuer(regime, d, feier), ti = t.tag && regime.tage && regime.tage[t.tag] ? tagInfo(regime.tage[t.tag]) : null, h = ti ? ti.stunden : 0, wt = wochentag(d);
+      var t = tagFuer(regime, d, feier), ti = info(t.tag), h = ti ? ti.stunden : 0, wt = wochentag(d);
       res.kalendertage++;
-      if (t.art === 'feiertag' && !(h > 0) && t.normal && regime.tage && regime.tage[t.normal] && tagInfo(regime.tage[t.normal]).stunden > 0) res.feiertageRuhe++;
+      if (t.art === 'feiertag' && !(h > 0) && (info(t.normal) || { stunden: 0 }).stunden > 0) res.feiertageRuhe++;
       if ((t.art === 'feiertag' || t.art === 'feiertagBetrieb') && h > 0) res.feiertageBetrieb++;
       if (!(h > 0)) continue;
       res.stunden += h; if (ti.start) res.betriebstage++; res.perWochentag[wt - 1] += h;

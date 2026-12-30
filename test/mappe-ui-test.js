@@ -184,6 +184,22 @@ function ok(cond, text) { assert.ok(cond, text); n++; }
   ok((await P0()).g === hk.g - 1, 'geänderte Meldung ist wieder offen, die übrigen bleiben geprüft');
   await ctx.close();
 
+  // ───── Längere Arbeit: kurz blitzt nichts auf, lang mit Fortschritt; Simulation im Hintergrund mit Anzeige ─────
+  ({ ctx, pg } = await seite(() => { window.showDirectoryPicker = undefined; }));
+  await pg.click('#main [data-act="beispiel"]'); await pg.waitForTimeout(150);
+  const lang = await pg.evaluate(async () => {
+    const A = window.PZARBEIT, k = () => { const e = document.querySelector('.arbeit'); return e && !e.hidden && getComputedStyle(e).opacity === '1' ? e.textContent : ''; }, warte = (ms) => new Promise((r) => setTimeout(r, ms));
+    const datei = (i) => ({ name: i + '.json', size: 2, lastModified: 1, text: async () => { await warte(450); return '{}'; } });
+    const p = A.mit('Projektmappe wird gelesen', (a) => window.PZMAPPE.lies({ dateien: Array.from({ length: 12 }, (_, i) => ({ pfad: i + '.json', datei: datei(i) })) }, (n, alle) => a.stand(n + ' von ' + alle)));
+    await warte(150); const frueh = k(); await warte(600); const spaet = k(); await p; return { frueh, spaet, danach: k() };
+  });
+  ok(lang.frueh === '' && /^Projektmappe wird gelesen\d+ von 12/.test(lang.spaet) && lang.danach === '', 'Anzeige erst nach 0,3 s, mit Fortschritt, danach weg ' + JSON.stringify(lang));
+  await geh(pg, 'risiko'); await pg.click('#main [data-act="mc-rechnen"]');
+  ok(await pg.evaluate(() => window.PZARBEIT.laeuft()) === 1, 'Simulation: Anzeige läuft mit');
+  await pg.waitForFunction(() => window.KALK_TEST.S.mc, null, { timeout: 60000 });
+  ok(await pg.evaluate(() => window.PZARBEIT.laeuft()) === 0, 'Simulation: Anzeige endet mit dem Ergebnis');
+  await ctx.close();
+
   // ───── 5. Browser ohne Ordnerzugriff: Dateiauswahl des Ordners ─────
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kalk-mappe-')); fs.mkdirSync(path.join(tmp, 'freigaben')); fs.mkdirSync(path.join(tmp, 'archiv'));
   fs.writeFileSync(path.join(tmp, 'freigaben', 'lp-uebergabe-2026-12-11-100000-kt.json'), BAUM.freigaben['lp-uebergabe-2026-12-11-100000-kt.json']); fs.writeFileSync(path.join(tmp, 'archiv', 'alt.json'), JSON.stringify(PZTG));

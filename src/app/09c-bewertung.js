@@ -209,7 +209,8 @@
   // die offenen Aufträge im Hauptfaden.
   var MC_WARTET = {};
   function mcRechne(P, o, fertig, art) {
-    var w = mcWorker(), nr = ++MC_NR, kopieP = JSON.parse(JSON.stringify(P));
+    var w = mcWorker(), nr = ++MC_NR, kopieP = JSON.parse(JSON.stringify(P)), anzeige = ARBEIT.an(art === 'kalibriere' ? 'Risikosatz wird ermittelt' : 'Simulation rechnet'), danach = fertig;
+    fertig = function (r) { anzeige.aus(); danach(r); };
     if (!w) { mcSofort(kopieP, o, fertig, art); return; }
     MC_WARTET[nr] = { P: kopieP, o: o, fertig: fertig, art: art };
     w.onmessage = function (e) { var a = e.data && MC_WARTET[e.data.nr]; if (a) { delete MC_WARTET[e.data.nr]; a.fertig(e.data.r); } };

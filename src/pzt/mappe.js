@@ -26,7 +26,7 @@
   'use strict';
   var FORMATE = { 'lp-layout': 'Layout des Lagerplaners', 'lp-uebergabe': 'Übergabe des Lagerplaners', 'pzt-uebergabe': 'Übergabe des Prozesszeitentools', 'kalk-ergebnis': 'Ergebnis der Kalkulation', 'ls-vorgaben': 'Vorgaben des Leitstands' };
   var NAME = { 'lp-layout': ['Lagerplaner', 'Layout'], 'lp-uebergabe': ['Lagerplaner', 'Uebergabe'], 'pzt-uebergabe': ['Prozesszeiten', 'Uebergabe'], 'kalk-ergebnis': ['Kalkulation', 'Ergebnis'], 'ls-vorgaben': ['Leitstand', 'Vorgaben'] };
-  var ORDNER = 'freigaben', MAX_DATEIEN = 400, MAX_BYTES = 40e6, DB = 'pz-projektmappe', LS_KUERZEL = 'pz-projektmappe.kuerzel';
+  var ORDNER = 'freigaben', MAX_DATEIEN = 400, MAX_BYTES = 40e6, ZUGLEICH = 6, DB = 'pz-projektmappe', LS_KUERZEL = 'pz-projektmappe.kuerzel';
   var ERKENNE = /"format"\s*:\s*"(lp-layout|lp-uebergabe|pzt-uebergabe|kalk-ergebnis|ls-vorgaben)"/;
 
   // ---------- rein
@@ -146,18 +146,25 @@
     });
     return { name: name || 'Ordner', handle: null, dateien: L };
   }
-  // Mappe lesen: { eintraege (neueste zuerst), gelesen, fehler[] }
-  async function lies(mappe) {
-    var L = mappe.handle ? await sammle(mappe.handle) : (mappe.dateien || []), E = [], fehler = [];
-    for (var i = 0; i < L.length; i++) {
-      try {
-        var d = L[i].datei || await L[i].handle.getFile();
-        if (d.size > MAX_BYTES) continue;
-        var t = (await d.text()).replace(/^\uFEFF/, ''); if (!ERKENNE.test(t)) continue;
-        var e = eintrag(JSON.parse(t), { pfad: L[i].pfad, geaendert: d.lastModified }); if (e) E.push(e);
-      } catch (x) { fehler.push(L[i].pfad + ': ' + (x && x.message || 'nicht lesbar')); }
+  // Eine Datei der Mappe: { eintrag }, { fehler } oder {} (keine Freigabe)
+  async function liesDatei(x) {
+    try {
+      var d = x.datei || await x.handle.getFile();
+      if (d.size > MAX_BYTES) return {};
+      var t = (await d.text()).replace(/^\uFEFF/, ''); if (!ERKENNE.test(t)) return {};
+      return { eintrag: eintrag(JSON.parse(t), { pfad: x.pfad, geaendert: d.lastModified }) };
+    } catch (e) { return { fehler: x.pfad + ': ' + (e && e.message || 'nicht lesbar') }; }
+  }
+  // Mappe lesen: { eintraege (neueste zuerst), gelesen, fehler[] }. fortschritt(gelesen, alle) ist optional. Mehrere Dateien werden zugleich
+  // gelesen: In einem synchronisierten Ordner lädt der Browser jede Datei erst aus dem Netz. Die Reihenfolge im Ergebnis bleibt die des Ordners.
+  async function lies(mappe, fortschritt) {
+    var L = mappe.handle ? await sammle(mappe.handle) : (mappe.dateien || []), R = [], naechste = 0, fertig = 0;
+    async function reihe() {
+      while (naechste < L.length) { var i = naechste++; R[i] = await liesDatei(L[i]); fertig++; if (fortschritt) fortschritt(fertig, L.length); }
     }
-    return { eintraege: ordne(E), gelesen: L.length, fehler: fehler };
+    var reihen = []; while (reihen.length < ZUGLEICH) reihen.push(reihe());
+    await Promise.all(reihen);
+    return { eintraege: ordne(R.map(function (r) { return r.eintrag; }).filter(Boolean)), gelesen: L.length, fehler: R.map(function (r) { return r.fehler; }).filter(Boolean) };
   }
   // Datei in freigaben/ anlegen. Überschrieben wird nie: bei gleichem Namen entsteht <name>-2.json.
   // Ergebnis: { ok: true, pfad } oder { ok: false, grund: 'kein-ordner' | 'recht' | 'fehler', meldung }

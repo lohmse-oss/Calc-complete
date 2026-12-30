@@ -7694,6 +7694,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     var r = []; for (var d = 0; d < 7; d++) r.push(Math.max(mindZahl(a, d), mindZahl(b, d))); return r;
   }
   function ceilTo(x, step) { return !(step > 0) ? x : Math.ceil(Math.round(x / step * 1e9) / 1e9) * step; }
+  var TAG_MS = 86400000;
   function utc(y, m, d) { return new Date(Date.UTC(y, m, d)); }
   function p2(n) { return (n < 10 ? '0' : '') + n; }
   function key(d) { return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()); }
@@ -7707,8 +7708,8 @@ table.guv td, table.guv th { white-space: nowrap; }
   function wochentag(d) { var w = d.getUTCDay(); return w === 0 ? 7 : w; }
   // ISO 8601: Woche beginnt am Montag, KW 1 enthält den ersten Donnerstag. Anfang Januar kann noch KW 52/53, Ende Dezember schon KW 1 sein.
   function isoWoche(d) {
-    var t = utc(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); t.setUTCDate(t.getUTCDate() + 4 - wochentag(t));
-    var j = t.getUTCFullYear(); return { jahr: j, kw: Math.ceil(((t - utc(j, 0, 1)) / 86400000 + 1) / 7) };
+    var tag = Math.floor(d.getTime() / TAG_MS), don = tag + 4 - wochentag(d), j = new Date(don * TAG_MS).getUTCFullYear();   // der Donnerstag der Woche bestimmt Jahr und Nummer
+    return { jahr: j, kw: Math.ceil((don - Date.UTC(j, 0, 1) / TAG_MS + 1) / 7) };
   }
   function kwImJahr(jahr) { return isoWoche(utc(jahr, 11, 28)).kw; }   // der 28. Dezember liegt immer in der letzten Woche
   function zeit(v) {
@@ -7737,8 +7738,8 @@ table.guv td, table.guv th { white-space: nowrap; }
   }
   // Tagprofil eines Datums: Datumsausnahme vor Feiertagsregel vor Wochenprofil; normal = Profil ohne Feiertagsregel (zeigt, was am Feiertag entfällt)
   function tagFuer(regime, d, feier) {
-    var k = key(d), ex = regime.ausnahmen || {}, i, a;
-    for (i = (ex.tage || []).length - 1; i >= 0; i--) { a = ex.tage[i]; var von = zeitpunkt(a.von), bis = zeitpunkt(a.bis || a.von); if (von !== null && bis !== null && d >= von && d <= bis) return { tag: a.tag === undefined ? null : a.tag, art: 'ausnahme' }; }
+    var k = key(d), ms = d.getTime(), ex = regime.ausnahmen || {}, i, a;
+    for (i = (ex.tage || []).length - 1; i >= 0; i--) { a = ex.tage[i]; var von = zeitpunkt(a.von), bis = zeitpunkt(a.bis || a.von); if (von !== null && bis !== null && ms >= von && ms <= bis) return { tag: a.tag === undefined ? null : a.tag, art: 'ausnahme' }; }
     var f = feier[k], regel = ex.feiertag === undefined ? 'betrieb' : ex.feiertag, wid = wocheFuerKw(regime, isoWoche(d).kw), w = wid && regime.woche && regime.woche[wid], normal = w ? (w.tage || [])[wochentag(d) - 1] || null : null;
     if (f !== undefined && regel !== 'betrieb') return { tag: regel === 'ruhe' ? null : regel, art: 'feiertag', name: f, normal: normal };
     return { tag: normal, art: f !== undefined ? 'feiertagBetrieb' : 'regel', name: f, normal: normal };
@@ -7776,14 +7777,16 @@ table.guv td, table.guv th { white-space: nowrap; }
   function betriebK(regime, jahr, o) { return KAL ? gemerkt('b', [regime, jahr, o || null], function () { return betrieb(regime, jahr, o); }) : betrieb(regime, jahr, o); }
   function betrieb(regime, jahr, o) {
     o = o || {}; var r = bereich(jahr, o), feier = feiertageMap(o, jahr), res = { jahr: jahr, stunden: 0, bloecke: {}, perWochentag: [0, 0, 0, 0, 0, 0, 0], perKw: {}, betriebstage: 0, kalendertage: 0, feiertageBetrieb: 0, feiertageRuhe: 0, wochen: null };
+    // Je Tagprofil einmal gelesen: Das Jahr hat 365 Tage, aber nur wenige verschiedene Tagprofile
+    var infos = new Map(), info = function (id) { var x = infos.get(id); if (x === undefined) { x = id && regime.tage && regime.tage[id] ? tagInfo(regime.tage[id]) : null; infos.set(id, x); } return x; };
     if (o.wochen !== undefined && o.wochen !== null) {
       var rw = regelwoche(regime), wo = num(o.wochen) || 0; res.wochen = wo; res.stunden = rw.stunden * wo; res.betriebstage = rw.tage * wo;
       Object.keys(rw.bloecke).forEach(function (b) { res.bloecke[b] = rw.bloecke[b] * wo; }); res.perWochentag = rw.perWochentag.map(function (h) { return h * wo; }); return res;
     }
     for (var d = r.von; d <= r.bis; d = utc(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)) {
-      var t = tagFuer(regime, d, feier), ti = t.tag && regime.tage && regime.tage[t.tag] ? tagInfo(regime.tage[t.tag]) : null, h = ti ? ti.stunden : 0, wt = wochentag(d);
+      var t = tagFuer(regime, d, feier), ti = info(t.tag), h = ti ? ti.stunden : 0, wt = wochentag(d);
       res.kalendertage++;
-      if (t.art === 'feiertag' && !(h > 0) && t.normal && regime.tage && regime.tage[t.normal] && tagInfo(regime.tage[t.normal]).stunden > 0) res.feiertageRuhe++;
+      if (t.art === 'feiertag' && !(h > 0) && (info(t.normal) || { stunden: 0 }).stunden > 0) res.feiertageRuhe++;
       if ((t.art === 'feiertag' || t.art === 'feiertagBetrieb') && h > 0) res.feiertageBetrieb++;
       if (!(h > 0)) continue;
       res.stunden += h; if (ti.start) res.betriebstage++; res.perWochentag[wt - 1] += h;
@@ -8500,7 +8503,7 @@ table.guv td, table.guv th { white-space: nowrap; }
   'use strict';
   var FORMATE = { 'lp-layout': 'Layout des Lagerplaners', 'lp-uebergabe': 'Übergabe des Lagerplaners', 'pzt-uebergabe': 'Übergabe des Prozesszeitentools', 'kalk-ergebnis': 'Ergebnis der Kalkulation', 'ls-vorgaben': 'Vorgaben des Leitstands' };
   var NAME = { 'lp-layout': ['Lagerplaner', 'Layout'], 'lp-uebergabe': ['Lagerplaner', 'Uebergabe'], 'pzt-uebergabe': ['Prozesszeiten', 'Uebergabe'], 'kalk-ergebnis': ['Kalkulation', 'Ergebnis'], 'ls-vorgaben': ['Leitstand', 'Vorgaben'] };
-  var ORDNER = 'freigaben', MAX_DATEIEN = 400, MAX_BYTES = 40e6, DB = 'pz-projektmappe', LS_KUERZEL = 'pz-projektmappe.kuerzel';
+  var ORDNER = 'freigaben', MAX_DATEIEN = 400, MAX_BYTES = 40e6, ZUGLEICH = 6, DB = 'pz-projektmappe', LS_KUERZEL = 'pz-projektmappe.kuerzel';
   var ERKENNE = /"format"\s*:\s*"(lp-layout|lp-uebergabe|pzt-uebergabe|kalk-ergebnis|ls-vorgaben)"/;
 
   // ---------- rein
@@ -8620,18 +8623,25 @@ table.guv td, table.guv th { white-space: nowrap; }
     });
     return { name: name || 'Ordner', handle: null, dateien: L };
   }
-  // Mappe lesen: { eintraege (neueste zuerst), gelesen, fehler[] }
-  async function lies(mappe) {
-    var L = mappe.handle ? await sammle(mappe.handle) : (mappe.dateien || []), E = [], fehler = [];
-    for (var i = 0; i < L.length; i++) {
-      try {
-        var d = L[i].datei || await L[i].handle.getFile();
-        if (d.size > MAX_BYTES) continue;
-        var t = (await d.text()).replace(/^\uFEFF/, ''); if (!ERKENNE.test(t)) continue;
-        var e = eintrag(JSON.parse(t), { pfad: L[i].pfad, geaendert: d.lastModified }); if (e) E.push(e);
-      } catch (x) { fehler.push(L[i].pfad + ': ' + (x && x.message || 'nicht lesbar')); }
+  // Eine Datei der Mappe: { eintrag }, { fehler } oder {} (keine Freigabe)
+  async function liesDatei(x) {
+    try {
+      var d = x.datei || await x.handle.getFile();
+      if (d.size > MAX_BYTES) return {};
+      var t = (await d.text()).replace(/^\uFEFF/, ''); if (!ERKENNE.test(t)) return {};
+      return { eintrag: eintrag(JSON.parse(t), { pfad: x.pfad, geaendert: d.lastModified }) };
+    } catch (e) { return { fehler: x.pfad + ': ' + (e && e.message || 'nicht lesbar') }; }
+  }
+  // Mappe lesen: { eintraege (neueste zuerst), gelesen, fehler[] }. fortschritt(gelesen, alle) ist optional. Mehrere Dateien werden zugleich
+  // gelesen: In einem synchronisierten Ordner lädt der Browser jede Datei erst aus dem Netz. Die Reihenfolge im Ergebnis bleibt die des Ordners.
+  async function lies(mappe, fortschritt) {
+    var L = mappe.handle ? await sammle(mappe.handle) : (mappe.dateien || []), R = [], naechste = 0, fertig = 0;
+    async function reihe() {
+      while (naechste < L.length) { var i = naechste++; R[i] = await liesDatei(L[i]); fertig++; if (fortschritt) fortschritt(fertig, L.length); }
     }
-    return { eintraege: ordne(E), gelesen: L.length, fehler: fehler };
+    var reihen = []; while (reihen.length < ZUGLEICH) reihen.push(reihe());
+    await Promise.all(reihen);
+    return { eintraege: ordne(R.map(function (r) { return r.eintrag; }).filter(Boolean)), gelesen: L.length, fehler: R.map(function (r) { return r.fehler; }).filter(Boolean) };
   }
   // Datei in freigaben/ anlegen. Überschrieben wird nie: bei gleichem Namen entsteht <name>-2.json.
   // Ergebnis: { ok: true, pfad } oder { ok: false, grund: 'kein-ordner' | 'recht' | 'fehler', meldung }
@@ -8666,6 +8676,84 @@ table.guv td, table.guv th { white-space: nowrap; }
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PZMAPPE = api;
 })(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>/* Anzeige längerer Arbeit (docs/OBERFLAECHE.md, Abschnitt Längere Arbeit). Vorlage liegt im Prozessplaner (src/arbeitsanzeige.js); Kalkulation
+   und Leitstand führen unveränderte Kopien.
+     PZARBEIT.an(text, abbrechen)   Vorgang beginnt; Ergebnis a mit a.stand('3 von 12'), a.text('…'), a.aus()
+     PZARBEIT.mit(text, fn)         fn(a) liefert ein Versprechen; die Anzeige endet mit ihm, auch bei einem Fehler
+     PZARBEIT.seite(text, fn)       Arbeit, die die Seite anhält: erst die Anzeige zeichnen, dann fn(); Ergebnis ist ein Versprechen
+     PZARBEIT.laeuft()              Zahl der laufenden Vorgänge
+   Sichtbar wird die Anzeige erst nach 0,3 s, damit kurze Vorgänge nicht aufblitzen. Verzögerung und Drehung sind CSS-Animationen auf opacity
+   und transform: Sie laufen auch weiter, während die Seite selbst rechnet. Gezeigt wird der jüngste Vorgang; ist sein Fortschritt nicht bekannt,
+   steht ab 3 s die verstrichene Zeit. */
+(function (root) {
+  'use strict';
+  var AB = 300, UHR_AB = 3000, L = [], el = null, ansage = 0, uhr = 0;
+  var CSS = '.arbeit{position:fixed;top:var(--arbeit-oben,104px);right:16px;z-index:2000;max-width:calc(100vw - 32px);display:flex;align-items:center;gap:10px;box-sizing:border-box;padding:8px 12px;' +
+    'background:#FFFFFF;color:#1B1F24;border:1px solid #7F87A6;border-left:5px solid #F29400;border-radius:6px;font-size:14px;line-height:1.4;box-shadow:0 4px 14px rgba(27,31,36,.18);' +
+    'opacity:0;pointer-events:none;animation:arbeit-ein .15s linear .3s forwards}' +
+    '.arbeit[hidden]{display:none}.arbeit-kreis{flex:0 0 16px;width:16px;height:16px;box-sizing:border-box;border:3px solid #E1E5F4;border-top-color:#27348A;border-radius:50%;animation:arbeit-dreh .8s linear infinite}' +
+    '.arbeit-stand{font-variant-numeric:tabular-nums;white-space:nowrap}' +
+    '.arbeit button{visibility:hidden;pointer-events:auto;height:32px;padding:0 12px;border:1px solid #27348A;border-radius:6px;background:#FFFFFF;color:#27348A;font:inherit;cursor:pointer;animation:arbeit-knopf 0s linear .3s forwards}' +
+    '.arbeit button:focus-visible{outline:2px solid #27348A;outline-offset:2px}' +
+    '.arbeit-ansage{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}' +
+    '@keyframes arbeit-ein{to{opacity:1}}@keyframes arbeit-knopf{to{visibility:visible}}@keyframes arbeit-dreh{to{transform:rotate(360deg)}}@keyframes arbeit-puls{50%{opacity:.25}}' +
+    '@media (prefers-reduced-motion:reduce){.arbeit{animation-duration:.01ms!important;animation-delay:.3s!important}.arbeit button{animation-delay:.3s!important}' +
+    '.arbeit .arbeit-kreis{animation:arbeit-puls 2.4s linear infinite!important}}@media print{.arbeit{display:none}}';
+
+  function teil(name, klasse) { var e = document.createElement(name); e.className = klasse; return e; }
+  function baue() {
+    var stil = document.createElement('style'); stil.textContent = CSS; document.head.appendChild(stil);
+    var huelle = teil('div', 'arbeit-huelle'), kasten = teil('div', 'arbeit'), kreis = teil('span', 'arbeit-kreis'), text = teil('span', 'arbeit-text'), stand = teil('span', 'arbeit-stand'),
+      knopf = teil('button', ''), sr = teil('div', 'arbeit-ansage');
+    [kreis, text, stand].forEach(function (e) { e.setAttribute('aria-hidden', 'true'); });
+    knopf.type = 'button'; knopf.textContent = 'Abbrechen'; sr.setAttribute('role', 'status'); kasten.hidden = true;
+    knopf.addEventListener('click', function () { var a = L[L.length - 1]; if (a && a.abbrechen) a.abbrechen(); });
+    [kreis, text, stand, knopf].forEach(function (e) { kasten.appendChild(e); }); huelle.appendChild(kasten); huelle.appendChild(sr);
+    return { huelle: huelle, kasten: kasten, text: text, stand: stand, knopf: knopf, sr: sr };
+  }
+  // Ein modaler Dialog verdeckt alles außerhalb: Die Anzeige steht dann in ihm
+  function wirt() { var d = document.querySelectorAll('dialog[open]'); return d.length ? d[d.length - 1] : document.body; }
+  function einhaengen() { var w = wirt(); if (el.huelle.parentNode !== w || !el.huelle.isConnected) w.appendChild(el.huelle); }
+  function zeit(ms) { var s = Math.floor(ms / 1000), r = s % 60; return Math.floor(s / 60) + ':' + (r < 10 ? '0' : '') + r; }
+  function standText(a) { var ms = Date.now() - a.seit; return a.fortschritt || (ms >= UHR_AB ? zeit(ms) : ''); }
+  function schreibe(a) {
+    if (el.text.textContent !== a.titel) el.text.textContent = a.titel;
+    var s = standText(a); if (el.stand.textContent !== s) el.stand.textContent = s;
+  }
+  // Vorleseprogramme melden den Text einmal, nicht jeden Fortschritt
+  function sage(a) { if (a.gesagt || L[L.length - 1] !== a) return; a.gesagt = true; el.sr.textContent = a.titel; }
+  function zeichne() {
+    if (!el) el = baue();
+    var a = L[L.length - 1]; clearTimeout(ansage);
+    if (!a) { clearInterval(uhr); uhr = 0; el.kasten.hidden = true; el.sr.textContent = ''; return; }
+    einhaengen(); schreibe(a); el.knopf.hidden = !a.abbrechen; el.kasten.hidden = false;
+    ansage = setTimeout(function () { sage(a); }, AB);
+    if (!uhr) uhr = setInterval(function () { var x = L[L.length - 1]; if (x) { einhaengen(); schreibe(x); } }, 500);
+  }
+  function an(text, abbrechen) {
+    var a = { titel: text, fortschritt: '', abbrechen: abbrechen || null, seit: Date.now(), gesagt: false };
+    a.stand = function (t) { a.fortschritt = t || ''; if (L[L.length - 1] === a) schreibe(a); };
+    a.text = function (t) { a.titel = t; if (L[L.length - 1] === a) schreibe(a); };
+    a.aus = function () { var i = L.indexOf(a); if (i < 0) return; L.splice(i, 1); zeichne(); };
+    L.push(a); zeichne(); return a;
+  }
+  function mit(text, fn, abbrechen) {
+    var a = an(text, abbrechen), p;
+    try { p = Promise.resolve(fn(a)); } catch (e) { p = Promise.reject(e); }
+    return p.then(function (r) { a.aus(); return r; }, function (e) { a.aus(); throw e; });
+  }
+  // Zwei Bilder abwarten; in einem verdeckten Fenster zeichnet der Browser nicht, dort zählt die Zeit
+  function nachBild(fn) {
+    var fertig = false, los = function () { if (!fertig) { fertig = true; setTimeout(fn, 0); } };
+    setTimeout(los, 120); requestAnimationFrame(function () { requestAnimationFrame(los); });
+  }
+  function rechne(fn, gut, fehler) { try { gut(fn()); } catch (e) { fehler(e); } }
+  function nachBildern(fn) { return new Promise(function (gut, fehler) { nachBild(function () { rechne(fn, gut, fehler); }); }); }
+  function seite(text, fn) { return mit(text, function () { return nachBildern(fn); }); }
+
+  root.PZARBEIT = { an: an, mit: mit, seite: seite, laeuft: function () { return L.length; } };
+})(window);
 </script>
 <script>/* Prüfvermerke: Warnungen und Hinweise einer Prüfung abhaken, mit Grund und Kürzel (ALLE-8). Gemeinsamer Baustein von Prozesszeitentool
  * und Kalkulationstool, ohne Oberfläche; Browser: window.PZVERMERKE, Node: require.
@@ -14411,7 +14499,8 @@ document.addEventListener('keydown', function (e) {
   // die offenen Aufträge im Hauptfaden.
   var MC_WARTET = {};
   function mcRechne(P, o, fertig, art) {
-    var w = mcWorker(), nr = ++MC_NR, kopieP = JSON.parse(JSON.stringify(P));
+    var w = mcWorker(), nr = ++MC_NR, kopieP = JSON.parse(JSON.stringify(P)), anzeige = ARBEIT.an(art === 'kalibriere' ? 'Risikosatz wird ermittelt' : 'Simulation rechnet'), danach = fertig;
+    fertig = function (r) { anzeige.aus(); danach(r); };
     if (!w) { mcSofort(kopieP, o, fertig, art); return; }
     MC_WARTET[nr] = { P: kopieP, o: o, fertig: fertig, art: art };
     w.onmessage = function (e) { var a = e.data && MC_WARTET[e.data.nr]; if (a) { delete MC_WARTET[e.data.nr]; a.fertig(e.data.r); } };
@@ -14909,7 +14998,7 @@ document.addEventListener('keydown', function (e) {
   // Prozesszeitentool, im Lagerplaner und im Leitstand). Die Kalkulation liest: Sie zeigt je Übergabe (auch die Vorgaben des Leitstands) den neuesten Stand der Mappe, ob er neuer ist
   // als die letzte Übernahme, und übernimmt ihn über den bekannten Dialog mit Abgleich. Sie gibt ihr Ergebnis frei (Format
   // kalk-ergebnis, src/ergebnis.js, ENTSCHEIDUNGEN Nr. 56), das der Leitstand anzeigt.
-  var MP = window.PZMAPPE, ERG = window.PZKALKERG;
+  var MP = window.PZMAPPE, ARBEIT = window.PZARBEIT, ERG = window.PZKALKERG;
   var MAPPE = null;          // offene Mappe { name, handle | null, eintraege, fehler }
   var MAPPE_GEMERKT = null;  // gemerkter Ordner, den der Browser erst nach einem Klick wieder öffnet
   var MAPPE_DANACH = null;   // was nach dem Einlesen folgt (Auswahl ohne geöffnete Kalkulation)
@@ -14934,8 +15023,11 @@ document.addEventListener('keydown', function (e) {
   function mappeGeaendert() { if (S.P) pruefenNeu(); zeichne(); }
   function mappeLesen(laut) {
     if (!MAPPE) return Promise.resolve();
-    return MP.lies(MAPPE).then(function (r) { MAPPE.eintraege = r.eintraege; MAPPE.fehler = r.fehler; }, function (e) { MAPPE.eintraege = MAPPE.eintraege || []; MAPPE.fehler = ['Der Ordner ist nicht lesbar: ' + (e && e.message || e)]; })
+    var m = MAPPE;
+    return ARBEIT.mit('Projektmappe wird gelesen', function (a) { return MP.lies(m, function (n, alle) { a.stand(n + ' von ' + alle); }); })
+      .then(function (r) { m.eintraege = r.eintraege; m.fehler = r.fehler; }, function (e) { m.eintraege = m.eintraege || []; m.fehler = ['Der Ordner ist nicht lesbar: ' + (e && e.message || e)]; })
       .then(function () {
+        if (MAPPE !== m) return;   // inzwischen einen anderen Ordner gewählt
         mappeGeaendert();
         var n = mappeStaende().filter(function (x) { return x.stand === 'neu'; }).length;
         if (laut) melde('Projektmappe „' + MAPPE.name + '“: ' + (MAPPE.eintraege.length ? anz(mappeStaende().length, 'Übergabe', 'Übergaben') + (n ? ', ' + n + ' neu' : '') : 'noch keine Übergabe'));
@@ -14992,7 +15084,7 @@ document.addEventListener('keydown', function (e) {
     var sperre = ergebnisSperre(); if (sperre) { melde(sperre); return Promise.resolve(null); }
     var d = ergebnisJetzt();
     if (!d) { melde('Die Kalkulation ist gesperrt; erst die Fehler in den Prüfungen beheben.'); return Promise.resolve(null); }
-    return MP.gibFrei(MAPPE && MAPPE.handle ? MAPPE : null, d, { von: MP.kuerzelLesen(), werkzeug: 'Kalkulationstool' }).then(function (r) {
+    return ARBEIT.mit('Ergebnis wird freigegeben', function () { return MP.gibFrei(MAPPE && MAPPE.handle ? MAPPE : null, d, { von: MP.kuerzelLesen(), werkzeug: 'Kalkulationstool' }); }).then(function (r) {
       if (r.ok) { melde('Ergebnis in die Projektmappe „' + MAPPE.name + '“ freigegeben: ' + r.pfad); return mappeLesen(false).then(function () { return r; }); }
       herunterladen(r.name, r.inhalt, 'application/json');
       melde(r.grund === 'kein-ordner' ? 'Ohne Ordner mit Schreibzugriff: Ergebnis als ' + r.name + ' heruntergeladen. Die Datei in den Unterordner freigaben der Mappe legen.' : 'Freigabe nicht möglich (' + r.meldung + '): Ergebnis als ' + r.name + ' heruntergeladen.');
@@ -15245,15 +15337,12 @@ document.addEventListener('keydown', function (e) {
   }
   function oeffneDatei(file) {
     if (zuGross(file)) return;
-    var fr = new FileReader();
-    fr.onload = function () {
-      var text = String(fr.result), d = null;
+    ARBEIT.mit('„' + file.name + '“ wird geöffnet', function () { return file.text(); }).then(function (text) {
+      var d = null;
       try { d = JSON.parse(text); } catch (e) { /* meldet SC.lies */ }
       if (d && UE.erkenne(d)) { uebergabe(d, file.name); return; }
       verwerfenOk().then(function (weiter) { if (weiter) oeffneText(text, file.name); });
-    };
-    fr.onerror = function () { frage('Datei lässt sich nicht lesen', '<p>' + esc(file.name) + '</p>'); };
-    fr.readAsText(file);
+    }, function () { frage('Datei lässt sich nicht lesen', '<p>' + esc(file.name) + '</p>'); });
   }
 
   // Leere Kalkulation: Laufzeit drei Jahre ab dem nächsten Jahr, Kalender mit üblichen Werten, Sätze noch leer
