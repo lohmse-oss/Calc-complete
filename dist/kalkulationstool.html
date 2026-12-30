@@ -548,7 +548,7 @@ dialog#dlg::backdrop { background: var(--dlg-schleier); }
 .dlg-k { padding: 16px 18px 8px; }
 .dlg-k h3 { margin: 0 0 8px; font-size: 16px; color: var(--ink-brand); }
 .dlg-k p, .dlg-k li { margin: 0 0 8px; line-height: 1.5; }
-.dlg-f { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 18px 16px; }
+.dlg-f { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 10px 18px 16px; }
 .dlg-liste { margin: 0; padding-left: 18px; max-height: 50vh; overflow: auto; font-size: 13px; }
 
 /* Breakpoints */
@@ -3267,12 +3267,12 @@ table.guv td, table.guv th { white-space: nowrap; }
       saetzeAbweichungen: satzAbweichungen(P, ach, alle), regiesaetze: regiesaetze(P, ach, alle), option: ctx.excel || o.ohneOption ? null : optionszeitraum(PE, ach, KT),
       anlauf: anlaufErgebnis(ctx.anlauf, pers, ach), spitze: sp, preise: preise, hinweise: hinweise, fehler: [], gesperrt: false };
   }
-  // Mehrkosten des Anlaufs: Kosten des direkten Personals × (1 − 1 / Faktor) je Jahr
+  // Mehrkosten des Anlaufs: Kosten des direkten Personals × (1 − 1 / Faktor) je Jahr; es zählt der Faktor, der je Funktion wirklich wirkt
   function anlaufErgebnis(A, pers, ach) {
     var mk = {}, s = 0;
     ach.jahre.forEach(function (j) {
-      var f = A.faktor[j], x = 0;
-      if (f !== 1) pers.forEach(function (p) { var z = p.jahre[j] || {}; x += (p.kosten[j] - (z.spitze ? z.spitze.kosten : 0)) * (1 - 1 / f); });
+      var x = 0;
+      pers.forEach(function (p) { var z = p.jahre[j] || {}, f = z.anlaufFaktor || 1; if (f !== 1) x += (p.kosten[j] - (z.spitze ? z.spitze.kosten : 0)) * (1 - 1 / f); });
       mk[j] = x; s += x;
     });
     return { leistungsgrad: A.leistungsgrad, monate: A.monate, aktiv: A.aktiv, faktor: A.faktor, mehrMonate: A.mehrMonate, mehrkosten: mk, mehrkostenSumme: s };
@@ -11216,6 +11216,20 @@ document.addEventListener('keydown', function (e) {
     return h + '<p class="hinweis" id="pause-hinweis">Pause: ' + esc(plan) + (mit.length ? 'Die Wahl wirkt auf ' + (mit.length === 1 ? esc(mit[0].name || mit[0].id) : mit.length + ' Funktionen') + ' mit Pausenstunden aus dem Prozesszeitentool.'
       : 'Derzeit trägt keine Funktion Pausenstunden aus dem Prozesszeitentool; die Wahl wirkt erst nach einer Übergabe ohne Tarif mit Pause.') + '</p>';
   }
+  // Wirkung des Anlaufs: nur Funktionen, auf die er wirkt (Werte aus dem Prozesszeitentool erst mit dem Schalter)
+  function anlaufWirkung(A, R) {
+    var pers = R.personal || [], j0 = R.jahre[0], fte = 0, mehr = 0;
+    if (!pers.some(function (p) { return !p.ohneAnlauf; })) {
+      return '<p class="hinweis" id="anlauf-ohne">Ohne Wirkung: ' + (pers.length ? 'Alle Funktionen kommen aus dem Prozesszeitentool.' : 'Es gibt noch kein direktes Personal.') + '</p>';
+    }
+    pers.forEach(function (p) {
+      var z = p.herkunft === 'fremd' ? null : (p.jahre || {})[j0]; if (!z) return;
+      var b = typeof z.fteBrutto === 'number' ? z.fteBrutto : (z.fteNetto || 0); fte += b; mehr += b * (1 - 1 / (z.anlaufFaktor || 1));
+    });
+    return '<div class="felder eng" style="margin-top:10px">' + anzeige('Mehrkosten des Anlaufs', euro(A.mehrkostenSumme), { erkl: 'direktes Personal, über die Laufzeit' }) +
+      anzeige('Mehrbedarf ' + j0, '+' + pct((A.faktor[j0] || 1) - 1, 1), { erkl: zahl(A.mehrMonate, 2) + ' Monate volle Besetzung' }) +
+      (fte ? anzeige('FTE ' + j0, zahl(fte, 2), { erkl: 'davon ' + zahl(mehr, 2) + ' Anlauf' }) : '') + '</div>';
+  }
   function anlaufKarte(P, R) {
     var A = R && R.anlauf, h = '<div class="card" id="anlauf-karte"><h3>Anlauf</h3>';
     if (!P.anlauf) {
@@ -11226,14 +11240,7 @@ document.addEventListener('keydown', function (e) {
     h += '<div class="felder">' + feld('anlauf.leistungsgrad', 'Leistungsgrad zum Start', 'pct', { platzhalter: '100', erkl: 'steigt linear auf 100 %; 100 % heißt kein Anlauf' }) +
       feld('anlauf.monate', 'Dauer bis 100 %', 'zahl', { einheit: 'Mon.', platzhalter: '0' }) +
       ((P.personal || []).some(function (f) { return f.pzt; }) ? feld('anlauf.auchPzt', 'Übernahme', 'bool', { text: 'auch auf FTE und Stunden aus dem Prozesszeitentool', erkl: 'nur, wenn die Planung dort den Anlauf nicht enthält; sonst zählt er doppelt' }) : '') + '</div>';
-    if (A && A.aktiv && R.jahre.length) {
-      var j0 = R.jahre[0], f0 = A.faktor[j0] || 1, fte = 0;
-      (R.personal || []).forEach(function (p) { var z = p.herkunft === 'fremd' ? null : (p.jahre || {})[j0]; if (z) fte += typeof z.fteBrutto === 'number' ? z.fteBrutto : (z.fteNetto || 0); });
-      h += '<div class="felder eng" style="margin-top:10px">' + anzeige('Mehrkosten des Anlaufs', euro(A.mehrkostenSumme), { erkl: 'direktes Personal, über die Laufzeit' }) +
-        anzeige('Mehrbedarf ' + j0, '+' + pct(f0 - 1, 1), { erkl: zahl(A.mehrMonate, 2) + ' Monate volle Besetzung' }) +
-        (fte ? anzeige('FTE ' + j0, zahl(fte, 2), { erkl: 'davon ' + zahl(fte - fte / f0, 2) + ' Anlauf' }) : '') + '</div>';
-    }
-    return h + '</div>';
+    return h + (A && A.aktiv && R.jahre.length ? anlaufWirkung(A, R) : '') + '</div>';
   }
   AKTIONEN['anlauf-vorgabe'] = function () {
     aendere(function (P) { P.anlauf = { leistungsgrad: K.ANLAUF_VORGABE.leistungsgrad, monate: K.ANLAUF_VORGABE.monate }; }, 'Anlauf angesetzt');
@@ -13681,7 +13688,7 @@ document.addEventListener('keydown', function (e) {
     if (R) {
       var f = R.ueberleitung.freigabe;
       h += '<div class="card"><div class="freigabe"><span class="dot ' + (f.stufe === 'gesperrt' ? 'rot' : f.stufe === 'regulaer' ? 'gruen' : 'gelb') + '" style="width:14px;height:14px"></span><div><div class="stufe">Freigabe: ' + esc(FREIGABE[f.stufe] || f.stufe) + '</div><div class="dim">' + esc(f.grund) + '</div></div></div>' +
-        '<p class="hinweis">Regulär: keine Preise unter der Kalkulation. Vertriebsleitung: Preise unter der Kalkulation bei gehaltener Ziel-EBITA-Marge. Geschäftsführung: Ziel-EBITA-Marge unterschritten oder nicht gesetzt, oder GP-Marge im Walkaway unter dem Mindestwert. Gesperrt: Fehlerzeilen in der Überleitung.</p></div>';
+        '<p class="hinweis">Regulär: keine Preise unter der Kalkulation. Vertriebsleitung: Preise unter der Kalkulation bei gehaltener Ziel-EBITA-Marge. Geschäftsführung: Preise unter der Kalkulation, und die Ziel-EBITA-Marge ist unterschritten oder nicht gesetzt; außerdem immer bei einer GP-Marge im Walkaway unter dem Mindestwert. Gesperrt: Fehlerzeilen in der Überleitung.</p></div>';
     }
     var gruppen = [['rot', 'Fehler'], ['gelb', 'Zu prüfen'], ['info', 'Zur Kenntnis']];
     h += '<div class="card"><div class="card-kopf"><h3>Prüfungen</h3><div class="aktionen"><span class="chip ' + (q.stufe === 'rot' ? 'rot' : q.stufe === 'gelb' ? 'gelb' : q.stufe === 'gruen' ? 'ok' : '') + '">' + esc(q.text) + '</span></div></div>';
@@ -13868,7 +13875,7 @@ document.addEventListener('keydown', function (e) {
   function preisPruefungen(add) {
     [['capex', 'preis', 'Investition ', 'Stückpreis fehlt'], ['positionen', 'preisMonat', 'Position ', 'Preis je Monat fehlt']].forEach(function (l) {
       (S.P[l[0]] || []).forEach(function (x, i) {
-        var q = quelleVon(x); if (!q || x[l[1]] > 0) return;
+        var q = quelleVon(x); if (!q || x[l[1]] > 0 || (l[0] === 'positionen' && x.preisMonat === 0)) return;   // 0 € heißt beigestellt
         add('gelb', l[2] + (x.name || x.id) + ': ' + l[3] + ' (aus ' + QUELLEN[q].dem + ' ohne Preis)', l[0] === 'capex' ? 'capex' : x.block, 'Abgleich', { feld: l[0] + '.' + i + '.' + l[1], sel: x.id });
       });
     });
@@ -14084,11 +14091,25 @@ document.addEventListener('keydown', function (e) {
     else if ((k = el.getAttribute('data-ue-k')) !== null) { UD.o.uebernehmen = UD.o.uebernehmen.filter(function (x) { return x !== k; }); if (el.checked) UD.o.uebernehmen.push(k); }
     else if (el.hasAttribute('data-ue-alle')) UD.o.uebernehmen = el.checked ? UD.konflikte.map(function (c) { return c.id + '.' + c.feld; }) : [];
     else return;
-    var attr = ['data-ue-z', 'data-ue-pb', 'data-ue-g', 'data-ue-lg', 'data-ue-k'].filter(function (a) { return el.getAttribute(a) !== null; })[0];
-    var fokus = attr ? '[' + attr + '="' + String(k).replace(/"/g, '\\"') + '"]' : '[data-ue-alle]';
-    ueRechne(); zeichneUeDialog();
-    var f = $('#dlg').querySelector(fokus); if (f) f.focus();
+    ueRechne(); ueZeichneSpaeter();
   }
+  // Neu gezeichnet wird erst nach dem laufenden Ereignis: Tab ist dann schon im nächsten Feld angekommen, ein Klick auf „Übernehmen“ nicht abgeschnitten
+  var ueZeiger = false, ueOffen = false;
+  function ueZeichneSpaeter() { ueOffen = true; setTimeout(ueZeichneOffen, 0); }
+  function ueZeichneOffen() {
+    if (!ueOffen || ueZeiger || !UD || !$('#dlg').open) return;
+    ueOffen = false;
+    var stelle = ueStelle(document.activeElement), oben = $('#dlg .dlg-k').scrollTop; zeichneUeDialog(); $('#dlg .dlg-k').scrollTop = oben;
+    var f = stelle && $('#dlg').querySelector(stelle); if (!f) return;
+    f.focus({ preventScroll: true }); if (f.select) f.select();
+  }
+  function ueStelle(el) {
+    if (!el || !$('#dlg').contains(el)) return '';
+    var a = ['data-ue-z', 'data-ue-pb', 'data-ue-g', 'data-ue-lg', 'data-ue-k', 'value'].filter(function (x) { return el.hasAttribute(x) && (x !== 'value' || el.tagName === 'BUTTON'); })[0];
+    return a ? '[' + a + '="' + el.getAttribute(a).replace(/"/g, '\\"') + '"]' : el.hasAttribute('data-ue-alle') ? '[data-ue-alle]' : '';
+  }
+  document.addEventListener('pointerdown', function () { ueZeiger = true; }, true);
+  ['pointerup', 'pointercancel'].forEach(function (a) { document.addEventListener(a, function () { ueZeiger = false; if (ueOffen) setTimeout(ueZeichneOffen, 0); }, true); });
 
   // Lesbare Änderungen aus V.unterschiede (Verwaltungsfelder des Abgleichs ausgeblendet)
   var UE_STILL = ['abgleich', 'uebersteuert', 'quelleFte', 'funktionPzt', 'schichtmodellName', 'ffzTyp'];
@@ -14644,7 +14665,7 @@ document.addEventListener('keydown', function (e) {
       '<tr><td>EBITA p. a.</td><td class="z">' + waehrungsWert(O.angebot.ebita) + '</td><td class="z">' + waehrungsWert(O.walkaway.ebita) + '</td></tr>' +
       '<tr><td>EBITA-Marge</td><td class="z">' + pct(O.angebot.ebitaMarge) + '</td><td class="z">' + pct(O.walkaway.ebitaMarge) + '</td></tr>' +
       '<tr><td>GP-Marge</td><td class="z">' + pct(O.angebot.gpMarge) + '</td><td class="z">' + pct(O.walkaway.gpMarge) + '</td></tr>' +
-      '</tbody></table></div><div class="felder eng" style="margin-top:10px">' + anzeige('Investitionen', waehrungsWert(O.invest), { erkl: 'davon GWG ' + waehrungsWert(O.gwg) + ' (bis ' + euro(O.gwgGrenze) + ' je Stück)' }) +
+      '</tbody></table></div><div class="felder eng" style="margin-top:10px">' + anzeige('Investitionen', waehrungsWert(O.invest), { erkl: 'zuzüglich GWG ' + waehrungsWert(O.gwg) + ' (bis ' + euro(O.gwgGrenze) + ' je Stück)' }) +
       anzeige('Leasing p. a.', waehrungsWert(O.leasing)) + anzeige('Laufzeitumsatz', euro(R.laufzeitumsatz.angebot), { erkl: 'EBITA ' + euro(U.ebita) + ' · ' + pct(U.marge) }) +
       anzeige('Ziel-EBITA-Marge', istZahl(P.zielmarge) ? pct(U.zielWirksam) : '–', { erkl: istZahl(P.zielmarge) ? (U.marge >= U.zielWirksam ? 'gehalten' : 'unterschritten') : 'nicht gesetzt' }) + '</div></div>';
     h += '<div class="card"><h3>Personal und Stundensätze</h3><div class="felder eng">' + anzeige('FTE gesamt', zahl(O.fte.gesamt, 2), { erkl: 'direkt ' + zahl(O.fte.direkt, 2) + ' · indirekt ' + zahl(O.fte.indirekt, 2) + ' (Mittel der Laufzeit)' }) +

@@ -423,6 +423,7 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   ok((await pg.$$eval('#f-personal-' + iSel + '-bedarf option', (o) => o.map((x) => x.value))).join() === ',pzt,brutto,netto,stunden', 'Bedarf: vier Wege zur Wahl (Übernahme nur bei verknüpften Funktionen)');
   await geh('kalender'); ok((await pg.textContent('#kalender-gilt')).includes('Alle Funktionen des eigenen Personals'), 'Kalender: Hinweis, dass er für die Übernahme nicht gilt');
   await geh('projekt'); ok(await pg.$('#f-anlauf-auchPzt') !== null && !(await pg.isChecked('#f-anlauf-auchPzt')), 'Anlauf: Schalter „auch auf die Übernahme“, aus');
+  if (await pg.evaluate(() => window.KALK_TEST.S.R.anlauf.aktiv)) ok(await pg.$('#anlauf-ohne') !== null && !(await pg.textContent('#anlauf-karte')).includes('Mehrkosten'), 'Anlauf: ohne Wirkung auf die Übernahme keine Mehrkosten');
   await geh('personal'); await pg.waitForTimeout(120);   // Auswahl bleibt; ein Klick auf die Zeile schlösse das Detail
   const uB = (await st()).undo;
   await pg.selectOption('#f-personal-' + iSel + '-bedarf', 'brutto'); await pg.waitForTimeout(150);
@@ -652,7 +653,7 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   ok(await pg.$eval('#dlg [data-ue-g="eq-stapler"]', (e) => e.value) === 'z:cx-ffz' && !!(await pg.$('#dlg [data-ue-geraete] .chip.pzt')) && await pg.$eval('#dlg [data-ue-g="eq-scanner"]', (e) => e.value) === 'leasing', 'Gleicher Name: die bestehende Investition Schubmaststapler ist vorgeschlagen; der Handscanner wird Leasingposition');
   ok(await pg.$$eval('#dlg [data-ue-g="eq-stapler"] option', (os) => os.map((o) => o.textContent)).then((t) => t.includes('bestehend: Leasing Stapler') && !t.includes('bestehend: Strom')), 'Auswahl nennt bestehende Leasingpositionen und Investitionen, keine Verbräuche');
   ok(/Handscanner: Leasingrate oder Miete je Gerät und Monat fehlt/.test(dlg), 'der fehlende Preis ist genannt');
-  await pg.selectOption('#dlg [data-ue-g="eq-stapler"]', 'kauf'); await pg.waitForTimeout(80);
+  await pg.focus('#dlg [data-ue-g="eq-stapler"]'); await pg.selectOption('#dlg [data-ue-g="eq-stapler"]', 'kauf'); await pg.waitForTimeout(80);
   dlg = await pg.textContent('#dlg');
   ok(await pg.evaluate(() => document.activeElement.getAttribute('data-ue-g')) === 'eq-stapler' && /Kaufpreis je Gerät fehlt/.test(dlg) && /Kauf mit dem Höchstwert 8/.test(dlg) && /Schubmaststapler \(Investition\)/.test(dlg), 'Kauf gewählt: Fokus bleibt, Vorschau zeigt die Investition mit dem Höchstwert');
   for (let k = 0; k < (await pg.$$('#dlg input[data-ue-lg]')).length; k++) { await pg.fill('#dlg input[data-ue-lg] >> nth=' + k, '6'); await pg.press('#dlg input[data-ue-lg] >> nth=' + k, 'Tab'); await pg.waitForTimeout(60); }

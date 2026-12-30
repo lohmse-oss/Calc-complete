@@ -80,7 +80,13 @@ const pzt = () => { const P = basis(); Object.assign(P.personal[0], { pzt: 'f1|M
 { const P = pzt(); P.anlauf = { leistungsgrad: 0.8, monate: 3 };
   const x = zeile(K.rechne(P)); ok(x.ohneAnlauf && x.jahre[j0].anlaufFaktor === 1, 'Anlauf ohne Schalter: Faktor 1 auf der Übernahme');
   P.anlauf.auchPzt = true; ok(zeile(K.rechne(P)).jahre[j0].anlaufFaktor > 1, 'Anlauf mit „auch auf die Übernahme“: Faktor > 1');
-  const Pb = basis(); Pb.anlauf = { leistungsgrad: 0.8, monate: 3 }; ok(zeile(K.rechne(Pb)).jahre[j0].anlaufFaktor > 1, 'Anlauf wirkt auf Funktionen ohne Übernahme wie bisher'); }
+  const Pb = basis(); Pb.anlauf = { leistungsgrad: 0.8, monate: 3 }; ok(zeile(K.rechne(Pb)).jahre[j0].anlaufFaktor > 1, 'Anlauf wirkt auf Funktionen ohne Übernahme wie bisher');
+  // Mehrkosten nur aus Funktionen, auf die der Anlauf wirkt
+  const Pn = pzt(); Pn.anlauf = { leistungsgrad: 0.8, monate: 3 };
+  const Pm = kopie(Pn), f3 = kopie(A.projekt().personal[1]); Object.assign(f3, { bedarf: 'brutto', fteBrutto: { 2028: 3 } }); Pm.personal.push(f3);
+  const Ro = K.rechne(Pn), Rm = K.rechne(Pm), zm = Rm.personal[1];
+  ok(Ro.anlauf.aktiv && Ro.anlauf.mehrkostenSumme === 0, 'Anlauf ohne Schalter: keine Mehrkosten aus der Übernahme');
+  ok(zm.kosten[j0] > 0 && Math.abs(Rm.anlauf.mehrkostenSumme - zm.kosten[j0] * (1 - 1 / zm.jahre[j0].anlaufFaktor)) < 1e-6, 'Anlauf gemischt: Mehrkosten nur der Funktion von Hand'); }
 
 // ── Gemischtes Projekt: Übernahme und Brutto von Hand nebeneinander ──
 { const P = pzt(), f2 = kopie(A.projekt().personal[1]); Object.assign(f2, { bedarf: 'brutto', fteBrutto: { 2028: 3 } }); P.personal.push(f2);

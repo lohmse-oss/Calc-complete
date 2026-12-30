@@ -121,12 +121,29 @@ function ok(cond, text) { assert.ok(cond, text); n++; }
   ok(fehler.length === 0, 'bis hierher keine Fehler in der Konsole: ' + fehler.slice(0, 2).join(' | '));
   await ctx.close();
 
+  // Lohngruppen mit der Tastatur: Tab kommt im nächsten Feld an, jede Eingabe bleibt
+  const lohngruppenMitTab = async (s) => {
+    const felder = '#dlg input[data-ue-lg]', m = (await s.$$(felder)).length;
+    await s.focus(felder + ' >> nth=0');
+    for (let k = 0; k < m; k++) {
+      await s.keyboard.press('Control+a'); await s.keyboard.type('7');
+      for (let t = 0; t < 4; t++) {
+        await s.keyboard.press('Tab'); await s.waitForTimeout(80);
+        if (await s.evaluate((x) => x.i >= x.m || document.activeElement === document.querySelectorAll(x.f)[x.i], { i: k + 1, m, f: felder })) break;
+      }
+    }
+    const werte = await s.$$eval(felder, (e) => e.map((x) => x.value));
+    ok(m > 1 && werte.every((v) => v === '7'), 'Lohngruppen mit Tab eingetragen, alle bleiben stehen: ' + werte.join());
+  };
   // ───── 4. Ohne geöffnete Kalkulation: neue Kalkulation aus der Mappe ─────
   ({ ctx, pg } = await seite((baum) => { window.ORDNER = window.fakeOrdner('Projekt Muster', baum); window.showDirectoryPicker = async () => window.ORDNER; }, BAUM));
   await pg.evaluate(() => document.querySelector('[data-act="mappe-oeffnen"]').click());
   await staende(pg, 3); await pg.waitForTimeout(200);
   ok(await pg.evaluate(() => document.querySelector('#dlg').open) && /Neue Kalkulation aus einem Stand der Mappe/.test(await pg.textContent('#dlg')) && (await pg.$$('#dlg .dlg-f button')).length === 4, 'ohne Kalkulation: alle nacheinander oder ein Stand der Mappe');
+  await pg.setViewportSize({ width: 1366, height: 900 });
+  ok(await pg.evaluate(() => { const d = document.querySelector('#dlg').getBoundingClientRect(); return [...document.querySelectorAll('#dlg .dlg-f button')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= d.left && r.right <= d.right; }); }), 'alle Knöpfe des Dialogs liegen im Dialog');
   await pg.click('#dlg .dlg-f button >> nth=2'); await pg.waitForTimeout(250);
+  await lohngruppenMitTab(pg);
   ok(/Übernahme aus dem Prozesszeitentool/.test(await pg.textContent('#dlg')), 'gewählter Stand öffnet die Übernahme');
   for (let k = 0; k < (await pg.$$('#dlg input[data-ue-lg]')).length; k++) { await pg.fill('#dlg input[data-ue-lg] >> nth=' + k, '6'); await pg.press('#dlg input[data-ue-lg] >> nth=' + k, 'Tab'); await pg.waitForTimeout(60); }
   await pg.click('#dlg button[value="ok"]'); await pg.waitForTimeout(250);

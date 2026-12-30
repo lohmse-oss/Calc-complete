@@ -67,6 +67,20 @@
     return h + '<p class="hinweis" id="pause-hinweis">Pause: ' + esc(plan) + (mit.length ? 'Die Wahl wirkt auf ' + (mit.length === 1 ? esc(mit[0].name || mit[0].id) : mit.length + ' Funktionen') + ' mit Pausenstunden aus dem Prozesszeitentool.'
       : 'Derzeit trägt keine Funktion Pausenstunden aus dem Prozesszeitentool; die Wahl wirkt erst nach einer Übergabe ohne Tarif mit Pause.') + '</p>';
   }
+  // Wirkung des Anlaufs: nur Funktionen, auf die er wirkt (Werte aus dem Prozesszeitentool erst mit dem Schalter)
+  function anlaufWirkung(A, R) {
+    var pers = R.personal || [], j0 = R.jahre[0], fte = 0, mehr = 0;
+    if (!pers.some(function (p) { return !p.ohneAnlauf; })) {
+      return '<p class="hinweis" id="anlauf-ohne">Ohne Wirkung: ' + (pers.length ? 'Alle Funktionen kommen aus dem Prozesszeitentool.' : 'Es gibt noch kein direktes Personal.') + '</p>';
+    }
+    pers.forEach(function (p) {
+      var z = p.herkunft === 'fremd' ? null : (p.jahre || {})[j0]; if (!z) return;
+      var b = typeof z.fteBrutto === 'number' ? z.fteBrutto : (z.fteNetto || 0); fte += b; mehr += b * (1 - 1 / (z.anlaufFaktor || 1));
+    });
+    return '<div class="felder eng" style="margin-top:10px">' + anzeige('Mehrkosten des Anlaufs', euro(A.mehrkostenSumme), { erkl: 'direktes Personal, über die Laufzeit' }) +
+      anzeige('Mehrbedarf ' + j0, '+' + pct((A.faktor[j0] || 1) - 1, 1), { erkl: zahl(A.mehrMonate, 2) + ' Monate volle Besetzung' }) +
+      (fte ? anzeige('FTE ' + j0, zahl(fte, 2), { erkl: 'davon ' + zahl(mehr, 2) + ' Anlauf' }) : '') + '</div>';
+  }
   function anlaufKarte(P, R) {
     var A = R && R.anlauf, h = '<div class="card" id="anlauf-karte"><h3>Anlauf</h3>';
     if (!P.anlauf) {
@@ -77,14 +91,7 @@
     h += '<div class="felder">' + feld('anlauf.leistungsgrad', 'Leistungsgrad zum Start', 'pct', { platzhalter: '100', erkl: 'steigt linear auf 100 %; 100 % heißt kein Anlauf' }) +
       feld('anlauf.monate', 'Dauer bis 100 %', 'zahl', { einheit: 'Mon.', platzhalter: '0' }) +
       ((P.personal || []).some(function (f) { return f.pzt; }) ? feld('anlauf.auchPzt', 'Übernahme', 'bool', { text: 'auch auf FTE und Stunden aus dem Prozesszeitentool', erkl: 'nur, wenn die Planung dort den Anlauf nicht enthält; sonst zählt er doppelt' }) : '') + '</div>';
-    if (A && A.aktiv && R.jahre.length) {
-      var j0 = R.jahre[0], f0 = A.faktor[j0] || 1, fte = 0;
-      (R.personal || []).forEach(function (p) { var z = p.herkunft === 'fremd' ? null : (p.jahre || {})[j0]; if (z) fte += typeof z.fteBrutto === 'number' ? z.fteBrutto : (z.fteNetto || 0); });
-      h += '<div class="felder eng" style="margin-top:10px">' + anzeige('Mehrkosten des Anlaufs', euro(A.mehrkostenSumme), { erkl: 'direktes Personal, über die Laufzeit' }) +
-        anzeige('Mehrbedarf ' + j0, '+' + pct(f0 - 1, 1), { erkl: zahl(A.mehrMonate, 2) + ' Monate volle Besetzung' }) +
-        (fte ? anzeige('FTE ' + j0, zahl(fte, 2), { erkl: 'davon ' + zahl(fte - fte / f0, 2) + ' Anlauf' }) : '') + '</div>';
-    }
-    return h + '</div>';
+    return h + (A && A.aktiv && R.jahre.length ? anlaufWirkung(A, R) : '') + '</div>';
   }
   AKTIONEN['anlauf-vorgabe'] = function () {
     aendere(function (P) { P.anlauf = { leistungsgrad: K.ANLAUF_VORGABE.leistungsgrad, monate: K.ANLAUF_VORGABE.monate }; }, 'Anlauf angesetzt');

@@ -1952,12 +1952,12 @@
       saetzeAbweichungen: satzAbweichungen(P, ach, alle), regiesaetze: regiesaetze(P, ach, alle), option: ctx.excel || o.ohneOption ? null : optionszeitraum(PE, ach, KT),
       anlauf: anlaufErgebnis(ctx.anlauf, pers, ach), spitze: sp, preise: preise, hinweise: hinweise, fehler: [], gesperrt: false };
   }
-  // Mehrkosten des Anlaufs: Kosten des direkten Personals × (1 − 1 / Faktor) je Jahr
+  // Mehrkosten des Anlaufs: Kosten des direkten Personals × (1 − 1 / Faktor) je Jahr; es zählt der Faktor, der je Funktion wirklich wirkt
   function anlaufErgebnis(A, pers, ach) {
     var mk = {}, s = 0;
     ach.jahre.forEach(function (j) {
-      var f = A.faktor[j], x = 0;
-      if (f !== 1) pers.forEach(function (p) { var z = p.jahre[j] || {}; x += (p.kosten[j] - (z.spitze ? z.spitze.kosten : 0)) * (1 - 1 / f); });
+      var x = 0;
+      pers.forEach(function (p) { var z = p.jahre[j] || {}, f = z.anlaufFaktor || 1; if (f !== 1) x += (p.kosten[j] - (z.spitze ? z.spitze.kosten : 0)) * (1 - 1 / f); });
       mk[j] = x; s += x;
     });
     return { leistungsgrad: A.leistungsgrad, monate: A.monate, aktiv: A.aktiv, faktor: A.faktor, mehrMonate: A.mehrMonate, mehrkosten: mk, mehrkostenSumme: s };

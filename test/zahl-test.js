@@ -63,6 +63,8 @@ function ok(cond, text) { assert.ok(cond, text); n++; }
   await setze('Object.keys(P).forEach((k) => delete P[k]); Object.assign(P, JSON.parse(' + JSON.stringify(JSON.stringify(L)) + '));'); await geh('pruefung');
   const b = await pg.evaluate(() => window.KALK_TEST.S.pruef.map((c) => ({ a: c.ampel, t: c.text, f: c.feld })));
   ok(b.some((c) => c.a === 'gelb' && /Handscanner: Preis je Monat fehlt \(aus dem Prozesszeitentool/.test(c.t) && /^positionen\.\d+\.preisMonat$/.test(c.f)), 'Gerät ohne Preis: zu prüfen, mit Feld');
+  await setze("P.positionen.find((x) => x.id === 'g1').preisMonat = 0;");
+  ok(!(await pg.evaluate(() => window.KALK_TEST.S.pruef.map((c) => c.text))).some((t) => /Handscanner: Preis je Monat fehlt/.test(t)), 'Preis 0 € eingetragen: gilt als beigestellt, keine Meldung');
   ok(b.some((c) => c.a === 'gelb' && /Lagerplanung.* nicht machbar.*Regal: 120 von 500 Plätzen fehlen; Halle zu klein/.test(c.t)), 'nicht machbar mit Gründen in den Prüfungen');
   ok(b.some((c) => /Hinweise des Lagerplaners.*Anzahl der Flurförderzeuge fehlt/.test(c.t)), 'Hinweise des Lagerplaners in den Prüfungen');
   await geh('uebernahme');

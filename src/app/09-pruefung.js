@@ -233,7 +233,7 @@
     if (R) {
       var f = R.ueberleitung.freigabe;
       h += '<div class="card"><div class="freigabe"><span class="dot ' + (f.stufe === 'gesperrt' ? 'rot' : f.stufe === 'regulaer' ? 'gruen' : 'gelb') + '" style="width:14px;height:14px"></span><div><div class="stufe">Freigabe: ' + esc(FREIGABE[f.stufe] || f.stufe) + '</div><div class="dim">' + esc(f.grund) + '</div></div></div>' +
-        '<p class="hinweis">Regulär: keine Preise unter der Kalkulation. Vertriebsleitung: Preise unter der Kalkulation bei gehaltener Ziel-EBITA-Marge. Geschäftsführung: Ziel-EBITA-Marge unterschritten oder nicht gesetzt, oder GP-Marge im Walkaway unter dem Mindestwert. Gesperrt: Fehlerzeilen in der Überleitung.</p></div>';
+        '<p class="hinweis">Regulär: keine Preise unter der Kalkulation. Vertriebsleitung: Preise unter der Kalkulation bei gehaltener Ziel-EBITA-Marge. Geschäftsführung: Preise unter der Kalkulation, und die Ziel-EBITA-Marge ist unterschritten oder nicht gesetzt; außerdem immer bei einer GP-Marge im Walkaway unter dem Mindestwert. Gesperrt: Fehlerzeilen in der Überleitung.</p></div>';
     }
     var gruppen = [['rot', 'Fehler'], ['gelb', 'Zu prüfen'], ['info', 'Zur Kenntnis']];
     h += '<div class="card"><div class="card-kopf"><h3>Prüfungen</h3><div class="aktionen"><span class="chip ' + (q.stufe === 'rot' ? 'rot' : q.stufe === 'gelb' ? 'gelb' : q.stufe === 'gruen' ? 'ok' : '') + '">' + esc(q.text) + '</span></div></div>';

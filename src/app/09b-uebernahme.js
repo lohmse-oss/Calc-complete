@@ -158,7 +158,7 @@
   function preisPruefungen(add) {
     [['capex', 'preis', 'Investition ', 'Stückpreis fehlt'], ['positionen', 'preisMonat', 'Position ', 'Preis je Monat fehlt']].forEach(function (l) {
       (S.P[l[0]] || []).forEach(function (x, i) {
-        var q = quelleVon(x); if (!q || x[l[1]] > 0) return;
+        var q = quelleVon(x); if (!q || x[l[1]] > 0 || (l[0] === 'positionen' && x.preisMonat === 0)) return;   // 0 € heißt beigestellt
         add('gelb', l[2] + (x.name || x.id) + ': ' + l[3] + ' (aus ' + QUELLEN[q].dem + ' ohne Preis)', l[0] === 'capex' ? 'capex' : x.block, 'Abgleich', { feld: l[0] + '.' + i + '.' + l[1], sel: x.id });
       });
     });
@@ -374,11 +374,25 @@
     else if ((k = el.getAttribute('data-ue-k')) !== null) { UD.o.uebernehmen = UD.o.uebernehmen.filter(function (x) { return x !== k; }); if (el.checked) UD.o.uebernehmen.push(k); }
     else if (el.hasAttribute('data-ue-alle')) UD.o.uebernehmen = el.checked ? UD.konflikte.map(function (c) { return c.id + '.' + c.feld; }) : [];
     else return;
-    var attr = ['data-ue-z', 'data-ue-pb', 'data-ue-g', 'data-ue-lg', 'data-ue-k'].filter(function (a) { return el.getAttribute(a) !== null; })[0];
-    var fokus = attr ? '[' + attr + '="' + String(k).replace(/"/g, '\\"') + '"]' : '[data-ue-alle]';
-    ueRechne(); zeichneUeDialog();
-    var f = $('#dlg').querySelector(fokus); if (f) f.focus();
+    ueRechne(); ueZeichneSpaeter();
   }
+  // Neu gezeichnet wird erst nach dem laufenden Ereignis: Tab ist dann schon im nächsten Feld angekommen, ein Klick auf „Übernehmen“ nicht abgeschnitten
+  var ueZeiger = false, ueOffen = false;
+  function ueZeichneSpaeter() { ueOffen = true; setTimeout(ueZeichneOffen, 0); }
+  function ueZeichneOffen() {
+    if (!ueOffen || ueZeiger || !UD || !$('#dlg').open) return;
+    ueOffen = false;
+    var stelle = ueStelle(document.activeElement), oben = $('#dlg .dlg-k').scrollTop; zeichneUeDialog(); $('#dlg .dlg-k').scrollTop = oben;
+    var f = stelle && $('#dlg').querySelector(stelle); if (!f) return;
+    f.focus({ preventScroll: true }); if (f.select) f.select();
+  }
+  function ueStelle(el) {
+    if (!el || !$('#dlg').contains(el)) return '';
+    var a = ['data-ue-z', 'data-ue-pb', 'data-ue-g', 'data-ue-lg', 'data-ue-k', 'value'].filter(function (x) { return el.hasAttribute(x) && (x !== 'value' || el.tagName === 'BUTTON'); })[0];
+    return a ? '[' + a + '="' + el.getAttribute(a).replace(/"/g, '\\"') + '"]' : el.hasAttribute('data-ue-alle') ? '[data-ue-alle]' : '';
+  }
+  document.addEventListener('pointerdown', function () { ueZeiger = true; }, true);
+  ['pointerup', 'pointercancel'].forEach(function (a) { document.addEventListener(a, function () { ueZeiger = false; if (ueOffen) setTimeout(ueZeichneOffen, 0); }, true); });
 
   // Lesbare Änderungen aus V.unterschiede (Verwaltungsfelder des Abgleichs ausgeblendet)
   var UE_STILL = ['abgleich', 'uebersteuert', 'quelleFte', 'funktionPzt', 'schichtmodellName', 'ffzTyp'];
