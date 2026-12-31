@@ -939,13 +939,13 @@ table.guv td, table.guv th { white-space: nowrap; }
   </div>
   <span class="spacer"></span>
   <span class="saved" id="saved"></span>
-  <button class="hb hb-main" data-act="save" id="btn-save" type="button" aria-label="Speichern" title="Kalkulation als Datei speichern (.calc.json, Strg+S)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3"/><path d="M8 21v-7h8v7"/></svg> <span class="hb-text">Speichern</span></button>
+  <button class="hb hb-main" data-act="save" id="btn-save" type="button" aria-label="Speichern" title="Kalkulation speichern (Strg+S), bei offener Projektmappe dort im Unterordner kalkulation"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3"/><path d="M8 21v-7h8v7"/></svg> <span class="hb-text">Speichern</span></button>
   <details class="dd" id="dd-datei">
     <summary class="hb" aria-haspopup="menu" title="Neu, Öffnen, Speichern, Projektmappe, Import und Export">Datei ▾</summary>
     <div class="dd-menu" role="menu">
       <button type="button" role="menuitem" data-act="neu"><b>Neue Kalkulation</b><span>leer beginnen</span></button>
       <button type="button" role="menuitem" data-act="oeffnen"><b>Öffnen …</b><span>Kalkulation aus Datei (.calc.json)</span></button>
-      <button type="button" role="menuitem" data-act="save"><b>Speichern</b><span>als Datei (.calc.json)</span></button>
+      <button type="button" role="menuitem" data-act="save"><b>Speichern</b><span>in die Projektmappe, sonst als Datei (.calc.json)</span></button>
       <hr class="dd-sep">
       <button type="button" role="menuitem" data-act="mappe-oeffnen"><b>Projektmappe …</b><span>gemeinsamer Ordner mit den Ständen der Planungswerkzeuge</span></button>
       <hr class="dd-sep">
@@ -5490,13 +5490,17 @@ table.guv td, table.guv th { white-space: nowrap; }
     var s = standZu(P, U), art = erkenne(U);
     return s === 'neu' && art && P && LA.verzicht(P, U, art) ? 'verzicht' : s;
   }
+  // Vermerk der letzten Übernahme zu dieser Übergabe, beim Lagerplaner der desselben Standorts; null = noch keine
+  function vermerkZu(P, U) {
+    var art = erkenne(U), Q = art && P && istObj(P.quellen) ? P.quellen[art] : null; if (!istObj(Q)) return null;
+    if (art !== LP || !istObj(Q.standorte)) return Q;
+    var so = istObj(U.projekt) && istObj(U.projekt.standort) ? U.projekt.standort.id : null;
+    return !so ? Q : istObj(Q.standorte[so]) ? Q.standorte[so] : null;
+  }
+  // Freigabezeit der übernommenen Fassung (ISO), ohne Freigabe ihre Erstellung
+  function zeitZu(P, U) { var Q = vermerkZu(P, U), f = Q && freigabeAus(Q); return (f && f.zeit) || (Q && Q.erstellt) || ''; }
   function standZu(P, U) {
-    var art = erkenne(U), Q = art && P && istObj(P.quellen) ? P.quellen[art] : null; if (!istObj(Q)) return 'neu';
-    if (art === LP && istObj(Q.standorte)) {
-      var so = istObj(U.projekt) && istObj(U.projekt.standort) ? U.projekt.standort.id : null;
-      Q = so && istObj(Q.standorte[so]) ? Q.standorte[so] : so ? null : Q;
-      if (!Q) return 'neu';
-    }
+    var Q = vermerkZu(P, U); if (!Q) return 'neu';
     var fu = freigabeAus(U), fq = freigabeAus(Q), a = fu && fu.zeit, b = fq && fq.zeit;
     if (!a && !b && typeof U.erstellt === 'string' && typeof Q.erstellt === 'string') { a = U.erstellt; b = Q.erstellt; }
     if (a && !b) b = Q.uebernommen;   // freigegeben nach der letzten Übernahme einer Datei ohne Freigabe?
@@ -6619,7 +6623,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: [], konflikte: konflikte, preisbausteine: liste };
   }
 
-  var API = { bereinige: bereinige, wechsleBeschaffung: wechsleBeschaffung, uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebernimmLeitstand: uebernimmLeitstand, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, standZu: standVermerkt, verzicht: LA.verzicht, setzeVerzicht: LA.setzeVerzicht, machbarkeitText: machbarkeitText, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, LS: LS, PZT_VERSION: PZT_VERSION, FORMAT_VERSION: FORMAT_VERSION };
+  var API = { bereinige: bereinige, wechsleBeschaffung: wechsleBeschaffung, uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebernimmLeitstand: uebernimmLeitstand, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, zeitZu: zeitZu, standZu: standVermerkt, verzicht: LA.verzicht, setzeVerzicht: LA.setzeVerzicht, machbarkeitText: machbarkeitText, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, LS: LS, PZT_VERSION: PZT_VERSION, FORMAT_VERSION: FORMAT_VERSION };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKUE = API;
 })(typeof window !== 'undefined' ? window : this);
 </script>
@@ -9209,13 +9213,18 @@ table.guv td, table.guv th { white-space: nowrap; }
  * - Der Projektkopf (Feld projekt) kommt vom Leitstand: { name, kunde, standort, nummer, kennung }. Die kennung bleibt gleich, wenn sich
  *   Namen ändern; die Werkzeuge geben sie weiter. standort ist Text, beim Lagerplaner { id, name }.
  *
+ * - Arbeitsdateien eines Werkzeugs (Projektdatei, Kalkulation, Planung) liegen in einem eigenen Unterordner der Mappe, etwa
+ *   <Mappe>/kalkulation/ (legeAb, arbeitsdateien). Die anderen Werkzeuge lesen ihn nicht; auch dort wird nie überschrieben.
+ * - Eine neue Fassung ohne Änderung für den Empfänger gilt nicht als neu (ohneAenderung): Zeit, Herkunft und Festlegungen zählen nicht,
+ *   die Projektnummer nur für die Kalkulation, die Gerätezahl des Layouts nicht (sie führt das Prozesszeitentool).
+ *
  * Dieselbe Datei liegt in vier Repositorys und bleibt gleich: Prozessplaner src/mappe.js (Vorlage), Calc-complete src/pzt/mappe.js,
  * Lagerplaner src/js/00b-mappe.js, Leitstand src/js/00-mappe.js. Die Oberfläche dazu baut jedes Werkzeug selbst.
  *
  * Rein (auch in Node):   stempel, kuerzel, dateiName, dateiname, mitFreigabe, eintrag, ordne, neueste, massgeblich, standortText, wann,
- *                        FORMATE, ORDNER
- * Browser:               kann, waehle, ausDateien, gemerkt, oeffne, lies, schreibe, gibFrei, merke, vergiss, kuerzelLesen,
- *                        kuerzelSetzen
+ *                        ohneAenderung, FORMATE, ORDNER
+ * Browser:               kann, waehle, ausDateien, gemerkt, oeffne, lies, schreibe, gibFrei, legeAb, arbeitsdateien, merke,
+ *                        vergiss, kuerzelLesen, kuerzelSetzen
  * waehle merkt den gewählten Ordner sofort. Bleibt es nach einer Rückfrage beim bisherigen, setzt merke(Ordner) ihn zurück; merke(null)
  * vergisst ihn. Beide Aufrufe melden true oder false (Browser ohne Speicher).
  */
@@ -9302,6 +9311,36 @@ table.guv td, table.guv th { white-space: nowrap; }
   function kuerzelLesen() { try { return kuerzel(root.localStorage.getItem(LS_KUERZEL)); } catch (e) { return ''; } }
   function kuerzelSetzen(t) { try { root.localStorage.setItem(LS_KUERZEL, kuerzel(t)); } catch (e) { /* ohne lokalen Speicher gilt das Kürzel nur für diesen Besuch */ } return kuerzel(t); }
 
+  // ---------- Inhalt zweier Fassungen
+  var OHNE_INHALT = ['erstellt', 'freigabe', 'quellen', 'massgeblich', 'werkzeug'];
+  function geordnet(v) {
+    if (Array.isArray(v)) return v.map(geordnet);
+    if (!v || typeof v !== 'object') return v;
+    var o = {}; Object.keys(v).sort().forEach(function (k) { o[k] = geordnet(v[k]); });
+    return o;
+  }
+  // Was eine Fassung dem Empfänger sagt, als Text zum Vergleichen
+  function inhaltFuer(d, format, empfaenger) {
+    var o = JSON.parse(JSON.stringify(d || {}));
+    OHNE_INHALT.forEach(function (k) { delete o[k]; });
+    if (empfaenger !== 'kalk' && o.projekt) delete o.projekt.nummer;
+    if (format === 'lp-layout' && Array.isArray(o.ffz)) o.ffz.forEach(function (f) { if (f) { delete f.anzahl; delete f.anzahlFehlt; } });
+    return JSON.stringify(geordnet(o));
+  }
+  function traegtZeit(e, zeit) {
+    var d = e.daten || {}, L = [d.freigabe && d.freigabe.zeit]; if (e.format === 'lp-layout' || !L[0]) L.push(d.erstellt);
+    return L.some(function (t) { return Math.abs(Date.parse(t) - zeit) < 1000; });
+  }
+  // true, wenn die Fassung e dem Empfänger ('kalk' | 'pzt' | 'lp') nichts anderes sagt als die übernommene mit dieser Zeit (ISO oder ms).
+  // Dafür muss die übernommene noch in der Mappe liegen, sonst gilt e als neu.
+  function ohneAenderung(eintraege, e, zeit, empfaenger) {
+    var t = typeof zeit === 'number' ? zeit : Date.parse(zeit); if (!e || !isFinite(t)) return false;
+    var L = (eintraege || []).filter(function (x) { return x.format === e.format && standortId(x) === standortId(e) && traegtZeit(x, t); });
+    if (!L.length) return false;
+    var jetzt = inhaltFuer(e.daten, e.format, empfaenger);
+    return L.every(function (x) { return inhaltFuer(x.daten, x.format, empfaenger) === jetzt; });
+  }
+
   // ---------- Browser: Ordner
   function kann() { return typeof root.showDirectoryPicker === 'function'; }
   async function recht(h, modus, fragen) {
@@ -9370,22 +9409,41 @@ table.guv td, table.guv th { white-space: nowrap; }
     if (alle.length > L.length) fehler.push((alle.length - L.length) + ' ältere Dateien; gelesen werden höchstens ' + MAX_DATEIEN + ', die neuesten Freigaben zuerst');
     return { eintraege: ordne(R.map(function (r) { return r.eintrag; }).filter(Boolean)), gelesen: L.length, fehler: fehler };
   }
-  // Datei in freigaben/ anlegen. Überschrieben wird nie: bei gleichem Namen entsteht <name>-2.json.
+  // Neue Datei im Unterordner anlegen. Überschrieben wird nie: Ist der Name vergeben, entsteht <name>-2<endung>
+  async function neueDatei(dir, name, endung) {
+    var frei = name, n = 1;
+    for (;;) {
+      try { await dir.getFileHandle(frei); n++; frei = name.slice(0, name.length - endung.length) + '-' + n + endung; }
+      catch (e) { if (e && e.name === 'NotFoundError') return frei; throw e; }
+    }
+  }
   // Ergebnis: { ok: true, pfad } oder { ok: false, grund: 'kein-ordner' | 'recht' | 'fehler', meldung }
-  async function schreibe(mappe, name, inhalt) {
+  async function schreibeIn(mappe, ordner, name, inhalt) {
     if (!mappe || !mappe.handle) return { ok: false, grund: 'kein-ordner', meldung: 'Kein Ordner mit Schreibzugriff gewählt' };
     try {
       if (!(await recht(mappe.handle, 'readwrite', true))) return { ok: false, grund: 'recht', meldung: 'Schreibrecht für den Ordner nicht erteilt' };
-      var dir = await mappe.handle.getDirectoryHandle(ORDNER, { create: true }), frei = name, n = 1;
-      for (;;) {
-        try { await dir.getFileHandle(frei); n++; frei = name.replace(/\.json$/i, '') + '-' + n + '.json'; }
-        catch (e) { if (e && e.name === 'NotFoundError') break; throw e; }
-      }
+      var dir = await mappe.handle.getDirectoryHandle(ordner, { create: true }), frei = await neueDatei(dir, name, /((\.(pzt|calc))?\.[a-z0-9]+)?$/i.exec(name)[0]);
       var fh = await dir.getFileHandle(frei, { create: true }), w = await fh.createWritable();
       await w.write(inhalt); await w.close();
       if ((await (await fh.getFile()).text()) !== inhalt) return { ok: false, grund: 'fehler', meldung: 'Die Datei wurde nicht vollständig geschrieben' };
-      return { ok: true, pfad: ORDNER + '/' + frei };
+      return { ok: true, pfad: ordner + '/' + frei };
     } catch (e) { return { ok: false, grund: 'fehler', meldung: e && e.message || 'Schreiben nicht möglich' }; }
+  }
+  function schreibe(mappe, name, inhalt) { return schreibeIn(mappe, ORDNER, name, inhalt); }
+  // Arbeitsdatei im Unterordner des Werkzeugs ablegen; Ergebnis wie schreibe
+  function legeAb(mappe, ordner, name, inhalt) { return schreibeIn(mappe, ordner, name, inhalt); }
+  // Arbeitsdateien des Unterordners, neueste zuerst nach dem Zeitstempel im Namen: [{ name, zeit, lies() → Text }]. Gelesen wird erst
+  // beim Öffnen; ohne Ordner oder Ordnerzugriff ist die Liste leer
+  async function arbeitsdateien(mappe, ordner, endung) {
+    if (!mappe || !mappe.handle) return [];
+    var L = [], dir;
+    try { dir = await mappe.handle.getDirectoryHandle(ordner); } catch (e) { return []; }
+    for await (var x of dir.values()) if (x.kind === 'file' && x.name.slice(-endung.length).toLowerCase() === endung) L.push(arbeitsdatei(x));
+    return L.sort(function (a, b) { return b.zeit - a.zeit || b.nr - a.nr; });
+  }
+  function arbeitsdatei(x) {
+    var nr = /-\d{4}-(\d+)\.[a-z.]+$/i.exec(x.name);
+    return { name: x.name, zeit: ausStempel(x.name) || 0, nr: nr ? +nr[1] : 1, lies: async function () { return (await x.getFile()).text(); } };
   }
   // Stand freigeben: Feld freigabe setzen, Namen bilden, in die Mappe schreiben. opt = { von, werkzeug, text(daten) → Dateiinhalt }.
   // Ergebnis wie schreibe, dazu name, inhalt und daten; bei ok: false lädt das Werkzeug inhalt unter name herunter.
@@ -9399,7 +9457,7 @@ table.guv td, table.guv th { white-space: nowrap; }
   }
 
   var api = { FORMATE: FORMATE, ORDNER: ORDNER, stempel: stempel, kuerzel: kuerzel, dateiName: dateiName, dateiname: dateiname, standortText: standortText, mitFreigabe: mitFreigabe, eintrag: eintrag, ordne: ordne, neueste: neueste, massgeblich: massgeblich, wann: wann,
-    kann: kann, waehle: waehle, ausDateien: ausDateien, gemerkt: gemerkt, oeffne: oeffne, lies: lies, schreibe: schreibe, gibFrei: gibFrei, merke: merke, vergiss: vergiss, kuerzelLesen: kuerzelLesen, kuerzelSetzen: kuerzelSetzen };
+    kann: kann, waehle: waehle, ausDateien: ausDateien, gemerkt: gemerkt, oeffne: oeffne, lies: lies, schreibe: schreibe, legeAb: legeAb, arbeitsdateien: arbeitsdateien, ohneAenderung: ohneAenderung, gibFrei: gibFrei, merke: merke, vergiss: vergiss, kuerzelLesen: kuerzelLesen, kuerzelSetzen: kuerzelSetzen };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PZMAPPE = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -10769,7 +10827,7 @@ document.addEventListener('keydown', function (e) {
     else { sv.textContent = S.meta.datei ? 'Geöffnet: ' + S.meta.datei : 'Unverändert'; sv.className = 'saved'; }
     sv.title = S.P && S.dirty ? 'Nicht als Datei gespeichert; ein Entwurf liegt im Browser' : sv.textContent;
     // schmale Fenster blenden den Vermerk aus: der Speichern-Knopf trägt den Zustand mit (Punkt und Tooltip)
-    var bs = $('#btn-save'); bs.classList.toggle('dirty', !!(S.P && S.dirty)); bs.title = (sv.title ? sv.title + ' – ' : '') + 'Kalkulation als Datei speichern (.calc.json, Strg+S)';
+    var bs = $('#btn-save'); bs.classList.toggle('dirty', !!(S.P && S.dirty)); bs.title = (sv.title ? sv.title + ' – ' : '') + 'Kalkulation speichern (Strg+S)';
   }
 
   function zeichneNav() {
@@ -15645,7 +15703,7 @@ document.addEventListener('keydown', function (e) {
         var r = V.freigeben(s, { durch: $('#fg-durch').value, rolle: $('#fg-rolle').value, kommentar: $('#fg-kommentar').value.trim(), annahmen: ($('#fg-annahmen') || {}).value, begruendung: ($('#fg-begruendung') || {}).value });
         if (!r.ok) { frage('Freigabe nicht möglich', '<ul>' + r.fehler.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>'); return; }
         aendere(function (P) { P.staende[k] = r.stand; }, 'Stand „' + (s.titel || s.id) + '“ freigegeben');
-        melde('Freigegeben durch ' + r.stand.freigabe.durch);
+        arbeitMitFreigabe().then(function (mit) { melde('Freigegeben durch ' + r.stand.freigabe.durch + '.' + mit); });
       });
     }
   });
@@ -15914,7 +15972,7 @@ document.addEventListener('keydown', function (e) {
     if (pzt) L.push(pzt);
     return L.map(function (e, i) {
       var n = typeof standort(e).name === 'string' ? standort(e).name : '';
-      return { i: i, e: e, quelle: UE.erkenne(e.daten), titel: e.titel + (n ? ' · ' + n : ''), stand: S.P && !S.neuAusUebergabe ? UE.standZu(S.P, e.daten) : 'neu' };
+      return { i: i, e: e, quelle: UE.erkenne(e.daten), titel: e.titel + (n ? ' · ' + n : ''), stand: mappeStandZu(e) };
     });
   }
   function mappeGeaendert() { if (S.P) pruefenNeu(); zeichne(); }
@@ -15925,7 +15983,7 @@ document.addEventListener('keydown', function (e) {
       .then(function (r) { m.eintraege = r.eintraege; m.fehler = r.fehler; }, function (e) { m.eintraege = m.eintraege || []; m.fehler = ['Der Ordner ist nicht lesbar: ' + (e && e.message || e)]; })
       .then(function () {
         if (MAPPE !== m) return;   // inzwischen einen anderen Ordner gewählt
-        mappeGeaendert();
+        mappeGeaendert(); arbeitLesen(m);
         var n = mappeStaende().filter(function (x) { return x.stand === 'neu'; }).length;
         if (laut) melde('Projektmappe „' + MAPPE.name + '“: ' + (MAPPE.eintraege.length ? anz(mappeStaende().length, 'Übergabe', 'Übergaben') + (n ? ', ' + n + ' neu' : '') : 'noch keine Übergabe'));
         var d = MAPPE_DANACH; MAPPE_DANACH = null; if (d) d();
@@ -15940,11 +15998,12 @@ document.addEventListener('keydown', function (e) {
   }
   // Übergabe für eine neue Kalkulation: Ist eine Mappe mit Ständen verbunden, stehen diese zuerst, die Datei bleibt als zweiter Weg
   function uebergabeWaehlen() {
-    if (MAPPE && mappeStaende().length) { mappeOhneAkte(); return; }
+    if (MAPPE && mappeStaende().length) { mappeNeueAkte(); return; }
     S.neuAusUebergabe = true; $('#file-ue').click();
   }
   // Aus einem Stand der Mappe eine neue Kalkulation beginnen
-  function mappeOhneAkte() {
+  function mappeOhneAkte() { arbeitAnbieten(mappeNeueAkte); }
+  function mappeNeueAkte() {
     var L = mappeStaende();
     if (!L.length) { frage('Projektmappe „' + MAPPE.name + '“', '<p>In diesem Ordner liegen noch keine Vorgaben des Leitstands und keine Übergabe des Prozesszeitentools oder des Lagerplaners.</p>'); return; }
     frage('Projektmappe „' + MAPPE.name + '“', '<p>Neue Kalkulation aus einem Stand der Mappe beginnen:</p><ul>' + L.map(function (x) { return '<li>' + esc(x.titel) + ' vom ' + esc(MP.wann(x.e.zeit)) + (x.e.von ? ', von ' + esc(x.e.von) : '') + '</li>'; }).join('') + '</ul>',
@@ -15996,7 +16055,7 @@ document.addEventListener('keydown', function (e) {
     var d = ergebnisJetzt();
     if (!d) { melde('Die Kalkulation ist gesperrt; erst die Fehler in den Prüfungen beheben.'); return Promise.resolve(null); }
     return ARBEIT.mit('Ergebnis wird freigegeben', function () { return MP.gibFrei(MAPPE && MAPPE.handle ? MAPPE : null, d, { von: MP.kuerzelLesen(), werkzeug: 'Kalkulationstool' }); }).then(function (r) {
-      if (r.ok) { melde('Ergebnis in die Projektmappe „' + MAPPE.name + '“ freigegeben: ' + r.pfad); return mappeLesen(false).then(function () { return r; }); }
+      if (r.ok) { return arbeitMitFreigabe().then(function (mit) { melde('Ergebnis in die Projektmappe „' + MAPPE.name + '“ freigegeben: ' + r.pfad + '.' + mit); return mappeLesen(false); }).then(function () { return r; }); }
       herunterladen(r.name, r.inhalt, 'application/json');
       melde(r.grund === 'kein-ordner' ? 'Ohne Ordner mit Schreibzugriff: Ergebnis als ' + r.name + ' heruntergeladen. Die Datei in den Unterordner freigaben der Mappe legen.' : 'Freigabe nicht möglich (' + r.meldung + '): Ergebnis als ' + r.name + ' heruntergeladen.');
       return r;
@@ -16037,6 +16096,7 @@ document.addEventListener('keydown', function (e) {
           '<td class="c"><button type="button" class="btn klein' + (x.stand === 'neu' ? ' prim' : '') + '" data-act="mappe-nimm" data-i="' + x.i + '">' + (x.stand === 'uebernommen' ? 'Erneut übernehmen …' : 'Übernehmen …') + '</button></td></tr>';
       }).join('') + ergebnisZeile() + '</tbody></table></div>';
     if (!L.length) h += '<p class="leer-text">In diesem Ordner liegen noch keine Vorgaben des Leitstands und keine Übergabe des Prozesszeitentools oder des Lagerplaners.</p>';
+    h += arbeitZeile();
     if (MAPPE.fehler.length) h += '<p class="hinweis">Nicht lesbar: ' + MAPPE.fehler.map(esc).join('; ') + '</p>';
     return h + '</div>';
   }
@@ -16044,6 +16104,7 @@ document.addEventListener('keydown', function (e) {
   function mappePruefungen(add) {
     var Q = S.P.quellen || {}, er = ergebnisStand();
     if (er.e && !er.gleich && ok()) add('info', 'Projektmappe: Das freigegebene Ergebnis der Kalkulation (' + MP.wann(er.e.zeit) + ') entspricht nicht dem Arbeitsstand', 'uebernahme', 'Abgleich');
+    vorgabenPruefungen(add);
     mappeStaende().forEach(function (x) {
       if (x.stand !== 'neu') return;
       add('gelb', 'Projektmappe: ' + x.titel + (Q[x.quelle] ? ' liegt in einem neueren Stand vor' : ' liegt vor und ist noch nicht übernommen') + ' (' + MP.wann(x.e.zeit) + (x.e.von ? ', von ' + x.e.von : '') + ')', 'uebernahme', 'Abgleich', { freigabe: true });
@@ -16496,6 +16557,92 @@ document.addEventListener('keydown', function (e) {
   }
   document.addEventListener('change', function (e) { if (e.target.id === 'ang-regie') { S.rsJahr = e.target.value; zeichne(); } });
 
+  // ───── Kalkulation in der Projektmappe (Nr. 112) ─────
+  // Bei offener Mappe geht „Speichern“ nach <Mappe>/kalkulation/, und jede Freigabe legt den Arbeitsstand dort mit ab. So finden ihn die
+  // zweite Person der Freigabe und eine Vertretung an einem anderen Rechner. Überschrieben wird nie. Ohne Mappe, mit einer nur gelesenen
+  // Mappe oder der eines anderen Projekts bleibt es beim Download.
+  var ARBEIT_ORDNER = 'kalkulation', ARBEIT_ENDUNG = '.calc.json', ARBEIT_ANZEIGE = 10;
+  function mappeFremd() {
+    var k = S.P && S.P.kopf && S.P.kopf.kennung, e = MAPPE && MP.neueste(MAPPE.eintraege, 'ls-vorgaben'), p = (e && e.daten.projekt) || {};
+    return !!(k && p.kennung && p.kennung !== k);
+  }
+  function arbeitInMappe() { return !!(S.P && MAPPE && MAPPE.handle && !mappeFremd()); }
+  // Liegt schon eine Datei in der Mappe, auf der dieser Stand nicht beruht, hat jemand anders weitergearbeitet
+  function arbeitAndere(L) { return L[0] && L[0].name !== S.meta.datei ? ' Achtung: In der Mappe lag schon ein anderer Arbeitsstand vom ' + MP.wann(L[0].zeit) + '. Beide sind erhalten.' : ''; }
+  // Nach dem Schreiben: Gesichert ist der geschriebene Stand; was inzwischen geändert oder geöffnet wurde, bleibt ungespeichert
+  function gespeichertVermerken(meta, d, name, p) {
+    if (S.meta !== meta) return;
+    meta.gespeichert = d.gespeichert; meta.datei = name;
+    S.gespeichertP = p; S.dirty = JSON.stringify(S.P) !== p; S.gespeichertUm = uhrzeit();
+    entwurfSichern(); zeichneKopf();
+  }
+  // Ergebnis: Text für die Meldung; misslingt das Schreiben, lädt der Browser die Datei herunter
+  function arbeitAblegen() {
+    var m = MAPPE, meta = S.meta, p = JSON.stringify(S.P), d = SC.datei(S.P, { titel: titel() }), name = dateiName('Projekt', ARBEIT_ENDUNG), text = JSON.stringify(d, null, 2), andere = '';
+    return MP.arbeitsdateien(m, ARBEIT_ORDNER, ARBEIT_ENDUNG).then(function (L) {
+      andere = arbeitAndere(L);
+      return ARBEIT.mit('Kalkulation wird gespeichert', function () { return MP.legeAb(m, ARBEIT_ORDNER, name, text); });
+    }).then(function (r) {
+      if (!r.ok) herunterladen(name, text, 'application/json');
+      gespeichertVermerken(meta, d, r.ok ? r.pfad.split('/').pop() : name, p); arbeitLesen(m);
+      return (r.ok ? 'Gespeichert in der Projektmappe: ' + r.pfad + '.' : 'Schreiben in die Projektmappe nicht möglich (' + r.meldung + '). Kalkulation heruntergeladen: ' + name + '.') + andere;
+    });
+  }
+  // Nach einer Freigabe: Arbeitsstand mit ablegen, wenn er noch nicht in der Mappe liegt. Ergebnis: Zusatz zur Meldung
+  function arbeitMitFreigabe() {
+    if (!S.P || !MAPPE || !MAPPE.handle) return Promise.resolve('');
+    return MP.arbeitsdateien(MAPPE, ARBEIT_ORDNER, ARBEIT_ENDUNG).then(function (L) {
+      if (!S.dirty && L.some(function (e) { return e.name === S.meta.datei; })) return '';
+      return arbeitAblegen().then(function (t) { return ' ' + t.replace(/^Gespeichert in der Projektmappe: [^ ]+/, 'Kalkulation mit abgelegt.'); });
+    });
+  }
+
+  // ───── Öffnen aus der Mappe ─────
+  function arbeitLesen(m) {
+    if (!m) return Promise.resolve();
+    return MP.arbeitsdateien(m, ARBEIT_ORDNER, ARBEIT_ENDUNG).then(function (L) { m.arbeit = L; if (MAPPE === m) zeichne(); });
+  }
+  function arbeitListe() { return ((MAPPE && MAPPE.arbeit) || []).slice(0, ARBEIT_ANZEIGE); }
+  function arbeitName(e) { return MP.wann(e.zeit) + (e.nr > 1 ? ' (' + e.nr + ')' : '') + (S.P && e.name === S.meta.datei ? ' · geöffnet' : ''); }
+  function arbeitOeffnen(e) {
+    return e.lies().then(function (t) { oeffneDatei(new File([t], e.name, { type: 'application/json' })); }, function () { melde('„' + e.name + '“ ist nicht lesbar.'); });
+  }
+  AKTIONEN['mappe-arbeit'] = function () { var e = arbeitListe()[+$('#mappe-arbeit').value]; if (e) arbeitOeffnen(e); };
+  // Mappe ohne offene Kalkulation: Liegt schon eine darin, wird sie zuerst angeboten; sonst gleich weiter
+  function arbeitAnbieten(weiter) {
+    MP.arbeitsdateien(MAPPE, ARBEIT_ORDNER, ARBEIT_ENDUNG).then(function (L) {
+      if (!L.length) { weiter(); return; }
+      frage('Projektmappe „' + MAPPE.name + '“', '<p>In der Mappe liegt eine Kalkulation vom ' + esc(MP.wann(L[0].zeit)) + '.</p>',
+        [{ wert: 'auf', text: 'Kalkulation öffnen', prim: true }, { wert: 'neu', text: 'Neue beginnen …' }, { wert: null, text: 'Abbrechen' }])
+        .then(function (w) { if (w === 'auf') arbeitOeffnen(L[0]); else if (w === 'neu') weiter(); });
+    });
+  }
+  // Zeile der Karte Projektmappe: jüngste Kalkulationen zur Wahl
+  function arbeitZeile() {
+    var L = arbeitListe(); if (!L.length) return '';
+    return '<div class="aktionen" style="margin-top:10px"><label class="mappe-kuerzel" title="Vollständige Kalkulationen im Unterordner ' + ARBEIT_ORDNER + ' der Mappe">Kalkulation <select id="mappe-arbeit">' +
+      L.map(function (e, i) { return '<option value="' + i + '" title="' + esc(e.name) + '">' + esc(arbeitName(e)) + '</option>'; }).join('') + '</select></label><button type="button" class="btn klein" data-act="mappe-arbeit">Öffnen</button></div>';
+  }
+
+  // ───── Stände der Mappe nach ihrem Inhalt (Nr. 113) ─────
+  // Eine jüngere Fassung, die für die Kalkulation nichts ändert, gilt als übernommen
+  function mappeStandZu(e) {
+    if (!S.P || S.neuAusUebergabe) return 'neu';
+    var s = UE.standZu(S.P, e.daten);
+    return s === 'neu' && MP.ohneAenderung(MAPPE.eintraege, e, UE.zeitZu(S.P, e.daten), 'kalk') ? 'uebernommen' : s;
+  }
+  // Beruht eine Übergabe auf älteren Vorgaben als denen der Mappe? Dann passen Personal oder Lager nicht zu den Mengen
+  function vorgabenVeraltet(e) {
+    var ls = MP.neueste(MAPPE.eintraege, 'ls-vorgaben'), q = (e.daten.quellen || {}).leitstand; if (!ls || !q || typeof q !== 'object') return false;
+    var zeit = Date.parse((q.freigabe && q.freigabe.zeit) || q.erstellt);
+    return isFinite(zeit) && ls.zeit > zeit + 999 && !MP.ohneAenderung(MAPPE.eintraege, ls, zeit, UE.erkenne(e.daten) === 'lagerplaner' ? 'lp' : 'pzt');
+  }
+  function vorgabenPruefungen(add) {
+    mappeStaende().filter(function (x) { return x.e.format !== 'ls-vorgaben' && vorgabenVeraltet(x.e); }).forEach(function (x) {
+      add('gelb', x.titel + ' beruht auf älteren Vorgaben des Leitstands: ' + (x.quelle === 'lagerplaner' ? 'Fläche und Geräte' : 'Personal') + ' passen möglicherweise nicht zu den Mengen. Dort neu freigeben lassen', 'uebernahme', 'Abgleich', { freigabe: true });
+    });
+  }
+
   /* Datei: Speichern (.calc.json), Öffnen, Neu, Beispiel, Export als CSV, Drucken und der Start der Oberfläche.
    * Diese Teildatei schließt den gemeinsamen Gültigkeitsbereich und muss die letzte bleiben. */
   function herunterladen(name, text, typ) {
@@ -16512,14 +16659,13 @@ document.addEventListener('keydown', function (e) {
   function uhrzeit() { return new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); }
 
   function speichern() {
-    if (!S.P) { melde('Keine Kalkulation offen'); return; }
-    var d = SC.datei(S.P, { titel: titel() });
-    var name = dateiName('Projekt', '.calc.json');
+    if (!S.P) { melde('Keine Kalkulation offen'); return null; }
+    if (arbeitInMappe()) return arbeitAblegen().then(melde);
+    var d = SC.datei(S.P, { titel: titel() }), name = dateiName('Projekt', ARBEIT_ENDUNG);
     herunterladen(name, JSON.stringify(d, null, 2), 'application/json');
-    S.meta.gespeichert = d.gespeichert; S.meta.datei = name;
-    S.dirty = false; S.gespeichertUm = uhrzeit(); S.gespeichertP = JSON.stringify(S.P);
-    entwurfSichern(); zeichneKopf();
+    gespeichertVermerken(S.meta, d, name, JSON.stringify(S.P));
     melde('Gespeichert als ' + S.meta.datei);
+    return null;
   }
 
   function liste(texte, max) {
@@ -16531,7 +16677,7 @@ document.addEventListener('keydown', function (e) {
     if (!S.P || !S.dirty) return Promise.resolve(true);
     return frage('Ungespeicherte Änderungen', '<p>Die offene Kalkulation hat Änderungen, die noch nicht als Datei gespeichert sind. Der Entwurf im Browser wird ersetzt.</p>',
       [{ wert: 'speichern', text: 'Erst speichern' }, { wert: false, text: 'Abbrechen' }, { wert: true, text: 'Verwerfen', prim: true }])
-      .then(function (w) { if (w === 'speichern') { speichern(); return true; } return !!w; });
+      .then(function (w) { return w === 'speichern' ? Promise.resolve(speichern()).then(function () { return true; }) : !!w; });
   }
 
   function oeffneText(text, name) {

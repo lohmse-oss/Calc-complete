@@ -67,6 +67,32 @@ const j = (x) => JSON.stringify(x);
   check(w && w.name === 'Projekt Muster' && w.handle === O, 'gewählter Ordner wird zur Mappe');
   check((await M.oeffne(fakeOrdner('a', {}, { lesen: 'prompt' }), false)) === null && (await M.oeffne(fakeOrdner('a', {}, { lesen: 'prompt' }), true)).name === 'a' && (await M.oeffne(null, true)) === null, 'gemerkter Ordner: ohne Klick keine Nachfrage, mit Klick geöffnet');
   delete globalThis.showDirectoryPicker;
+  // Arbeitsdateien im eigenen Unterordner: nie überschreiben, neueste zuerst, für die Freigaben unsichtbar
+  {
+    const W = fakeOrdner('Mappe', { freigaben: { 'l.json': lay } }), m = { name: 'Mappe', handle: W }, n = 'A_B_C_Kalkulation_Projekt_2026-12-30-0910.calc.json';
+    check((await M.arbeitsdateien(m, 'kalkulation', '.calc.json')).length === 0 && !W._k.kalkulation, 'ohne Unterordner: leere Liste, nichts angelegt');
+    const p1 = await M.legeAb(m, 'kalkulation', n, 'eins'), p2 = await M.legeAb(m, 'kalkulation', n, 'zwei'), p3 = await M.legeAb(m, 'kalkulation', n.replace('0910', '0800'), 'alt');
+    check(p1.pfad === 'kalkulation/' + n && p2.pfad === 'kalkulation/' + n.replace('.calc.json', '-2.calc.json') && p3.ok && W._lies(p1.pfad) === 'eins', 'zweite Datei derselben Minute: -2 vor der ganzen Endung, erste unverändert');
+    W._lege('kalkulation/notiz.txt', 'x');
+    const L = await M.arbeitsdateien(m, 'kalkulation', '.calc.json');
+    check(L.length === 3 && await L[0].lies() === 'zwei' && await L[1].lies() === 'eins' && await L[2].lies() === 'alt' && L[0].nr === 2 && L[0].zeit > L[2].zeit, 'Liste: neueste zuerst, fremde Dateien bleiben außen vor');
+    check((await M.lies(m)).eintraege.length === 1, 'Freigaben: Arbeitsdateien stören nicht');
+    check((await M.arbeitsdateien({ name: 'x', handle: null }, 'kalkulation', '.calc.json')).length === 0 && (await M.legeAb({ handle: null }, 'kalkulation', n, 'x')).grund === 'kein-ordner', 'nur gelesene Mappe: keine Arbeitsdateien');
+  }
+  // Neue Fassung ohne Änderung für den Empfänger
+  {
+    const f = (d, zeit, wie) => { const x = JSON.parse(JSON.stringify(d)); x.erstellt = zeit; x.freigabe = { zeit, von: 'x' }; if (wie) wie(x); return M.eintrag(x, { pfad: zeit + '.json' }); };
+    const V = { format: 'ls-vorgaben', formatVersion: 1, projekt: { name: 'P', nummer: '1' }, jahre: [2027], preisbausteine: [{ id: 'a', mengen: { 2027: 10 } }] }, t1 = '2026-12-01T08:00:00.000Z', t2 = '2026-12-02T08:00:00.000Z', alt = f(V, t1);
+    const g = (neu, wer, zeit) => M.ohneAenderung([neu, alt], neu, zeit || t1, wer);
+    check(g(f(V, t2), 'pzt') && g(f(V, t2), 'kalk') && g(f(V, t2), 'lp', Date.parse(t1)), 'nur die Zeit ist neu: keine Änderung');
+    const num = f(V, t2, (x) => { x.projekt = { nummer: '2', name: 'P' }; });
+    check(g(num, 'pzt') && g(num, 'lp') && !g(num, 'kalk'), 'Projektnummer: zählt nur für die Kalkulation, Reihenfolge der Felder zählt nicht');
+    check(!g(f(V, t2, (x) => { x.preisbausteine[0].mengen[2027] = 11; }), 'pzt'), 'Menge geändert: neu');
+    check(!g(f(V, t2), 'pzt', '2026-11-01T08:00:00.000Z') && !g(f(V, t2), 'pzt', 'x') && !M.ohneAenderung(null, null, t1, 'pzt'), 'übernommene Fassung liegt nicht in der Mappe: gilt als neu');
+    const F = { format: 'lp-layout', formatVersion: 1, projekt: { name: 'P', standort: { id: 's1' } }, orte: [], ffz: [{ typ: 'stapler', anzahl: 2 }] }, l1 = f(F, t1);
+    const l2 = f(F, t2, (x) => { x.ffz[0].anzahl = 3; }), l3 = f(F, t2, (x) => { x.orte.push({ id: 'o' }); }), l4 = f(F, t2, (x) => { x.projekt.standort.id = 's2'; });
+    check(M.ohneAenderung([l2, l1], l2, t1, 'pzt') && !M.ohneAenderung([l3, l1], l3, t1, 'pzt') && !M.ohneAenderung([l4, l1], l4, t1, 'pzt'), 'Layout: Gerätezahl zählt nicht, Orte und Standort schon');
+  }
   const datei = (pfad, text) => ({ name: pfad.split('/').pop(), webkitRelativePath: pfad, size: text.length, lastModified: 42, text: async () => text });
   const A = M.ausDateien([datei('Mappe/a.json', lay), datei('Mappe/freigaben/b.json', lay), datei('Mappe/freigaben/tief/c.json', lay), datei('Mappe/archiv/d.json', lay), datei('Mappe/e.txt', lay)]);
   const rA = await M.lies(A);

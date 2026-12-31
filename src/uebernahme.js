@@ -190,13 +190,17 @@
     var s = standZu(P, U), art = erkenne(U);
     return s === 'neu' && art && P && LA.verzicht(P, U, art) ? 'verzicht' : s;
   }
+  // Vermerk der letzten Übernahme zu dieser Übergabe, beim Lagerplaner der desselben Standorts; null = noch keine
+  function vermerkZu(P, U) {
+    var art = erkenne(U), Q = art && P && istObj(P.quellen) ? P.quellen[art] : null; if (!istObj(Q)) return null;
+    if (art !== LP || !istObj(Q.standorte)) return Q;
+    var so = istObj(U.projekt) && istObj(U.projekt.standort) ? U.projekt.standort.id : null;
+    return !so ? Q : istObj(Q.standorte[so]) ? Q.standorte[so] : null;
+  }
+  // Freigabezeit der übernommenen Fassung (ISO), ohne Freigabe ihre Erstellung
+  function zeitZu(P, U) { var Q = vermerkZu(P, U), f = Q && freigabeAus(Q); return (f && f.zeit) || (Q && Q.erstellt) || ''; }
   function standZu(P, U) {
-    var art = erkenne(U), Q = art && P && istObj(P.quellen) ? P.quellen[art] : null; if (!istObj(Q)) return 'neu';
-    if (art === LP && istObj(Q.standorte)) {
-      var so = istObj(U.projekt) && istObj(U.projekt.standort) ? U.projekt.standort.id : null;
-      Q = so && istObj(Q.standorte[so]) ? Q.standorte[so] : so ? null : Q;
-      if (!Q) return 'neu';
-    }
+    var Q = vermerkZu(P, U); if (!Q) return 'neu';
     var fu = freigabeAus(U), fq = freigabeAus(Q), a = fu && fu.zeit, b = fq && fq.zeit;
     if (!a && !b && typeof U.erstellt === 'string' && typeof Q.erstellt === 'string') { a = U.erstellt; b = Q.erstellt; }
     if (a && !b) b = Q.uebernommen;   // freigegeben nach der letzten Übernahme einer Datei ohne Freigabe?
@@ -1319,6 +1323,6 @@
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: [], konflikte: konflikte, preisbausteine: liste };
   }
 
-  var API = { bereinige: bereinige, wechsleBeschaffung: wechsleBeschaffung, uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebernimmLeitstand: uebernimmLeitstand, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, standZu: standVermerkt, verzicht: LA.verzicht, setzeVerzicht: LA.setzeVerzicht, machbarkeitText: machbarkeitText, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, LS: LS, PZT_VERSION: PZT_VERSION, FORMAT_VERSION: FORMAT_VERSION };
+  var API = { bereinige: bereinige, wechsleBeschaffung: wechsleBeschaffung, uebernimm: uebernimm, uebernimmLager: uebernimmLager, uebernimmLeitstand: uebernimmLeitstand, uebersteuerungen: uebersteuerungen, erkenne: erkenne, leer: leer, zeitZu: zeitZu, standZu: standVermerkt, verzicht: LA.verzicht, setzeVerzicht: LA.setzeVerzicht, machbarkeitText: machbarkeitText, FUEHREND: FUEHREND, QUELLE: QUELLE, LP: LP, LS: LS, PZT_VERSION: PZT_VERSION, FORMAT_VERSION: FORMAT_VERSION };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKUE = API;
 })(typeof window !== 'undefined' ? window : this);

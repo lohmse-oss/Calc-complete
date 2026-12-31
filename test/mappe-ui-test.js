@@ -13,6 +13,8 @@ const M = require('../src/pzt/mappe.js');
 const LPU = require('./daten/lp-uebergabe-beispiel.json'), PZTG = require('./daten/pzt-uebergabe-beispiel-geraete.json'), LSV = require('./daten/ls-vorgaben-beispiel.json');
 const DATEI = path.join(__dirname, '..', 'dist', 'kalkulationstool.html'), URL = 'file://' + DATEI;
 const frei = (U, zeit, von) => JSON.stringify(M.mitFreigabe(U, { zeit: new Date(zeit), von, werkzeug: 'Test' }));
+// Dieselbe Übergabe mit geändertem Inhalt; nur eine Fassung mit anderem Inhalt gilt als neu (Nr. 113)
+const PZTN = Object.assign({}, PZTG, { hinweise: (PZTG.hinweise || []).concat('Test') });
 const BAUM = { 'notiz.txt': 'x', freigaben: { 'lp-uebergabe-2026-12-11-100000-kt.json': frei(LPU, '2026-12-11T09:00:00Z', 'kt'), 'pzt-uebergabe-2026-12-12-100000-ml.json': frei(PZTG, '2026-12-12T09:00:00Z', 'ml'),
   'pzt-uebergabe-2026-12-01-100000-ml.json': frei(PZTG, '2026-12-01T09:00:00Z', 'ml') } };
 
@@ -70,7 +72,11 @@ function ok(cond, text) { assert.ok(cond, text); n++; }
   ok(pr === 0, 'alles übernommen: keine Prüfung zur Mappe');
 
   // ───── 3. Neuer Stand von außen ─────
-  await pg.evaluate((t) => window.ORDNER._lege('freigaben/pzt-uebergabe-2026-12-15-100000-ml.json', t), frei(PZTG, '2026-12-15T09:00:00Z', 'ml'));
+  await pg.evaluate((t) => window.ORDNER._lege('freigaben/gleich.json', t), frei(PZTG, '2026-12-14T09:00:00Z', 'ml'));
+  await pg.click('#mappe-karte [data-act="mappe-neu"]'); await staende(pg, 4); await pg.waitForTimeout(120);
+  ok(/gleich\.json \| ml \| 14\.12\.2026 \d\d:00 \| übernommen \|/.test(await zeile(pg, 'pzt-uebergabe')), 'jüngere Fassung mit gleichem Inhalt gilt als übernommen');
+  await pg.evaluate(() => { delete window.ORDNER._k.freigaben._k['gleich.json']; });
+  await pg.evaluate((t) => window.ORDNER._lege('freigaben/pzt-uebergabe-2026-12-15-100000-ml.json', t), frei(PZTN, '2026-12-15T09:00:00Z', 'ml'));
   await pg.click('#mappe-karte [data-act="mappe-neu"]'); await staende(pg, 4); await pg.waitForTimeout(120);
   ok(/pzt-uebergabe-2026-12-15-100000-ml\.json \| ml \| 15\.12\.2026 \d\d:00 \| neu \| Übernehmen …$/.test(await zeile(pg, 'pzt-uebergabe')), 'Neu einlesen: der jüngere Stand ist neu');
   pr = await pg.evaluate(() => window.KALK_TEST.S.pruef.filter((p) => /^Projektmappe:/.test(p.text)).map((p) => p.ampel + ' ' + p.text));
@@ -137,6 +143,48 @@ function ok(cond, text) { assert.ok(cond, text); n++; }
     const werte = await s.$$eval(felder, (e) => e.map((x) => x.value));
     ok(m > 1 && werte.every((v) => v === '7'), 'Lohngruppen mit Tab eingetragen, alle bleiben stehen: ' + werte.join());
   };
+  // ───── 3d. Kalkulation in der Mappe (Nr. 112), Übergabe auf älteren Vorgaben (Nr. 114) ─────
+  const lsAm = (zeit, f) => { const d = JSON.parse(JSON.stringify(LSV)); d.erstellt = zeit; d.freigabe = { zeit, von: 'ls' }; if (f) f(d); return JSON.stringify(d); };
+  const T1 = '2026-12-10T08:00:00.000Z', T2 = '2026-12-13T08:00:00.000Z', PZTA = Object.assign({}, PZTG, { quellen: { leitstand: { erstellt: T1, freigabe: { zeit: T1, von: 'ls' } } } });
+  ({ ctx, pg } = await seite((baum) => { window.ORDNER = window.fakeOrdner('Mappe', baum); window.showDirectoryPicker = async () => window.ORDNER; },
+    { freigaben: { 'ls1.json': lsAm(T1), 'pzt.json': frei(PZTA, '2026-12-12T09:00:00Z', 'ml') } }));
+  let ladungen = 0; pg.on('download', () => { ladungen++; });
+  await pg.click('#main [data-act="beispiel"]'); await pg.waitForTimeout(150); await geh(pg, 'uebernahme');
+  await pg.click('#mappe-karte [data-act="mappe-waehlen"]'); await staende(pg, 2); await pg.waitForTimeout(150);
+  const veraltet = () => pg.evaluate(() => window.KALK_TEST.S.pruef.filter((p) => /beruht auf älteren Vorgaben/.test(p.text)).map((p) => p.ampel + ' ' + p.text));
+  ok((await veraltet()).length === 0 && !(await pg.$('#mappe-arbeit')), 'Übergabe auf den Vorgaben der Mappe: keine Prüfung; noch keine Kalkulation in der Mappe');
+  await pg.evaluate((t) => window.ORDNER._lege('freigaben/ls2.json', t), lsAm(T2, (d) => { d.projekt.nummer = 'N-2'; }));
+  await pg.click('#mappe-karte [data-act="mappe-neu"]'); await staende(pg, 3); await pg.waitForTimeout(150);
+  ok((await veraltet()).length === 0, 'nur die Projektnummer geändert: das Personal gilt weiter');
+  await pg.evaluate((t) => window.ORDNER._lege('freigaben/ls3.json', t), lsAm('2026-12-14T08:00:00.000Z', (d) => { const m = d.preisbausteine.find((b) => b.mengen).mengen; m[Object.keys(m)[0]] += 1000; }));
+  await pg.click('#mappe-karte [data-act="mappe-neu"]'); await staende(pg, 4); await pg.waitForTimeout(150);
+  let ve = await veraltet();
+  ok(ve.length === 1 && /^gelb Übergabe des Prozesszeitentools beruht auf älteren Vorgaben/.test(ve[0]), 'Menge geändert: Prüfung gelb (' + ve[0] + ')');
+  const akten = () => pg.evaluate(() => window.ORDNER._namen('kalkulation'));
+  const akteWarten = async (k) => { await pg.waitForFunction((k) => window.ORDNER._namen('kalkulation').length === k, k); await pg.waitForTimeout(200); };
+  await pg.evaluate(() => window.KALK_TEST.aendere((P) => { P.zielmarge = 0.111; }, 'Test')); await pg.waitForTimeout(100);
+  await pg.click('#btn-save'); await akteWarten(1);
+  ok(/_Kalkulation_Projekt_.*\.calc\.json$/.test((await akten())[0]) && ladungen === 0 && /Gespeichert in der Projektmappe: kalkulation\//.test(await pg.textContent('#toast')) && !(await pg.evaluate(() => window.KALK_TEST.S.dirty)), 'Speichern legt die Kalkulation in kalkulation/ ab, kein Download');
+  await pg.evaluate(() => window.KALK_TEST.aendere((P) => { P.zielmarge = 0.122; }, 'Test')); await pg.waitForTimeout(100);
+  await pg.click('#btn-save'); await akteWarten(2);
+  ok(!/Achtung/.test(await pg.textContent('#toast')), 'zweites Speichern: neue Datei, kein Hinweis auf einen anderen Stand');
+  await pg.evaluate(() => { const K = window.ORDNER._k.kalkulation._k, n = Object.keys(K)[0]; window.ORDNER._lege('kalkulation/' + n.replace(/\d{4}-\d\d-\d\d-\d{4}/, '2099-01-01-0800'), K[n]._st.text); });
+  await pg.evaluate(() => window.KALK_TEST.aendere((P) => { P.zielmarge = 0.133; }, 'Test')); await pg.waitForTimeout(100);
+  await pg.click('#btn-save'); await akteWarten(4);
+  ok(/Achtung: In der Mappe lag schon ein anderer Arbeitsstand vom 01\.01\.2099/.test(await pg.textContent('#toast')), 'hat jemand anders weitergearbeitet, sagt es die Meldung');
+  if (process.env.KALK_BILDER) await (await pg.$('#mappe-karte')).screenshot({ path: path.join(process.env.KALK_BILDER, 'kalk-mappe-akte.png') });
+  await pg.selectOption('#mappe-arbeit', '0'); await pg.click('[data-act="mappe-arbeit"]'); await pg.waitForTimeout(400);
+  ok(await pg.evaluate(() => window.KALK_TEST.S.P.zielmarge) === 0.111, 'Öffnen aus der Mappe lädt die gewählte Kalkulation');
+  // Vertretung: nichts offen, die Mappe bietet die jüngste Kalkulation an
+  const stand = await pg.evaluate(() => { const K = window.ORDNER._k, o = {}; ['freigaben', 'kalkulation'].forEach((d) => { o[d] = {}; Object.keys(K[d]._k).forEach((n) => { o[d][n] = K[d]._k[n]._st.text; }); }); return o; });
+  await ctx.close();
+  ({ ctx, pg } = await seite((baum) => { window.ORDNER = window.fakeOrdner('Mappe', baum); window.showDirectoryPicker = async () => window.ORDNER; }, stand));
+  await pg.evaluate(() => document.querySelector('[data-act="mappe-oeffnen"]').click()); await staende(pg, 4); await pg.waitForTimeout(250);
+  ok(/In der Mappe liegt eine Kalkulation vom 01\.01\.2099/.test(await pg.textContent('#dlg')), 'ohne offene Kalkulation: die jüngste der Mappe wird angeboten');
+  await pg.click('#dlg .dlg-f button >> nth=0'); await pg.waitForTimeout(400);
+  ok(await pg.evaluate(() => window.KALK_TEST.S.P.zielmarge) === 0.111, 'Vertretung arbeitet mit der Kalkulation der Mappe weiter');
+  await ctx.close();
+
   // ───── 4. Ohne geöffnete Kalkulation: neue Kalkulation aus der Mappe ─────
   ({ ctx, pg } = await seite((baum) => { window.ORDNER = window.fakeOrdner('Projekt Muster', baum); window.showDirectoryPicker = async () => window.ORDNER; }, BAUM));
   await pg.evaluate(() => document.querySelector('[data-act="mappe-oeffnen"]').click());
@@ -170,7 +218,7 @@ function ok(cond, text) { assert.ok(cond, text); n++; }
   const zurueck = async () => { await pg.evaluate(() => window.dispatchEvent(new Event('focus'))); await pg.waitForTimeout(250); };
   await pg.evaluate(() => { document.querySelector('#toast').textContent = ''; }); await zurueck();
   ok(await pg.textContent('#toast') === '', 'Zurückkehren ohne Änderung: keine Meldung');
-  await pg.evaluate((t) => { window.ORDNER._lege('freigaben/pzt-uebergabe-2026-12-20-100000-ml.json', t[0]); window.ORDNER._lege('freigaben/ls-vorgaben-2026-12-20-120000-ls.json', t[1]); }, [frei(PZTG, '2026-12-20T09:00:00Z', 'ml'), JSON.stringify(LSV)]);
+  await pg.evaluate((t) => { window.ORDNER._lege('freigaben/pzt-uebergabe-2026-12-20-100000-ml.json', t[0]); window.ORDNER._lege('freigaben/ls-vorgaben-2026-12-20-120000-ls.json', t[1]); }, [frei(PZTN, '2026-12-20T09:00:00Z', 'ml'), JSON.stringify(LSV)]);
   await zurueck();
   ok(/Neu in der Projektmappe: .*Leitstand.*Prozesszeitentool/.test(await pg.textContent('#toast')) && /Nächster Schritt:.*Neu in der Projektmappe.*Alles Neue übernehmen/.test(await pg.textContent('.ms-naechst')), 'Zurückkehren: neue Stände gemeldet, Startseite nennt sie als nächsten Schritt');
   await pg.click('#toast [data-act="mappe-alles"]'); await pg.waitForTimeout(250);

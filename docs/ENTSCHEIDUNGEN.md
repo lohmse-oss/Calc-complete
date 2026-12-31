@@ -1680,6 +1680,26 @@ Umgesetzt in `src/kalk-kern.js`, `src/risiko.js`, `src/plan-guv.js`, `src/regies
 
 Umgesetzt in `nurRest` und `capexHinweise` (`src/kalk-kern.js`) und `src/grobkalkulation.js`. Absicherung: `test/nachrechnung-test.js`.
 
+### 112 Kalkulation in der Projektmappe
+
+- **Entscheidung (31.12.2026):** Bei offener Mappe legt *Speichern* die Kalkulation in `<Mappe>/kalkulation/`, ebenso jede Freigabe. Überschrieben wird nie. Die Karte Projektmappe bietet die jüngsten Kalkulationen zum Öffnen an; ohne offene Kalkulation wird die jüngste zuerst angeboten.
+- **Folge:** Zweite Person und Vertretung brauchen keine Datei mehr per E-Mail. Wer Zugriff auf die Mappe hat, sieht auch Löhne und Margen; die Rechte regelt der Ordner.
+- **Grenze:** Gehört die Mappe zu einem anderen Projekt oder fehlt das Schreibrecht, bleibt es beim Download.
+
+Umgesetzt in `src/app/09p-arbeitsdatei.js`, `src/pzt/mappe.js`. Absicherung: `test/mappe-ui-test.js`.
+
+### 113 Nur geänderte Stände gelten als neu
+
+- **Entscheidung (31.12.2026):** Eine jüngere Fassung mit gleichem Inhalt gilt als übernommen. Zeit, Herkunft und Festlegungen zählen nicht. Liegt die übernommene Fassung nicht mehr in der Mappe, gilt die jüngere wie bisher als neu.
+
+Umgesetzt in `ohneAenderung` (`src/pzt/mappe.js`) und `mappeStandZu` (`src/app/09p-arbeitsdatei.js`). Absicherung: `test/mappe-test.js`, `test/mappe-ui-test.js`.
+
+### 114 Übergabe auf älteren Vorgaben
+
+- **Entscheidung (31.12.2026):** Beruht die Übergabe des Prozesszeitentools oder des Lagerplaners auf älteren Vorgaben als denen der Mappe, steht das unter *Zu prüfen*. Vor der Freigabe des Ergebnisses ist eine Begründung nötig. Es zählt der Inhalt der Vorgaben, nicht die Zeit (Nr. 113).
+
+Umgesetzt in `vorgabenPruefungen` (`src/app/09p-arbeitsdatei.js`). Absicherung: `test/mappe-ui-test.js`.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

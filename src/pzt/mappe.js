@@ -15,13 +15,18 @@
  * - Der Projektkopf (Feld projekt) kommt vom Leitstand: { name, kunde, standort, nummer, kennung }. Die kennung bleibt gleich, wenn sich
  *   Namen ändern; die Werkzeuge geben sie weiter. standort ist Text, beim Lagerplaner { id, name }.
  *
+ * - Arbeitsdateien eines Werkzeugs (Projektdatei, Kalkulation, Planung) liegen in einem eigenen Unterordner der Mappe, etwa
+ *   <Mappe>/kalkulation/ (legeAb, arbeitsdateien). Die anderen Werkzeuge lesen ihn nicht; auch dort wird nie überschrieben.
+ * - Eine neue Fassung ohne Änderung für den Empfänger gilt nicht als neu (ohneAenderung): Zeit, Herkunft und Festlegungen zählen nicht,
+ *   die Projektnummer nur für die Kalkulation, die Gerätezahl des Layouts nicht (sie führt das Prozesszeitentool).
+ *
  * Dieselbe Datei liegt in vier Repositorys und bleibt gleich: Prozessplaner src/mappe.js (Vorlage), Calc-complete src/pzt/mappe.js,
  * Lagerplaner src/js/00b-mappe.js, Leitstand src/js/00-mappe.js. Die Oberfläche dazu baut jedes Werkzeug selbst.
  *
  * Rein (auch in Node):   stempel, kuerzel, dateiName, dateiname, mitFreigabe, eintrag, ordne, neueste, massgeblich, standortText, wann,
- *                        FORMATE, ORDNER
- * Browser:               kann, waehle, ausDateien, gemerkt, oeffne, lies, schreibe, gibFrei, merke, vergiss, kuerzelLesen,
- *                        kuerzelSetzen
+ *                        ohneAenderung, FORMATE, ORDNER
+ * Browser:               kann, waehle, ausDateien, gemerkt, oeffne, lies, schreibe, gibFrei, legeAb, arbeitsdateien, merke,
+ *                        vergiss, kuerzelLesen, kuerzelSetzen
  * waehle merkt den gewählten Ordner sofort. Bleibt es nach einer Rückfrage beim bisherigen, setzt merke(Ordner) ihn zurück; merke(null)
  * vergisst ihn. Beide Aufrufe melden true oder false (Browser ohne Speicher).
  */
@@ -108,6 +113,36 @@
   function kuerzelLesen() { try { return kuerzel(root.localStorage.getItem(LS_KUERZEL)); } catch (e) { return ''; } }
   function kuerzelSetzen(t) { try { root.localStorage.setItem(LS_KUERZEL, kuerzel(t)); } catch (e) { /* ohne lokalen Speicher gilt das Kürzel nur für diesen Besuch */ } return kuerzel(t); }
 
+  // ---------- Inhalt zweier Fassungen
+  var OHNE_INHALT = ['erstellt', 'freigabe', 'quellen', 'massgeblich', 'werkzeug'];
+  function geordnet(v) {
+    if (Array.isArray(v)) return v.map(geordnet);
+    if (!v || typeof v !== 'object') return v;
+    var o = {}; Object.keys(v).sort().forEach(function (k) { o[k] = geordnet(v[k]); });
+    return o;
+  }
+  // Was eine Fassung dem Empfänger sagt, als Text zum Vergleichen
+  function inhaltFuer(d, format, empfaenger) {
+    var o = JSON.parse(JSON.stringify(d || {}));
+    OHNE_INHALT.forEach(function (k) { delete o[k]; });
+    if (empfaenger !== 'kalk' && o.projekt) delete o.projekt.nummer;
+    if (format === 'lp-layout' && Array.isArray(o.ffz)) o.ffz.forEach(function (f) { if (f) { delete f.anzahl; delete f.anzahlFehlt; } });
+    return JSON.stringify(geordnet(o));
+  }
+  function traegtZeit(e, zeit) {
+    var d = e.daten || {}, L = [d.freigabe && d.freigabe.zeit]; if (e.format === 'lp-layout' || !L[0]) L.push(d.erstellt);
+    return L.some(function (t) { return Math.abs(Date.parse(t) - zeit) < 1000; });
+  }
+  // true, wenn die Fassung e dem Empfänger ('kalk' | 'pzt' | 'lp') nichts anderes sagt als die übernommene mit dieser Zeit (ISO oder ms).
+  // Dafür muss die übernommene noch in der Mappe liegen, sonst gilt e als neu.
+  function ohneAenderung(eintraege, e, zeit, empfaenger) {
+    var t = typeof zeit === 'number' ? zeit : Date.parse(zeit); if (!e || !isFinite(t)) return false;
+    var L = (eintraege || []).filter(function (x) { return x.format === e.format && standortId(x) === standortId(e) && traegtZeit(x, t); });
+    if (!L.length) return false;
+    var jetzt = inhaltFuer(e.daten, e.format, empfaenger);
+    return L.every(function (x) { return inhaltFuer(x.daten, x.format, empfaenger) === jetzt; });
+  }
+
   // ---------- Browser: Ordner
   function kann() { return typeof root.showDirectoryPicker === 'function'; }
   async function recht(h, modus, fragen) {
@@ -176,22 +211,41 @@
     if (alle.length > L.length) fehler.push((alle.length - L.length) + ' ältere Dateien; gelesen werden höchstens ' + MAX_DATEIEN + ', die neuesten Freigaben zuerst');
     return { eintraege: ordne(R.map(function (r) { return r.eintrag; }).filter(Boolean)), gelesen: L.length, fehler: fehler };
   }
-  // Datei in freigaben/ anlegen. Überschrieben wird nie: bei gleichem Namen entsteht <name>-2.json.
+  // Neue Datei im Unterordner anlegen. Überschrieben wird nie: Ist der Name vergeben, entsteht <name>-2<endung>
+  async function neueDatei(dir, name, endung) {
+    var frei = name, n = 1;
+    for (;;) {
+      try { await dir.getFileHandle(frei); n++; frei = name.slice(0, name.length - endung.length) + '-' + n + endung; }
+      catch (e) { if (e && e.name === 'NotFoundError') return frei; throw e; }
+    }
+  }
   // Ergebnis: { ok: true, pfad } oder { ok: false, grund: 'kein-ordner' | 'recht' | 'fehler', meldung }
-  async function schreibe(mappe, name, inhalt) {
+  async function schreibeIn(mappe, ordner, name, inhalt) {
     if (!mappe || !mappe.handle) return { ok: false, grund: 'kein-ordner', meldung: 'Kein Ordner mit Schreibzugriff gewählt' };
     try {
       if (!(await recht(mappe.handle, 'readwrite', true))) return { ok: false, grund: 'recht', meldung: 'Schreibrecht für den Ordner nicht erteilt' };
-      var dir = await mappe.handle.getDirectoryHandle(ORDNER, { create: true }), frei = name, n = 1;
-      for (;;) {
-        try { await dir.getFileHandle(frei); n++; frei = name.replace(/\.json$/i, '') + '-' + n + '.json'; }
-        catch (e) { if (e && e.name === 'NotFoundError') break; throw e; }
-      }
+      var dir = await mappe.handle.getDirectoryHandle(ordner, { create: true }), frei = await neueDatei(dir, name, /((\.(pzt|calc))?\.[a-z0-9]+)?$/i.exec(name)[0]);
       var fh = await dir.getFileHandle(frei, { create: true }), w = await fh.createWritable();
       await w.write(inhalt); await w.close();
       if ((await (await fh.getFile()).text()) !== inhalt) return { ok: false, grund: 'fehler', meldung: 'Die Datei wurde nicht vollständig geschrieben' };
-      return { ok: true, pfad: ORDNER + '/' + frei };
+      return { ok: true, pfad: ordner + '/' + frei };
     } catch (e) { return { ok: false, grund: 'fehler', meldung: e && e.message || 'Schreiben nicht möglich' }; }
+  }
+  function schreibe(mappe, name, inhalt) { return schreibeIn(mappe, ORDNER, name, inhalt); }
+  // Arbeitsdatei im Unterordner des Werkzeugs ablegen; Ergebnis wie schreibe
+  function legeAb(mappe, ordner, name, inhalt) { return schreibeIn(mappe, ordner, name, inhalt); }
+  // Arbeitsdateien des Unterordners, neueste zuerst nach dem Zeitstempel im Namen: [{ name, zeit, lies() → Text }]. Gelesen wird erst
+  // beim Öffnen; ohne Ordner oder Ordnerzugriff ist die Liste leer
+  async function arbeitsdateien(mappe, ordner, endung) {
+    if (!mappe || !mappe.handle) return [];
+    var L = [], dir;
+    try { dir = await mappe.handle.getDirectoryHandle(ordner); } catch (e) { return []; }
+    for await (var x of dir.values()) if (x.kind === 'file' && x.name.slice(-endung.length).toLowerCase() === endung) L.push(arbeitsdatei(x));
+    return L.sort(function (a, b) { return b.zeit - a.zeit || b.nr - a.nr; });
+  }
+  function arbeitsdatei(x) {
+    var nr = /-\d{4}-(\d+)\.[a-z.]+$/i.exec(x.name);
+    return { name: x.name, zeit: ausStempel(x.name) || 0, nr: nr ? +nr[1] : 1, lies: async function () { return (await x.getFile()).text(); } };
   }
   // Stand freigeben: Feld freigabe setzen, Namen bilden, in die Mappe schreiben. opt = { von, werkzeug, text(daten) → Dateiinhalt }.
   // Ergebnis wie schreibe, dazu name, inhalt und daten; bei ok: false lädt das Werkzeug inhalt unter name herunter.
@@ -205,7 +259,7 @@
   }
 
   var api = { FORMATE: FORMATE, ORDNER: ORDNER, stempel: stempel, kuerzel: kuerzel, dateiName: dateiName, dateiname: dateiname, standortText: standortText, mitFreigabe: mitFreigabe, eintrag: eintrag, ordne: ordne, neueste: neueste, massgeblich: massgeblich, wann: wann,
-    kann: kann, waehle: waehle, ausDateien: ausDateien, gemerkt: gemerkt, oeffne: oeffne, lies: lies, schreibe: schreibe, gibFrei: gibFrei, merke: merke, vergiss: vergiss, kuerzelLesen: kuerzelLesen, kuerzelSetzen: kuerzelSetzen };
+    kann: kann, waehle: waehle, ausDateien: ausDateien, gemerkt: gemerkt, oeffne: oeffne, lies: lies, schreibe: schreibe, legeAb: legeAb, arbeitsdateien: arbeitsdateien, ohneAenderung: ohneAenderung, gibFrei: gibFrei, merke: merke, vergiss: vergiss, kuerzelLesen: kuerzelLesen, kuerzelSetzen: kuerzelSetzen };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PZMAPPE = api;
 })(typeof window !== 'undefined' ? window : globalThis);

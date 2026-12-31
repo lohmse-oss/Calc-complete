@@ -22,7 +22,7 @@
     if (pzt) L.push(pzt);
     return L.map(function (e, i) {
       var n = typeof standort(e).name === 'string' ? standort(e).name : '';
-      return { i: i, e: e, quelle: UE.erkenne(e.daten), titel: e.titel + (n ? ' · ' + n : ''), stand: S.P && !S.neuAusUebergabe ? UE.standZu(S.P, e.daten) : 'neu' };
+      return { i: i, e: e, quelle: UE.erkenne(e.daten), titel: e.titel + (n ? ' · ' + n : ''), stand: mappeStandZu(e) };
     });
   }
   function mappeGeaendert() { if (S.P) pruefenNeu(); zeichne(); }
@@ -33,7 +33,7 @@
       .then(function (r) { m.eintraege = r.eintraege; m.fehler = r.fehler; }, function (e) { m.eintraege = m.eintraege || []; m.fehler = ['Der Ordner ist nicht lesbar: ' + (e && e.message || e)]; })
       .then(function () {
         if (MAPPE !== m) return;   // inzwischen einen anderen Ordner gewählt
-        mappeGeaendert();
+        mappeGeaendert(); arbeitLesen(m);
         var n = mappeStaende().filter(function (x) { return x.stand === 'neu'; }).length;
         if (laut) melde('Projektmappe „' + MAPPE.name + '“: ' + (MAPPE.eintraege.length ? anz(mappeStaende().length, 'Übergabe', 'Übergaben') + (n ? ', ' + n + ' neu' : '') : 'noch keine Übergabe'));
         var d = MAPPE_DANACH; MAPPE_DANACH = null; if (d) d();
@@ -48,11 +48,12 @@
   }
   // Übergabe für eine neue Kalkulation: Ist eine Mappe mit Ständen verbunden, stehen diese zuerst, die Datei bleibt als zweiter Weg
   function uebergabeWaehlen() {
-    if (MAPPE && mappeStaende().length) { mappeOhneAkte(); return; }
+    if (MAPPE && mappeStaende().length) { mappeNeueAkte(); return; }
     S.neuAusUebergabe = true; $('#file-ue').click();
   }
   // Aus einem Stand der Mappe eine neue Kalkulation beginnen
-  function mappeOhneAkte() {
+  function mappeOhneAkte() { arbeitAnbieten(mappeNeueAkte); }
+  function mappeNeueAkte() {
     var L = mappeStaende();
     if (!L.length) { frage('Projektmappe „' + MAPPE.name + '“', '<p>In diesem Ordner liegen noch keine Vorgaben des Leitstands und keine Übergabe des Prozesszeitentools oder des Lagerplaners.</p>'); return; }
     frage('Projektmappe „' + MAPPE.name + '“', '<p>Neue Kalkulation aus einem Stand der Mappe beginnen:</p><ul>' + L.map(function (x) { return '<li>' + esc(x.titel) + ' vom ' + esc(MP.wann(x.e.zeit)) + (x.e.von ? ', von ' + esc(x.e.von) : '') + '</li>'; }).join('') + '</ul>',
@@ -104,7 +105,7 @@
     var d = ergebnisJetzt();
     if (!d) { melde('Die Kalkulation ist gesperrt; erst die Fehler in den Prüfungen beheben.'); return Promise.resolve(null); }
     return ARBEIT.mit('Ergebnis wird freigegeben', function () { return MP.gibFrei(MAPPE && MAPPE.handle ? MAPPE : null, d, { von: MP.kuerzelLesen(), werkzeug: 'Kalkulationstool' }); }).then(function (r) {
-      if (r.ok) { melde('Ergebnis in die Projektmappe „' + MAPPE.name + '“ freigegeben: ' + r.pfad); return mappeLesen(false).then(function () { return r; }); }
+      if (r.ok) { return arbeitMitFreigabe().then(function (mit) { melde('Ergebnis in die Projektmappe „' + MAPPE.name + '“ freigegeben: ' + r.pfad + '.' + mit); return mappeLesen(false); }).then(function () { return r; }); }
       herunterladen(r.name, r.inhalt, 'application/json');
       melde(r.grund === 'kein-ordner' ? 'Ohne Ordner mit Schreibzugriff: Ergebnis als ' + r.name + ' heruntergeladen. Die Datei in den Unterordner freigaben der Mappe legen.' : 'Freigabe nicht möglich (' + r.meldung + '): Ergebnis als ' + r.name + ' heruntergeladen.');
       return r;
@@ -145,6 +146,7 @@
           '<td class="c"><button type="button" class="btn klein' + (x.stand === 'neu' ? ' prim' : '') + '" data-act="mappe-nimm" data-i="' + x.i + '">' + (x.stand === 'uebernommen' ? 'Erneut übernehmen …' : 'Übernehmen …') + '</button></td></tr>';
       }).join('') + ergebnisZeile() + '</tbody></table></div>';
     if (!L.length) h += '<p class="leer-text">In diesem Ordner liegen noch keine Vorgaben des Leitstands und keine Übergabe des Prozesszeitentools oder des Lagerplaners.</p>';
+    h += arbeitZeile();
     if (MAPPE.fehler.length) h += '<p class="hinweis">Nicht lesbar: ' + MAPPE.fehler.map(esc).join('; ') + '</p>';
     return h + '</div>';
   }
@@ -152,6 +154,7 @@
   function mappePruefungen(add) {
     var Q = S.P.quellen || {}, er = ergebnisStand();
     if (er.e && !er.gleich && ok()) add('info', 'Projektmappe: Das freigegebene Ergebnis der Kalkulation (' + MP.wann(er.e.zeit) + ') entspricht nicht dem Arbeitsstand', 'uebernahme', 'Abgleich');
+    vorgabenPruefungen(add);
     mappeStaende().forEach(function (x) {
       if (x.stand !== 'neu') return;
       add('gelb', 'Projektmappe: ' + x.titel + (Q[x.quelle] ? ' liegt in einem neueren Stand vor' : ' liegt vor und ist noch nicht übernommen') + ' (' + MP.wann(x.e.zeit) + (x.e.von ? ', von ' + x.e.von : '') + ')', 'uebernahme', 'Abgleich', { freigabe: true });

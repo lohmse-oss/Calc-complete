@@ -126,7 +126,7 @@
         var r = V.freigeben(s, { durch: $('#fg-durch').value, rolle: $('#fg-rolle').value, kommentar: $('#fg-kommentar').value.trim(), annahmen: ($('#fg-annahmen') || {}).value, begruendung: ($('#fg-begruendung') || {}).value });
         if (!r.ok) { frage('Freigabe nicht möglich', '<ul>' + r.fehler.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>'); return; }
         aendere(function (P) { P.staende[k] = r.stand; }, 'Stand „' + (s.titel || s.id) + '“ freigegeben');
-        melde('Freigegeben durch ' + r.stand.freigabe.durch);
+        arbeitMitFreigabe().then(function (mit) { melde('Freigegeben durch ' + r.stand.freigabe.durch + '.' + mit); });
       });
     }
   });

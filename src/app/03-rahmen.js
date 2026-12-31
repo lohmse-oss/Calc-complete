@@ -180,7 +180,7 @@
     else { sv.textContent = S.meta.datei ? 'Geöffnet: ' + S.meta.datei : 'Unverändert'; sv.className = 'saved'; }
     sv.title = S.P && S.dirty ? 'Nicht als Datei gespeichert; ein Entwurf liegt im Browser' : sv.textContent;
     // schmale Fenster blenden den Vermerk aus: der Speichern-Knopf trägt den Zustand mit (Punkt und Tooltip)
-    var bs = $('#btn-save'); bs.classList.toggle('dirty', !!(S.P && S.dirty)); bs.title = (sv.title ? sv.title + ' – ' : '') + 'Kalkulation als Datei speichern (.calc.json, Strg+S)';
+    var bs = $('#btn-save'); bs.classList.toggle('dirty', !!(S.P && S.dirty)); bs.title = (sv.title ? sv.title + ' – ' : '') + 'Kalkulation speichern (Strg+S)';
   }
 
   function zeichneNav() {

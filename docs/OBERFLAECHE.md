@@ -65,7 +65,10 @@ Wer ein Werkzeug abweichend baut, hält die Abweichung unter *Abweichungen* fest
 
 - Datei-Menü, erste Ebene: Neu, Öffnen …, Speichern | Projektmappe … | Importieren ▸, Exportieren ▸ | Beispiel laden, Hilfe.
 - ↑ ↓ wandern, → öffnet eine Gruppe, ← schließt sie, Esc schließt das Menü. Es schließt auch nach der Auswahl und beim Klick daneben.
-- Projektmappe: Knopf **Übernehmen …**, danach **Erneut übernehmen …**; Zustand „neu“ oder „übernommen“.
+- Projektmappe: Knopf **Übernehmen …**, danach **Erneut übernehmen …**; Zustand „neu“ oder „übernommen“. Eine jüngere Fassung, die für den
+  Empfänger nichts ändert, gilt als übernommen.
+- Bei offener Mappe legt **Speichern** die Arbeitsdatei in den Unterordner des Werkzeugs, ebenso jede Freigabe. Überschrieben wird nie. Ohne
+  Schreibzugriff lädt der Browser die Datei herunter, und die Meldung sagt es.
 - Übergaben tragen Formatname und Version vorn. Neue Felder sind optional, der Empfänger ignoriert unbekannte Felder.
 
 ## Eingabefelder

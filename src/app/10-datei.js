@@ -14,14 +14,13 @@
   function uhrzeit() { return new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); }
 
   function speichern() {
-    if (!S.P) { melde('Keine Kalkulation offen'); return; }
-    var d = SC.datei(S.P, { titel: titel() });
-    var name = dateiName('Projekt', '.calc.json');
+    if (!S.P) { melde('Keine Kalkulation offen'); return null; }
+    if (arbeitInMappe()) return arbeitAblegen().then(melde);
+    var d = SC.datei(S.P, { titel: titel() }), name = dateiName('Projekt', ARBEIT_ENDUNG);
     herunterladen(name, JSON.stringify(d, null, 2), 'application/json');
-    S.meta.gespeichert = d.gespeichert; S.meta.datei = name;
-    S.dirty = false; S.gespeichertUm = uhrzeit(); S.gespeichertP = JSON.stringify(S.P);
-    entwurfSichern(); zeichneKopf();
+    gespeichertVermerken(S.meta, d, name, JSON.stringify(S.P));
     melde('Gespeichert als ' + S.meta.datei);
+    return null;
   }
 
   function liste(texte, max) {
@@ -33,7 +32,7 @@
     if (!S.P || !S.dirty) return Promise.resolve(true);
     return frage('Ungespeicherte Änderungen', '<p>Die offene Kalkulation hat Änderungen, die noch nicht als Datei gespeichert sind. Der Entwurf im Browser wird ersetzt.</p>',
       [{ wert: 'speichern', text: 'Erst speichern' }, { wert: false, text: 'Abbrechen' }, { wert: true, text: 'Verwerfen', prim: true }])
-      .then(function (w) { if (w === 'speichern') { speichern(); return true; } return !!w; });
+      .then(function (w) { return w === 'speichern' ? Promise.resolve(speichern()).then(function () { return true; }) : !!w; });
   }
 
   function oeffneText(text, name) {
