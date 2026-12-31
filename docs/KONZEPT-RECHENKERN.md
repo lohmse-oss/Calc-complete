@@ -617,6 +617,7 @@ in einer Angebotsrunde verständlicher und belastbarer als eine Wahrscheinlichke
   - `kosten`: Betrag je Jahr, z. B. Anlaufverlust oder bei vorzeitiger Kündigung der nicht erstattete Restbuchwert.
 
   Ohne Begründung gibt es einen Hinweis.
+- **Beides in einem Zug** (`kippUndTornado`): dieselben Zahlen; Planrechnung und Enden der Spannen werden nur einmal gerechnet. Die Risikoansicht nutzt das.
 - **Kipppunkte** (`kipppunkte`): je Parameter, alle anderen auf dem Planwert, der Wert, an dem die Marge die Zielmarge bzw. null
   erreicht. Gesucht wird in der schädlichen Richtung bis zu einer weiten Grenze (Faktor 0,01 bis 3, ±10 Prozentpunkte,
   Krankheit bis +60 Tage). Zu jedem Punkt steht, ob er in der Spanne liegt. Sortiert nach Nähe zum Plan, gemessen an der halben

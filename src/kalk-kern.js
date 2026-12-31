@@ -107,10 +107,12 @@
   }
 
   // Wochenendtage eines Jahres (Samstage + Sonntage), statt der Stammdatentabelle DB!AA8
+  var WOCHENENDTAGE = {};   // je Jahr einmal gezählt: Risikoansicht und Simulation rechnen den Kalender viele Male
   function wochenendtage(j) {
+    if (WOCHENENDTAGE[j] !== undefined) return WOCHENENDTAGE[j];
     var n = 0, d = new Date(Date.UTC(j, 0, 1));
     while (d.getUTCFullYear() === j) { var w = d.getUTCDay(); if (w === 0 || w === 6) n++; d.setUTCDate(d.getUTCDate() + 1); }
-    return n;
+    return (WOCHENENDTAGE[j] = n);
   }
 
   // Projektjahre und Monate je Jahr. Wie MGMT!E42: erstes Jahr auf eine Nachkommastelle abgerundet, letztes aufgerundet.

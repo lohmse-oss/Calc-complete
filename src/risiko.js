@@ -309,22 +309,32 @@
   // Gemeinsame Vorbereitung für Tornado und Kipppunkte
   function vorbereiten(P, o) {
     o = o || {};
+    if (o.vorbereitet) return o.vorbereitet;
     var pr = o.params ? { params: o.params, fehler: [], hinweise: [] } : parameter(P, o), ev = o.ereignisse ? { liste: o.ereignisse, fehler: [], hinweise: [] } : ereignisse(P);
     var fehler = pr.fehler.concat(ev.fehler);
     if (fehler.length) return { gesperrt: true, fehler: fehler };
     var B = basis(P);
     if (B.gesperrt) return B;
     var params = pr.params.filter(function (p) { return p.an !== false; });
-    return { B: B, params: params, ereignisse: ev.liste, werte0: params.map(function (p) { return p.basis; }), hinweise: pr.hinweise.concat(ev.hinweise) };
+    var werte0 = params.map(function (p) { return p.basis; }), merk = {}, plan = null;
+    return { B: B, params: params, ereignisse: ev.liste, werte0: werte0, hinweise: pr.hinweise.concat(ev.hinweise),
+      plan: function () { return plan || (plan = lauf(B, params, werte0, [])); },
+      // nur Parameter k auf dem Wert v; jeder Punkt wird einmal gerechnet und gilt für Tornado und Kipppunkte
+      punkt: function (k, v) { var s = k + '|' + v; if (!(s in merk)) merk[s] = lauf(B, params, mit(werte0, k, v), []); return merk[s]; } };
+  }
+  // Kipppunkte und Tornado in einem Zug (gemeinsame Vorbereitung und Punkte) → { kipppunkte, tornado }
+  function kippUndTornado(P, o) {
+    var V = vorbereiten(P, o), x = Object.assign({}, o, { vorbereitet: V });
+    return { kipppunkte: kipppunkte(P, x), tornado: tornado(P, x) };
   }
   function mit(werte, k, v) { var w = werte.slice(); w[k] = v; return w; }
 
   // Tornado: je Parameter das Ergebnis an der unteren und oberen Grenze (alle anderen auf dem Planwert), je Ereignis bei Eintritt
   function tornado(P, o) {
     var V = vorbereiten(P, o); if (V.gesperrt) return V;
-    var B = V.B, L0 = lauf(B, V.params, V.werte0, []), zeilen = [];
+    var B = V.B, L0 = V.plan(), zeilen = [];
     V.params.forEach(function (p, k) {
-      var a = lauf(B, V.params, mit(V.werte0, k, p.lo), []), b = lauf(B, V.params, mit(V.werte0, k, p.hi), []);
+      var a = V.punkt(k, p.lo), b = V.punkt(k, p.hi);
       if (!a || !b) return;
       zeilen.push({ typ: 'parameter', id: p.id, label: p.label, gruppe: p.gruppe, art: p.art, basis: p.basis, lo: p.lo, hi: p.hi, quelle: p.quelle,
         ergebnisLo: a.ergebnis, ergebnisHi: b.ergebnis, margeLo: a.marge, margeHi: b.marge, wirkung: Math.abs(b.ergebnis - a.ergebnis) });
@@ -346,10 +356,10 @@
   function kipppunkte(P, o) {
     o = o || {};
     var V = vorbereiten(P, o); if (V.gesperrt) return V;
-    var B = V.B, ziel = ok(o.zielmarge) ? o.zielmarge : (ok(P.zielmarge) ? P.zielmarge : null), L0 = lauf(B, V.params, V.werte0, []), zeilen = [];
+    var ziel = ok(o.zielmarge) ? o.zielmarge : (ok(P.zielmarge) ? P.zielmarge : null), L0 = V.plan(), zeilen = [];
     var grenzeZiel = zielGrenze(L0.marge, ziel);
     V.params.forEach(function (p, k) {
-      function marge(v) { var L = lauf(B, V.params, mit(V.werte0, k, v), []); return L && L.marge !== null ? L.marge : -Infinity; }
+      function marge(v) { var L = V.punkt(k, v); return L && L.marge !== null ? L.marge : -Infinity; }
       var mLo = marge(p.lo), mHi = marge(p.hi), z = { id: p.id, label: p.label, gruppe: p.gruppe, art: p.art, basis: p.basis, lo: p.lo, hi: p.hi, quelle: p.quelle,
         margeLo: mLo, margeHi: mHi, kritisch: null, ziel: null, verlust: null };
       if (Math.abs(mHi - mLo) < 1e-12) { zeilen.push(z); return; }
@@ -386,6 +396,6 @@
 
   var API = { KATALOG: KATALOG, WIRKUNGEN: WIRKUNGEN, QUELLEN: QUELLEN, VERTEILUNGEN: VERTEILUNGEN,
     parameterVorschlag: parameterVorschlag, parameter: parameter, definition: definition, schief: schief, grundlage: grundlage, ereignisse: ereignisse,
-    basis: basis, lauf: lauf, tornado: tornado, kipppunkte: kipppunkte, wende: wende, mengenBausteine: mengenBausteine };
+    basis: basis, lauf: lauf, tornado: tornado, kipppunkte: kipppunkte, kippUndTornado: kippUndTornado, wende: wende, mengenBausteine: mengenBausteine };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALKRISIKO = API;
 })(typeof window !== 'undefined' ? window : this);

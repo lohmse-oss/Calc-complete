@@ -12,7 +12,7 @@
     var key = rkSchluessel(S.P);
     if (RK_CACHE.key !== key) {
       var pr = RS.parameter(S.P), ev = RS.ereignisse(S.P), kp = null, to = null;
-      if (!pr.fehler.length && !ev.fehler.length) { kp = RS.kipppunkte(S.P); to = RS.tornado(S.P); }
+      if (!pr.fehler.length && !ev.fehler.length) { var kt = RS.kippUndTornado(S.P); kp = kt.kipppunkte; to = kt.tornado; }
       RK_CACHE = { key: key, pr: pr, ev: ev, kp: kp, to: to };
     }
     return RK_CACHE;

@@ -165,6 +165,11 @@ ok(KP2.zeilen.filter((z) => z.ziel).every((z) => z.ziel.bereits) && KP2.hinweise
   try { RS.kipppunkte(PA); } finally { K.rechne = orig; }
   ok(n > 0 && n <= 160, 'Kipppunkte mit höchstens 160 Durchrechnungen (' + n + ')');
 }
+{ // Risikoansicht: Kipppunkte und Tornado in einem Zug, dieselben Zahlen mit weniger Durchrechnungen
+  let n = 0; const orig = K.rechne, zaehle = (f) => { n = 0; K.rechne = function () { n++; return orig.apply(this, arguments); }; try { return f(); } finally { K.rechne = orig; } };
+  const einzeln = zaehle(() => ({ kipppunkte: RS.kipppunkte(PA), tornado: RS.tornado(PA) })), m = n, zusammen = zaehle(() => RS.kippUndTornado(PA));
+  ok(JSON.stringify(einzeln) === JSON.stringify(zusammen) && n < m, 'Kipppunkte und Tornado zusammen: gleiche Zahlen, ' + n + ' statt ' + m + ' Durchrechnungen');
+}
 const KPw = RS.kipppunkte(fallA((P) => { P.risiko = { parameter: [{ id: 'block.fremd', lo: 0.9, hi: 1.1 }] }; }));
 ok(KPw.zeilen.find((z) => z.id === 'block.fremd').kritisch === 'oben', 'Kostenblock als zusätzlicher Parameter');
 
