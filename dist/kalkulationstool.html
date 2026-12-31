@@ -3560,7 +3560,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       freigabe: objekt('Freigabe in der Projektmappe, aus der die Übernahme stammt', { zeit: T('Zeitpunkt der Freigabe'), von: T('Kürzel der Person, die freigegeben hat') }) }, extra || {}));
   };
   // Nutzungsszenario des Lagerplaners (ENTSCHEIDUNGEN Nr. 44): nur vermerkt und angezeigt, der Kern rechnet nicht damit
-  var NUTZUNG = objekt('Nutzungsszenario der Lagerplanung', { id: T('Kennung des Szenarios (warehouse, crossdock, production, spares, ecom)'), name: T('Bezeichnung'),
+  var NUTZUNG = objekt('Nutzungsszenario der Lagerplanung', { id: T('Kennung des Szenarios (warehouse, crossdock, production, spares, ecom, sorting)'), name: T('Bezeichnung'),
     abweichungen: liste('Eingaben, die von den Prämissen des Szenarios abweichen', T('Abweichung')) });
 
   // Palettenplätze und Bestand des Lagerplaners: Basis des Preisbausteins Lagerung (belegter Palettenplatz × Monat, Nr. 89)

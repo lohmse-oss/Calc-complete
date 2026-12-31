@@ -94,7 +94,7 @@ Stand der Übernahmen aus den Planungswerkzeugen.
 | `quellen.lagerplaner.freigabe.zeit` | Text |  |  | Zeitpunkt der Freigabe |
 | `quellen.lagerplaner.freigabe.von` | Text |  |  | Kürzel der Person, die freigegeben hat |
 | `quellen.lagerplaner.nutzung` | Objekt |  |  | Nutzungsszenario der Lagerplanung |
-| `quellen.lagerplaner.nutzung.id` | Text |  |  | Kennung des Szenarios (warehouse, crossdock, production, spares, ecom) |
+| `quellen.lagerplaner.nutzung.id` | Text |  |  | Kennung des Szenarios (warehouse, crossdock, production, spares, ecom, sorting) |
 | `quellen.lagerplaner.nutzung.name` | Text |  |  | Bezeichnung |
 | `quellen.lagerplaner.nutzung.abweichungen` | Liste |  |  | Eingaben, die von den Prämissen des Szenarios abweichen |
 | `quellen.lagerplaner.lager` | Objekt |  |  | Lagerbasis der Lagerplanung |
@@ -136,7 +136,7 @@ Stand der Übernahmen aus den Planungswerkzeugen.
 | `quellen.lagerplaner.standorte.*.freigabe.von` | Text |  |  | Kürzel der Person, die freigegeben hat |
 | `quellen.lagerplaner.standorte.*.name` | Text |  |  | Name des Standorts |
 | `quellen.lagerplaner.standorte.*.nutzung` | Objekt |  |  | Nutzungsszenario der Lagerplanung |
-| `quellen.lagerplaner.standorte.*.nutzung.id` | Text |  |  | Kennung des Szenarios (warehouse, crossdock, production, spares, ecom) |
+| `quellen.lagerplaner.standorte.*.nutzung.id` | Text |  |  | Kennung des Szenarios (warehouse, crossdock, production, spares, ecom, sorting) |
 | `quellen.lagerplaner.standorte.*.nutzung.name` | Text |  |  | Bezeichnung |
 | `quellen.lagerplaner.standorte.*.nutzung.abweichungen` | Liste |  |  | Eingaben, die von den Prämissen des Szenarios abweichen |
 | `quellen.lagerplaner.standorte.*.lager` | Objekt |  |  | Lagerbasis der Lagerplanung |
