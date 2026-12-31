@@ -73,6 +73,7 @@ const j = (x) => JSON.stringify(x);
     check((await M.arbeitsdateien(m, 'kalkulation', '.calc.json')).length === 0 && !W._k.kalkulation, 'ohne Unterordner: leere Liste, nichts angelegt');
     const p1 = await M.legeAb(m, 'kalkulation', n, 'eins'), p2 = await M.legeAb(m, 'kalkulation', n, 'zwei'), p3 = await M.legeAb(m, 'kalkulation', n.replace('0910', '0800'), 'alt');
     check(p1.pfad === 'kalkulation/' + n && p2.pfad === 'kalkulation/' + n.replace('.calc.json', '-2.calc.json') && p3.ok && W._lies(p1.pfad) === 'eins', 'zweite Datei derselben Minute: -2 vor der ganzen Endung, erste unverändert');
+    check((await M.legeAb(m, 'angebot', 'a.csv', '\ufeffNr;Preis')).pfad === 'angebot/a.csv' && (await M.legeAb(m, 'angebot', 'a.csv', '\ufeffNr')).pfad === 'angebot/a-2.csv', 'CSV mit Kennung am Dateianfang');
     W._lege('kalkulation/notiz.txt', 'x');
     const L = await M.arbeitsdateien(m, 'kalkulation', '.calc.json');
     check(L.length === 3 && await L[0].lies() === 'zwei' && await L[1].lies() === 'eins' && await L[2].lies() === 'alt' && L[0].nr === 2 && L[0].zeit > L[2].zeit, 'Liste: neueste zuerst, fremde Dateien bleiben außen vor');

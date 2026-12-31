@@ -61,11 +61,11 @@
       h += '<div class="card"><h3>Stände</h3><div class="tw"><table class="tb"><thead><tr><th>Stand</th><th>Bearbeiter</th><th class="z">Laufzeitumsatz</th><th class="z">Marge</th><th>Freigabe</th><th>Prüfung</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
         L.map(function (s, i) {
           var pr = standPruefung(s), gueltig = V.freigabeGueltig(s), fg = s.freigabe;
-          return '<tr><td class="name" style="white-space:nowrap">' + esc(s.titel || s.id) + '<span class="sub">' + datumDe(s.datum) + (s.stammdaten ? ' · Stammdaten ' + esc(s.stammdaten) : '') + '</span></td><td>' + esc(s.bearbeiter || '–') + '</td>' +
+          return '<tr><td class="name" style="white-space:nowrap">' + esc(s.titel || s.id) + ' ' + abgabeMarke(s) + '<span class="sub">' + datumDe(s.datum) + (s.stammdaten ? ' · Stammdaten ' + esc(s.stammdaten) : '') + '</span></td><td>' + esc(s.bearbeiter || '–') + '</td>' +
             '<td class="z">' + euro(s.kennzahlen.laufzeitumsatz) + '</td><td class="z">' + pct(s.kennzahlen.marge) + '</td>' +
             '<td>' + (gueltig ? '<span class="chip ok">freigegeben</span><span class="sub">' + esc(fg.durch) + ' (' + esc(ROLLEN_TEXT[fg.rolle]) + '), ' + datumDe(fg.datum) + '</span>' + (fg.annahmen ? '<span class="sub" title="' + esc(fg.annahmen) + '">Entscheidung zu Annahmen</span>' : '') + (fg.begruendung ? '<span class="sub" title="' + esc(fg.begruendung) + '">mit Begründung</span>' : '') : (fg ? '<span class="chip rot">ungültig</span>' : '<span class="chip">offen</span>') + '<span class="sub">Stufe ' + esc(FREIGABE[s.stufe] || s.stufe || '–') + '</span>') + '</td>' +
             '<td style="white-space:nowrap">' + (pr.unveraendert && pr.gleichesErgebnis ? '<span class="dot gruen"></span> unverändert' : '<span class="dot rot"></span> ' + esc(pr.unveraendert ? 'Kern rechnet anders' : 'verändert')) + '</td>' +
-            '<td class="st-akt">' + (!gueltig && s.stufe !== 'gesperrt' ? '<button type="button" class="btn klein prim" data-act="st-freigeben" data-k="' + i + '">Freigeben</button>' : '') +
+            '<td class="st-akt">' + (!gueltig && s.stufe !== 'gesperrt' ? '<button type="button" class="btn klein prim" data-act="st-freigeben" data-k="' + i + '">Freigeben</button>' : '') + abgabeKnopf(s, i) +
             '<button type="button" class="btn klein" data-go="angebot" data-sel="' + esc(s.id) + '">Anlage</button><button type="button" class="ib weg" data-act="st-weg" data-k="' + i + '" aria-label="Stand ' + esc(s.titel || s.id) + ' löschen">✕</button></td></tr>';
         }).join('') + '</tbody></table></div><p class="hinweis">Regulär genügt eine zweite Person aus der Kalkulation, „Zu prüfen“ verlangt dazu eine Begründung; Preise unter der Kalkulation brauchen die Vertriebsleitung (Ziel-EBITA-Marge gehalten) bzw. die Geschäftsführung; „gesperrt“ gibt niemand frei.</p></div>';
       if (L.length > 1) {
@@ -194,6 +194,12 @@
   AKTIONEN['csv-angebot'] = function () {
     var st = angebotQuelle(), E = V.exportDaten(st || S.P);
     if (E.gesperrt) { melde('Export nicht möglich: ' + E.fehler[0]); return; }
+    herunterladen(dateiName(E.entwurf ? 'Preisanlage-Entwurf' : 'Preisanlage', '.csv'), angebotCsv(st, E), 'text/csv;charset=utf-8');
+    melde('Preisanlage exportiert' + (E.entwurf ? ' (Entwurf)' : ''));
+  };
+  // Preisanlage als CSV aus einem Stand, ohne Stand aus dem Arbeitsstand
+  function angebotCsv(st, E) {
+    E = E || V.exportDaten(st || S.P);
     var js = Object.keys((E.preise[0] || {}).preise || {});
     var z = [['Nr', 'Leistung', 'Einheit', 'Status', 'Im Laufzeitumsatz'].concat(js.map(function (j) { return 'Preis ' + j; }), js.map(function (j) { return 'Menge ' + j; }))];
     E.preise.forEach(function (p, i) { z.push([i + 1, p.name, p.einheit || '', TEXTE.status[p.status] || p.status, p.imLaufzeitumsatz ? 'ja' : 'nein'].concat(js.map(function (j) { return p.preise[j]; }), js.map(function (j) { return (p.mengen || {})[j]; }))); });
@@ -201,6 +207,5 @@
     z = z.concat(rsCsv(st ? st.eingaben : S.P, angebotErgebnis(st)));
     z.push([], ['', 'Laufzeitumsatz', '', '', '', E.laufzeitumsatz.angebot], ['', E.vermerk]);
     var bis = ((st ? st.eingaben : S.P).zeitraum || {}).preiseBis; if (bis) z.push(['', 'Preise gelten bis', datumDe(bis)]);
-    herunterladen(dateiName(E.entwurf ? 'Preisanlage-Entwurf' : 'Preisanlage', '.csv'), csv(z), 'text/csv;charset=utf-8');
-    melde('Preisanlage exportiert' + (E.entwurf ? ' (Entwurf)' : ''));
-  };
+    return csv(z);
+  }

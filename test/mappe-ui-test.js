@@ -185,6 +185,61 @@ function ok(cond, text) { assert.ok(cond, text); n++; }
   ok(await pg.evaluate(() => window.KALK_TEST.S.P.zielmarge) === 0.111, 'Vertretung arbeitet mit der Kalkulation der Mappe weiter');
   await ctx.close();
 
+  // ───── 3e. Anderes Ergebnis in der Mappe (Nr. 115) ─────
+  ({ ctx, pg } = await seite(() => { window.ORDNER = window.fakeOrdner('Mappe', {}); window.showDirectoryPicker = async () => window.ORDNER; }));
+  ladungen = 0; pg.on('download', () => { ladungen++; });
+  await pg.click('#main [data-act="beispiel"]'); await pg.waitForTimeout(150); await geh(pg, 'uebernahme');
+  await pg.click('#mappe-karte [data-act="mappe-waehlen"]'); await pg.waitForFunction(() => window.KALK_TEST.mappe()); await pg.waitForTimeout(150);
+  const setze = (v) => pg.evaluate((v) => window.KALK_TEST.aendere((P) => { P.zielmarge = v; }, 'Test'), v);
+  const dlgOffen = () => pg.evaluate(() => document.querySelector('#dlg').open);
+  const ergebnisse = () => pg.evaluate(() => window.ORDNER._namen('freigaben').length);
+  const freigeben = async () => { await pg.click('#mappe-karte [data-act="mappe-ergebnis"]'); await pg.waitForTimeout(400); };
+  await freigeben(); ok(!(await dlgOffen()) && await ergebnisse() === 1, 'erste Freigabe: keine Rückfrage');
+  await setze(0.101); await pg.waitForTimeout(100); await freigeben();
+  ok(!(await dlgOffen()) && await ergebnisse() === 2, 'eigenes früheres Ergebnis: keine Rückfrage');
+  const fremd = async (zeit, um) => pg.evaluate(([zeit, um]) => { const K = window.ORDNER._k.freigaben._k, d = JSON.parse(K[Object.keys(K)[0]]._st.text); d.freigabe = { zeit, von: 'xy' }; d.laufzeit.umsatz = um; d.datei = 'andere.calc.json'; window.ORDNER._lege('freigaben/fremd-' + um + '.json', JSON.stringify(d)); }, [zeit, um]);
+  await fremd(new Date(Date.now() + 120000).toISOString(), 1234567);
+  await setze(0.102); await pg.waitForTimeout(100); await freigeben();
+  const dt = await pg.textContent('#dlg');
+  ok(await dlgOffen() && /Ein Ergebnis vom .*, von xy, stammt nicht aus dieser Datei/.test(dt) && /1\.234\.567/.test(dt), 'jemand anders hat freigegeben: Rückfrage mit beiden Werten');
+  if (process.env.KALK_BILDER) await (await pg.$('#dlg')).screenshot({ path: path.join(process.env.KALK_BILDER, 'kalk-anderes-ergebnis.png') });
+  await pg.click('#dlg button.prim'); await pg.waitForTimeout(200);
+  ok(await ergebnisse() === 3, 'Abbrechen gibt nichts frei');
+  // Datei aus der Mappe wieder öffnen: eigene Freigabe bleibt bekannt
+  await pg.evaluate(() => { delete window.ORDNER._k.freigaben._k['fremd-1234567.json']; });
+  await pg.click('#mappe-karte [data-act="mappe-neu"]'); await pg.waitForTimeout(250);
+  await pg.click('#btn-save'); await pg.waitForTimeout(300);
+  const neueste = await pg.evaluate(() => { const K = window.ORDNER._k.kalkulation._k, n = Object.keys(K).pop(); return { n, zeit: JSON.parse(K[n]._st.text).ergebnis }; });
+  ok(isFinite(Date.parse(neueste.zeit)), 'Arbeitsdatei nennt die bekannte Freigabe');
+  await pg.selectOption('#mappe-arbeit', '0'); await pg.click('[data-act="mappe-arbeit"]'); await pg.waitForTimeout(400); await geh(pg, 'uebernahme');
+  await setze(0.103); await pg.waitForTimeout(100); await freigeben();
+  ok(!(await dlgOffen()) && await ergebnisse() === 3, 'nach dem Öffnen aus der Mappe: keine Rückfrage zum eigenen Ergebnis');
+  await pg.evaluate(() => { window.KALK_TEST.S.meta.ergebnis = ''; });   // wie frisch geöffnet: nur die Herkunft im Ergebnis zählt
+  await setze(0.104); await pg.waitForTimeout(100); await freigeben();
+  ok(!(await dlgOffen()) && await ergebnisse() === 4, 'Ergebnis nennt die offene Datei als Herkunft: keine Rückfrage');
+
+  // ───── 3f. Angebot abgeben (Nr. 116) ─────
+  await geh(pg, 'staende');
+  await pg.fill('#st-titel', 'Runde 1'); await pg.fill('#st-bearb', 'Anna Kalk'); await pg.click('#main [data-act="st-frieren"]'); await pg.waitForTimeout(150);
+  ok(!(await pg.$('[data-act="st-abgeben"]')), 'nicht freigegebener Stand: kein Knopf „Abgeben“');
+  await pg.click('#main [data-act="st-freigeben"]'); await pg.waitForTimeout(100); await pg.fill('#fg-durch', 'Bernd Prüf'); await pg.selectOption('#fg-rolle', 'geschaeftsfuehrung');
+  for (const f of ['#fg-annahmen', '#fg-begruendung']) if (await pg.$(f)) await pg.fill(f, 'Test');
+  await pg.click('#dlg button.prim'); await pg.waitForTimeout(400);
+  await setze(0.2); await pg.waitForTimeout(100);   // Weiterarbeit nach der Freigabe: abgegeben wird der Stand
+  await pg.click('[data-act="st-abgeben"]'); await pg.waitForTimeout(400);
+  ok(/„Runde 1“, freigegeben von Bernd Prüf: Ergebnis und Preisanlage gehen in die Projektmappe/.test(await pg.textContent('#dlg')) && !(await pg.$('#ergebnis-anders')), 'Abgeben fragt einmal nach und nennt das Ziel');
+  await pg.click('#dlg button.prim'); await pg.waitForFunction(() => window.ORDNER._namen('angebot').length === 1); await pg.waitForTimeout(300);
+  const ab = await pg.evaluate(() => { const F = window.ORDNER._k.freigaben._k, n = Object.keys(F).pop(), A = window.ORDNER._k.angebot._k, a = Object.keys(A)[0]; return { d: JSON.parse(F[n]._st.text), a, csv: A[a]._st.text, P: window.KALK_TEST.S.P, um: window.KALK_TEST.S.P.staende[0].kennzahlen.laufzeitumsatz}; });
+  ok(ab.d.abgabe.titel === 'Runde 1' && ab.d.abgabe.durch === 'Bernd Prüf' && ab.d.abgabe.bearbeiter === 'Anna Kalk' && Math.abs(ab.d.laufzeit.umsatz - ab.um) < 0.01 && ab.d.projekt.zielmarge === 0.104 && ab.P.zielmarge === 0.2, 'Ergebnis der Mappe: Werte des Stands, nicht des Arbeitsstands, mit Vermerk');
+  ok(/_Preisanlage_.*\.csv$/.test(ab.a) && /freigegeben von Bernd Prüf/.test(ab.csv) && ladungen === 0 && ab.P.ergebnis.stand === ab.P.staende[0].id, 'Preisanlage liegt in angebot/, die Akte nennt den abgegebenen Stand');
+  ok(/Abgegeben\./.test(await pg.textContent('#toast')) && /abgegeben/.test(await pg.textContent('#main .tb tbody tr')), 'Meldung und Marke „abgegeben“');
+  if (process.env.KALK_BILDER) await pg.screenshot({ path: path.join(process.env.KALK_BILDER, 'kalk-abgabe.png') });
+  await geh(pg, 'uebernahme');
+  ok(/weicht vom Arbeitsstand ab/.test(await zeile(pg, 'kalk-ergebnis')), 'Weiterarbeit: Ergebnis weicht vom Arbeitsstand ab');
+  await setze(0.104); await pg.waitForTimeout(150);
+  ok(/abgegeben, entspricht dem Arbeitsstand/.test(await zeile(pg, 'kalk-ergebnis')), 'Arbeitsstand wieder wie abgegeben');
+  await ctx.close();
+
   // ───── 4. Ohne geöffnete Kalkulation: neue Kalkulation aus der Mappe ─────
   ({ ctx, pg } = await seite((baum) => { window.ORDNER = window.fakeOrdner('Projekt Muster', baum); window.showDirectoryPicker = async () => window.ORDNER; }, BAUM));
   await pg.evaluate(() => document.querySelector('[data-act="mappe-oeffnen"]').click());

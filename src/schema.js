@@ -604,7 +604,12 @@
   var MIGRATIONEN = { 0: function (P) { return P; } };
   function datei(P, meta) {
     meta = meta || {};
-    return { format: FORMAT, formatVersion: VERSION, werkzeug: WERKZEUG, gespeichert: meta.gespeichert || new Date().toISOString(), titel: meta.titel || '', projekt: P };
+    var o = { format: FORMAT, formatVersion: VERSION, werkzeug: WERKZEUG, gespeichert: meta.gespeichert || new Date().toISOString(), titel: meta.titel || '' };
+    if (meta.ergebnis) o.ergebnis = meta.ergebnis;   // Zeit der zuletzt bekannten Freigabe des Ergebnisses in der Projektmappe (Nr. 115)
+    o.projekt = P; return o;
+  }
+  function huelle(x) {
+    return { titel: x.titel || '', gespeichert: x.gespeichert || '', werkzeug: x.werkzeug || '', ergebnis: typeof x.ergebnis === 'string' && isFinite(Date.parse(x.ergebnis)) ? x.ergebnis : '' };
   }
   function lies(x) {
     var aus = { projekt: null, version: null, migriert: [], meta: {}, fehler: [], hinweise: [] };
@@ -620,7 +625,7 @@
       if (typeof v !== 'number' || Math.floor(v) !== v || v < 1) { aus.fehler.push('Formatversion „' + v + '“ ist ungültig'); return aus; }
       if (v > VERSION) { aus.fehler.push('Formatversion ' + v + ' ist neuer als dieses Werkzeug (' + VERSION + '); bitte das Werkzeug aktualisieren'); return aus; }
       P = x.projekt;
-      aus.meta = { titel: x.titel || '', gespeichert: x.gespeichert || '', werkzeug: x.werkzeug || '' };
+      aus.meta = huelle(x);
       if (!istObj(P)) { aus.fehler.push('Datei enthält keine Projektakte (Feld projekt)'); return aus; }
     } else if ('zeitraum' in x || 'preise' in x || 'personal' in x) {
       v = 0; P = x; aus.hinweise.push('Projektakte ohne Dateihülle gelesen (Version 0)');

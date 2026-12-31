@@ -17,9 +17,10 @@
     S.gespeichertP = p; S.dirty = JSON.stringify(S.P) !== p; S.gespeichertUm = uhrzeit();
     entwurfSichern(); zeichneKopf();
   }
+  function dateiMeta() { return { titel: titel(), ergebnis: S.meta.ergebnis }; }
   // Ergebnis: Text für die Meldung; misslingt das Schreiben, lädt der Browser die Datei herunter
   function arbeitAblegen() {
-    var m = MAPPE, meta = S.meta, p = JSON.stringify(S.P), d = SC.datei(S.P, { titel: titel() }), name = dateiName('Projekt', ARBEIT_ENDUNG), text = JSON.stringify(d, null, 2), andere = '';
+    var m = MAPPE, meta = S.meta, p = JSON.stringify(S.P), d = SC.datei(S.P, dateiMeta()), name = dateiName('Projekt', ARBEIT_ENDUNG), text = JSON.stringify(d, null, 2), andere = '';
     return MP.arbeitsdateien(m, ARBEIT_ORDNER, ARBEIT_ENDUNG).then(function (L) {
       andere = arbeitAndere(L);
       return ARBEIT.mit('Kalkulation wird gespeichert', function () { return MP.legeAb(m, ARBEIT_ORDNER, name, text); });

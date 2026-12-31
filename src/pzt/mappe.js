@@ -219,6 +219,7 @@
       catch (e) { if (e && e.name === 'NotFoundError') return frei; throw e; }
     }
   }
+  function ohneBom(t) { return t.replace(/^\uFEFF/, ''); }   // der Browser lässt die Kennung am Dateianfang (CSV) beim Lesen weg
   // Ergebnis: { ok: true, pfad } oder { ok: false, grund: 'kein-ordner' | 'recht' | 'fehler', meldung }
   async function schreibeIn(mappe, ordner, name, inhalt) {
     if (!mappe || !mappe.handle) return { ok: false, grund: 'kein-ordner', meldung: 'Kein Ordner mit Schreibzugriff gewählt' };
@@ -227,7 +228,7 @@
       var dir = await mappe.handle.getDirectoryHandle(ordner, { create: true }), frei = await neueDatei(dir, name, /((\.(pzt|calc))?\.[a-z0-9]+)?$/i.exec(name)[0]);
       var fh = await dir.getFileHandle(frei, { create: true }), w = await fh.createWritable();
       await w.write(inhalt); await w.close();
-      if ((await (await fh.getFile()).text()) !== inhalt) return { ok: false, grund: 'fehler', meldung: 'Die Datei wurde nicht vollständig geschrieben' };
+      if (ohneBom(await (await fh.getFile()).text()) !== ohneBom(inhalt)) return { ok: false, grund: 'fehler', meldung: 'Die Datei wurde nicht vollständig geschrieben' };
       return { ok: true, pfad: ordner + '/' + frei };
     } catch (e) { return { ok: false, grund: 'fehler', meldung: e && e.message || 'Schreiben nicht möglich' }; }
   }

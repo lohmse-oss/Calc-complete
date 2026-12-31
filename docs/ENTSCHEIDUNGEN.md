@@ -1700,6 +1700,22 @@ Umgesetzt in `ohneAenderung` (`src/pzt/mappe.js`) und `mappeStandZu` (`src/app/0
 
 Umgesetzt in `vorgabenPruefungen` (`src/app/09p-arbeitsdatei.js`). Absicherung: `test/mappe-ui-test.js`.
 
+### 115 Anderes Ergebnis in der Projektmappe
+
+- **Entscheidung (31.12.2026):** Vor jeder Freigabe des Ergebnisses liest die Kalkulation die Mappe neu. Stammt das neueste Ergebnis nicht aus der offenen Datei und nennt es andere Werte, fragt sie nach und zeigt beide Ergebnisse. Gesperrt wird nichts.
+- **Woran sie es erkennt:** Das Ergebnis nennt die Arbeitsdatei, aus der es stammt (`datei`, optional). Die Arbeitsdatei merkt sich die zuletzt bekannte Freigabe (`ergebnis` in der Dateihülle, optional). Dafür liegt die Arbeitsdatei jetzt vor dem Ergebnis in der Mappe.
+- **Grenze:** Bei einem Ergebnis aus der Zeit vor dieser Regel fragt sie einmal nach.
+
+Umgesetzt in `src/app/09q-abgeben.js`, `src/app/09g-mappe.js`. Absicherung: `test/mappe-ui-test.js`.
+
+### 116 Angebot abgeben
+
+- **Entscheidung (31.12.2026):** *Stände & Freigabe › Abgeben …* legt einen freigegebenen Stand in die Mappe: sein Ergebnis mit dem Vermerk `abgabe` nach `freigaben/` und die Preisanlage als CSV nach `angebot/`. Der Arbeitsstand zählt dabei nicht. Die Akte trägt ihn als „Abgegebener Stand“ ein.
+- **Folge:** Der Leitstand zeigt „abgegeben“, nach einem jüngeren Ergebnis mit anderen Werten „nach Abgabe geändert“. Eine neue Runde wird erneut abgegeben; überschrieben wird nie.
+- **Grenze:** Nur mit gültiger Freigabe nach vier Augen (Nr. 28) und unveränderter Rechnung.
+
+Umgesetzt in `src/app/09q-abgeben.js`, `src/ergebnis.js`. Absicherung: `test/mappe-ui-test.js`.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

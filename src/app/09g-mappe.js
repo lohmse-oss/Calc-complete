@@ -89,25 +89,43 @@
   // Letzte Freigabe des Ergebnisses in der Mappe und ob sie dem Arbeitsstand entspricht
   function ergebnisStand() {
     var e = MAPPE ? MP.neueste(MAPPE.eintraege, ERG.FORMAT) : null, d = e && ergebnisJetzt();
-    return { e: e, gleich: !!(e && d && ERG.vergleichbar(e.daten) === ERG.vergleichbar(d)) };
+    return { e: e, gleich: !!(e && d && (ERG.vergleichbar(e.daten) === ERG.vergleichbar(d) || abgabeGleich(e.daten))) };
   }
   // Ohne Stundenlohn ist das Personal kostenlos gerechnet: Ein solches Ergebnis verlässt das Werkzeug nicht
   function ergebnisSperre() {
     if (!ok()) return 'Die Kalkulation ist gesperrt; erst die Fehler in den Prüfungen beheben.';
-    var z = S.R.ueberleitung.zeilen.filter(function (x) { return x.art === 'tarif'; })[0];
+    return tarifSperre(S.R);
+  }
+  function tarifSperre(R) {
+    var z = R.ueberleitung.zeilen.filter(function (x) { return x.art === 'tarif'; })[0];
     return z ? z.text + '. Erst den Stundenlohn eintragen.' : '';
   }
   function ergebnisFreigeben() {
     var sperre = ergebnisSperre(); if (sperre) { melde(sperre); return Promise.resolve(null); }
-    return Promise.resolve(mitBegruendung(ergebnisAblegen));
+    return anderesErgebnis(ergebnisStand).then(function (e) {
+      if (!e) return true;
+      return frage('Anderes Ergebnis in der Projektmappe', anderesErgebnisText(e, ergebnisJetzt()), [{ wert: true, text: 'Trotzdem freigeben' }, { wert: null, text: 'Abbrechen', prim: true }]);
+    }).then(function (ja) { return ja ? mitBegruendung(ergebnisAblegen) : null; });
   }
   function ergebnisAblegen() {
     var d = ergebnisJetzt();
     if (!d) { melde('Die Kalkulation ist gesperrt; erst die Fehler in den Prüfungen beheben.'); return Promise.resolve(null); }
-    return ARBEIT.mit('Ergebnis wird freigegeben', function () { return MP.gibFrei(MAPPE && MAPPE.handle ? MAPPE : null, d, { von: MP.kuerzelLesen(), werkzeug: 'Kalkulationstool' }); }).then(function (r) {
-      if (r.ok) { return arbeitMitFreigabe().then(function (mit) { melde('Ergebnis in die Projektmappe „' + MAPPE.name + '“ freigegeben: ' + r.pfad + '.' + mit); return mappeLesen(false); }).then(function () { return r; }); }
+    return ergebnisSchreiben(d).then(function (r) { melde(r.text); return r; });
+  }
+  // Zuerst der Arbeitsstand, dann das Ergebnis: Es nennt die Datei, aus der es stammt (Nr. 115). r.text = Meldung
+  function ergebnisSchreiben(d) {
+    var mit = '', meta = S.meta;
+    return arbeitMitFreigabe().then(function (t) {
+      mit = t; if (MAPPE && MAPPE.handle && meta.datei) d.datei = meta.datei;
+      return ARBEIT.mit('Ergebnis wird freigegeben', function () { return MP.gibFrei(MAPPE && MAPPE.handle ? MAPPE : null, d, { von: MP.kuerzelLesen(), werkzeug: 'Kalkulationstool' }); });
+    }).then(function (r) {
+      if (r.ok) {
+        meta.ergebnis = r.daten.freigabe.zeit; entwurfSichern();
+        r.text = 'Ergebnis in die Projektmappe „' + MAPPE.name + '“ freigegeben: ' + r.pfad + '.' + mit;
+        return mappeLesen(false).then(function () { return r; });
+      }
       herunterladen(r.name, r.inhalt, 'application/json');
-      melde(r.grund === 'kein-ordner' ? 'Ohne Ordner mit Schreibzugriff: Ergebnis als ' + r.name + ' heruntergeladen. Die Datei in den Unterordner freigaben der Mappe legen.' : 'Freigabe nicht möglich (' + r.meldung + '): Ergebnis als ' + r.name + ' heruntergeladen.');
+      r.text = r.grund === 'kein-ordner' ? 'Ohne Ordner mit Schreibzugriff: Ergebnis als ' + r.name + ' heruntergeladen. Die Datei in den Unterordner freigaben der Mappe legen.' : 'Freigabe nicht möglich (' + r.meldung + '): Ergebnis als ' + r.name + ' heruntergeladen.';
       return r;
     });
   }
@@ -117,7 +135,7 @@
   function ergebnisZeile() {
     var st = ergebnisStand(), e = st.e, sperre = ergebnisSperre(), rechnet = !sperre;
     var chip = !rechnet ? '<span class="chip" title="' + esc(sperre) + '">gesperrt</span>'
-      : !e ? '<span class="chip">noch nicht freigegeben</span>' : st.gleich ? '<span class="chip ok">entspricht dem Arbeitsstand</span>' : '<span class="chip gelb">weicht vom Arbeitsstand ab</span>';
+      : !e ? '<span class="chip">noch nicht freigegeben</span>' : st.gleich ? '<span class="chip ok">' + (e.daten.abgabe ? 'abgegeben, ' : '') + 'entspricht dem Arbeitsstand</span>' : '<span class="chip gelb">weicht vom Arbeitsstand ab</span>';
     return '<tr data-mappe="' + ERG.FORMAT + '"><td class="name">' + esc(MP.FORMATE[ERG.FORMAT]) + '<span class="sub">' + (e ? esc(e.pfad) : 'für den Leitstand: Management-Summary, OtO-Werte, GuV je Jahr, Preise') + '</span></td>' +
       '<td>' + (e && e.von ? esc(e.von) : '–') + '</td><td>' + (e ? esc(MP.wann(e.zeit)) : '–') + '</td><td>' + chip + '</td>' +
       '<td class="c"><button type="button" class="btn klein' + (rechnet && !st.gleich ? ' prim' : '') + '" data-act="mappe-ergebnis"' + (rechnet ? '' : ' disabled') + ' title="Legt das Ergebnis als neue Datei in den Unterordner freigaben. Der Leitstand zeigt es an.">Ergebnis freigeben</button></td></tr>';

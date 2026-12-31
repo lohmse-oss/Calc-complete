@@ -142,7 +142,7 @@
   function rueckgaengig() { verlaufGehe(-1); }
   function wiederholen() { verlaufGehe(1); }
   function lade(P, meta, quelle) {
-    S.P = P; S.meta = { titel: (meta && meta.titel) || '', gespeichert: (meta && meta.gespeichert) || '', datei: (meta && meta.datei) || '' };
+    S.P = P; S.meta = { titel: (meta && meta.titel) || '', gespeichert: (meta && meta.gespeichert) || '', datei: (meta && meta.datei) || '', ergebnis: (meta && meta.ergebnis) || '' };
     S.undo = []; S.redo = []; S.sel = {}; S.offen = {}; S.dirty = false; S.gespeichertUm = null; S.gespeichertP = JSON.stringify(P);
     rechnen();
     var js = jahre();
@@ -159,7 +159,7 @@
   function entwurfJetzt() { if (entwurfT) entwurfSichern(); }
   function entwurfSichern() {
     clearTimeout(entwurfT); entwurfT = null;
-    try { localStorage.setItem(ENTWURF_KEY, JSON.stringify({ datei: SC.datei(S.P, { titel: titel() }), meta: S.meta, dirty: S.dirty, zeit: new Date().toISOString() })); entwurfGewarnt = false; }
+    try { localStorage.setItem(ENTWURF_KEY, JSON.stringify({ datei: SC.datei(S.P, dateiMeta()), meta: S.meta, dirty: S.dirty, zeit: new Date().toISOString() })); entwurfGewarnt = false; }
     catch (e) { if (!entwurfGewarnt && S.P) { entwurfGewarnt = true; setTimeout(function () { melde('Entwurf konnte nicht im Browser gesichert werden (Speicher voll oder gesperrt): bitte als Datei speichern'); }, 0); } }
   }
   // Alle Reiter teilen sich einen Entwurf: Ändert ein anderer Reiter ihn, steht hier einmal ein Hinweis (storage meldet nur fremde Reiter)

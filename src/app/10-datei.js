@@ -16,7 +16,7 @@
   function speichern() {
     if (!S.P) { melde('Keine Kalkulation offen'); return null; }
     if (arbeitInMappe()) return arbeitAblegen().then(melde);
-    var d = SC.datei(S.P, { titel: titel() }), name = dateiName('Projekt', ARBEIT_ENDUNG);
+    var d = SC.datei(S.P, dateiMeta()), name = dateiName('Projekt', ARBEIT_ENDUNG);
     herunterladen(name, JSON.stringify(d, null, 2), 'application/json');
     gespeichertVermerken(S.meta, d, name, JSON.stringify(S.P));
     melde('Gespeichert als ' + S.meta.datei);
@@ -38,7 +38,7 @@
   function oeffneText(text, name) {
     var r = SC.lies(text);
     if (!r.projekt) { frage('Datei lässt sich nicht öffnen', '<p>' + esc(name) + '</p>' + liste(r.fehler)); return; }
-    lade(r.projekt, { titel: r.meta.titel, gespeichert: r.meta.gespeichert, datei: name });
+    lade(r.projekt, { titel: r.meta.titel, gespeichert: r.meta.gespeichert, datei: name, ergebnis: r.meta.ergebnis });
     geheZu(r.fehler.length ? 'pruefung' : 'start');
     if (r.fehler.length) frage('Geöffnet, mit Fehlern', '<p>Die Kalkulation ist geöffnet. Diese Angaben verletzen das Schema; Rechnen ist gesperrt, bis sie korrigiert sind:</p>' + liste(r.fehler));
     else melde('Geöffnet: ' + name + (r.migriert.length ? ' (Format aktualisiert ' + r.migriert.join(', ') + ')' : ''));

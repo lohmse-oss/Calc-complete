@@ -5,8 +5,10 @@
  * Dazu, was die Kalkulation aus der Planung rechnet (planung): Fläche und Investition des Lagerplaners, Anzahl je Fahrzeugtyp.
  * Beträge in Euro; Angebotswährung und Kurs stehen im Kopf.
  *
+ *   datei (setzt die Oberfläche): Name der Arbeitsdatei in der Mappe, aus der das Ergebnis stammt (Nr. 115)
+ *   opt.abgabe: Vermerk des abgegebenen Stands { stand, titel, datum, bearbeiter, pruefsumme, durch, rolle, freigegeben } (Nr. 116)
  *   ergebnis(P, R, opt) → Objekt     opt = { werkzeug, erstellt (ISO) }; R = Ergebnis von PZKALK.rechne(P), nicht gesperrt
- *   vergleichbar(d)     → d ohne erstellt und freigabe (gleicher Inhalt = keine neue Freigabe nötig)
+ *   vergleichbar(d)     → d ohne erstellt, freigabe, abgabe und datei (gleicher Inhalt = keine neue Freigabe nötig)
  */
 (function (root) {
   'use strict';
@@ -79,6 +81,7 @@
     if (!P || !R || R.gesperrt) throw new Error('Die Kalkulation ist gesperrt; erst die roten Prüfungen beheben');
     var d = { format: FORMAT, formatVersion: VERSION, erstellt: opt.erstellt || new Date().toISOString() };
     if (opt.werkzeug) d.werkzeug = opt.werkzeug;
+    if (opt.abgabe) d.abgabe = opt.abgabe;
     d.projekt = kopf(P, R);
     d.stufe = { stufe: R.ueberleitung.freigabe.stufe, grund: R.ueberleitung.freigabe.grund + (opt.begruendung ? '; ' + opt.begruendung : '') };
     d.oto = oto(R.oto);
@@ -90,7 +93,7 @@
     return d;
   }
   function vergleichbar(d) {
-    var o = {}; Object.keys(d || {}).forEach(function (k) { if (k !== 'erstellt' && k !== 'freigabe') o[k] = d[k]; });
+    var o = {}; Object.keys(d || {}).forEach(function (k) { if (k !== 'erstellt' && k !== 'freigabe' && k !== 'abgabe' && k !== 'datei') o[k] = d[k]; });
     return JSON.stringify(o);
   }
 
