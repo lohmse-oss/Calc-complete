@@ -54,6 +54,7 @@
     var f = (P.personal || []).filter(function (x) { return x.id === id; })[0] || {}, L = (P.massnahmen || []).filter(function (m) { return m && m.ziel === id && zahl(m.stufe); });
     return L.length ? Math.max.apply(null, L.map(function (m) { return m.stufe; })) : f.herkunft === 'fremd' ? 0 : 1;
   }
+  function istFremd(P, id) { return (P.personal || []).some(function (x) { return x.id === id && x.herkunft === 'fremd'; }); }
   function angesetzt(summe, stufe) { return stufe > 0 ? Math.floor(summe / stufe + 1e-9) * stufe : summe; }
   function minderungImJahr(L, stufe, j, gewichte) {
     var g = 0, voll = 0, ist = 0;
@@ -69,7 +70,10 @@
     (P.massnahmen || []).filter(wirkt).forEach(function (m) { (je[m.ziel] = je[m.ziel] || []).push(m); });
     Object.keys(je).forEach(function (id) {
       var L = je[id], stufe = stufeVon(P, id), o = {};
-      ach.jahre.forEach(function (j) { o[j] = minderungImJahr(L, stufe, j, gewichte[j]); });
+      ach.jahre.forEach(function (j) {
+        var r = o[j] = minderungImJahr(L, stufe, j, gewichte[j]), a = istFremd(P, id) ? num(ach.monate[j]) / 12 : 1;   // Stunden je Jahr: im Teiljahr anteilig
+        r.rechnerisch *= a; r.angesetzt *= a;
+      });
       je[id] = o;
     });
     return je;

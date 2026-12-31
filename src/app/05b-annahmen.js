@@ -27,7 +27,7 @@
       if (!von) { melde('Nicht bestätigt: Wer bestätigt, fehlt'); return; }
       aendere(function (P) {
         P.annahmen = P.annahmen || {};
-        L.forEach(function (a) { P.annahmen[a.id] = { wert: a.wert, von: von, herkunft: her || a.herkunft, datum: new Date().toISOString().slice(0, 10) }; });
+        L.forEach(function (a) { P.annahmen[a.id] = { wert: a.wert, von: von, herkunft: her || a.herkunft, datum: heute() }; });
       }, L.length === 1 ? L[0].label + ' bestätigt' : L.length + ' Planungsannahmen bestätigt');
     });
   }

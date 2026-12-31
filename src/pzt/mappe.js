@@ -120,13 +120,18 @@
     var L = [];
     async function ebene(dir, vor) {
       for await (var x of dir.values()) {
-        if (L.length >= MAX_DATEIEN) return;
         if (x.kind === 'file' && lesbar(x.name)) L.push({ pfad: vor + x.name, handle: x });
       }
     }
-    await ebene(h, '');
     try { await ebene(await h.getDirectoryHandle(ORDNER), ORDNER + '/'); } catch (e) { if (!e || e.name !== 'NotFoundError') throw e; }
+    await ebene(h, '');
     return L;
+  }
+  // Höchstens MAX_DATEIEN lesen: erst freigaben/, darin die neuesten nach dem Zeitstempel im Namen; nicht die Reihenfolge des Ordners
+  function auswahl(L) {
+    if (L.length <= MAX_DATEIEN) return L;
+    function rang(x) { return [x.pfad.indexOf(ORDNER + '/') === 0 ? 0 : 1, -(ausStempel(x.pfad) || 0)]; }
+    return L.map(function (x) { return { x: x, r: rang(x) }; }).sort(function (a, b) { return a.r[0] - b.r[0] || a.r[1] - b.r[1]; }).slice(0, MAX_DATEIEN).map(function (o) { return o.x; });
   }
   // Ordner wählen. Ergebnis: Mappe { name, handle } oder null (abgebrochen). Ohne Ordnerzugriff des Browsers: Fehler mit name
   // 'KeinOrdnerzugriff'; das Werkzeug öffnet dann die Dateiauswahl des Ordners und ruft ausDateien.
@@ -145,7 +150,7 @@
     fs.forEach(function (f) {
       var t = String(f.webkitRelativePath || f.name).split('/'); if (t.length > 1) { name = name || t[0]; t = t.slice(1); }
       if (!lesbar(f.name) || !(t.length === 1 || (t.length === 2 && t[0] === ORDNER))) return;
-      if (L.length < MAX_DATEIEN) L.push({ pfad: t.join('/'), datei: f });
+      L.push({ pfad: t.join('/'), datei: f });
     });
     return { name: name || 'Ordner', handle: null, dateien: L };
   }
@@ -161,13 +166,15 @@
   // Mappe lesen: { eintraege (neueste zuerst), gelesen, fehler[] }. fortschritt(gelesen, alle) ist optional. Mehrere Dateien werden zugleich
   // gelesen: In einem synchronisierten Ordner lädt der Browser jede Datei erst aus dem Netz. Die Reihenfolge im Ergebnis bleibt die des Ordners.
   async function lies(mappe, fortschritt) {
-    var L = mappe.handle ? await sammle(mappe.handle) : (mappe.dateien || []), R = [], naechste = 0, fertig = 0;
+    var alle = mappe.handle ? await sammle(mappe.handle) : (mappe.dateien || []), L = auswahl(alle), R = [], naechste = 0, fertig = 0;
     async function reihe() {
       while (naechste < L.length) { var i = naechste++; R[i] = await liesDatei(L[i]); fertig++; if (fortschritt) fortschritt(fertig, L.length); }
     }
     var reihen = []; while (reihen.length < ZUGLEICH) reihen.push(reihe());
     await Promise.all(reihen);
-    return { eintraege: ordne(R.map(function (r) { return r.eintrag; }).filter(Boolean)), gelesen: L.length, fehler: R.map(function (r) { return r.fehler; }).filter(Boolean) };
+    var fehler = R.map(function (r) { return r.fehler; }).filter(Boolean);
+    if (alle.length > L.length) fehler.push((alle.length - L.length) + ' ältere Dateien; gelesen werden höchstens ' + MAX_DATEIEN + ', die neuesten Freigaben zuerst');
+    return { eintraege: ordne(R.map(function (r) { return r.eintrag; }).filter(Boolean)), gelesen: L.length, fehler: fehler };
   }
   // Datei in freigaben/ anlegen. Überschrieben wird nie: bei gleichem Namen entsteht <name>-2.json.
   // Ergebnis: { ok: true, pfad } oder { ok: false, grund: 'kein-ordner' | 'recht' | 'fehler', meldung }

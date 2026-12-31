@@ -39,7 +39,8 @@
   function punktInMenge(s) {
     var t = s.replace(/^[-+]/, '').split('.'), ende = t[t.length - 1].length;
     if (t.length === 2 && (/^0*$/.test(t[0]) || t[0].length > 3)) return 'dezimal';   // „0.5“, „1250000.5“
-    return ende >= 3 ? 'tausender' : 'offen';
+    // „31.12.2028“ und „1.23.456“ sind keine Mengen: Zwischen zwei Punkten stehen immer drei Ziffern
+    return ende >= 3 && t[0].length <= 3 && t.slice(1, -1).every(function (g) { return g.length === 3; }) ? 'tausender' : 'offen';
   }
   function ohnePunkte(s, menge) {
     if (s.indexOf(',') >= 0) return s.lastIndexOf('.') > s.indexOf(',') ? null : s.replace(/\./g, '').replace(',', '.');

@@ -162,6 +162,12 @@
     try { localStorage.setItem(ENTWURF_KEY, JSON.stringify({ datei: SC.datei(S.P, { titel: titel() }), meta: S.meta, dirty: S.dirty, zeit: new Date().toISOString() })); entwurfGewarnt = false; }
     catch (e) { if (!entwurfGewarnt && S.P) { entwurfGewarnt = true; setTimeout(function () { melde('Entwurf konnte nicht im Browser gesichert werden (Speicher voll oder gesperrt): bitte als Datei speichern'); }, 0); } }
   }
+  // Alle Reiter teilen sich einen Entwurf: Ändert ein anderer Reiter ihn, steht hier einmal ein Hinweis (storage meldet nur fremde Reiter)
+  var reiterGemeldet = false;
+  window.addEventListener('storage', function (e) {
+    if (e.key !== ENTWURF_KEY || !e.newValue || reiterGemeldet) return;
+    reiterGemeldet = true; melde('Ein zweiter Reiter ist offen. Der Browser sichert nur den zuletzt geänderten Stand: Kalkulation als Datei speichern.');
+  });
   function entwurfLesen() {
     try { var t = localStorage.getItem(ENTWURF_KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; }
   }

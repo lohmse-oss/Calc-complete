@@ -1433,7 +1433,7 @@ Vorschläge ändern nichts, bis der Anwender einen übernimmt (`src/preisvorschl
 
 - **Preisstruktur:** Ziel ist der kalkulierte Umsatz, höchstens das Budget des Kunden. Einzelpreise des Kunden, Preise von Hand und Staffeln bleiben, Obergrenzen gelten; was fehlt, tragen die übrigen Preise im Verhältnis ihres Umsatzes. Ein nicht erreichbares Ziel und eine verletzte Mindest-GP-Marge werden benannt.
 - **Jahrespreise:** dieselbe Kalkulation mit jeder Preisregel und der GP-Marge je Jahr.
-- **Staffeln:** je Art eine Staffel, die ab der genannten Menge die Kosten mit Zuschlägen deckt, auch direkt hinter einer Sprungstelle. Preise steigen mit der Menge nie; dafür trägt die Stufe davor den höheren Preis. Gezeigt wird die Wirkung bei 80 bis 120 % der Planmenge.
+- **Staffeln:** je Art eine Staffel, die ab der genannten Menge die Kosten mit Zuschlägen deckt, auch direkt hinter einer Sprungstelle. Ausnahme „je Intervall“: Dort lässt sich ein Kostensprung in einer höheren Stufe nicht immer decken, weil ihr Preis nur für die Menge dieser Stufe gilt. Preise steigen mit der Menge nie; dafür trägt die Stufe davor den höheren Preis. Gezeigt wird die Wirkung bei 80 bis 120 % der Planmenge.
 
 ### 80 Berechnungsart der Positionen
 
@@ -1659,6 +1659,16 @@ Umgesetzt in `src/lager-auswahl.js`, `src/uebernahme.js`. Absicherung: `test/lag
 - **Fehlt ein Zuschlagssatz**, steht „fehlt“ statt eines Betrags.
 
 Umgesetzt in `src/regiesaetze.js`, `src/app/09n-regiesaetze.js`, `src/app/09d-abgabe.js`. Absicherung: `test/regiesaetze-test.js`, `test/auswahl-ui-test.js`.
+
+### 110 Nachrechnung von Kern und Übernahme
+
+- **Menge „wie Vorjahr“** gilt überall gleich: auch als Bezugsgröße für Verbrauch, bei Geräten, Regiesätzen und Mindestmengen.
+- **Option:** Nach einem angebrochenen letzten Jahr rechnet das volle Optionsjahr mit der vollen Menge, bei Erlös und Kosten.
+- **Grundpreisstaffel:** kein Grundpreis in einem Jahr ohne Menge, auch in Risiko und Mengenwirkung (Nr. 77).
+- **Mengenwirkung:** Kosten ohne kalkulatorische Zinsen und ohne Optionen, wie der Gross Profit.
+- **Übernahme:** Eine Jahresmenge, die das Prozesszeitentool oder der Leitstand neben gefüllten Jahren nicht nennt, wird 0, mit Hinweis. Leitung und feste Stellen behalten ihre Zuordnung. Stunden ohne passenden Preisbaustein bleiben unverteilt. Eine Zuordnung von Hand gilt auch bei der nächsten Übernahme (`quellen.prozesszeitentool.zuordnung`). Kommt ein Gerätetyp aus zwei Standorten, gilt die Anzahl je Standort aus dem Lagerplaner.
+
+Umgesetzt in `src/kalk-kern.js`, `src/risiko.js`, `src/plan-guv.js`, `src/regiesaetze.js`, `src/preisvorschlag.js`, `src/kosten-zusatz.js`, `src/uebernahme.js`. Absicherung: `test/nachrechnung-test.js`.
 
 ## Noch offen (Werte, keine Grundsatzfragen)
 

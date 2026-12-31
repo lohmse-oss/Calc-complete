@@ -409,6 +409,13 @@
     var alt = hole(S.P, p); if ((alt === undefined || alt === null) && vl && typeof hole(S.P, vl) === 'number') alt = hole(S.P, vl);
     aendere(function (P) { setzeFeld(P, el, r.wert); }, lbl ? lbl.trim() + ': ' + wertText(el, alt) + ' → ' + wertText(el, r.wert) : '');
   });
+  // Strg+S mitten in der Eingabe: Der getippte Wert gehört mit in die Datei. Verlassen löst die Übernahme aus, danach steht die Schreibmarke wieder im Feld
+  function eingabeAbschliessen(el) {
+    if (!el || !el.hasAttribute || !el.hasAttribute('data-p') || !/INPUT|TEXTAREA/.test(el.tagName) || el.value === el.defaultValue) return;
+    var p = el.getAttribute('data-p'); el.blur();
+    var neu = document.contains(el) ? el : $$('#main [data-p]').filter(function (x) { return x.getAttribute('data-p') === p; })[0];
+    if (neu) neu.focus();
+  }
   // Wert eines Eingabefelds in die Projektakte schreiben (auch für Ausfüllen und Einfügen mehrerer Felder in einem Schritt)
   function setzeFeld(P, el, wert) {
     var p = el.getAttribute('data-p'), vl = el.getAttribute('data-vl');
@@ -473,7 +480,7 @@
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
       // In einem Feld mit ungespeicherter Eingabe gilt das Rückgängig des Browsers; sonst das der Kalkulation
       var k = e.key.toLowerCase(), nativ = /INPUT|TEXTAREA/.test(el.tagName) && !(el.hasAttribute('data-p') && el.value === el.defaultValue);
-      if (k === 's') { e.preventDefault(); speichern(); }
+      if (k === 's') { e.preventDefault(); eingabeAbschliessen(el); speichern(); }
       else if (k === 'z' && !nativ) { e.preventDefault(); if (e.shiftKey) wiederholen(); else rueckgaengig(); }
       else if (k === 'y' && !nativ) { e.preventDefault(); wiederholen(); }
     }

@@ -203,7 +203,7 @@
       });
     }
     else if (p.id === 'personal') {
-      (c.personal || []).forEach(function (f) { ['fteBrutto', 'fteNetto', 'stunden'].forEach(function (k) { if (f[k] !== undefined && f[k] !== null) f[k] = skaliere(f[k], v); }); });
+      (c.personal || []).forEach(function (f) { ['fteBrutto', 'fteNetto', 'stunden', 'pausenStunden'].forEach(function (k) { if (f[k] !== undefined && f[k] !== null) f[k] = skaliere(f[k], v); }); });
     } else if (t[0] === 'block') (c.positionen || []).forEach(function (q) { if (q.block === t[1]) q.preisMonat = skaliere(q.preisMonat, v); });
     else if (p.id === 'capex') (c.capex || []).forEach(function (q) { q.preis = skaliere(q.preis, v); if (q.restwert !== undefined) q.restwert = skaliere(q.restwert, v); });
     else if (p.id === 'anlauf') { if (c.anlauf && ok(c.anlauf.monate)) c.anlauf.monate = Math.max(0, c.anlauf.monate * v); }
@@ -230,7 +230,7 @@
       return 0;
     }
     if (e.wirkung === 'personal') {
-      (c.personal || []).forEach(function (f) { ['fteBrutto', 'fteNetto', 'stunden'].forEach(function (k) { if (f[k] !== undefined && f[k] !== null) f[k] = skaliereJahre(f[k], e.faktor, B.jahre, e.von, e.bis); }); });
+      (c.personal || []).forEach(function (f) { ['fteBrutto', 'fteNetto', 'stunden', 'pausenStunden'].forEach(function (k) { if (f[k] !== undefined && f[k] !== null) f[k] = skaliereJahre(f[k], e.faktor, B.jahre, e.von, e.bis); }); });
       return 0;
     }
     return e.betrag * B.jahre.filter(function (j) { return j >= e.von && j <= e.bis; }).length;
@@ -265,8 +265,12 @@
   }
   // Umsatz eines Preisbausteins über die Laufzeit bei anderen Mengen; bd zählt die Jahre mit Mengenbändern und außerhalb der Bänder
   function umsatzVon(c, p, mengen, I1, jahre, bd) {
-    if (p.staffel) return K.staffelUmsatz(c, p, abgerechnet(p, mengen, jahre), I1).summe;
     var ums = 0;
+    if (p.staffel) {   // Jahre ohne Preis zählen nicht (Nr. 77): kein Grundpreis ohne Menge
+      var S = K.staffelUmsatz(c, p, abgerechnet(p, mengen, jahre), I1).je;
+      jahre.forEach(function (j) { if (ok(p.preise[j])) ums += S[j].umsatz; });
+      return ums;
+    }
     jahre.forEach(function (j) {
       var pr = p.preise[j]; if (!ok(pr)) return;
       var q = num(mengen[j]);

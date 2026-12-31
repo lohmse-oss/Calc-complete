@@ -173,7 +173,7 @@
   });
   function rkKalibrierung() { return S.rkKal && S.rkKal.key === rkSchluessel(S.P) ? S.rkKal.k : null; }
   function vorschlagDaten(k, uebernommen) {
-    var rp = k.mc ? k.mc.risikopruefung : null, v = { satz: k.satz, bisher: k.bisher, datum: new Date().toISOString().slice(0, 10), uebernommen: uebernommen };
+    var rp = k.mc ? k.mc.risikopruefung : null, v = { satz: k.satz, bisher: k.bisher, datum: heute(), uebernommen: uebernommen };
     if (rp && typeof rp.puffer === 'number') v.betrag = Math.round(rp.puffer);
     if (rp) { v.sicherheit = rp.sicherheit; v.grundlage = rp.grundlage; }
     if (k.mc) { v.laeufe = k.mc.n; v.seed = k.mc.seed; }

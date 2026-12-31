@@ -643,6 +643,7 @@
   // Der Lagerplaner liefert denselben Fahrzeugtyp an einem Standort: derselbe Eintrag, die Anzahl kommt aus dem Prozesszeitentool
   function gVerknuepfe(c, g, lp, b, info) {
     var e = lp.e, vorher = gMax(e.menge), erstmals = e.pzt !== g.id;
+    if (erstmals && e.lpMenge === undefined) e.lpMenge = vorher;
     e.pzt = g.id; c.genutzt[e.id] = 1; c.lp[g.id] = 1;
     if (g.ffzTyp) e.ffzTyp = g.ffzTyp;
     abgleichen(e, { menge: gMenge(b, lp.liste) }, c.o, c.q);
@@ -652,11 +653,27 @@
     gHoechstwert(c, e, lp.liste, b);
     c.verteile(e, g.anteile, g.einsatzstunden);
   }
+  // Verknüpfung mit dem Prozesszeitentool lösen: Die Anzahl folgt wieder dem Lagerplaner
+  function gLoese(c, e) {
+    delete e.pzt; delete e.einsatzstunden;
+    if (ok(e.lpMenge)) abgleichen(e, { menge: e.lpMenge }, c.o, c.q);
+    delete e.lpMenge;
+  }
+  // Kommt ein zweiter Standort mit demselben Fahrzeugtyp dazu, gilt ab dann die Anzahl je Standort laut Lagerplaner, sonst zählte die
+  // Gesamtzahl des Prozesszeitentools am ersten Standort und die des zweiten noch einmal obendrauf
+  function gStandortDazu(c, ffz) {
+    ffz.forEach(function (f) {
+      var lps = f.typ ? gVomLagerplaner(c.N, { ffzTyp: f.typ }) : [], v = lps.filter(function (x) { return x.e.pzt; });
+      if (lps.length < 2 || !v.length) return;
+      v.forEach(function (x) { gLoese(c, x.e); });
+      c.hinweise.push((f.name || f.id) + ': ' + lps.length + ' Standorte des Lagerplaners nennen diesen Fahrzeugtyp; die Anzahl je Standort folgt dem Lagerplaner');
+    });
+  }
   // Mehrere Standorte des Lagerplaners mit demselben Fahrzeugtyp: Die Anzahl je Standort lässt sich aus einer Prozessplanung nicht
   // aufteilen und bleibt beim Lagerplaner; gemeldet wird die Abweichung der Summe
   function gMehrereStandorte(c, g, lps, b, info) {
     var summe = 0;
-    lps.forEach(function (x) { summe += gMax(x.e.menge); if (x.e.pzt === g.id) { delete x.e.pzt; delete x.e.einsatzstunden; } c.verteile(x.e, g.anteile, g.einsatzstunden); });
+    lps.forEach(function (x) { if (x.e.pzt === g.id) gLoese(c, x.e); summe += gMax(x.e.menge); c.verteile(x.e, g.anteile, g.einsatzstunden); });
     info.wie = 'lagerplaner'; info.lpAnzahl = summe; info.id = lps[0].e.id; info.standorte = lps.length; c.lp[g.id] = 1;
     if (Math.round(summe) !== b.max) c.hinweise.push((g.name || g.id) + ': Das Prozesszeitentool braucht bis zu ' + b.max + ' gleichzeitig, die ' + lps.length + ' Standorte des Lagerplaners nennen zusammen ' + (Math.round(summe * 100) / 100) + '. Bei mehreren Standorten bleibt die Anzahl je Standort beim Lagerplaner');
   }
@@ -706,7 +723,7 @@
       c.N[l] = c.N[l].filter(function (e) {
         if (!e.pzt || c.genutzt[e.id]) return true;
         var name = e.name || e.id;
-        if (e.lp) { delete e.pzt; delete e.einsatzstunden; c.hinweise.push(name + ': kommt nicht mehr aus dem Prozesszeitentool; die Anzahl folgt wieder dem Lagerplaner'); return true; }
+        if (e.lp) { gLoese(c, e); c.hinweise.push(name + ': kommt nicht mehr aus dem Prozesszeitentool; die Anzahl folgt wieder dem Lagerplaner'); return true; }
         c.hinweise.push(name + (c.lp[e.pzt] ? ': mit dem Eintrag des Lagerplaners für denselben Fahrzeugtyp zusammengeführt; der eigene Eintrag wurde entfernt' : c.aus[e.pzt] ? ': nicht übernommen und entfernt' : ': kommt nicht mehr aus dem Prozesszeitentool und wurde entfernt'));
         if (c.N.verteilung[e.id]) delete c.N.verteilung[e.id];
         return false;
@@ -724,7 +741,7 @@
     }
     c.U.geraete.forEach(function (g) {
       var b = gBedarf(g, c.jahreU); if (!(b.max > 0)) return;   // Gerät ohne Bedarf
-      var info = { geraet: g.id, name: g.name || g.id, anzahl: b.max }, lps = gVomLagerplaner(c.N, g);
+      var info = { geraet: g.id, name: g.name || g.id, anzahl: b.max }, lps = gVomLagerplaner(c.N, g).filter(function (x) { return !c.genutzt[x.e.id]; });   // ein Eintrag gehört zu einem Gerät
       if (g.ffzTyp) info.ffzTyp = g.ffzTyp;
       if (lps.length === 1) gVerknuepfe(c, g, lps[0], b, info);
       else if (lps.length > 1) gMehrereStandorte(c, g, lps, b, info);
@@ -763,6 +780,14 @@
     hinweise.push(name + ': Schichtmodell im Prozesszeitentool geändert, jetzt ' + (z.schichtmodell || 'ohne Namen') + '; Lohngruppe und Zulagen bleiben');
     return f;
   }
+  // Gewicht je Jahr für die Verteilung: Prozessstunden; fehlen sie in einem Jahr mit Anteilen, für alle Jahre die Personenstunden
+  function jahresGewicht(anteile, stunden, ersatz, jahre) {
+    var luecke = ersatz && jahre.some(function (y) { return anteile[y] && Object.keys(anteile[y]).length && !((stunden || {})[y] > 0) && ersatz[y] > 0; });
+    var reihe = (luecke ? ersatz : stunden) || {}, g = {};
+    jahre.forEach(function (y) { g[y] = ok(reihe[y]) ? reihe[y] : 0; });
+    return g;
+  }
+  function anteileAus(h, summe) { var a = {}; Object.keys(h).forEach(function (pb) { a[pb] = h[pb] / summe; }); return a; }
   // Zuschlag in Jahren ohne Personenstunden (z. B. geschlossener Standort): 0 statt Wert des Vorjahrs
   function ohneStundenNull(reihe, z, jahre) {
     if (!reihe || typeof reihe !== 'object' || !z.abdeckungsStunden) return reihe;
@@ -785,7 +810,9 @@
     // Jahre der Kalkulation ohne Werte aus dem Prozesszeitentool
     var Z = N.zeitraum || {}, jahreP = Z.sop && Z.eop ? K.zeitachse(Z.sop, Z.eop).jahre : jahreU;
     var fehlen = jahreP.filter(function (y) { return jahreU.indexOf(y) < 0; });
-    if (fehlen.length) hinweise.push('Prozesszeitentool liefert keine Werte für ' + fehlen.join(', ') + ': es gilt der Wert des Vorjahres');
+    var davor = fehlen.filter(function (y) { return y < jahreU[0]; }), danach = fehlen.filter(function (y) { return !(y < jahreU[0]); });
+    if (davor.length) hinweise.push('Prozesszeitentool liefert keine Werte für ' + davor.join(', ') + ': vor dem ersten geplanten Jahr gilt 0');
+    if (danach.length) hinweise.push('Prozesszeitentool liefert keine Werte für ' + danach.join(', ') + ': es gilt der Wert des Vorjahres');
 
     // Arbeitstage des Kunden (Kalender der Planung): Mittel über die Jahre der Kalkulation, im Abgleich wie die führenden Felder
     // Rumpfjahre (Projekt beginnt oder endet im Jahr) haben nur anteilige Arbeitstage: Sie gehen nicht ins Mittel, solange es volle
@@ -815,7 +842,7 @@
     }
 
     // Preisbausteine des Prozesszeitentools den Preisbausteinen der Kalkulation zuordnen (Kennung, sonst Name)
-    var pbMap = {}, pbNamen = {}, pbListe = [], pbWahl = o.preisbausteine || {}, pbNeu = [];
+    var pbMap = {}, pbNamen = {}, pbListe = [], pbWahl = pbGemerkt(P, o.preisbausteine), pbNeu = [], pbVergeben = {};
     (U.pbs || []).forEach(function (p) {
       pbNamen[p.id] = p.name || p.id;
       var w = pbWahl[p.id], q = null, wie = null, L = N.preise || [];
@@ -834,10 +861,10 @@
       } else if (w !== '-') {
         q = L.filter(function (x) { return x.id === p.id; })[0];
         if (q) wie = 'kennung';
-        else { q = L.filter(function (x) { return x.name && p.name && x.name.trim().toLowerCase() === p.name.trim().toLowerCase(); })[0]; if (q) wie = 'name'; }
+        else { q = gleicherName(L, p, pbVergeben); if (q) wie = 'name'; }
       }
       if (q) {
-        pbMap[p.id] = q.id;
+        pbMap[p.id] = q.id; pbVergeben[q.id] = 1;
         // Mengen je Jahr aus dem Prozesszeitentool (optional): führend wie die FTE, Übersteuerung bleibt erhalten
         pbMengen(q, p, jahreU, o, { konflikte: konflikte, hinweise: hinweise });
       }
@@ -860,30 +887,27 @@
     }
     // Vorschlag für die Verteilung aus den Stunden je Preisbaustein (Funktionen: Personenstunden, Geräte: Einsatzstunden).
     // → true, wenn der Eintrag danach eine Verteilung aus dem Prozesszeitentool hat
-    function verteile(f, anteile, stundenJ) {
+    // ersatzJ: Gewicht der Jahre, wenn der Eintrag Anteile, aber keine Prozessstunden hat (feste Stelle, Leitung mit „buchen auf“)
+    function verteile(f, anteile, stundenJ, ersatzJ) {
       if (vtModus === 'keine' || !anteile || !Object.keys(anteile).length) return false;
-      var alt = N.verteilung[f.id];
+      var alt = N.verteilung[f.id], gewicht = jahresGewicht(anteile, stundenJ, ersatzJ, jahreU);
       if (alt && alt.quelle !== QUELLE && vtModus !== 'ersetzen') { hinweise.push(f.name + ': Verteilung von Hand bleibt; der Vorschlag aus dem Prozesszeitentool wird nicht übernommen (Verteilung löschen, um ihn zu erhalten)'); return false; }
-      var h = {}, hGes = 0, ohne = {};
+      var h = {}, hGes = 0, hOhne = 0, ohne = {};
       jahreU.forEach(function (y) {
         var a = anteile[y]; if (!a) return;
         Object.keys(a).forEach(function (p) {
-          var stunden = a[p] * (ok((stundenJ || {})[y]) ? stundenJ[y] : 0);
-          if (!pbMap[p]) { ohne[p] = 1; return; }
-          h[pbMap[p]] = (h[pbMap[p]] || 0) + stunden; hGes += stunden;
+          var stunden = a[p] * gewicht[y], ziel = pbMap[p];
+          if (!ziel) { ohne[p] = 1; hOhne += stunden; return; }
+          h[ziel] = (h[ziel] || 0) + stunden; hGes += stunden;
         });
       });
       Object.keys(ohne).forEach(function (p) { (ohnePb[p] = ohnePb[p] || []).push(f.name); });
-      if (!(hGes > 0)) return false;
-      var tr = {}, mitMenge = true;
-      Object.keys(h).forEach(function (pb) {
-        var q = (N.preise || []).filter(function (x) { return x.id === pb; })[0], m = 0;
-        jahreU.forEach(function (y) { var v = q && q.mengen ? q.mengen[y] : undefined; if (ok(v)) m += v; });
-        if (m > 0) tr[pb] = h[pb] / m; else mitMenge = false;
-      });
+      if (!(hGes > 0)) { verteilungAlt(N, f, hOhne); return false; }
+      var tr = treiberAus(N, h, jahreU), mitMenge = !!tr;
       var v = { quelle: QUELLE };
-      if (mitMenge) v.treiber = tr;
-      else { v.anteile = {}; Object.keys(h).forEach(function (pb) { v.anteile[pb] = h[pb] / hGes; }); hinweise.push(f.name + ': Preisbausteine ohne Mengen, Verteilung nach Stundenanteil statt Treiber'); }
+      if (mitMenge && !(hOhne > 0)) v.treiber = tr;
+      else v.anteile = anteileAus(h, hGes + hOhne);   // Stunden ohne Gegenstück bleiben unverteilt: Die Summe liegt dann unter 100 %
+      if (!mitMenge) { hinweise.push(f.name + ': Preisbausteine ohne Mengen, Verteilung nach Stundenanteil statt Treiber'); }
       if (alt) ['mindest', 'stufe', 'korrektur', 'fix', 'begruendung'].forEach(function (k2) { if (alt[k2] !== undefined) v[k2] = alt[k2]; });
       N.verteilung[f.id] = v;
       return true;
@@ -941,7 +965,7 @@
       if (f.schichtzuschlag && f.schichtmodell) hinweise.push(f.name + ': Schichtzuschlag kommt ' + (ausStruktur ? 'aus der Zeitstruktur des Prozesszeitentools mit dem Zuschlagswerk der Kalkulation' : 'aus dem Prozesszeitentool') + ', das Schichtmodell der Kalkulation gilt nur noch im Excel-Modus');
       zuordnung.push({ zeile: z.id, personal: f.id, name: f.name, neu: neu });
 
-      verteile(f, z.anteile, z.stunden);
+      verteile(f, z.anteile, z.stunden, z.abdeckungsStunden);
     });
 
     if (ohneBruttoNamen.length) {
@@ -975,6 +999,7 @@
     });
     if (!P.verteilung && !Object.keys(N.verteilung).length) delete N.verteilung;
     var ex = pauseVermerk(U), fgU = freigabeAus(U); if (U.mengenVariante) ex.mengenVariante = U.mengenVariante; if (fgU) ex.freigabe = fgU;
+    pbMerken(ex, pbListe);
     vermerke(N, QUELLE, o, Object.keys(ex).length ? ex : undefined);
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: zuordnung, konflikte: konflikte, preisbausteine: pbListe, geraete: geraete };
   }
@@ -1071,7 +1096,8 @@
       }
       e.lp = lpId; genutzt[e.id] = 1;
       if (st) e.lpStandort = st.id; else delete e.lpStandort;
-      if (!(typ && e.pzt)) abgleichen(e, fuehrend, o, q);   // die Anzahl eines Fahrzeugs führt das Prozesszeitentool, sobald es das Gerät liefert (Nr. 54)
+      if (typ && e.pzt) e.lpMenge = fuehrend.menge;
+      else abgleichen(e, fuehrend, o, q);   // die Anzahl eines Fahrzeugs führt das Prozesszeitentool, sobald es das Gerät liefert (Nr. 54)
       zuordnung.push({ lp: lpId, liste: liste, id: e.id, name: e.name || e.id, neu: neu });
       return e;
     }
@@ -1122,13 +1148,14 @@
       }
       gAnzahlHinweis(e, f.anzahl, hinweise);
     });
+    gStandortDazu({ N: N, o: o, q: q, hinweise: hinweise }, U.ffz || []);
     // Einträge, die der Lagerplaner nicht mehr liefert
     var stText = st ? ' (' + st.name + ')' : '';
     ['capex', 'positionen'].forEach(function (l) {
       N[l] = N[l].filter(function (e) {
         if (genutzt[e.id] || !vomStandort(e, stId)) return true;   // andere Standorte bleiben
         if (angabeFehlt(U, l, e, schluessel)) { hinweise.push((e.name || e.id) + ': Angabe fehlt im Lagerplaner, der bisherige Wert bleibt; prüfen'); return true; }
-        var lp = e.lp; if (e.pzt) { delete e.lp; delete e.lpStandort; hinweise.push((e.name || e.id) + LA.wegText(AW, lp, stText) + ' und bleibt als Gerät des Prozesszeitentools'); return true; }
+        var lp = e.lp; if (e.pzt) { delete e.lp; delete e.lpStandort; delete e.lpMenge; hinweise.push((e.name || e.id) + LA.wegText(AW, lp, stText) + ' und bleibt als Gerät des Prozesszeitentools'); return true; }
         hinweise.push((e.name || e.id) + LA.wegText(AW, lp, stText) + ' und wurde entfernt');
         if (N.verteilung && N.verteilung[e.id]) delete N.verteilung[e.id];
         return false;
@@ -1165,10 +1192,43 @@
     var ab = Object.keys(m).filter(function (y) { return !gleich(jahrWert(q.mengen, +y), m[y]); });
     if (ab.length) hinweise.push((q.name || q.id) + ': Mengen führt der Leitstand; das Prozesszeitentool rechnet ' + ab.map(function (y) { return y + ' mit ' + m[y]; }).join(', '));
   }
+  // Jahre ohne Menge neben Jahren mit Menge: Leitstand und Prozesszeitentool rechnen dort 0, in der Kalkulation gälte sonst das Vorjahr
+  function luecken0(m, jahre, name, hinweise) {
+    if (!m || !Object.keys(m).some(function (y) { return m[y] > 0; })) return m;
+    var leer = jahre.filter(function (y) { return m[y] === undefined; }); if (!leer.length) return m;
+    leer.forEach(function (y) { m[y] = 0; });
+    if (hinweise) hinweise.push(name + ': ' + leer.join(', ') + ' ohne Menge in der Übergabe, mit 0 übernommen');
+    return m;
+  }
+  // Alle Stunden ohne Gegenstück: keine alte Verteilung stehen lassen
+  function verteilungAlt(N, f, hOhne) { var alt = N.verteilung[f.id]; if (hOhne > 0 && alt && alt.quelle === QUELLE) delete N.verteilung[f.id]; }
+  // Stunden je Einheit und Preisbaustein; null, wenn einer keine Menge hat. Leeres Jahr = wie Vorjahr, wie der Kern
+  function treiberAus(N, h, jahre) {
+    var tr = {};
+    return Object.keys(h).every(function (pb) {
+      var q = (N.preise || []).filter(function (x) { return x.id === pb; })[0], m = 0;
+      jahre.forEach(function (y) { var v = q ? jahrWert(q.mengen, y) : undefined; if (ok(v)) m += v; });
+      tr[pb] = h[pb] / m; return m > 0;
+    }) ? tr : null;
+  }
+  function gleicherName(L, p, vergeben) {   // zwei Bausteine des Prozesszeitentools gehen nie auf denselben Preisbaustein
+    return p.name ? L.filter(function (x) { return !vergeben[x.id] && x.name && x.name.trim().toLowerCase() === p.name.trim().toLowerCase(); })[0] : undefined;
+  }
+  // Zuordnung der letzten Übernahme (Kennung im Prozesszeitentool → Preisbaustein), soweit es den Baustein noch gibt; die Wahl im Dialog geht vor
+  function pbGemerkt(P, wahl) {
+    var alt = (P.quellen && P.quellen[QUELLE] && P.quellen[QUELLE].zuordnung) || [], w = {};
+    alt.forEach(function (z) { if ((P.preise || []).some(function (x) { return x.id === z.preis; })) w[z.pzt] = z.preis; });
+    Object.keys(wahl || {}).forEach(function (k) { w[k] = wahl[k]; });
+    return w;
+  }
+  function pbMerken(ex, liste) {
+    var l = liste.filter(function (b) { return b.preis && b.preis !== b.pzt; }).map(function (b) { return { pzt: b.pzt, preis: b.preis }; });
+    if (l.length) ex.zuordnung = l;
+  }
   // Mengen eines Preisbausteins aus dem Prozesszeitentool: führend wie die FTE, außer der Leitstand führt sie (q.ls)
   function pbMengen(q, p, jahre, o, protokoll) {
     if (!p.mengen) return;
-    var m = jahresreihe(p.mengen, jahre);
+    var m = luecken0(jahresreihe(p.mengen, jahre), jahre, q.name || q.id, q.ls ? null : protokoll.hinweise);
     if (q.ls) mengenFuehrtLeitstand(q, m, protokoll.hinweise); else abgleichen(q, { mengen: m || undefined }, o, protokoll);
   }
   function lsName(x) { return String(x.name || '').trim().toLowerCase(); }
@@ -1236,7 +1296,7 @@
     if (b.einheit && !q.einheit) q.einheit = b.einheit;
     else if (b.einheit && q.einheit !== b.einheit) protokoll.hinweise.push((q.name || q.id) + ': Einheit im Leitstand ' + b.einheit + ', in der Kalkulation ' + q.einheit);
     // Mengen nur, wenn der Leitstand sie nennt: sonst bleiben die der Kalkulation
-    var m = jahre.length ? jahresreihe(b.mengen, jahre) : b.mengen;
+    var m = jahre.length ? luecken0(jahresreihe(b.mengen, jahre), jahre, q.name || q.id, protokoll.hinweise) : b.mengen;
     if (m) abgleichen(q, { mengen: m }, o, protokoll);
   }
   function uebernimmLeitstand(P, U, o) {

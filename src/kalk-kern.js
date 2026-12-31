@@ -106,6 +106,11 @@
     return d;
   }
 
+  // Dieselbe Regel ohne Meldung, für abgeleitete Werte (die Eingabe selbst meldet der Hauptweg)
+  // Heutiges Datum in Ortszeit; toISOString nennt kurz nach Mitternacht noch den Vortag
+  function heute(d) { d = d || new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+  function wieVorjahr(m, j, jahre, d) { return wertJahr({ jahre: jahre, vorjahr: {} }, m, j, d); }
+
   // Wochenendtage eines Jahres (Samstage + Sonntage), statt der Stammdatentabelle DB!AA8
   var WOCHENENDTAGE = {};   // je Jahr einmal gezählt: Risikoansicht und Simulation rechnen den Kalender viele Male
   function wochenendtage(j) {
@@ -676,11 +681,11 @@
   function geraetMitStunden(P, id) { var g = byId(P.positionen || [], id) || byId(P.capex || [], id); return g && hatWert(g.einsatzstunden) ? g : null; }
   function nutzungsstunden(P, id, j, ach, pers) {
     var x = byId(pers || [], id), g = x ? null : geraetMitStunden(P, id);
-    return x ? einsatzstunden(x, j, ach) : g ? num(jahresWert(g.einsatzstunden, j, 0)) : 0;
+    return x ? einsatzstunden(x, j, ach) : g ? num(wieVorjahr(g.einsatzstunden, j, ach.jahre, 0)) : 0;
   }
   function bezugsmenge(P, p, j, ach, pers) {
     var b = bezugVon(p);
-    if (b === 'leistung') { var q = byId(P.preise || [], p.bezugsgroesse); return q ? num(jahresWert(q.mengen, j, 0)) : 0; }
+    if (b === 'leistung') { var q = byId(P.preise || [], p.bezugsgroesse); return q ? abrechnungsmengen(q, { jahre: ach.jahre, vorjahr: {} }, ach)[j] : 0; }
     if (b === 'nutzung') return nutzungsstunden(P, p.bezugsgroesse, j, ach, pers);
     if (b === 'kilometer') return KM.menge(P, p, j, ach.jahre);
     return null;
@@ -1213,7 +1218,7 @@
   // Mindestbesetzung aus dem Prozesszeitentool (Nr. 93): Anteil der Einsatzstunden, der bei jeder Menge bleibt; ein Wert in der Verteilung geht vor
   function mindestJeJahr(f, jahre) {
     var M = f.mindestbesetzungStunden, a = {}; if (!M) return null;
-    jahre.forEach(function (j) { var h = num(jahresWert(f.stunden, j, 0)); a[j] = h > 0 ? Math.min(1, num(M[j]) / h) : 0; });
+    jahre.forEach(function (j) { var h = num(wieVorjahr(f.stunden, j, jahre, 0)); a[j] = h > 0 ? Math.min(1, num(wieVorjahr(M, j, jahre, 0)) / h) : 0; });
     return a;
   }
   function volumenFaktor(x, v, plan, scen, j) {
@@ -1355,7 +1360,7 @@
     ach.jahre.forEach(function (j, i) {
       if (i > 0) {
         lohn *= 1 + num(jahresWert(F.lohnsteigerung !== undefined ? F.lohnsteigerung : L.steigerungStandard, j, 0));
-        ver *= 1 + num(jahresWert(F.inflation !== undefined ? F.inflation : infl, j, 0));
+        ver *= 1 + num(F.inflation !== undefined ? jahresWert(F.inflation, j, 0) : wieVorjahr(infl, j, ach.jahre, 0));   // wie bei den Kosten
       }
       I[j] = regel === 'kunde' ? (1 + a * (lohn - 1)) * Math.pow(1 - ab, i) : f + a * lohn + (1 - a - f) * ver;
     });
@@ -1407,7 +1412,7 @@
     var ausl = num(AB.ffzAuslastung, 0.4), bk = num(AB.ffzBetriebskosten, 0.2), sch = num(AB.ffzSchichten, 1), at = num(k.kundenAT, 250), h = num(k.stundenTag, 8);
     var stunden = at * sch * h * ausl, jahr = {}, kS = 0, aS = 0, G = geraeteStunden(P, ach, alle, id, q);
     ach.jahre.forEach(function (j) {
-      var anz = q.block ? num(jahresWert(q.menge, j, 1), 1) : num(q.menge, 1), kj = ach.monate[j] ? x.kosten[j] * 12 / ach.monate[j] : 0;
+      var anz = q.block ? num(wieVorjahr(q.menge, j, ach.jahre, 1), 1) : num(q.menge, 1), kj = ach.monate[j] ? x.kosten[j] * 12 / ach.monate[j] : 0;
       var satz = anz && stunden ? kj / anz / stunden : 0;
       jahr[j] = { anzahl: anz, kostenJahr: kj, kosten: satz, vollkosten: satz * (1 + bk) };
       if (G) G.setze(jahr[j], j, x.kosten[j], bk);
@@ -1424,7 +1429,7 @@
     if (!hatWert(q.einsatzstunden)) return null;
     var L = (P.positionen || []).filter(function (p) { return p.bezug === 'nutzung' && p.bezugsgroesse === id; }).map(function (p) { return byId(alle, p.id); }).filter(Boolean);
     function betrieb(j) { return sum(L.map(function (y) { return num(y.kosten[j]); })); }
-    function stunden(j) { return num(jahresWert(q.einsatzstunden, j, 0)); }
+    function stunden(j) { return num(wieVorjahr(q.einsatzstunden, j, ach.jahre, 0)); }
     return { summe: sum(ach.jahre.map(stunden)), betrieb: sum(ach.jahre.map(betrieb)),
       setze: function (z, j, kosten, bk) { var h = stunden(j); if (!(h > 0)) return; z.kosten = kosten / h; z.vollkosten = L.length ? (kosten + betrieb(j)) / h : z.kosten * (1 + bk); } };
   }
@@ -2053,6 +2058,26 @@
     return { leistungsgrad: A.leistungsgrad, monate: A.monate, aktiv: A.aktiv, faktor: A.faktor, mehrMonate: A.mehrMonate, mehrkosten: mk, mehrkostenSumme: s };
   }
 
+  // Jahreswerte, die mit den Monaten wachsen (Mengen, Einsatzstunden, Ereignisse), für die Rechnung bis „Option bis“: Das angebrochene
+  // letzte Vertragsjahr zählt dort voll, Optionsjahre ohne Angabe folgen je Monat dem letzten Vertragsjahr, wie der Umsatz der Option
+  function optionsReihe(m, ach, achX) {
+    if (m === undefined || m === null) return m;
+    var jl = ach.jahre[ach.jahre.length - 1], o = {}, letzt = ach.monate[jl] ? num(wieVorjahr(m, jl, ach.jahre, 0)) / ach.monate[jl] : 0;
+    achX.jahre.forEach(function (j) {
+      if (j < jl) { var v = wieVorjahr(m, j, ach.jahre, undefined); if (v !== undefined) o[j] = v; } else if (j > jl && typeof m === 'object' && typeof m[j] === 'number') o[j] = m[j];
+      else o[j] = letzt * achX.monate[j];
+    });
+    return o;
+  }
+  function optionsMengen(PX, ach) {
+    var achX = zeitachse(PX.zeitraum.sop, PX.zeitraum.eop);
+    function setze(x, f) { if (x && hatWert(x[f])) x[f] = optionsReihe(x[f], ach, achX); }
+    (PX.preise || []).forEach(function (p) { if (p.art !== 'einmal') setze(p, 'mengen'); });
+    (PX.personal || []).forEach(function (f) { ['stunden', 'pausenStunden', 'mindestbesetzungStunden'].forEach(function (k) { setze(f, k); }); });
+    (PX.positionen || []).forEach(function (p) { setze(p, 'einsatzstunden'); if (bezugVon(p) === 'ereignis') setze(p, 'menge'); });
+    (PX.capex || []).forEach(function (c) { setze(c, 'einsatzstunden'); });
+    (PX.fahrten || []).forEach(function (l) { setze(l, 'fahrten'); setze(l, 'kilometer'); });
+  }
   // Optionszeitraum über EOP (Nr. 27): Verlängerung, die der Kunde ziehen kann; nicht im Laufzeitumsatz und nicht in der Freigabe.
   // Preise: Preis des letzten Vertragsjahres, fortgeschrieben mit dem Index der Gleitklausel (Kundenformel: deren Index) des
   // Preisbausteins. Kosten und Risiko: aus einer Rechnung bis „Option bis“, ohne Implementierung; Umlagen vom Umsatz der Option; die Abschreibung bleibt in
@@ -2062,6 +2087,7 @@
     var PX = JSON.parse(JSON.stringify(P));
     PX.zeitraum.eop = bis; delete PX.zeitraum.optionBis;
     PX.implementierung = PX.implementierung || {}; PX.implementierung.umlage = 'jahr1';
+    optionsMengen(PX, ach);
     var RX = rechne(PX, { ohneOption: true, vertragsMonate: ach.monate });
     if (RX.gesperrt) return { fehler: RX.fehler };
     var jl = ach.jahre[ach.jahre.length - 1], jahre = [], anteil = {}, monate = {};
@@ -2164,7 +2190,7 @@
     o = o || {}; return preisIndex(P, zeitachse(P.zeitraum.sop, P.zeitraum.eop, !!o.excel), regel, personalanteil, festanteil);
   }
 
-  var API = { haeltZiel: haeltZiel, wirksam: KZ.wirksam, KM: KM, BEZUG_VERBRAUCH: BEZUG_VERBRAUCH, SCHLUESSEL: SCHLUESSEL, STAFFEL_ARTEN: ST.ARTEN, STAFFEL_PERIODEN: ST.PERIODEN, RUNDUNG: RUNDUNG, rundePreis: rundePreis, staffelUmsatz: staffelUmsatz, ANLAUF_VORGABE: ANLAUF_VORGABE, SPITZE_ARTEN: SPITZE_ARTEN, SPITZE_VORGABE: SPITZE_VORGABE, monatsGewichte: monatsGewichte, rechne: rechneMitUmlauf, pruefe: pruefe, saetze: saetze, satzArt: satzArt, wirkungSaetze: wirkungSaetze, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
+  var API = { haeltZiel: haeltZiel, heute: heute, overheadTage: overheadTage, wirksam: KZ.wirksam, KM: KM, BEZUG_VERBRAUCH: BEZUG_VERBRAUCH, SCHLUESSEL: SCHLUESSEL, STAFFEL_ARTEN: ST.ARTEN, STAFFEL_PERIODEN: ST.PERIODEN, RUNDUNG: RUNDUNG, rundePreis: rundePreis, staffelUmsatz: staffelUmsatz, ANLAUF_VORGABE: ANLAUF_VORGABE, SPITZE_ARTEN: SPITZE_ARTEN, SPITZE_VORGABE: SPITZE_VORGABE, monatsGewichte: monatsGewichte, rechne: rechneMitUmlauf, pruefe: pruefe, saetze: saetze, satzArt: satzArt, wirkungSaetze: wirkungSaetze, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
     STELLEN_GRENZE: STELLEN_GRENZE, SV_GRENZE_STUNDE: SV_GRENZE_STUNDE, hoechstsatz3b: hoechstsatz3b, BLOECKE: BLOECKE, ARTEN: ARTEN, STATUS: STATUS, REGELN: REGELN, HERKUNFT: HERKUNFT, BEDARF: BEDARF, PAUSE: PAUSE, GEGENPROBE_TOLERANZ: GEGENPROBE_TOLERANZ, bedarfVon: bedarfVon, AUSWEIS: AUSWEIS, KOSTENARTEN: KOSTENARTEN,
     VERRECHNUNG: VERRECHNUNG, POS_BLOECKE: POS_BLOECKE, OPEX_ARTEN: OPEX_ARTEN, VERWERTUNG: VERWERTUNG, BEZUG: BEZUG, verwertungVon: verwertungVon, SATZ_FELDER: SATZ_FELDER, MARGEN: MARGEN, KRANK_VORGABE: KRANK_VORGABE, einmaligVon: einmaligVon };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALK = API;

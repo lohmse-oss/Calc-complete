@@ -33,6 +33,14 @@
     if (!Array.isArray(a) && !Array.isArray(b)) return Math.max(num(a) || 0, num(b) || 0);
     var r = []; for (var d = 0; d < 7; d++) r.push(Math.max(mindZahl(a, d), mindZahl(b, d))); return r;
   }
+  // Leitungen, die andere Leitungen führen, rechnen nach ihnen (PZ.leitungsFolge); ohne den Rechenkern bleibt die Reihenfolge
+  function leitungenZuletzt(zeilen) {
+    if (!zeilen.some(function (z) { return Array.isArray(z.fuehrt) && z.fuehrt.length; })) return zeilen;
+    var PZ = root.PZ || (typeof require !== 'undefined' ? require('./calc.js') : null), je = {}, folge = [];
+    if (!PZ || !PZ.leitungsFolge) return zeilen;
+    zeilen.forEach(function (z) { if (!je[z.funktionId]) { je[z.funktionId] = []; folge.push(z); } je[z.funktionId].push(z); });
+    return PZ.leitungsFolge(folge, 'funktionId').reduce(function (a, z) { return a.concat(je[z.funktionId]); }, []);
+  }
   function ceilTo(x, step) { return !(step > 0) ? x : Math.ceil(Math.round(x / step * 1e9) / 1e9) * step; }
   var TAG_MS = 86400000;
   function utc(y, m, d) { return new Date(Date.UTC(y, m, d)); }
@@ -420,8 +428,7 @@
       g.fen.forEach(function (w) {
         var b = w.block, be = hAnw * gew(g, w) / zs / w.dauer, mi = mindZahl(mind[b], g.wt), ohne = plan(w, be, mi), pos = Math.max(mi, ohne);
         if (mi > 0) mit[g.wt][b] = Math.max(mit[g.wt][b] || 0, mi);
-        if (mi > ohne) mStd += (mi - ohne) * w.dauer * g.c;
-        var B = bl[b] = bl[b] || { stunden: 0, abd: 0, bedarf: 0, pos: 0 }; B.stunden += w.dauer * g.c; B.abd += pos * w.dauer * g.c; B.bedarf = Math.max(B.bedarf, be); B.pos = Math.max(B.pos, pos);
+        var B = bl[b] = bl[b] || { stunden: 0, abd: 0, bedarf: 0, pos: 0, mind: 0 }, mh = Math.max(0, mi - ohne) * w.dauer * g.c; mStd += mh; B.mind += mh; B.stunden += w.dauer * g.c; B.abd += pos * w.dauer * g.c; B.bedarf = Math.max(B.bedarf, be); B.pos = Math.max(B.pos, pos);
         abd += pos * w.dauer * g.c; std += w.dauer * g.c; tab[g.wt][b] = Math.max(tab[g.wt][b] || 0, pos); bed[g.wt][b] = Math.max(bed[g.wt][b] || 0, be);
       });
     });
@@ -506,6 +513,11 @@
     if (PW) bloecke.forEach(function (b) { var f = PW.bloecke[b.name]; if (f) { b.arbeitFaktor = f.nutz; b.pausenFaktor = f.pause; } });
     return bloecke;
   }
+  // Stunden, die die Mindestbesetzung über den Mengenbedarf bindet, als Arbeitsstunden wie abdeckung.stunden (ohne die gemeinsame Pause)
+  function mindestArbeit(td, PW) {
+    if (!PW || !(td.mindestStunden > 0)) return td.mindestStunden;
+    return Object.keys(td.bloecke).reduce(function (a, b) { var f = PW.bloecke[b]; return a + (td.bloecke[b].mind || 0) * (f && f.nutz > 0 ? f.nutz : 1); }, 0);
+  }
   // Arbeits- und Pausenstunden eines Blocks mit p Positionen (Leitung, Abdeckung, Übergabe)
   function blockArbeit(b, p) { return p * b.stunden * (b.arbeitFaktor > 0 ? b.arbeitFaktor : 1); }
   function blockPause(b, p) { return p * b.stunden * (b.pausenFaktor > 0 ? b.pausenFaktor : 0); }
@@ -547,7 +559,7 @@
       brutto: { fte: an.anwesenheit ? abd / an.anwesenheit : 0, faktor: an.bruttofaktor, anwesenheitProKopf: an.anwesenheit, sollProKopf: an.soll,
         ganzjahr: { tageWoche: anJ.tageWoche, werktage: anJ.werktage, stundenTag: anJ.stundenTag, soll: anJ.soll, anwesenheit: anJ.anwesenheit, tage: anJ.tage, quote: anJ.quote, sollZeitraum: an.soll, anwesenheitZeitraum: an.anwesenheit } },
       pause: pausenAngabe(PW, bloecke, abdF, abd),
-      auslastung: abd > 0 ? hAnw / abd : null, leerlaufStunden: Math.max(0, abd - hAnw), eigen: !!z.eigen, wochentage: td ? { anteile: td.anteile, tabelle: td.tabelle, betriebstage: td.betriebstage, bedarf: td.bedarf, jeSchicht: td.bedarf ? true : undefined, mindest: td.mindest, mindestStunden: td.mindestStunden } : null,
+      auslastung: abd > 0 ? hAnw / abd : null, leerlaufStunden: Math.max(0, abd - hAnw), eigen: !!z.eigen, wochentage: td ? { anteile: td.anteile, tabelle: td.tabelle, betriebstage: td.betriebstage, bedarf: td.bedarf, jeSchicht: td.bedarf ? true : undefined, mindest: td.mindest, mindestStunden: mindestArbeit(td, PW) } : null,
       profil: pj ? { raster: profilBedarf(regime, z.profil, z.mindest), stunden: pj.stunden, bloecke: pj.bloecke, jeTag: pj.jeTag, tage: pj.tage, ausserhalb: pj.ausserhalb, fteNetto: an.soll ? pj.stunden / an.soll : 0 } : null
     };
   }
@@ -632,7 +644,7 @@
     // Die Leitung erhöht die Abdeckungsstunden der leitenden Zeile (und damit Netto-/Brutto-FTE); sie ist eine abgeleitete Position, kein eigener Leistungsbedarf.
     var nachBereich = {};
     zeilen.forEach(function (z) { if (!z.fehler) { var k = z.bereichId || z.bereich || ''; (nachBereich[k] = nachBereich[k] || []).push(z); } });
-    zeilen.forEach(function (z) {
+    leitungenZuletzt(zeilen).forEach(function (z) {
       if (z.fehler) return; var N = num(z.spanne); if (!(N > 0)) return;
       var grp = nachBereich[z.bereichId || z.bereich || ''] || [];
       var gef = (Array.isArray(z.fuehrt) && z.fuehrt.length ? z.fuehrt : grp.filter(function (x) { return !(num(x.spanne) > 0); }).map(function (x) { return x.funktionId; }));

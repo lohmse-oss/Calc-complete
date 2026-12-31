@@ -96,7 +96,7 @@
   // ───────────── Lohnkostenmonitor ─────────────
   // Jede Stufe als Jahressumme in €, damit Jahre und Laufzeitmittel ohne Rundung aus dem Kern folgen
   function eigeneStufen(P, x, j) {
-    var L = P.lohn || {}, z = x.jahre[j], f = (P.personal || []).filter(function (p) { return p.id === x.id; })[0] || {}, std = z.agLohnStunde ? z.kosten / (z.agLohnStunde * (1 + num(z.pausenQuote))) : 0;
+    var L = P.lohn || {}, z = x.jahre[j], f = (P.personal || []).filter(function (p) { return p.id === x.id; })[0] || {}, eigen = z.kosten - (z.spitze ? num(z.spitze.kosten) : 0), std = z.agLohnStunde ? eigen / (z.agLohnStunde * (1 + num(z.pausenQuote))) : 0;
     var h = std * (1 + num(z.pausenQuote)), T = (L.tarif || {})[f.lg], anteilZulage = num(f.zulage) ? num(f.zulage) / (num(f.zulage) + tarifStart(T)) : 0;
     // Die Zulage steigt mit dem Tarif; steht ein Tarif je Jahr im Vertrag, bleibt die Zulage der Rest zum Grundlohn
     var zul = z.grundlohn * anteilZulage, sv = z.produktivlohn * num(L.svAG) - num(z.svErsparnis);
@@ -193,8 +193,7 @@
     var h = R.kalender[j].prodStunden * R.monate[j] / 12;
     return x.typ === 'fremdpersonal' && h > 0 ? (x.ressource[j] || 0) / h : 0;
   }
-  function alleKosten(R) { return [].concat(R.personal, R.overhead, R.capex, R.positionen, R.implementierung); }
-  function bereiche(P, R) {
+    function bereiche(P, R) {
     var ein = {}, B = {}, folge = [];
     ['personal', 'overhead', 'capex', 'positionen'].forEach(function (l) { (P[l] || []).forEach(function (x) { ein[x.id] = x; }); });
     function buche(b, j, f, k) {
@@ -205,13 +204,13 @@
       var a = bereichAnteile(ein[r.id] || {}, j), k = r.kosten[j] || 0, f = fteJahr(R, r, j);
       if (k || f) Object.keys(a).forEach(function (b) { buche(b, j, f * a[b], k * a[b]); });
     }
-    alleKosten(R).forEach(function (r) { R.jahre.forEach(function (j) { verteile(r, j); }); });
+    kostenpositionen(R).forEach(function (r) { R.jahre.forEach(function (j) { verteile(r, j); }); });
     return folge.sort(function (a, b) { return !a - !b || a.localeCompare(b, 'de', { numeric: true }); }).map(function (b) { return B[b]; });
   }
 
   // ───── Kennzahlen je Jahr (Nr. 106) ─────
   function kennzahlenJahre(P, R) {
-    var L = alleKosten(R), M = R.ueberleitung.margeJahr;
+    var L = kostenpositionen(R), M = R.ueberleitung.margeJahr;
     function kosten(j, f) { return L.reduce(function (s, x) { return s + (f(x) ? x.kosten[j] || 0 : 0); }, 0); }
     function reihe(f) { var o = {}; R.jahre.forEach(function (j) { o[j] = f(j); }); return o; }
     return { fte: reihe(function (j) { return R.personal.concat(R.overhead).reduce(function (s, x) { return s + fteJahr(R, x, j); }, 0); }),

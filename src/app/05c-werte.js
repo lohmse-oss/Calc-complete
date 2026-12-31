@@ -1,6 +1,6 @@
   /* Werte und Indizes: Beitragsregelwerk (Nr. 85), Preisindizes (Nr. 84), Nachweis und jährliche Prüfung zentraler Werte (Nr. 86).
    * Gerechnet in src/kosten-zusatz.js und src/werteregister.js. */
-  function heute() { return new Date().toISOString().slice(0, 10); }
+  function heute() { return K.heute(); }
   var INDEX_ARTEN = { lohn: 'Lohn', overhead: 'Gehälter indirektes Personal', fremdpersonal: 'Fremdpersonal', opex: 'Betrieb & Leasing', miete: 'Flächen & Miete', fremd: 'Fremdleistungen', sopro: 'Sonderprozesse' };
   var WERT_STAND = { gueltig: ['ok', 'geprüft'], ohne: ['', 'ohne Nachweis'], geaendert: ['gelb', 'Wert geändert'], faellig: ['gelb', 'Prüfung fällig'], abgelaufen: ['gelb', 'abgelaufen'] };
   function indexWahl() { return (S.P.indizes || []).map(function (x) { return [x.id, x.name || x.id]; }); }

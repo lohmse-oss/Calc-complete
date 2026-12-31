@@ -43,7 +43,7 @@
     var erste = text.split('\n').filter(function (z) { return z.trim(); })[0] || '';
     var zaehl = function (c) { return erste.split(c).length - 1; };
     var trenner = zaehl('\t') ? '\t' : zaehl(';') ? ';' : zaehl(',') ? ',' : '\t';
-    var zeilen = [], z = [], f = '', q = false;
+    var zeilen = [], z = [], f = '', q = false, offen = false;
     for (var i = 0; i < text.length; i++) {
       var c = text[i];
       if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; continue; }
@@ -52,9 +52,10 @@
       else if (c === '\n') { z.push(f); zeilen.push(z); z = []; f = ''; }
       else f += c;
     }
+    if (q) offen = true;
     if (f !== '' || z.length) { z.push(f); zeilen.push(z); }
     zeilen = zeilen.map(function (r) { return r.map(function (x) { return x.trim(); }); }).filter(function (r) { return r.some(function (x) { return x !== ''; }); });
-    return { zeilen: zeilen, trenner: trenner };
+    return offen ? { zeilen: zeilen, trenner: trenner, offen: true } : { zeilen: zeilen, trenner: trenner };
   }
 
   function jahrDerSpalte(t, jahre) {
@@ -75,13 +76,23 @@
     return { felder: felder, jahre: js };
   }
 
+  // Zwei Spalten für dasselbe Jahr: Es gilt die letzte, das muss dastehen
+  function doppelteJahre(js) {
+    var n = {}; Object.keys(js || {}).forEach(function (i) { n[js[i]] = (n[js[i]] || 0) + 1; });
+    var l = Object.keys(n).filter(function (j) { return n[j] > 1; });
+    return l.length ? ['Mehrere Mengenspalten für ' + l.join(', ') + ': Es gilt jeweils die letzte Spalte. Andere Spalten oben auf „nicht übernehmen“ stellen.'] : [];
+  }
+  function tabelleMeldungen(T, z, letzte, fehler, hinweise) {
+    doppelteJahre(z.jahre).forEach(function (t) { hinweise.push(t); });
+    if (T && T.offen) fehler.push({ zeile: letzte, text: 'Ein Anführungszeichen ist nicht geschlossen; die Zeilen danach fehlen' });
+  }
   function leseZahl(t) {
     var s = String(t == null ? '' : t).replace(/[\s '€]/g, '');
     if (s === '' || s === '-' || s === '–') return NaN;
     var k = s.lastIndexOf(','), p = s.lastIndexOf('.');
     if (k >= 0 && p >= 0) s = k > p ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
     else if (k >= 0) s = /^-?\d{1,3}(,\d{3})+$/.test(s) && s.split(',').length > 2 ? s.replace(/,/g, '') : s.replace(',', '.');
-    else if (p >= 0 && /^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    else if (p >= 0 && /^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');   // „0.500“ ist 0,5
     return /^-?\d+(\.\d+)?$/.test(s) ? +s : NaN;
   }
 
@@ -114,6 +125,7 @@
     var fremd = {};
     if (z.felder.name === undefined) { fehler.push({ zeile: 1, text: 'Keine Spalte „Bezeichnung“ zugeordnet' }); return { bausteine: [], fehler: fehler, hinweise: hinweise, jahre: [] }; }
     if (!jsp.length) hinweise.push('Keine Mengenspalte erkannt: Es werden nur Bezeichnung und Merkmale übernommen.');
+    tabelleMeldungen(T, z, zeilen.length, fehler, hinweise);
     var gesehen = {};
     for (var r = 1; r < zeilen.length; r++) {
       var row = zeilen[r], nr = r + 1, zelle = function (i) { return i === undefined ? '' : (row[i] || '').trim(); };

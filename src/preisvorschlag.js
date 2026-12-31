@@ -153,15 +153,25 @@
     return function (f) {
       var k = f.toFixed(6); if (cache[k]) return cache[k];
       var m = {}; m[id] = f; var R = K.rechne(P, { mengen: m, ohneOption: true }), x = R.szenario.kostentraeger[id];
-      return (cache[k] = { menge: x.menge, noetig: x.umsatzKalkuliert, kosten: R.szenario.selbstkosten });
+      return (cache[k] = { menge: x.menge, noetig: x.umsatzKalkuliert, kosten: R.szenario.selbstkosten - R.szenario.zinsenSumme - R.szenario.optionen });   // ohne kalkulatorische Zinsen und ohne Optionen wie der Gross Profit
     };
   }
   function perioden(R, periode) { return periode === 'laufzeit' ? 1 : periode === 'monat' ? R.laufzeitMonate : R.laufzeitMonate / 12; }
   function glatt(v) { if (!(v > 0)) return 0; var e = Math.pow(10, Math.max(0, Math.floor(Math.log10(v)) - 1)); return Math.max(1, Math.round(v / e) * e); }
-  var RASTER = [0, 0.25, 0.5, 0.75, 1];
-  function punkte(a, b) { return RASTER.map(function (t) { return a + (b - a) * t; }); }
-  // Sprungstellen kosten direkt hinter der Grenze am meisten: der höchste Preis im Raster der Stufe gilt
-  function stufenpreis(mess, plan, a, b, grund) { return punkte(a, b).reduce(function (max, f) { var x = mess(f * (1 + 1e-9)); return Math.max(max, (x.noetig - grund) / (plan * f)); }, 0); }
+  // Sprungstellen kosten direkt hinter der Grenze am meisten. Der nötige Umsatz sinkt mit der Menge nie: Über einen Abschnitt [a, b] reicht
+  // deshalb der Betrag bei b auf die Menge a verteilt. Abschnitte, die über dem gefundenen Höchstwert liegen könnten, werden halbiert.
+  var FEIN = 0.0005;
+  function stufenpreis(mess, plan, a, b, grund) {
+    function bedarf(f) { return mess(f * (1 + 1e-9)).noetig - grund; }
+    var max = Math.max(0, bedarf(a) / (plan * a), bedarf(b) / (plan * b)), offen = [[a, b]];
+    while (offen.length) {
+      var s = offen.pop(), x = s[0], y = s[1], grenze = bedarf(y) / (plan * x), m = (x + y) / 2;
+      if (grenze <= max * (1 + 1e-6)) continue;
+      if (y - x < x * FEIN) { max = grenze; continue; }
+      max = Math.max(max, bedarf(m) / (plan * m)); offen.push([x, m], [m, y]);
+    }
+    return max;
+  }
   function staffelGrenzen(o, jeP) {
     return (o.grenzen && o.grenzen.length ? o.grenzen : [glatt(jeP * 0.9), glatt(jeP * 1.1)]).filter(function (g, i, L) { return g > 0 && L.indexOf(g) === i; }).sort(function (a, b) { return a - b; });
   }
@@ -170,7 +180,7 @@
     var ab = anf[0];
     return enden.map(function (e, i) {
       var x = mess(e).noetig;
-      return i ? (x - mess(anf[i]).noetig) / (plan * (e - anf[i])) : Math.max(mess(ab).noetig / (plan * ab), x / (plan * e));
+      return i ? (x - mess(anf[i]).noetig) / (plan * (e - anf[i])) : stufenpreis(mess, plan, ab, e, 0);
     });
   }
   // Ein höherer Preis in einer höheren Stufe wäre dem Kunden nicht zu vermitteln: Die Stufe davor trägt ihn mit
@@ -192,11 +202,16 @@
     return { staffel: S, mindestmenge: Math.ceil(ab * jeP), ueberVorgabe: ueberVorgabe(P, id, S) };
   }
   function mengenwirkung(P, R, id, S, faktoren) {
-    var p = von(R.kostentraeger, id), U = R.ueberleitung, u0 = U.laufzeitumsatz, nl = num((p.umlageSatz[R.jahre[0]] || {}).nl), mess = messer(P, id), k1 = mess(1).kosten;
-    var I = p.index || null, alt = p.umsatz, q = Object.assign({}, von(P.preise, id), { staffel: S || undefined });
+    var p = von(R.kostentraeger, id), U = R.ueberleitung, u0 = U.laufzeitumsatz, mess = messer(P, id), k1 = mess(1).kosten;
+    var I = p.index || null, q = Object.assign({}, von(P.preise, id), { staffel: S || undefined });
     return (faktoren || [0.8, 0.9, 1, 1.1, 1.2]).map(function (f) {
       var m = {}; R.jahre.forEach(function (j) { m[j] = num(p.mengen[j]) * f; });
-      var u = S ? K.staffelUmsatz(P, q, m, I).summe : R.jahre.reduce(function (s, j) { return s + num(p.preise[j]) * m[j]; }, 0), dU = u - alt, gp = U.grossProfit + dU * (1 - nl) - (mess(f).kosten - k1), ges = u0 + dU;
+      var je = S ? K.staffelUmsatz(P, q, m, I).je : null, u = 0, dU = 0, dNl = 0;
+      R.jahre.forEach(function (j) {
+        var uj = je ? (m[j] > 0 ? je[j].umsatz : 0) : num(p.preise[j]) * m[j], d = uj - num(p.preise[j]) * num(p.mengen[j]);   // ohne Menge kein Grundpreis (Nr. 77)
+        u += uj; dU += d; dNl += d * num((p.umlageSatz[j] || {}).nl);
+      });
+      var gp = U.grossProfit + dU - dNl - (mess(f).kosten - k1), ges = u0 + dU;
       return { faktor: f, menge: p.menge * f, umsatz: u, jeEinheit: u / (p.menge * f), gp: gp, gpMarge: ges ? gp / ges : null, haeltMindest: !zahl(P.gpMindest) || gp / ges >= P.gpMindest - 1e-9 };
     });
   }

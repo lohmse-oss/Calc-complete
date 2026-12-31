@@ -1148,6 +1148,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     var f = (P.personal || []).filter(function (x) { return x.id === id; })[0] || {}, L = (P.massnahmen || []).filter(function (m) { return m && m.ziel === id && zahl(m.stufe); });
     return L.length ? Math.max.apply(null, L.map(function (m) { return m.stufe; })) : f.herkunft === 'fremd' ? 0 : 1;
   }
+  function istFremd(P, id) { return (P.personal || []).some(function (x) { return x.id === id && x.herkunft === 'fremd'; }); }
   function angesetzt(summe, stufe) { return stufe > 0 ? Math.floor(summe / stufe + 1e-9) * stufe : summe; }
   function minderungImJahr(L, stufe, j, gewichte) {
     var g = 0, voll = 0, ist = 0;
@@ -1163,7 +1164,10 @@ table.guv td, table.guv th { white-space: nowrap; }
     (P.massnahmen || []).filter(wirkt).forEach(function (m) { (je[m.ziel] = je[m.ziel] || []).push(m); });
     Object.keys(je).forEach(function (id) {
       var L = je[id], stufe = stufeVon(P, id), o = {};
-      ach.jahre.forEach(function (j) { o[j] = minderungImJahr(L, stufe, j, gewichte[j]); });
+      ach.jahre.forEach(function (j) {
+        var r = o[j] = minderungImJahr(L, stufe, j, gewichte[j]), a = istFremd(P, id) ? num(ach.monate[j]) / 12 : 1;   // Stunden je Jahr: im Teiljahr anteilig
+        r.rechnerisch *= a; r.angesetzt *= a;
+      });
       je[id] = o;
     });
     return je;
@@ -1431,6 +1435,11 @@ table.guv td, table.guv th { white-space: nowrap; }
     }
     return d;
   }
+
+  // Dieselbe Regel ohne Meldung, für abgeleitete Werte (die Eingabe selbst meldet der Hauptweg)
+  // Heutiges Datum in Ortszeit; toISOString nennt kurz nach Mitternacht noch den Vortag
+  function heute(d) { d = d || new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+  function wieVorjahr(m, j, jahre, d) { return wertJahr({ jahre: jahre, vorjahr: {} }, m, j, d); }
 
   // Wochenendtage eines Jahres (Samstage + Sonntage), statt der Stammdatentabelle DB!AA8
   var WOCHENENDTAGE = {};   // je Jahr einmal gezählt: Risikoansicht und Simulation rechnen den Kalender viele Male
@@ -2002,11 +2011,11 @@ table.guv td, table.guv th { white-space: nowrap; }
   function geraetMitStunden(P, id) { var g = byId(P.positionen || [], id) || byId(P.capex || [], id); return g && hatWert(g.einsatzstunden) ? g : null; }
   function nutzungsstunden(P, id, j, ach, pers) {
     var x = byId(pers || [], id), g = x ? null : geraetMitStunden(P, id);
-    return x ? einsatzstunden(x, j, ach) : g ? num(jahresWert(g.einsatzstunden, j, 0)) : 0;
+    return x ? einsatzstunden(x, j, ach) : g ? num(wieVorjahr(g.einsatzstunden, j, ach.jahre, 0)) : 0;
   }
   function bezugsmenge(P, p, j, ach, pers) {
     var b = bezugVon(p);
-    if (b === 'leistung') { var q = byId(P.preise || [], p.bezugsgroesse); return q ? num(jahresWert(q.mengen, j, 0)) : 0; }
+    if (b === 'leistung') { var q = byId(P.preise || [], p.bezugsgroesse); return q ? abrechnungsmengen(q, { jahre: ach.jahre, vorjahr: {} }, ach)[j] : 0; }
     if (b === 'nutzung') return nutzungsstunden(P, p.bezugsgroesse, j, ach, pers);
     if (b === 'kilometer') return KM.menge(P, p, j, ach.jahre);
     return null;
@@ -2539,7 +2548,7 @@ table.guv td, table.guv th { white-space: nowrap; }
   // Mindestbesetzung aus dem Prozesszeitentool (Nr. 93): Anteil der Einsatzstunden, der bei jeder Menge bleibt; ein Wert in der Verteilung geht vor
   function mindestJeJahr(f, jahre) {
     var M = f.mindestbesetzungStunden, a = {}; if (!M) return null;
-    jahre.forEach(function (j) { var h = num(jahresWert(f.stunden, j, 0)); a[j] = h > 0 ? Math.min(1, num(M[j]) / h) : 0; });
+    jahre.forEach(function (j) { var h = num(wieVorjahr(f.stunden, j, jahre, 0)); a[j] = h > 0 ? Math.min(1, num(wieVorjahr(M, j, jahre, 0)) / h) : 0; });
     return a;
   }
   function volumenFaktor(x, v, plan, scen, j) {
@@ -2681,7 +2690,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     ach.jahre.forEach(function (j, i) {
       if (i > 0) {
         lohn *= 1 + num(jahresWert(F.lohnsteigerung !== undefined ? F.lohnsteigerung : L.steigerungStandard, j, 0));
-        ver *= 1 + num(jahresWert(F.inflation !== undefined ? F.inflation : infl, j, 0));
+        ver *= 1 + num(F.inflation !== undefined ? jahresWert(F.inflation, j, 0) : wieVorjahr(infl, j, ach.jahre, 0));   // wie bei den Kosten
       }
       I[j] = regel === 'kunde' ? (1 + a * (lohn - 1)) * Math.pow(1 - ab, i) : f + a * lohn + (1 - a - f) * ver;
     });
@@ -2733,7 +2742,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     var ausl = num(AB.ffzAuslastung, 0.4), bk = num(AB.ffzBetriebskosten, 0.2), sch = num(AB.ffzSchichten, 1), at = num(k.kundenAT, 250), h = num(k.stundenTag, 8);
     var stunden = at * sch * h * ausl, jahr = {}, kS = 0, aS = 0, G = geraeteStunden(P, ach, alle, id, q);
     ach.jahre.forEach(function (j) {
-      var anz = q.block ? num(jahresWert(q.menge, j, 1), 1) : num(q.menge, 1), kj = ach.monate[j] ? x.kosten[j] * 12 / ach.monate[j] : 0;
+      var anz = q.block ? num(wieVorjahr(q.menge, j, ach.jahre, 1), 1) : num(q.menge, 1), kj = ach.monate[j] ? x.kosten[j] * 12 / ach.monate[j] : 0;
       var satz = anz && stunden ? kj / anz / stunden : 0;
       jahr[j] = { anzahl: anz, kostenJahr: kj, kosten: satz, vollkosten: satz * (1 + bk) };
       if (G) G.setze(jahr[j], j, x.kosten[j], bk);
@@ -2750,7 +2759,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     if (!hatWert(q.einsatzstunden)) return null;
     var L = (P.positionen || []).filter(function (p) { return p.bezug === 'nutzung' && p.bezugsgroesse === id; }).map(function (p) { return byId(alle, p.id); }).filter(Boolean);
     function betrieb(j) { return sum(L.map(function (y) { return num(y.kosten[j]); })); }
-    function stunden(j) { return num(jahresWert(q.einsatzstunden, j, 0)); }
+    function stunden(j) { return num(wieVorjahr(q.einsatzstunden, j, ach.jahre, 0)); }
     return { summe: sum(ach.jahre.map(stunden)), betrieb: sum(ach.jahre.map(betrieb)),
       setze: function (z, j, kosten, bk) { var h = stunden(j); if (!(h > 0)) return; z.kosten = kosten / h; z.vollkosten = L.length ? (kosten + betrieb(j)) / h : z.kosten * (1 + bk); } };
   }
@@ -3379,6 +3388,26 @@ table.guv td, table.guv th { white-space: nowrap; }
     return { leistungsgrad: A.leistungsgrad, monate: A.monate, aktiv: A.aktiv, faktor: A.faktor, mehrMonate: A.mehrMonate, mehrkosten: mk, mehrkostenSumme: s };
   }
 
+  // Jahreswerte, die mit den Monaten wachsen (Mengen, Einsatzstunden, Ereignisse), für die Rechnung bis „Option bis“: Das angebrochene
+  // letzte Vertragsjahr zählt dort voll, Optionsjahre ohne Angabe folgen je Monat dem letzten Vertragsjahr, wie der Umsatz der Option
+  function optionsReihe(m, ach, achX) {
+    if (m === undefined || m === null) return m;
+    var jl = ach.jahre[ach.jahre.length - 1], o = {}, letzt = ach.monate[jl] ? num(wieVorjahr(m, jl, ach.jahre, 0)) / ach.monate[jl] : 0;
+    achX.jahre.forEach(function (j) {
+      if (j < jl) { var v = wieVorjahr(m, j, ach.jahre, undefined); if (v !== undefined) o[j] = v; } else if (j > jl && typeof m === 'object' && typeof m[j] === 'number') o[j] = m[j];
+      else o[j] = letzt * achX.monate[j];
+    });
+    return o;
+  }
+  function optionsMengen(PX, ach) {
+    var achX = zeitachse(PX.zeitraum.sop, PX.zeitraum.eop);
+    function setze(x, f) { if (x && hatWert(x[f])) x[f] = optionsReihe(x[f], ach, achX); }
+    (PX.preise || []).forEach(function (p) { if (p.art !== 'einmal') setze(p, 'mengen'); });
+    (PX.personal || []).forEach(function (f) { ['stunden', 'pausenStunden', 'mindestbesetzungStunden'].forEach(function (k) { setze(f, k); }); });
+    (PX.positionen || []).forEach(function (p) { setze(p, 'einsatzstunden'); if (bezugVon(p) === 'ereignis') setze(p, 'menge'); });
+    (PX.capex || []).forEach(function (c) { setze(c, 'einsatzstunden'); });
+    (PX.fahrten || []).forEach(function (l) { setze(l, 'fahrten'); setze(l, 'kilometer'); });
+  }
   // Optionszeitraum über EOP (Nr. 27): Verlängerung, die der Kunde ziehen kann; nicht im Laufzeitumsatz und nicht in der Freigabe.
   // Preise: Preis des letzten Vertragsjahres, fortgeschrieben mit dem Index der Gleitklausel (Kundenformel: deren Index) des
   // Preisbausteins. Kosten und Risiko: aus einer Rechnung bis „Option bis“, ohne Implementierung; Umlagen vom Umsatz der Option; die Abschreibung bleibt in
@@ -3388,6 +3417,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     var PX = JSON.parse(JSON.stringify(P));
     PX.zeitraum.eop = bis; delete PX.zeitraum.optionBis;
     PX.implementierung = PX.implementierung || {}; PX.implementierung.umlage = 'jahr1';
+    optionsMengen(PX, ach);
     var RX = rechne(PX, { ohneOption: true, vertragsMonate: ach.monate });
     if (RX.gesperrt) return { fehler: RX.fehler };
     var jl = ach.jahre[ach.jahre.length - 1], jahre = [], anteil = {}, monate = {};
@@ -3490,7 +3520,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     o = o || {}; return preisIndex(P, zeitachse(P.zeitraum.sop, P.zeitraum.eop, !!o.excel), regel, personalanteil, festanteil);
   }
 
-  var API = { haeltZiel: haeltZiel, wirksam: KZ.wirksam, KM: KM, BEZUG_VERBRAUCH: BEZUG_VERBRAUCH, SCHLUESSEL: SCHLUESSEL, STAFFEL_ARTEN: ST.ARTEN, STAFFEL_PERIODEN: ST.PERIODEN, RUNDUNG: RUNDUNG, rundePreis: rundePreis, staffelUmsatz: staffelUmsatz, ANLAUF_VORGABE: ANLAUF_VORGABE, SPITZE_ARTEN: SPITZE_ARTEN, SPITZE_VORGABE: SPITZE_VORGABE, monatsGewichte: monatsGewichte, rechne: rechneMitUmlauf, pruefe: pruefe, saetze: saetze, satzArt: satzArt, wirkungSaetze: wirkungSaetze, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
+  var API = { haeltZiel: haeltZiel, heute: heute, overheadTage: overheadTage, wirksam: KZ.wirksam, KM: KM, BEZUG_VERBRAUCH: BEZUG_VERBRAUCH, SCHLUESSEL: SCHLUESSEL, STAFFEL_ARTEN: ST.ARTEN, STAFFEL_PERIODEN: ST.PERIODEN, RUNDUNG: RUNDUNG, rundePreis: rundePreis, staffelUmsatz: staffelUmsatz, ANLAUF_VORGABE: ANLAUF_VORGABE, SPITZE_ARTEN: SPITZE_ARTEN, SPITZE_VORGABE: SPITZE_VORGABE, monatsGewichte: monatsGewichte, rechne: rechneMitUmlauf, pruefe: pruefe, saetze: saetze, satzArt: satzArt, wirkungSaetze: wirkungSaetze, zeitachse: zeitachse, preisIndex: preisIndexFuer, schichtmodell: schichtmodell, zuschlag: zuschlag, wochenendtage: wochenendtage,
     STELLEN_GRENZE: STELLEN_GRENZE, SV_GRENZE_STUNDE: SV_GRENZE_STUNDE, hoechstsatz3b: hoechstsatz3b, BLOECKE: BLOECKE, ARTEN: ARTEN, STATUS: STATUS, REGELN: REGELN, HERKUNFT: HERKUNFT, BEDARF: BEDARF, PAUSE: PAUSE, GEGENPROBE_TOLERANZ: GEGENPROBE_TOLERANZ, bedarfVon: bedarfVon, AUSWEIS: AUSWEIS, KOSTENARTEN: KOSTENARTEN,
     VERRECHNUNG: VERRECHNUNG, POS_BLOECKE: POS_BLOECKE, OPEX_ARTEN: OPEX_ARTEN, VERWERTUNG: VERWERTUNG, BEZUG: BEZUG, verwertungVon: verwertungVon, SATZ_FELDER: SATZ_FELDER, MARGEN: MARGEN, KRANK_VORGABE: KRANK_VORGABE, einmaligVon: einmaligVon };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PZKALK = API;
@@ -3585,6 +3615,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     }),
     quellen: objekt('Stand der Übernahmen aus den Planungswerkzeugen', { verzicht: liste('Stände, die bewusst nicht übernommen sind (Nr. 107); je Werkzeug und Standort der letzte', objekt('Stand', { quelle: feld('wahl', 'Werkzeug', { werte: ['leitstand', 'prozesszeitentool', 'lagerplaner'] }),
       zeit: T('Zeitpunkt der Freigabe, ohne Freigabe der Erstellung'), standort: T('Kennung des Standorts (Lagerplaner)'), grund: T('Grund') })), leitstand: QUELLSTAND('Leitstand', { kopf: objekt('Projektkopf laut Vorgaben des Leitstands', { name: T('Projekt'), kunde: T('Kunde'), standort: T('Standort'), nummer: T('Nummer') }), laufzeit: objekt('Laufzeit laut Vorgaben des Leitstands, zum Vergleich mit der Laufzeit der Kalkulation', { sop: T('Start (SOP)'), eop: T('Ende (EOP)') }) }), prozesszeitentool: QUELLSTAND('Prozesszeitentool', { mengenVariante: T('Variante des Mengengerüsts im Prozesszeitentool, aus der die Übergabe stammt'),
+      zuordnung: liste('Zuordnung der Preisbausteine bei der letzten Übernahme, soweit die Kennungen abweichen', objekt('Zuordnung', { pzt: T('Kennung im Prozesszeitentool'), preis: T('Kennung in der Kalkulation') })),
       pause: objekt('Pausenregelung der Planung im Prozesszeitentool (Übergabe ohne Tarif)', { regel: feld('wahl', 'gemeinsam: alle pausieren zugleich, die Arbeit ruht; versetzt: die Pause wird abgelöst', { werte: ['gemeinsam', 'versetzt'] }),
         minutenJeSchicht: Z('Pause je Schicht in Minuten', { min: 0 }), schichtzeit: Z('Arbeitszeit je Schicht ohne Pause in Stunden', { min: 0 }) }),
       betrieb: objekt('Land und Region der Feiertage in der Planung, Vorschlag für den Kalender (Nr. 68)', { land: T('Land (Kürzel)'), region: T('Region bzw. Bundesland (Kürzel)') }) }), lagerplaner: QUELLSTAND('Lagerplaner', { nutzung: NUTZUNG, lager: LAGERBASIS, machbarkeit: LAGERSTAND.machbarkeit, hinweise: LAGERSTAND.hinweise, fehlt: LAGERSTAND.fehlt, ausgelassen: AUSGELASSEN,
@@ -3722,7 +3753,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       einsatzBisJahr: feld('ganz', 'Einsatz bis zu diesem Jahr; ohne Angabe bis zum Ende des Projekts, auch über die Abschreibung hinaus (Nr. 17)'), restwert: SATZ('Nettoerlös bei Verkauf oder Rücknahme am Ende des Einsatzes, nach Kosten der Verwertung'),
       zinsen: feld('bool', 'kalkulatorische Zinsen rechnen'), los: LOS(), saetze: SATZ_POSITION(),
       lp: T('Kennung im Lagerplaner (Übernahme), bei Standorten Standort/Kennung'), lpStandort: T('Standort im Lagerplaner (Übernahme mehrerer Standorte)'),
-      pzt: T('Kennung des Geräts im Prozesszeitentool (Übernahme)'), einsatzstunden: JW('Einsatzstunden aller Geräte je Jahr aus dem Prozesszeitentool (Nr. 104); Grundlage des Regiesatzes und der Positionen je Einsatzstunde', { min: 0 }), ffzTyp: T('Typ des Flurförderzeugs wie im Lagerplaner (aus dem Prozesszeitentool)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(),
+      pzt: T('Kennung des Geräts im Prozesszeitentool (Übernahme)'), einsatzstunden: JW('Einsatzstunden aller Geräte je Jahr aus dem Prozesszeitentool (Nr. 104); Grundlage des Regiesatzes und der Positionen je Einsatzstunde', { min: 0 }), lpMenge: Z('Anzahl laut Lagerplaner, solange das Prozesszeitentool die Anzahl führt', { min: 0 }), ffzTyp: T('Typ des Flurförderzeugs wie im Lagerplaner (aus dem Prozesszeitentool)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(),
       teile: liste('Teile des Anlageguts laut Lagerplaner, z. B. Rahmen und Traversen der Regalanlage (Nr. 108)', T('Teil')),
       richtwert: T('lagerplaner: Kaufpreis ist ein Richtwert des Lagerplaners je Fahrzeugtyp; entfällt, wenn der Wert bestätigt ist')
     }), { raum: 'kostenposition' }),
@@ -3735,7 +3766,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       jahr: feld('ganz', 'Jahr der einmaligen Kosten; ohne Angabe das erste'), inflation: feld('bool', 'Preis steigt mit der Inflation'),
       vorlaufMonate: SATZ('Monate vor SOP in der Projektierungsphase (höchstens die Monate des Blocks)'), los: LOS(), saetze: SATZ_POSITION(),
       lp: T('Kennung im Lagerplaner (Übernahme), bei Standorten Standort/Kennung'), lpStandort: T('Standort im Lagerplaner (Übernahme mehrerer Standorte)'),
-      pzt: T('Kennung des Geräts im Prozesszeitentool (Übernahme)'), einsatzstunden: JW('Einsatzstunden aller Geräte je Jahr aus dem Prozesszeitentool (Nr. 104); Grundlage des Regiesatzes und der Positionen je Einsatzstunde', { min: 0 }), ffzTyp: T('Typ des Flurförderzeugs wie im Lagerplaner (aus dem Prozesszeitentool)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(), richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40), oder lagerplaner (Richtwert für Kaufpreis bzw. Leasingrate aus dem Lagerplaner); entfällt, wenn der Wert bestätigt ist')
+      pzt: T('Kennung des Geräts im Prozesszeitentool (Übernahme)'), einsatzstunden: JW('Einsatzstunden aller Geräte je Jahr aus dem Prozesszeitentool (Nr. 104); Grundlage des Regiesatzes und der Positionen je Einsatzstunde', { min: 0 }), lpMenge: Z('Anzahl laut Lagerplaner, solange das Prozesszeitentool die Anzahl führt', { min: 0 }), ffzTyp: T('Typ des Flurförderzeugs wie im Lagerplaner (aus dem Prozesszeitentool)'), abgleich: ABGLEICH(), uebersteuert: UEBERSTEUERT(), richtwert: T('Kennung des Richtwerts, aus dem die Grobkalkulation den Eintrag erzeugt hat (Nr. 40), oder lagerplaner (Richtwert für Kaufpreis bzw. Leasingrate aus dem Lagerplaner); entfällt, wenn der Wert bestätigt ist')
     }), { raum: 'kostenposition' }),
     fahrten: liste('Verbindungen aus dem Fahrtenrechner des Prozesszeitentools (Nr. 90); jede Übernahme mit diesem Block ersetzt sie', objekt('Verbindung', {
       id: T('Kennung im Prozesszeitentool', { pflicht: true }), name: T('Bezeichnung'), preisbaustein: T('Preisbaustein, dessen Menge gefahren wird', { verweis: 'preise' }),
@@ -4310,7 +4341,7 @@ table.guv td, table.guv th { white-space: nowrap; }
   // ───────────── Lohnkostenmonitor ─────────────
   // Jede Stufe als Jahressumme in €, damit Jahre und Laufzeitmittel ohne Rundung aus dem Kern folgen
   function eigeneStufen(P, x, j) {
-    var L = P.lohn || {}, z = x.jahre[j], f = (P.personal || []).filter(function (p) { return p.id === x.id; })[0] || {}, std = z.agLohnStunde ? z.kosten / (z.agLohnStunde * (1 + num(z.pausenQuote))) : 0;
+    var L = P.lohn || {}, z = x.jahre[j], f = (P.personal || []).filter(function (p) { return p.id === x.id; })[0] || {}, eigen = z.kosten - (z.spitze ? num(z.spitze.kosten) : 0), std = z.agLohnStunde ? eigen / (z.agLohnStunde * (1 + num(z.pausenQuote))) : 0;
     var h = std * (1 + num(z.pausenQuote)), T = (L.tarif || {})[f.lg], anteilZulage = num(f.zulage) ? num(f.zulage) / (num(f.zulage) + tarifStart(T)) : 0;
     // Die Zulage steigt mit dem Tarif; steht ein Tarif je Jahr im Vertrag, bleibt die Zulage der Rest zum Grundlohn
     var zul = z.grundlohn * anteilZulage, sv = z.produktivlohn * num(L.svAG) - num(z.svErsparnis);
@@ -4407,8 +4438,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     var h = R.kalender[j].prodStunden * R.monate[j] / 12;
     return x.typ === 'fremdpersonal' && h > 0 ? (x.ressource[j] || 0) / h : 0;
   }
-  function alleKosten(R) { return [].concat(R.personal, R.overhead, R.capex, R.positionen, R.implementierung); }
-  function bereiche(P, R) {
+    function bereiche(P, R) {
     var ein = {}, B = {}, folge = [];
     ['personal', 'overhead', 'capex', 'positionen'].forEach(function (l) { (P[l] || []).forEach(function (x) { ein[x.id] = x; }); });
     function buche(b, j, f, k) {
@@ -4419,13 +4449,13 @@ table.guv td, table.guv th { white-space: nowrap; }
       var a = bereichAnteile(ein[r.id] || {}, j), k = r.kosten[j] || 0, f = fteJahr(R, r, j);
       if (k || f) Object.keys(a).forEach(function (b) { buche(b, j, f * a[b], k * a[b]); });
     }
-    alleKosten(R).forEach(function (r) { R.jahre.forEach(function (j) { verteile(r, j); }); });
+    kostenpositionen(R).forEach(function (r) { R.jahre.forEach(function (j) { verteile(r, j); }); });
     return folge.sort(function (a, b) { return !a - !b || a.localeCompare(b, 'de', { numeric: true }); }).map(function (b) { return B[b]; });
   }
 
   // ───── Kennzahlen je Jahr (Nr. 106) ─────
   function kennzahlenJahre(P, R) {
-    var L = alleKosten(R), M = R.ueberleitung.margeJahr;
+    var L = kostenpositionen(R), M = R.ueberleitung.margeJahr;
     function kosten(j, f) { return L.reduce(function (s, x) { return s + (f(x) ? x.kosten[j] || 0 : 0); }, 0); }
     function reihe(f) { var o = {}; R.jahre.forEach(function (j) { o[j] = f(j); }); return o; }
     return { fte: reihe(function (j) { return R.personal.concat(R.overhead).reduce(function (s, x) { return s + fteJahr(R, x, j); }, 0); }),
@@ -4482,7 +4512,8 @@ table.guv td, table.guv th { white-space: nowrap; }
     return function (art, ue) { var s = satzVon(S, art); return s === null ? null : x.stundensatz[j] * (1 + s + ue); };
   }
   function indirekt(c, x, j) {
-    var z = x.jahre[j], kal = c.R.kalender[j], sv = num((c.P.lohn || {}).svAG), std = kal.prodStunden, grund = std > 0 ? z.gehalt / (std * (1 + num(kal.quoteBezahlteAbwesenheit))) : 0;
+    var z = x.jahre[j], kal = c.R.kalender[j], sv = num((c.P.lohn || {}).svAG), k = c.P.kalender || {}, h = num((k.overhead || {}).stundenTag) || num(k.stundenTag) || 8;   // eigener Kalender wie beim Implementierungsteam
+    var std = K.overheadTage(c.P, kal) * h, grund = std > 0 ? z.gehalt / ((kal.tage - kal.wochenende) * h) : 0;
     return function (art, ue) { var s = satzVon(c.saetze, art); return s === null || !(std > 0) ? null : z.jeFte / (1 + num(z.vertretung)) / std + grund * (s + ue) * (1 + sv); };
   }
   var KOSTEN = { personal: eigen, fremdpersonal: fremd, overhead: indirekt };
@@ -4745,15 +4776,25 @@ table.guv td, table.guv th { white-space: nowrap; }
     return function (f) {
       var k = f.toFixed(6); if (cache[k]) return cache[k];
       var m = {}; m[id] = f; var R = K.rechne(P, { mengen: m, ohneOption: true }), x = R.szenario.kostentraeger[id];
-      return (cache[k] = { menge: x.menge, noetig: x.umsatzKalkuliert, kosten: R.szenario.selbstkosten });
+      return (cache[k] = { menge: x.menge, noetig: x.umsatzKalkuliert, kosten: R.szenario.selbstkosten - R.szenario.zinsenSumme - R.szenario.optionen });   // ohne kalkulatorische Zinsen und ohne Optionen wie der Gross Profit
     };
   }
   function perioden(R, periode) { return periode === 'laufzeit' ? 1 : periode === 'monat' ? R.laufzeitMonate : R.laufzeitMonate / 12; }
   function glatt(v) { if (!(v > 0)) return 0; var e = Math.pow(10, Math.max(0, Math.floor(Math.log10(v)) - 1)); return Math.max(1, Math.round(v / e) * e); }
-  var RASTER = [0, 0.25, 0.5, 0.75, 1];
-  function punkte(a, b) { return RASTER.map(function (t) { return a + (b - a) * t; }); }
-  // Sprungstellen kosten direkt hinter der Grenze am meisten: der höchste Preis im Raster der Stufe gilt
-  function stufenpreis(mess, plan, a, b, grund) { return punkte(a, b).reduce(function (max, f) { var x = mess(f * (1 + 1e-9)); return Math.max(max, (x.noetig - grund) / (plan * f)); }, 0); }
+  // Sprungstellen kosten direkt hinter der Grenze am meisten. Der nötige Umsatz sinkt mit der Menge nie: Über einen Abschnitt [a, b] reicht
+  // deshalb der Betrag bei b auf die Menge a verteilt. Abschnitte, die über dem gefundenen Höchstwert liegen könnten, werden halbiert.
+  var FEIN = 0.0005;
+  function stufenpreis(mess, plan, a, b, grund) {
+    function bedarf(f) { return mess(f * (1 + 1e-9)).noetig - grund; }
+    var max = Math.max(0, bedarf(a) / (plan * a), bedarf(b) / (plan * b)), offen = [[a, b]];
+    while (offen.length) {
+      var s = offen.pop(), x = s[0], y = s[1], grenze = bedarf(y) / (plan * x), m = (x + y) / 2;
+      if (grenze <= max * (1 + 1e-6)) continue;
+      if (y - x < x * FEIN) { max = grenze; continue; }
+      max = Math.max(max, bedarf(m) / (plan * m)); offen.push([x, m], [m, y]);
+    }
+    return max;
+  }
   function staffelGrenzen(o, jeP) {
     return (o.grenzen && o.grenzen.length ? o.grenzen : [glatt(jeP * 0.9), glatt(jeP * 1.1)]).filter(function (g, i, L) { return g > 0 && L.indexOf(g) === i; }).sort(function (a, b) { return a - b; });
   }
@@ -4762,7 +4803,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     var ab = anf[0];
     return enden.map(function (e, i) {
       var x = mess(e).noetig;
-      return i ? (x - mess(anf[i]).noetig) / (plan * (e - anf[i])) : Math.max(mess(ab).noetig / (plan * ab), x / (plan * e));
+      return i ? (x - mess(anf[i]).noetig) / (plan * (e - anf[i])) : stufenpreis(mess, plan, ab, e, 0);
     });
   }
   // Ein höherer Preis in einer höheren Stufe wäre dem Kunden nicht zu vermitteln: Die Stufe davor trägt ihn mit
@@ -4784,11 +4825,16 @@ table.guv td, table.guv th { white-space: nowrap; }
     return { staffel: S, mindestmenge: Math.ceil(ab * jeP), ueberVorgabe: ueberVorgabe(P, id, S) };
   }
   function mengenwirkung(P, R, id, S, faktoren) {
-    var p = von(R.kostentraeger, id), U = R.ueberleitung, u0 = U.laufzeitumsatz, nl = num((p.umlageSatz[R.jahre[0]] || {}).nl), mess = messer(P, id), k1 = mess(1).kosten;
-    var I = p.index || null, alt = p.umsatz, q = Object.assign({}, von(P.preise, id), { staffel: S || undefined });
+    var p = von(R.kostentraeger, id), U = R.ueberleitung, u0 = U.laufzeitumsatz, mess = messer(P, id), k1 = mess(1).kosten;
+    var I = p.index || null, q = Object.assign({}, von(P.preise, id), { staffel: S || undefined });
     return (faktoren || [0.8, 0.9, 1, 1.1, 1.2]).map(function (f) {
       var m = {}; R.jahre.forEach(function (j) { m[j] = num(p.mengen[j]) * f; });
-      var u = S ? K.staffelUmsatz(P, q, m, I).summe : R.jahre.reduce(function (s, j) { return s + num(p.preise[j]) * m[j]; }, 0), dU = u - alt, gp = U.grossProfit + dU * (1 - nl) - (mess(f).kosten - k1), ges = u0 + dU;
+      var je = S ? K.staffelUmsatz(P, q, m, I).je : null, u = 0, dU = 0, dNl = 0;
+      R.jahre.forEach(function (j) {
+        var uj = je ? (m[j] > 0 ? je[j].umsatz : 0) : num(p.preise[j]) * m[j], d = uj - num(p.preise[j]) * num(p.mengen[j]);   // ohne Menge kein Grundpreis (Nr. 77)
+        u += uj; dU += d; dNl += d * num((p.umlageSatz[j] || {}).nl);
+      });
+      var gp = U.grossProfit + dU - dNl - (mess(f).kosten - k1), ges = u0 + dU;
       return { faktor: f, menge: p.menge * f, umsatz: u, jeEinheit: u / (p.menge * f), gp: gp, gpMarge: ges ? gp / ges : null, haeltMindest: !zahl(P.gpMindest) || gp / ges >= P.gpMindest - 1e-9 };
     });
   }
@@ -5023,7 +5069,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     meta = meta || {}; o = o || {};
     var E = eingaben(P), R = K.rechne(E, o);
     if (R.gesperrt) return { gesperrt: true, fehler: R.fehler };
-    var datum = meta.datum || new Date().toISOString().slice(0, 10), summe = pruefsumme(E);
+    var datum = meta.datum || K.heute(), summe = pruefsumme(E);
     var fg = R.ueberleitung.freigabe, offen = offenePunkte(meta);
     return { id: meta.id || 'stand-' + datum + '-' + summe.slice(0, 6), titel: meta.titel || '', datum: datum, bearbeiter: meta.bearbeiter || '',
       stammdaten: meta.stammdaten || P.stammdatenStand || '', excel: !!o.excel, eingaben: E, pruefsumme: summe, kennzahlen: kennzahlen(R),
@@ -5071,7 +5117,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     var entscheid = annahmenEntscheid(stand, f.annahmen, fehler), punkte = punkteEntscheid(stand, f.begruendung, fehler);
     if (fehler.length) return { ok: false, fehler: fehler, stufe: stufe };
     var neu = copy(stand);
-    neu.freigabe = { durch: String(f.durch).trim(), rolle: f.rolle, datum: f.datum || new Date().toISOString().slice(0, 10), stufe: stufe, pruefsumme: stand.pruefsumme, kommentar: f.kommentar || '' };
+    neu.freigabe = { durch: String(f.durch).trim(), rolle: f.rolle, datum: f.datum || K.heute(), stufe: stufe, pruefsumme: stand.pruefsumme, kommentar: f.kommentar || '' };
     if (entscheid) neu.freigabe.annahmen = entscheid;
     if (punkte) neu.freigabe.begruendung = punkte;
     return { ok: true, fehler: [], stufe: stufe, stand: neu };
@@ -5884,6 +5930,7 @@ table.guv td, table.guv th { white-space: nowrap; }
   // Der Lagerplaner liefert denselben Fahrzeugtyp an einem Standort: derselbe Eintrag, die Anzahl kommt aus dem Prozesszeitentool
   function gVerknuepfe(c, g, lp, b, info) {
     var e = lp.e, vorher = gMax(e.menge), erstmals = e.pzt !== g.id;
+    if (erstmals && e.lpMenge === undefined) e.lpMenge = vorher;
     e.pzt = g.id; c.genutzt[e.id] = 1; c.lp[g.id] = 1;
     if (g.ffzTyp) e.ffzTyp = g.ffzTyp;
     abgleichen(e, { menge: gMenge(b, lp.liste) }, c.o, c.q);
@@ -5893,11 +5940,27 @@ table.guv td, table.guv th { white-space: nowrap; }
     gHoechstwert(c, e, lp.liste, b);
     c.verteile(e, g.anteile, g.einsatzstunden);
   }
+  // Verknüpfung mit dem Prozesszeitentool lösen: Die Anzahl folgt wieder dem Lagerplaner
+  function gLoese(c, e) {
+    delete e.pzt; delete e.einsatzstunden;
+    if (ok(e.lpMenge)) abgleichen(e, { menge: e.lpMenge }, c.o, c.q);
+    delete e.lpMenge;
+  }
+  // Kommt ein zweiter Standort mit demselben Fahrzeugtyp dazu, gilt ab dann die Anzahl je Standort laut Lagerplaner, sonst zählte die
+  // Gesamtzahl des Prozesszeitentools am ersten Standort und die des zweiten noch einmal obendrauf
+  function gStandortDazu(c, ffz) {
+    ffz.forEach(function (f) {
+      var lps = f.typ ? gVomLagerplaner(c.N, { ffzTyp: f.typ }) : [], v = lps.filter(function (x) { return x.e.pzt; });
+      if (lps.length < 2 || !v.length) return;
+      v.forEach(function (x) { gLoese(c, x.e); });
+      c.hinweise.push((f.name || f.id) + ': ' + lps.length + ' Standorte des Lagerplaners nennen diesen Fahrzeugtyp; die Anzahl je Standort folgt dem Lagerplaner');
+    });
+  }
   // Mehrere Standorte des Lagerplaners mit demselben Fahrzeugtyp: Die Anzahl je Standort lässt sich aus einer Prozessplanung nicht
   // aufteilen und bleibt beim Lagerplaner; gemeldet wird die Abweichung der Summe
   function gMehrereStandorte(c, g, lps, b, info) {
     var summe = 0;
-    lps.forEach(function (x) { summe += gMax(x.e.menge); if (x.e.pzt === g.id) { delete x.e.pzt; delete x.e.einsatzstunden; } c.verteile(x.e, g.anteile, g.einsatzstunden); });
+    lps.forEach(function (x) { if (x.e.pzt === g.id) gLoese(c, x.e); summe += gMax(x.e.menge); c.verteile(x.e, g.anteile, g.einsatzstunden); });
     info.wie = 'lagerplaner'; info.lpAnzahl = summe; info.id = lps[0].e.id; info.standorte = lps.length; c.lp[g.id] = 1;
     if (Math.round(summe) !== b.max) c.hinweise.push((g.name || g.id) + ': Das Prozesszeitentool braucht bis zu ' + b.max + ' gleichzeitig, die ' + lps.length + ' Standorte des Lagerplaners nennen zusammen ' + (Math.round(summe * 100) / 100) + '. Bei mehreren Standorten bleibt die Anzahl je Standort beim Lagerplaner');
   }
@@ -5947,7 +6010,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       c.N[l] = c.N[l].filter(function (e) {
         if (!e.pzt || c.genutzt[e.id]) return true;
         var name = e.name || e.id;
-        if (e.lp) { delete e.pzt; delete e.einsatzstunden; c.hinweise.push(name + ': kommt nicht mehr aus dem Prozesszeitentool; die Anzahl folgt wieder dem Lagerplaner'); return true; }
+        if (e.lp) { gLoese(c, e); c.hinweise.push(name + ': kommt nicht mehr aus dem Prozesszeitentool; die Anzahl folgt wieder dem Lagerplaner'); return true; }
         c.hinweise.push(name + (c.lp[e.pzt] ? ': mit dem Eintrag des Lagerplaners für denselben Fahrzeugtyp zusammengeführt; der eigene Eintrag wurde entfernt' : c.aus[e.pzt] ? ': nicht übernommen und entfernt' : ': kommt nicht mehr aus dem Prozesszeitentool und wurde entfernt'));
         if (c.N.verteilung[e.id]) delete c.N.verteilung[e.id];
         return false;
@@ -5965,7 +6028,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     }
     c.U.geraete.forEach(function (g) {
       var b = gBedarf(g, c.jahreU); if (!(b.max > 0)) return;   // Gerät ohne Bedarf
-      var info = { geraet: g.id, name: g.name || g.id, anzahl: b.max }, lps = gVomLagerplaner(c.N, g);
+      var info = { geraet: g.id, name: g.name || g.id, anzahl: b.max }, lps = gVomLagerplaner(c.N, g).filter(function (x) { return !c.genutzt[x.e.id]; });   // ein Eintrag gehört zu einem Gerät
       if (g.ffzTyp) info.ffzTyp = g.ffzTyp;
       if (lps.length === 1) gVerknuepfe(c, g, lps[0], b, info);
       else if (lps.length > 1) gMehrereStandorte(c, g, lps, b, info);
@@ -6004,6 +6067,14 @@ table.guv td, table.guv th { white-space: nowrap; }
     hinweise.push(name + ': Schichtmodell im Prozesszeitentool geändert, jetzt ' + (z.schichtmodell || 'ohne Namen') + '; Lohngruppe und Zulagen bleiben');
     return f;
   }
+  // Gewicht je Jahr für die Verteilung: Prozessstunden; fehlen sie in einem Jahr mit Anteilen, für alle Jahre die Personenstunden
+  function jahresGewicht(anteile, stunden, ersatz, jahre) {
+    var luecke = ersatz && jahre.some(function (y) { return anteile[y] && Object.keys(anteile[y]).length && !((stunden || {})[y] > 0) && ersatz[y] > 0; });
+    var reihe = (luecke ? ersatz : stunden) || {}, g = {};
+    jahre.forEach(function (y) { g[y] = ok(reihe[y]) ? reihe[y] : 0; });
+    return g;
+  }
+  function anteileAus(h, summe) { var a = {}; Object.keys(h).forEach(function (pb) { a[pb] = h[pb] / summe; }); return a; }
   // Zuschlag in Jahren ohne Personenstunden (z. B. geschlossener Standort): 0 statt Wert des Vorjahrs
   function ohneStundenNull(reihe, z, jahre) {
     if (!reihe || typeof reihe !== 'object' || !z.abdeckungsStunden) return reihe;
@@ -6026,7 +6097,9 @@ table.guv td, table.guv th { white-space: nowrap; }
     // Jahre der Kalkulation ohne Werte aus dem Prozesszeitentool
     var Z = N.zeitraum || {}, jahreP = Z.sop && Z.eop ? K.zeitachse(Z.sop, Z.eop).jahre : jahreU;
     var fehlen = jahreP.filter(function (y) { return jahreU.indexOf(y) < 0; });
-    if (fehlen.length) hinweise.push('Prozesszeitentool liefert keine Werte für ' + fehlen.join(', ') + ': es gilt der Wert des Vorjahres');
+    var davor = fehlen.filter(function (y) { return y < jahreU[0]; }), danach = fehlen.filter(function (y) { return !(y < jahreU[0]); });
+    if (davor.length) hinweise.push('Prozesszeitentool liefert keine Werte für ' + davor.join(', ') + ': vor dem ersten geplanten Jahr gilt 0');
+    if (danach.length) hinweise.push('Prozesszeitentool liefert keine Werte für ' + danach.join(', ') + ': es gilt der Wert des Vorjahres');
 
     // Arbeitstage des Kunden (Kalender der Planung): Mittel über die Jahre der Kalkulation, im Abgleich wie die führenden Felder
     // Rumpfjahre (Projekt beginnt oder endet im Jahr) haben nur anteilige Arbeitstage: Sie gehen nicht ins Mittel, solange es volle
@@ -6056,7 +6129,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     }
 
     // Preisbausteine des Prozesszeitentools den Preisbausteinen der Kalkulation zuordnen (Kennung, sonst Name)
-    var pbMap = {}, pbNamen = {}, pbListe = [], pbWahl = o.preisbausteine || {}, pbNeu = [];
+    var pbMap = {}, pbNamen = {}, pbListe = [], pbWahl = pbGemerkt(P, o.preisbausteine), pbNeu = [], pbVergeben = {};
     (U.pbs || []).forEach(function (p) {
       pbNamen[p.id] = p.name || p.id;
       var w = pbWahl[p.id], q = null, wie = null, L = N.preise || [];
@@ -6075,10 +6148,10 @@ table.guv td, table.guv th { white-space: nowrap; }
       } else if (w !== '-') {
         q = L.filter(function (x) { return x.id === p.id; })[0];
         if (q) wie = 'kennung';
-        else { q = L.filter(function (x) { return x.name && p.name && x.name.trim().toLowerCase() === p.name.trim().toLowerCase(); })[0]; if (q) wie = 'name'; }
+        else { q = gleicherName(L, p, pbVergeben); if (q) wie = 'name'; }
       }
       if (q) {
-        pbMap[p.id] = q.id;
+        pbMap[p.id] = q.id; pbVergeben[q.id] = 1;
         // Mengen je Jahr aus dem Prozesszeitentool (optional): führend wie die FTE, Übersteuerung bleibt erhalten
         pbMengen(q, p, jahreU, o, { konflikte: konflikte, hinweise: hinweise });
       }
@@ -6101,30 +6174,27 @@ table.guv td, table.guv th { white-space: nowrap; }
     }
     // Vorschlag für die Verteilung aus den Stunden je Preisbaustein (Funktionen: Personenstunden, Geräte: Einsatzstunden).
     // → true, wenn der Eintrag danach eine Verteilung aus dem Prozesszeitentool hat
-    function verteile(f, anteile, stundenJ) {
+    // ersatzJ: Gewicht der Jahre, wenn der Eintrag Anteile, aber keine Prozessstunden hat (feste Stelle, Leitung mit „buchen auf“)
+    function verteile(f, anteile, stundenJ, ersatzJ) {
       if (vtModus === 'keine' || !anteile || !Object.keys(anteile).length) return false;
-      var alt = N.verteilung[f.id];
+      var alt = N.verteilung[f.id], gewicht = jahresGewicht(anteile, stundenJ, ersatzJ, jahreU);
       if (alt && alt.quelle !== QUELLE && vtModus !== 'ersetzen') { hinweise.push(f.name + ': Verteilung von Hand bleibt; der Vorschlag aus dem Prozesszeitentool wird nicht übernommen (Verteilung löschen, um ihn zu erhalten)'); return false; }
-      var h = {}, hGes = 0, ohne = {};
+      var h = {}, hGes = 0, hOhne = 0, ohne = {};
       jahreU.forEach(function (y) {
         var a = anteile[y]; if (!a) return;
         Object.keys(a).forEach(function (p) {
-          var stunden = a[p] * (ok((stundenJ || {})[y]) ? stundenJ[y] : 0);
-          if (!pbMap[p]) { ohne[p] = 1; return; }
-          h[pbMap[p]] = (h[pbMap[p]] || 0) + stunden; hGes += stunden;
+          var stunden = a[p] * gewicht[y], ziel = pbMap[p];
+          if (!ziel) { ohne[p] = 1; hOhne += stunden; return; }
+          h[ziel] = (h[ziel] || 0) + stunden; hGes += stunden;
         });
       });
       Object.keys(ohne).forEach(function (p) { (ohnePb[p] = ohnePb[p] || []).push(f.name); });
-      if (!(hGes > 0)) return false;
-      var tr = {}, mitMenge = true;
-      Object.keys(h).forEach(function (pb) {
-        var q = (N.preise || []).filter(function (x) { return x.id === pb; })[0], m = 0;
-        jahreU.forEach(function (y) { var v = q && q.mengen ? q.mengen[y] : undefined; if (ok(v)) m += v; });
-        if (m > 0) tr[pb] = h[pb] / m; else mitMenge = false;
-      });
+      if (!(hGes > 0)) { verteilungAlt(N, f, hOhne); return false; }
+      var tr = treiberAus(N, h, jahreU), mitMenge = !!tr;
       var v = { quelle: QUELLE };
-      if (mitMenge) v.treiber = tr;
-      else { v.anteile = {}; Object.keys(h).forEach(function (pb) { v.anteile[pb] = h[pb] / hGes; }); hinweise.push(f.name + ': Preisbausteine ohne Mengen, Verteilung nach Stundenanteil statt Treiber'); }
+      if (mitMenge && !(hOhne > 0)) v.treiber = tr;
+      else v.anteile = anteileAus(h, hGes + hOhne);   // Stunden ohne Gegenstück bleiben unverteilt: Die Summe liegt dann unter 100 %
+      if (!mitMenge) { hinweise.push(f.name + ': Preisbausteine ohne Mengen, Verteilung nach Stundenanteil statt Treiber'); }
       if (alt) ['mindest', 'stufe', 'korrektur', 'fix', 'begruendung'].forEach(function (k2) { if (alt[k2] !== undefined) v[k2] = alt[k2]; });
       N.verteilung[f.id] = v;
       return true;
@@ -6182,7 +6252,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       if (f.schichtzuschlag && f.schichtmodell) hinweise.push(f.name + ': Schichtzuschlag kommt ' + (ausStruktur ? 'aus der Zeitstruktur des Prozesszeitentools mit dem Zuschlagswerk der Kalkulation' : 'aus dem Prozesszeitentool') + ', das Schichtmodell der Kalkulation gilt nur noch im Excel-Modus');
       zuordnung.push({ zeile: z.id, personal: f.id, name: f.name, neu: neu });
 
-      verteile(f, z.anteile, z.stunden);
+      verteile(f, z.anteile, z.stunden, z.abdeckungsStunden);
     });
 
     if (ohneBruttoNamen.length) {
@@ -6216,6 +6286,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     });
     if (!P.verteilung && !Object.keys(N.verteilung).length) delete N.verteilung;
     var ex = pauseVermerk(U), fgU = freigabeAus(U); if (U.mengenVariante) ex.mengenVariante = U.mengenVariante; if (fgU) ex.freigabe = fgU;
+    pbMerken(ex, pbListe);
     vermerke(N, QUELLE, o, Object.keys(ex).length ? ex : undefined);
     return { projekt: N, aenderungen: V.unterschiede(P, N), hinweise: hinweise, zuordnung: zuordnung, konflikte: konflikte, preisbausteine: pbListe, geraete: geraete };
   }
@@ -6312,7 +6383,8 @@ table.guv td, table.guv th { white-space: nowrap; }
       }
       e.lp = lpId; genutzt[e.id] = 1;
       if (st) e.lpStandort = st.id; else delete e.lpStandort;
-      if (!(typ && e.pzt)) abgleichen(e, fuehrend, o, q);   // die Anzahl eines Fahrzeugs führt das Prozesszeitentool, sobald es das Gerät liefert (Nr. 54)
+      if (typ && e.pzt) e.lpMenge = fuehrend.menge;
+      else abgleichen(e, fuehrend, o, q);   // die Anzahl eines Fahrzeugs führt das Prozesszeitentool, sobald es das Gerät liefert (Nr. 54)
       zuordnung.push({ lp: lpId, liste: liste, id: e.id, name: e.name || e.id, neu: neu });
       return e;
     }
@@ -6363,13 +6435,14 @@ table.guv td, table.guv th { white-space: nowrap; }
       }
       gAnzahlHinweis(e, f.anzahl, hinweise);
     });
+    gStandortDazu({ N: N, o: o, q: q, hinweise: hinweise }, U.ffz || []);
     // Einträge, die der Lagerplaner nicht mehr liefert
     var stText = st ? ' (' + st.name + ')' : '';
     ['capex', 'positionen'].forEach(function (l) {
       N[l] = N[l].filter(function (e) {
         if (genutzt[e.id] || !vomStandort(e, stId)) return true;   // andere Standorte bleiben
         if (angabeFehlt(U, l, e, schluessel)) { hinweise.push((e.name || e.id) + ': Angabe fehlt im Lagerplaner, der bisherige Wert bleibt; prüfen'); return true; }
-        var lp = e.lp; if (e.pzt) { delete e.lp; delete e.lpStandort; hinweise.push((e.name || e.id) + LA.wegText(AW, lp, stText) + ' und bleibt als Gerät des Prozesszeitentools'); return true; }
+        var lp = e.lp; if (e.pzt) { delete e.lp; delete e.lpStandort; delete e.lpMenge; hinweise.push((e.name || e.id) + LA.wegText(AW, lp, stText) + ' und bleibt als Gerät des Prozesszeitentools'); return true; }
         hinweise.push((e.name || e.id) + LA.wegText(AW, lp, stText) + ' und wurde entfernt');
         if (N.verteilung && N.verteilung[e.id]) delete N.verteilung[e.id];
         return false;
@@ -6406,10 +6479,43 @@ table.guv td, table.guv th { white-space: nowrap; }
     var ab = Object.keys(m).filter(function (y) { return !gleich(jahrWert(q.mengen, +y), m[y]); });
     if (ab.length) hinweise.push((q.name || q.id) + ': Mengen führt der Leitstand; das Prozesszeitentool rechnet ' + ab.map(function (y) { return y + ' mit ' + m[y]; }).join(', '));
   }
+  // Jahre ohne Menge neben Jahren mit Menge: Leitstand und Prozesszeitentool rechnen dort 0, in der Kalkulation gälte sonst das Vorjahr
+  function luecken0(m, jahre, name, hinweise) {
+    if (!m || !Object.keys(m).some(function (y) { return m[y] > 0; })) return m;
+    var leer = jahre.filter(function (y) { return m[y] === undefined; }); if (!leer.length) return m;
+    leer.forEach(function (y) { m[y] = 0; });
+    if (hinweise) hinweise.push(name + ': ' + leer.join(', ') + ' ohne Menge in der Übergabe, mit 0 übernommen');
+    return m;
+  }
+  // Alle Stunden ohne Gegenstück: keine alte Verteilung stehen lassen
+  function verteilungAlt(N, f, hOhne) { var alt = N.verteilung[f.id]; if (hOhne > 0 && alt && alt.quelle === QUELLE) delete N.verteilung[f.id]; }
+  // Stunden je Einheit und Preisbaustein; null, wenn einer keine Menge hat. Leeres Jahr = wie Vorjahr, wie der Kern
+  function treiberAus(N, h, jahre) {
+    var tr = {};
+    return Object.keys(h).every(function (pb) {
+      var q = (N.preise || []).filter(function (x) { return x.id === pb; })[0], m = 0;
+      jahre.forEach(function (y) { var v = q ? jahrWert(q.mengen, y) : undefined; if (ok(v)) m += v; });
+      tr[pb] = h[pb] / m; return m > 0;
+    }) ? tr : null;
+  }
+  function gleicherName(L, p, vergeben) {   // zwei Bausteine des Prozesszeitentools gehen nie auf denselben Preisbaustein
+    return p.name ? L.filter(function (x) { return !vergeben[x.id] && x.name && x.name.trim().toLowerCase() === p.name.trim().toLowerCase(); })[0] : undefined;
+  }
+  // Zuordnung der letzten Übernahme (Kennung im Prozesszeitentool → Preisbaustein), soweit es den Baustein noch gibt; die Wahl im Dialog geht vor
+  function pbGemerkt(P, wahl) {
+    var alt = (P.quellen && P.quellen[QUELLE] && P.quellen[QUELLE].zuordnung) || [], w = {};
+    alt.forEach(function (z) { if ((P.preise || []).some(function (x) { return x.id === z.preis; })) w[z.pzt] = z.preis; });
+    Object.keys(wahl || {}).forEach(function (k) { w[k] = wahl[k]; });
+    return w;
+  }
+  function pbMerken(ex, liste) {
+    var l = liste.filter(function (b) { return b.preis && b.preis !== b.pzt; }).map(function (b) { return { pzt: b.pzt, preis: b.preis }; });
+    if (l.length) ex.zuordnung = l;
+  }
   // Mengen eines Preisbausteins aus dem Prozesszeitentool: führend wie die FTE, außer der Leitstand führt sie (q.ls)
   function pbMengen(q, p, jahre, o, protokoll) {
     if (!p.mengen) return;
-    var m = jahresreihe(p.mengen, jahre);
+    var m = luecken0(jahresreihe(p.mengen, jahre), jahre, q.name || q.id, q.ls ? null : protokoll.hinweise);
     if (q.ls) mengenFuehrtLeitstand(q, m, protokoll.hinweise); else abgleichen(q, { mengen: m || undefined }, o, protokoll);
   }
   function lsName(x) { return String(x.name || '').trim().toLowerCase(); }
@@ -6477,7 +6583,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     if (b.einheit && !q.einheit) q.einheit = b.einheit;
     else if (b.einheit && q.einheit !== b.einheit) protokoll.hinweise.push((q.name || q.id) + ': Einheit im Leitstand ' + b.einheit + ', in der Kalkulation ' + q.einheit);
     // Mengen nur, wenn der Leitstand sie nennt: sonst bleiben die der Kalkulation
-    var m = jahre.length ? jahresreihe(b.mengen, jahre) : b.mengen;
+    var m = jahre.length ? luecken0(jahresreihe(b.mengen, jahre), jahre, q.name || q.id, protokoll.hinweise) : b.mengen;
     if (m) abgleichen(q, { mengen: m }, o, protokoll);
   }
   function uebernimmLeitstand(P, U, o) {
@@ -6709,7 +6815,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       });
     }
     else if (p.id === 'personal') {
-      (c.personal || []).forEach(function (f) { ['fteBrutto', 'fteNetto', 'stunden'].forEach(function (k) { if (f[k] !== undefined && f[k] !== null) f[k] = skaliere(f[k], v); }); });
+      (c.personal || []).forEach(function (f) { ['fteBrutto', 'fteNetto', 'stunden', 'pausenStunden'].forEach(function (k) { if (f[k] !== undefined && f[k] !== null) f[k] = skaliere(f[k], v); }); });
     } else if (t[0] === 'block') (c.positionen || []).forEach(function (q) { if (q.block === t[1]) q.preisMonat = skaliere(q.preisMonat, v); });
     else if (p.id === 'capex') (c.capex || []).forEach(function (q) { q.preis = skaliere(q.preis, v); if (q.restwert !== undefined) q.restwert = skaliere(q.restwert, v); });
     else if (p.id === 'anlauf') { if (c.anlauf && ok(c.anlauf.monate)) c.anlauf.monate = Math.max(0, c.anlauf.monate * v); }
@@ -6736,7 +6842,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       return 0;
     }
     if (e.wirkung === 'personal') {
-      (c.personal || []).forEach(function (f) { ['fteBrutto', 'fteNetto', 'stunden'].forEach(function (k) { if (f[k] !== undefined && f[k] !== null) f[k] = skaliereJahre(f[k], e.faktor, B.jahre, e.von, e.bis); }); });
+      (c.personal || []).forEach(function (f) { ['fteBrutto', 'fteNetto', 'stunden', 'pausenStunden'].forEach(function (k) { if (f[k] !== undefined && f[k] !== null) f[k] = skaliereJahre(f[k], e.faktor, B.jahre, e.von, e.bis); }); });
       return 0;
     }
     return e.betrag * B.jahre.filter(function (j) { return j >= e.von && j <= e.bis; }).length;
@@ -6771,8 +6877,12 @@ table.guv td, table.guv th { white-space: nowrap; }
   }
   // Umsatz eines Preisbausteins über die Laufzeit bei anderen Mengen; bd zählt die Jahre mit Mengenbändern und außerhalb der Bänder
   function umsatzVon(c, p, mengen, I1, jahre, bd) {
-    if (p.staffel) return K.staffelUmsatz(c, p, abgerechnet(p, mengen, jahre), I1).summe;
     var ums = 0;
+    if (p.staffel) {   // Jahre ohne Preis zählen nicht (Nr. 77): kein Grundpreis ohne Menge
+      var S = K.staffelUmsatz(c, p, abgerechnet(p, mengen, jahre), I1).je;
+      jahre.forEach(function (j) { if (ok(p.preise[j])) ums += S[j].umsatz; });
+      return ums;
+    }
     jahre.forEach(function (j) {
       var pr = p.preise[j]; if (!ok(pr)) return;
       var q = num(mengen[j]);
@@ -7918,7 +8028,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     var erste = text.split('\n').filter(function (z) { return z.trim(); })[0] || '';
     var zaehl = function (c) { return erste.split(c).length - 1; };
     var trenner = zaehl('\t') ? '\t' : zaehl(';') ? ';' : zaehl(',') ? ',' : '\t';
-    var zeilen = [], z = [], f = '', q = false;
+    var zeilen = [], z = [], f = '', q = false, offen = false;
     for (var i = 0; i < text.length; i++) {
       var c = text[i];
       if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; continue; }
@@ -7927,9 +8037,10 @@ table.guv td, table.guv th { white-space: nowrap; }
       else if (c === '\n') { z.push(f); zeilen.push(z); z = []; f = ''; }
       else f += c;
     }
+    if (q) offen = true;
     if (f !== '' || z.length) { z.push(f); zeilen.push(z); }
     zeilen = zeilen.map(function (r) { return r.map(function (x) { return x.trim(); }); }).filter(function (r) { return r.some(function (x) { return x !== ''; }); });
-    return { zeilen: zeilen, trenner: trenner };
+    return offen ? { zeilen: zeilen, trenner: trenner, offen: true } : { zeilen: zeilen, trenner: trenner };
   }
 
   function jahrDerSpalte(t, jahre) {
@@ -7950,13 +8061,23 @@ table.guv td, table.guv th { white-space: nowrap; }
     return { felder: felder, jahre: js };
   }
 
+  // Zwei Spalten für dasselbe Jahr: Es gilt die letzte, das muss dastehen
+  function doppelteJahre(js) {
+    var n = {}; Object.keys(js || {}).forEach(function (i) { n[js[i]] = (n[js[i]] || 0) + 1; });
+    var l = Object.keys(n).filter(function (j) { return n[j] > 1; });
+    return l.length ? ['Mehrere Mengenspalten für ' + l.join(', ') + ': Es gilt jeweils die letzte Spalte. Andere Spalten oben auf „nicht übernehmen“ stellen.'] : [];
+  }
+  function tabelleMeldungen(T, z, letzte, fehler, hinweise) {
+    doppelteJahre(z.jahre).forEach(function (t) { hinweise.push(t); });
+    if (T && T.offen) fehler.push({ zeile: letzte, text: 'Ein Anführungszeichen ist nicht geschlossen; die Zeilen danach fehlen' });
+  }
   function leseZahl(t) {
     var s = String(t == null ? '' : t).replace(/[\s '€]/g, '');
     if (s === '' || s === '-' || s === '–') return NaN;
     var k = s.lastIndexOf(','), p = s.lastIndexOf('.');
     if (k >= 0 && p >= 0) s = k > p ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
     else if (k >= 0) s = /^-?\d{1,3}(,\d{3})+$/.test(s) && s.split(',').length > 2 ? s.replace(/,/g, '') : s.replace(',', '.');
-    else if (p >= 0 && /^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    else if (p >= 0 && /^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');   // „0.500“ ist 0,5
     return /^-?\d+(\.\d+)?$/.test(s) ? +s : NaN;
   }
 
@@ -7989,6 +8110,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     var fremd = {};
     if (z.felder.name === undefined) { fehler.push({ zeile: 1, text: 'Keine Spalte „Bezeichnung“ zugeordnet' }); return { bausteine: [], fehler: fehler, hinweise: hinweise, jahre: [] }; }
     if (!jsp.length) hinweise.push('Keine Mengenspalte erkannt: Es werden nur Bezeichnung und Merkmale übernommen.');
+    tabelleMeldungen(T, z, zeilen.length, fehler, hinweise);
     var gesehen = {};
     for (var r = 1; r < zeilen.length; r++) {
       var row = zeilen[r], nr = r + 1, zelle = function (i) { return i === undefined ? '' : (row[i] || '').trim(); };
@@ -8215,6 +8337,14 @@ table.guv td, table.guv th { white-space: nowrap; }
     if (a === undefined || a === null) return b; if (b === undefined || b === null) return a;
     if (!Array.isArray(a) && !Array.isArray(b)) return Math.max(num(a) || 0, num(b) || 0);
     var r = []; for (var d = 0; d < 7; d++) r.push(Math.max(mindZahl(a, d), mindZahl(b, d))); return r;
+  }
+  // Leitungen, die andere Leitungen führen, rechnen nach ihnen (PZ.leitungsFolge); ohne den Rechenkern bleibt die Reihenfolge
+  function leitungenZuletzt(zeilen) {
+    if (!zeilen.some(function (z) { return Array.isArray(z.fuehrt) && z.fuehrt.length; })) return zeilen;
+    var PZ = root.PZ || (typeof require !== 'undefined' ? require('./calc.js') : null), je = {}, folge = [];
+    if (!PZ || !PZ.leitungsFolge) return zeilen;
+    zeilen.forEach(function (z) { if (!je[z.funktionId]) { je[z.funktionId] = []; folge.push(z); } je[z.funktionId].push(z); });
+    return PZ.leitungsFolge(folge, 'funktionId').reduce(function (a, z) { return a.concat(je[z.funktionId]); }, []);
   }
   function ceilTo(x, step) { return !(step > 0) ? x : Math.ceil(Math.round(x / step * 1e9) / 1e9) * step; }
   var TAG_MS = 86400000;
@@ -8603,8 +8733,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       g.fen.forEach(function (w) {
         var b = w.block, be = hAnw * gew(g, w) / zs / w.dauer, mi = mindZahl(mind[b], g.wt), ohne = plan(w, be, mi), pos = Math.max(mi, ohne);
         if (mi > 0) mit[g.wt][b] = Math.max(mit[g.wt][b] || 0, mi);
-        if (mi > ohne) mStd += (mi - ohne) * w.dauer * g.c;
-        var B = bl[b] = bl[b] || { stunden: 0, abd: 0, bedarf: 0, pos: 0 }; B.stunden += w.dauer * g.c; B.abd += pos * w.dauer * g.c; B.bedarf = Math.max(B.bedarf, be); B.pos = Math.max(B.pos, pos);
+        var B = bl[b] = bl[b] || { stunden: 0, abd: 0, bedarf: 0, pos: 0, mind: 0 }, mh = Math.max(0, mi - ohne) * w.dauer * g.c; mStd += mh; B.mind += mh; B.stunden += w.dauer * g.c; B.abd += pos * w.dauer * g.c; B.bedarf = Math.max(B.bedarf, be); B.pos = Math.max(B.pos, pos);
         abd += pos * w.dauer * g.c; std += w.dauer * g.c; tab[g.wt][b] = Math.max(tab[g.wt][b] || 0, pos); bed[g.wt][b] = Math.max(bed[g.wt][b] || 0, be);
       });
     });
@@ -8689,6 +8818,11 @@ table.guv td, table.guv th { white-space: nowrap; }
     if (PW) bloecke.forEach(function (b) { var f = PW.bloecke[b.name]; if (f) { b.arbeitFaktor = f.nutz; b.pausenFaktor = f.pause; } });
     return bloecke;
   }
+  // Stunden, die die Mindestbesetzung über den Mengenbedarf bindet, als Arbeitsstunden wie abdeckung.stunden (ohne die gemeinsame Pause)
+  function mindestArbeit(td, PW) {
+    if (!PW || !(td.mindestStunden > 0)) return td.mindestStunden;
+    return Object.keys(td.bloecke).reduce(function (a, b) { var f = PW.bloecke[b]; return a + (td.bloecke[b].mind || 0) * (f && f.nutz > 0 ? f.nutz : 1); }, 0);
+  }
   // Arbeits- und Pausenstunden eines Blocks mit p Positionen (Leitung, Abdeckung, Übergabe)
   function blockArbeit(b, p) { return p * b.stunden * (b.arbeitFaktor > 0 ? b.arbeitFaktor : 1); }
   function blockPause(b, p) { return p * b.stunden * (b.pausenFaktor > 0 ? b.pausenFaktor : 0); }
@@ -8730,7 +8864,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       brutto: { fte: an.anwesenheit ? abd / an.anwesenheit : 0, faktor: an.bruttofaktor, anwesenheitProKopf: an.anwesenheit, sollProKopf: an.soll,
         ganzjahr: { tageWoche: anJ.tageWoche, werktage: anJ.werktage, stundenTag: anJ.stundenTag, soll: anJ.soll, anwesenheit: anJ.anwesenheit, tage: anJ.tage, quote: anJ.quote, sollZeitraum: an.soll, anwesenheitZeitraum: an.anwesenheit } },
       pause: pausenAngabe(PW, bloecke, abdF, abd),
-      auslastung: abd > 0 ? hAnw / abd : null, leerlaufStunden: Math.max(0, abd - hAnw), eigen: !!z.eigen, wochentage: td ? { anteile: td.anteile, tabelle: td.tabelle, betriebstage: td.betriebstage, bedarf: td.bedarf, jeSchicht: td.bedarf ? true : undefined, mindest: td.mindest, mindestStunden: td.mindestStunden } : null,
+      auslastung: abd > 0 ? hAnw / abd : null, leerlaufStunden: Math.max(0, abd - hAnw), eigen: !!z.eigen, wochentage: td ? { anteile: td.anteile, tabelle: td.tabelle, betriebstage: td.betriebstage, bedarf: td.bedarf, jeSchicht: td.bedarf ? true : undefined, mindest: td.mindest, mindestStunden: mindestArbeit(td, PW) } : null,
       profil: pj ? { raster: profilBedarf(regime, z.profil, z.mindest), stunden: pj.stunden, bloecke: pj.bloecke, jeTag: pj.jeTag, tage: pj.tage, ausserhalb: pj.ausserhalb, fteNetto: an.soll ? pj.stunden / an.soll : 0 } : null
     };
   }
@@ -8815,7 +8949,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     // Die Leitung erhöht die Abdeckungsstunden der leitenden Zeile (und damit Netto-/Brutto-FTE); sie ist eine abgeleitete Position, kein eigener Leistungsbedarf.
     var nachBereich = {};
     zeilen.forEach(function (z) { if (!z.fehler) { var k = z.bereichId || z.bereich || ''; (nachBereich[k] = nachBereich[k] || []).push(z); } });
-    zeilen.forEach(function (z) {
+    leitungenZuletzt(zeilen).forEach(function (z) {
       if (z.fehler) return; var N = num(z.spanne); if (!(N > 0)) return;
       var grp = nachBereich[z.bereichId || z.bereich || ''] || [];
       var gef = (Array.isArray(z.fuehrt) && z.fuehrt.length ? z.fuehrt : grp.filter(function (x) { return !(num(x.spanne) > 0); }).map(function (x) { return x.funktionId; }));
@@ -9161,13 +9295,18 @@ table.guv td, table.guv th { white-space: nowrap; }
     var L = [];
     async function ebene(dir, vor) {
       for await (var x of dir.values()) {
-        if (L.length >= MAX_DATEIEN) return;
         if (x.kind === 'file' && lesbar(x.name)) L.push({ pfad: vor + x.name, handle: x });
       }
     }
-    await ebene(h, '');
     try { await ebene(await h.getDirectoryHandle(ORDNER), ORDNER + '/'); } catch (e) { if (!e || e.name !== 'NotFoundError') throw e; }
+    await ebene(h, '');
     return L;
+  }
+  // Höchstens MAX_DATEIEN lesen: erst freigaben/, darin die neuesten nach dem Zeitstempel im Namen; nicht die Reihenfolge des Ordners
+  function auswahl(L) {
+    if (L.length <= MAX_DATEIEN) return L;
+    function rang(x) { return [x.pfad.indexOf(ORDNER + '/') === 0 ? 0 : 1, -(ausStempel(x.pfad) || 0)]; }
+    return L.map(function (x) { return { x: x, r: rang(x) }; }).sort(function (a, b) { return a.r[0] - b.r[0] || a.r[1] - b.r[1]; }).slice(0, MAX_DATEIEN).map(function (o) { return o.x; });
   }
   // Ordner wählen. Ergebnis: Mappe { name, handle } oder null (abgebrochen). Ohne Ordnerzugriff des Browsers: Fehler mit name
   // 'KeinOrdnerzugriff'; das Werkzeug öffnet dann die Dateiauswahl des Ordners und ruft ausDateien.
@@ -9186,7 +9325,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     fs.forEach(function (f) {
       var t = String(f.webkitRelativePath || f.name).split('/'); if (t.length > 1) { name = name || t[0]; t = t.slice(1); }
       if (!lesbar(f.name) || !(t.length === 1 || (t.length === 2 && t[0] === ORDNER))) return;
-      if (L.length < MAX_DATEIEN) L.push({ pfad: t.join('/'), datei: f });
+      L.push({ pfad: t.join('/'), datei: f });
     });
     return { name: name || 'Ordner', handle: null, dateien: L };
   }
@@ -9202,13 +9341,15 @@ table.guv td, table.guv th { white-space: nowrap; }
   // Mappe lesen: { eintraege (neueste zuerst), gelesen, fehler[] }. fortschritt(gelesen, alle) ist optional. Mehrere Dateien werden zugleich
   // gelesen: In einem synchronisierten Ordner lädt der Browser jede Datei erst aus dem Netz. Die Reihenfolge im Ergebnis bleibt die des Ordners.
   async function lies(mappe, fortschritt) {
-    var L = mappe.handle ? await sammle(mappe.handle) : (mappe.dateien || []), R = [], naechste = 0, fertig = 0;
+    var alle = mappe.handle ? await sammle(mappe.handle) : (mappe.dateien || []), L = auswahl(alle), R = [], naechste = 0, fertig = 0;
     async function reihe() {
       while (naechste < L.length) { var i = naechste++; R[i] = await liesDatei(L[i]); fertig++; if (fortschritt) fortschritt(fertig, L.length); }
     }
     var reihen = []; while (reihen.length < ZUGLEICH) reihen.push(reihe());
     await Promise.all(reihen);
-    return { eintraege: ordne(R.map(function (r) { return r.eintrag; }).filter(Boolean)), gelesen: L.length, fehler: R.map(function (r) { return r.fehler; }).filter(Boolean) };
+    var fehler = R.map(function (r) { return r.fehler; }).filter(Boolean);
+    if (alle.length > L.length) fehler.push((alle.length - L.length) + ' ältere Dateien; gelesen werden höchstens ' + MAX_DATEIEN + ', die neuesten Freigaben zuerst');
+    return { eintraege: ordne(R.map(function (r) { return r.eintrag; }).filter(Boolean)), gelesen: L.length, fehler: fehler };
   }
   // Datei in freigaben/ anlegen. Überschrieben wird nie: bei gleichem Namen entsteht <name>-2.json.
   // Ergebnis: { ok: true, pfad } oder { ok: false, grund: 'kein-ordner' | 'recht' | 'fehler', meldung }
@@ -9399,7 +9540,8 @@ table.guv td, table.guv th { white-space: nowrap; }
   function punktInMenge(s) {
     var t = s.replace(/^[-+]/, '').split('.'), ende = t[t.length - 1].length;
     if (t.length === 2 && (/^0*$/.test(t[0]) || t[0].length > 3)) return 'dezimal';   // „0.5“, „1250000.5“
-    return ende >= 3 ? 'tausender' : 'offen';
+    // „31.12.2028“ und „1.23.456“ sind keine Mengen: Zwischen zwei Punkten stehen immer drei Ziffern
+    return ende >= 3 && t[0].length <= 3 && t.slice(1, -1).every(function (g) { return g.length === 3; }) ? 'tausender' : 'offen';
   }
   function ohnePunkte(s, menge) {
     if (s.indexOf(',') >= 0) return s.lastIndexOf('.') > s.indexOf(',') ? null : s.replace(/\./g, '').replace(',', '.');
@@ -9865,6 +10007,12 @@ table.guv td, table.guv th { white-space: nowrap; }
     try { localStorage.setItem(ENTWURF_KEY, JSON.stringify({ datei: SC.datei(S.P, { titel: titel() }), meta: S.meta, dirty: S.dirty, zeit: new Date().toISOString() })); entwurfGewarnt = false; }
     catch (e) { if (!entwurfGewarnt && S.P) { entwurfGewarnt = true; setTimeout(function () { melde('Entwurf konnte nicht im Browser gesichert werden (Speicher voll oder gesperrt): bitte als Datei speichern'); }, 0); } }
   }
+  // Alle Reiter teilen sich einen Entwurf: Ändert ein anderer Reiter ihn, steht hier einmal ein Hinweis (storage meldet nur fremde Reiter)
+  var reiterGemeldet = false;
+  window.addEventListener('storage', function (e) {
+    if (e.key !== ENTWURF_KEY || !e.newValue || reiterGemeldet) return;
+    reiterGemeldet = true; melde('Ein zweiter Reiter ist offen. Der Browser sichert nur den zuletzt geänderten Stand: Kalkulation als Datei speichern.');
+  });
   function entwurfLesen() {
     try { var t = localStorage.getItem(ENTWURF_KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; }
   }
@@ -10831,6 +10979,13 @@ document.addEventListener('keydown', function (e) {
     var alt = hole(S.P, p); if ((alt === undefined || alt === null) && vl && typeof hole(S.P, vl) === 'number') alt = hole(S.P, vl);
     aendere(function (P) { setzeFeld(P, el, r.wert); }, lbl ? lbl.trim() + ': ' + wertText(el, alt) + ' → ' + wertText(el, r.wert) : '');
   });
+  // Strg+S mitten in der Eingabe: Der getippte Wert gehört mit in die Datei. Verlassen löst die Übernahme aus, danach steht die Schreibmarke wieder im Feld
+  function eingabeAbschliessen(el) {
+    if (!el || !el.hasAttribute || !el.hasAttribute('data-p') || !/INPUT|TEXTAREA/.test(el.tagName) || el.value === el.defaultValue) return;
+    var p = el.getAttribute('data-p'); el.blur();
+    var neu = document.contains(el) ? el : $$('#main [data-p]').filter(function (x) { return x.getAttribute('data-p') === p; })[0];
+    if (neu) neu.focus();
+  }
   // Wert eines Eingabefelds in die Projektakte schreiben (auch für Ausfüllen und Einfügen mehrerer Felder in einem Schritt)
   function setzeFeld(P, el, wert) {
     var p = el.getAttribute('data-p'), vl = el.getAttribute('data-vl');
@@ -10895,7 +11050,7 @@ document.addEventListener('keydown', function (e) {
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
       // In einem Feld mit ungespeicherter Eingabe gilt das Rückgängig des Browsers; sonst das der Kalkulation
       var k = e.key.toLowerCase(), nativ = /INPUT|TEXTAREA/.test(el.tagName) && !(el.hasAttribute('data-p') && el.value === el.defaultValue);
-      if (k === 's') { e.preventDefault(); speichern(); }
+      if (k === 's') { e.preventDefault(); eingabeAbschliessen(el); speichern(); }
       else if (k === 'z' && !nativ) { e.preventDefault(); if (e.shiftKey) wiederholen(); else rueckgaengig(); }
       else if (k === 'y' && !nativ) { e.preventDefault(); wiederholen(); }
     }
@@ -12026,7 +12181,7 @@ document.addEventListener('keydown', function (e) {
       if (!von) { melde('Nicht bestätigt: Wer bestätigt, fehlt'); return; }
       aendere(function (P) {
         P.annahmen = P.annahmen || {};
-        L.forEach(function (a) { P.annahmen[a.id] = { wert: a.wert, von: von, herkunft: her || a.herkunft, datum: new Date().toISOString().slice(0, 10) }; });
+        L.forEach(function (a) { P.annahmen[a.id] = { wert: a.wert, von: von, herkunft: her || a.herkunft, datum: heute() }; });
       }, L.length === 1 ? L[0].label + ' bestätigt' : L.length + ' Planungsannahmen bestätigt');
     });
   }
@@ -12069,7 +12224,7 @@ document.addEventListener('keydown', function (e) {
 
   /* Werte und Indizes: Beitragsregelwerk (Nr. 85), Preisindizes (Nr. 84), Nachweis und jährliche Prüfung zentraler Werte (Nr. 86).
    * Gerechnet in src/kosten-zusatz.js und src/werteregister.js. */
-  function heute() { return new Date().toISOString().slice(0, 10); }
+  function heute() { return K.heute(); }
   var INDEX_ARTEN = { lohn: 'Lohn', overhead: 'Gehälter indirektes Personal', fremdpersonal: 'Fremdpersonal', opex: 'Betrieb & Leasing', miete: 'Flächen & Miete', fremd: 'Fremdleistungen', sopro: 'Sonderprozesse' };
   var WERT_STAND = { gueltig: ['ok', 'geprüft'], ohne: ['', 'ohne Nachweis'], geaendert: ['gelb', 'Wert geändert'], faellig: ['gelb', 'Prüfung fällig'], abgelaufen: ['gelb', 'abgelaufen'] };
   function indexWahl() { return (S.P.indizes || []).map(function (x) { return [x.id, x.name || x.id]; }); }
@@ -14041,7 +14196,7 @@ document.addEventListener('keydown', function (e) {
     if (!L.some(function (p) { return p.id === o.id; })) o.id = L[0].id;
     var wahl = function (k, werte, an) { return '<select data-vs-wahl="' + k + '" id="vs-' + k + '">' + werte.map(function (w) { return '<option value="' + esc(w[0]) + '"' + (w[0] === an ? ' selected' : '') + '>' + esc(w[1]) + '</option>'; }).join('') + '</select>'; };
     return '<div class="card" id="vs-staffel"><div class="card-kopf"><h3>Staffeln</h3><div class="aktionen"><button type="button" class="btn klein" data-act="vs-staffel">Vorschläge rechnen</button></div></div>' +
-      '<p class="hinweis tt" data-an="Staffeln">Je Art eine Staffel, die in jeder Stufe die Kosten mit Zuschlägen deckt, auch direkt hinter einer Sprungstelle. Grenzen: die vorhandenen des Preisbausteins, sonst 90 % und 110 % der Planmenge. Die Kostenverteilung bleibt unverändert.</p><div class="felder eng"><div class="feld"><label for="vs-id">Preisbaustein</label>' +
+      '<p class="hinweis tt" data-an="Staffeln">Je Art eine Staffel, die in jeder Stufe die Kosten mit Zuschlägen deckt, auch direkt hinter einer Sprungstelle; Preise je Intervall nur, solange der günstigere Preis darüber die Kosten noch trägt. Grenzen: die vorhandenen des Preisbausteins, sonst 90 % und 110 % der Planmenge. Die Kostenverteilung bleibt unverändert.</p><div class="felder eng"><div class="feld"><label for="vs-id">Preisbaustein</label>' +
       wahl('id', L.map(function (p) { return [p.id, p.name]; }), o.id) + '</div><div class="feld"><label for="vs-periode">Bezugsperiode</label>' + wahl('periode', werteVon(STAFFEL_PERIODE), o.periode || 'jahr') + '</div></div>' + (V && V.id === o.id ? vsStaffelErgebnis(V) : '') + '</div>';
   }
   document.addEventListener('change', function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-vs-wahl'); if (k) { S.vsWahl[k] = e.target.value; S.vsStaffel = null; zeichne(); } });
@@ -15172,7 +15327,7 @@ document.addEventListener('keydown', function (e) {
   });
   function rkKalibrierung() { return S.rkKal && S.rkKal.key === rkSchluessel(S.P) ? S.rkKal.k : null; }
   function vorschlagDaten(k, uebernommen) {
-    var rp = k.mc ? k.mc.risikopruefung : null, v = { satz: k.satz, bisher: k.bisher, datum: new Date().toISOString().slice(0, 10), uebernommen: uebernommen };
+    var rp = k.mc ? k.mc.risikopruefung : null, v = { satz: k.satz, bisher: k.bisher, datum: heute(), uebernommen: uebernommen };
     if (rp && typeof rp.puffer === 'number') v.betrag = Math.round(rp.puffer);
     if (rp) { v.sicherheit = rp.sicherheit; v.grundlage = rp.grundlage; }
     if (k.mc) { v.laeufe = k.mc.n; v.seed = k.mc.seed; }
@@ -15592,7 +15747,7 @@ document.addEventListener('keydown', function (e) {
     },
     'sd-vorlage': function () {
       if (!FUNKTIONEN.stammdaten || !S.P) return;
-      herunterladen(dateiName('Stammdaten-Vorlage', '.json'), JSON.stringify(SD.vorlage(S.P, { stand: new Date().toISOString().slice(0, 7) }), null, 1) + '\n', 'application/json');
+      herunterladen(dateiName('Stammdaten-Vorlage', '.json'), JSON.stringify(SD.vorlage(S.P, { stand: heute().slice(0, 7) }), null, 1) + '\n', 'application/json');
     },
     'sd-nebenkosten': function () {
       var fl = liesZahl(($('#sd-flaeche') || {}).value);

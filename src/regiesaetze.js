@@ -36,7 +36,8 @@
     return function (art, ue) { var s = satzVon(S, art); return s === null ? null : x.stundensatz[j] * (1 + s + ue); };
   }
   function indirekt(c, x, j) {
-    var z = x.jahre[j], kal = c.R.kalender[j], sv = num((c.P.lohn || {}).svAG), std = kal.prodStunden, grund = std > 0 ? z.gehalt / (std * (1 + num(kal.quoteBezahlteAbwesenheit))) : 0;
+    var z = x.jahre[j], kal = c.R.kalender[j], sv = num((c.P.lohn || {}).svAG), k = c.P.kalender || {}, h = num((k.overhead || {}).stundenTag) || num(k.stundenTag) || 8;   // eigener Kalender wie beim Implementierungsteam
+    var std = K.overheadTage(c.P, kal) * h, grund = std > 0 ? z.gehalt / ((kal.tage - kal.wochenende) * h) : 0;
     return function (art, ue) { var s = satzVon(c.saetze, art); return s === null || !(std > 0) ? null : z.jeFte / (1 + num(z.vertretung)) / std + grund * (s + ue) * (1 + sv); };
   }
   var KOSTEN = { personal: eigen, fremdpersonal: fremd, overhead: indirekt };

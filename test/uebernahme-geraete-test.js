@@ -118,7 +118,7 @@ ok(I0.geraete.length === 0 && mitPzt(I0.projekt).length === 0 && !hat(I0, /Gerä
 
 // --- Preisbaustein nicht zugeordnet oder ohne Mengen ---
 const J1 = UE.uebernimm(P0, UG, { lohngruppen: LG, preisbausteine: { 'pb-va': '-' } });
-ok(Object.keys(J1.projekt.verteilung[aSt.id].treiber).join() === 'pb-we' && hat(J1, /Preisbaustein Versand Palette aus dem Prozesszeitentool fehlt in der Kalkulation; die Stunden von .*Schubmaststapler/), 'nicht zugeordneter Preisbaustein: Stunden bleiben unverteilt, das Gerät ist genannt');
+ok(Object.keys(J1.projekt.verteilung[aSt.id].anteile).join() === 'pb-we' && J1.projekt.verteilung[aSt.id].anteile['pb-we'] < 0.75 && hat(J1, /Preisbaustein Versand Palette aus dem Prozesszeitentool fehlt in der Kalkulation; die Stunden von .*Schubmaststapler/), 'nicht zugeordneter Preisbaustein: Stunden bleiben unverteilt, das Gerät ist genannt');
 const UG7 = copy(UG); UG7.pbs.forEach((p) => { delete p.mengen; });
 const J2 = UE.uebernimm(P0, UG7, { lohngruppen: LG });
 near(J2.projekt.verteilung[aSt.id].anteile['pb-we'], (19000 + 20000 + 30000) / (27333.33 + 28750 + 42500), 'ohne Mengen: feste Anteile nach Einsatzstunden', 1e-5);

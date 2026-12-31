@@ -78,6 +78,9 @@ Stand der Übernahmen aus den Planungswerkzeugen.
 | `quellen.prozesszeitentool.freigabe.zeit` | Text |  |  | Zeitpunkt der Freigabe |
 | `quellen.prozesszeitentool.freigabe.von` | Text |  |  | Kürzel der Person, die freigegeben hat |
 | `quellen.prozesszeitentool.mengenVariante` | Text |  |  | Variante des Mengengerüsts im Prozesszeitentool, aus der die Übergabe stammt |
+| `quellen.prozesszeitentool.zuordnung` | Liste |  |  | Zuordnung der Preisbausteine bei der letzten Übernahme, soweit die Kennungen abweichen |
+| `quellen.prozesszeitentool.zuordnung[].pzt` | Text |  |  | Kennung im Prozesszeitentool |
+| `quellen.prozesszeitentool.zuordnung[].preis` | Text |  |  | Kennung in der Kalkulation |
 | `quellen.prozesszeitentool.pause` | Objekt |  |  | Pausenregelung der Planung im Prozesszeitentool (Übergabe ohne Tarif) |
 | `quellen.prozesszeitentool.pause.regel` | Auswahl: gemeinsam, versetzt |  |  | gemeinsam: alle pausieren zugleich, die Arbeit ruht; versetzt: die Pause wird abgelöst |
 | `quellen.prozesszeitentool.pause.minutenJeSchicht` | Zahl ≥ 0 |  |  | Pause je Schicht in Minuten |
@@ -515,6 +518,7 @@ Investitionen.
 | `capex[].lpStandort` | Text |  |  | Standort im Lagerplaner (Übernahme mehrerer Standorte) |
 | `capex[].pzt` | Text |  |  | Kennung des Geräts im Prozesszeitentool (Übernahme) |
 | `capex[].einsatzstunden` | Zahl ≥ 0 oder je Jahr |  |  | Einsatzstunden aller Geräte je Jahr aus dem Prozesszeitentool (Nr. 104); Grundlage des Regiesatzes und der Positionen je Einsatzstunde |
+| `capex[].lpMenge` | Zahl ≥ 0 |  |  | Anzahl laut Lagerplaner, solange das Prozesszeitentool die Anzahl führt |
 | `capex[].ffzTyp` | Text |  |  | Typ des Flurförderzeugs wie im Lagerplaner (aus dem Prozesszeitentool) |
 | `capex[].abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
 | `capex[].abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |
@@ -556,6 +560,7 @@ Monatspositionen: Leasing, Verbräuche, Fremdleistungen, Miete, Sonderprozesse.
 | `positionen[].lpStandort` | Text |  |  | Standort im Lagerplaner (Übernahme mehrerer Standorte) |
 | `positionen[].pzt` | Text |  |  | Kennung des Geräts im Prozesszeitentool (Übernahme) |
 | `positionen[].einsatzstunden` | Zahl ≥ 0 oder je Jahr |  |  | Einsatzstunden aller Geräte je Jahr aus dem Prozesszeitentool (Nr. 104); Grundlage des Regiesatzes und der Positionen je Einsatzstunde |
+| `positionen[].lpMenge` | Zahl ≥ 0 |  |  | Anzahl laut Lagerplaner, solange das Prozesszeitentool die Anzahl führt |
 | `positionen[].ffzTyp` | Text |  |  | Typ des Flurförderzeugs wie im Lagerplaner (aus dem Prozesszeitentool) |
 | `positionen[].abgleich` | Objekt |  |  | Abgleich mit dem Werkzeug: Werte der führenden Felder bei der letzten Übernahme |
 | `positionen[].abgleich.werte` | je Feld |  |  | gelieferte Werte; weicht die Kalkulation ab, ist der Wert übersteuert |

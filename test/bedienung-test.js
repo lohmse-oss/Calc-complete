@@ -66,6 +66,11 @@ const LISTEN = [['preise', 'preise'], ['personal', 'personal'], ['overhead', 'ov
   ok(JSON.stringify(await P('(P) => P.personal.map((x) => x.id)')) === JSON.stringify(vor), 'Strg+Z nimmt das Verschieben zurück');
   await pg.click('#main tr.wahl >> nth=0'); await ruhe(); await pg.focus('#main .card.detail input[data-p$=".name"]'); await pg.keyboard.press('Delete'); await ruhe();
   ok((await P('(P) => P.personal.length')) === vor.length, 'Entf im Feld löscht keine Zeile');
+  // Strg+S mitten in der Eingabe: Der getippte Wert steht in der Datei, die Schreibmarke bleibt im Feld
+  const feld = '#main .card.detail input[data-p$=".name"]'; if (!(await pg.isVisible(feld))) { await pg.click('#main tr.wahl >> nth=0'); await ruhe(); }
+  await pg.fill(feld, 'Mit Strg+S'); const [dl] = await Promise.all([pg.waitForEvent('download'), pg.keyboard.press('Control+s')]);
+  const text = require('fs').readFileSync(await dl.path(), 'utf8'); ok(/"Mit Strg\+S"/.test(text), 'Strg+S speichert die laufende Eingabe mit');
+  await ruhe(); ok(await pg.evaluate(() => /\.name$/.test(document.activeElement.getAttribute('data-p') || '')), 'Strg+S: Schreibmarke bleibt im Feld');
   await browser.close();
   console.log(fehler ? fehler + ' FEHLER' : n + ' Prüfungen bestanden'); process.exit(fehler ? 1 : 0);
 })().catch((e) => { console.log('FEHLER: ' + e.stack); process.exit(1); });

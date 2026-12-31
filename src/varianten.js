@@ -224,7 +224,7 @@
     meta = meta || {}; o = o || {};
     var E = eingaben(P), R = K.rechne(E, o);
     if (R.gesperrt) return { gesperrt: true, fehler: R.fehler };
-    var datum = meta.datum || new Date().toISOString().slice(0, 10), summe = pruefsumme(E);
+    var datum = meta.datum || K.heute(), summe = pruefsumme(E);
     var fg = R.ueberleitung.freigabe, offen = offenePunkte(meta);
     return { id: meta.id || 'stand-' + datum + '-' + summe.slice(0, 6), titel: meta.titel || '', datum: datum, bearbeiter: meta.bearbeiter || '',
       stammdaten: meta.stammdaten || P.stammdatenStand || '', excel: !!o.excel, eingaben: E, pruefsumme: summe, kennzahlen: kennzahlen(R),
@@ -272,7 +272,7 @@
     var entscheid = annahmenEntscheid(stand, f.annahmen, fehler), punkte = punkteEntscheid(stand, f.begruendung, fehler);
     if (fehler.length) return { ok: false, fehler: fehler, stufe: stufe };
     var neu = copy(stand);
-    neu.freigabe = { durch: String(f.durch).trim(), rolle: f.rolle, datum: f.datum || new Date().toISOString().slice(0, 10), stufe: stufe, pruefsumme: stand.pruefsumme, kommentar: f.kommentar || '' };
+    neu.freigabe = { durch: String(f.durch).trim(), rolle: f.rolle, datum: f.datum || K.heute(), stufe: stufe, pruefsumme: stand.pruefsumme, kommentar: f.kommentar || '' };
     if (entscheid) neu.freigabe.annahmen = entscheid;
     if (punkte) neu.freigabe.begruendung = punkte;
     return { ok: true, fehler: [], stufe: stufe, stand: neu };
