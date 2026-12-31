@@ -1670,6 +1670,16 @@ Umgesetzt in `src/regiesaetze.js`, `src/app/09n-regiesaetze.js`, `src/app/09d-ab
 
 Umgesetzt in `src/kalk-kern.js`, `src/risiko.js`, `src/plan-guv.js`, `src/regiesaetze.js`, `src/preisvorschlag.js`, `src/kosten-zusatz.js`, `src/uebernahme.js`. Absicherung: `test/nachrechnung-test.js`.
 
+### 111 Option, späte Investition und Grobkalkulation
+
+- **Entscheidung (31.12.2026):**
+  - **Option nach angebrochenem letzten Jahr (Nr. 27):** Abschreibung, Restwert und einmalige Kosten, die der Vertrag in diesem Jahr schon trägt, zählen in der Option nicht noch einmal. Nutzt der Kunde das Gerät weiter (Nr. 60), trägt die Option den Wertverzehr ihrer Monate. Pauschalen laufen in der Option weiter.
+  - **Investition nach Vertragsende:** Sie kostet weiterhin 0 €, jetzt mit Hinweis.
+  - **Grobkalkulation mit drei Schichten:** Der Samstagmorgen gehört zur Nachtschicht vom Freitag. Es gelten 50 Arbeitswochen statt 41,7.
+- **Folge:** Kosten der Option sinken in Projekten mit Investition oder einmaligen Kosten im letzten Jahr. Die Grobkalkulation setzt bei drei Schichten weniger Stapler an; die Personalkosten bleiben gleich.
+
+Umgesetzt in `nurRest` und `capexHinweise` (`src/kalk-kern.js`) und `src/grobkalkulation.js`. Absicherung: `test/nachrechnung-test.js`.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

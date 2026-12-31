@@ -117,6 +117,12 @@
     });
   }
 
+  // Drei Schichten: Der Samstagmorgen gehört zur Nachtschicht vom Freitag und ist kein sechster Betriebstag; ohne Korrektur gäbe es 41,7 Wochen
+  function schichtmodell(n) {
+    var m = { id: 'sm-grob', name: 'MO-FR ' + n, belegung: belegung(n) }; if (n === 3) m.wochenKorrektur = 250 / 5;
+    return m;
+  }
+
   var num = function (v) { return typeof v === 'number' && isFinite(v) ? v : 0; };
   var r6 = function (x) { return Math.round(x * 1e6) / 1e6; };
 
@@ -167,7 +173,7 @@
       anlauf: { leistungsgrad: K.ANLAUF_VORGABE.leistungsgrad, monate: K.ANLAUF_VORGABE.monate },
       lohn: { tarif: { 4: {}, 6: {} }, steigerungStandard: W('steigerung'), steigerungOverhead: W('steigerung'), praemien: W('praemien'), svAG: W('svAG'), lohnnebengemeinkosten: W('lohnnebengemeinkosten') },
       schichtzonen: { zonen: zonen(), zuschlaege: JSON.parse(JSON.stringify(ZONEN_SATZ)) },
-      schichtmodelle: [{ id: 'sm-grob', name: 'MO-FR ' + n, belegung: belegung(n) }],
+      schichtmodelle: [schichtmodell(n)],
       grob: { stand: STAND, schichten: n, feiertage: WERTE.feiertage.wert },
       preise: [], personal: [], overhead: [], capex: [], positionen: [], verteilung: {}
     };

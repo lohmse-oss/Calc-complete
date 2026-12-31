@@ -73,4 +73,18 @@ const vert = (N, name) => N.verteilung[N.personal.filter((f) => f.pzt === name)[
   const T = TI.leseTabelle('Bezeichnung;2028;Ist 2028\nA;1;2'); ok(TI.auswerten(T, TI.erkenneSpalten(T.zeilen[0], [2028]), P({})).hinweise.some((h) => /Mehrere Mengenspalten für 2028/.test(h)), 'Import: zwei Spalten für ein Jahr');
   const d = new Date(2026, 11, 31, 0, 30); ok(K.heute(d) === '2026-12-31', 'Datum in Ortszeit: ' + K.heute(d));
 }
+// ---------- Option nach angebrochenem letzten Jahr, Investition nach Vertragsende, Grobkalkulation mit drei Schichten (Nr. 111)
+{
+  const Z = { sop: '2028-01-01', eop: '2029-06-30', optionBis: '2030-06-30' }, m = { 2028: 1000, 2029: 500 }, zu = { c: { anteile: { a: 1 } }, e: { anteile: { a: 1 } }, m: { anteile: { a: 1 } } };
+  const f = (capex) => P({ zeitraum: Z, preise: pr(m), capex: [Object.assign({ id: 'c', name: 'Regal', preis: 18000, menge: 1, vonJahr: 2028 }, capex)], verteilung: zu,
+    positionen: [{ id: 'e', name: 'Umzug', block: 'sopro', bezug: 'einmalig', jahr: 2029, preisMonat: 6000, menge: 1 }, { id: 'm', name: 'Miete', block: 'miete', preisMonat: 100, menge: 1 }] });
+  const A = r(f({ bisJahr: 2029 })).option.jeJahr; near(A[2029].selbstkosten, 600, 'Option 2029: Abschreibung und Umzug hat der Vertrag getragen'); near(A[2030].selbstkosten, 600, 'Option 2030: nur Miete');
+  const B = r(f({ nutzungsdauer: 60, verwertung: 'weiter' })).option.jeJahr; near(B[2029].selbstkosten, 600 + 1800, 'Option 2029: Weiternutzung kostet sechs Monate Wertverzehr'); near(B[2030].selbstkosten, 600 + 1800, 'Option 2030: ebenso');
+  const Q = f({ bisJahr: 2029 }); Q.personal = [{ id: 'p', name: 'L', lg: 4, bedarf: 'brutto', fteBrutto: 1 }]; Q.verteilung = Object.assign({ p: { anteile: { a: 1 } } }, zu); const ohneM = r(Q).option.jeJahr[2029].selbstkosten;
+  Q.massnahmen = [{ id: 'x', name: 'M', ziel: 'p', beginn: '2029-01-01', wirkung: 0, einmalkosten: 5000 }]; const M = K.rechne(Q); ok(!M.gesperrt && Math.abs(M.option.jeJahr[2029].selbstkosten - ohneM) < 1e-6, 'Option 2029: Einmalkosten einer Maßnahme nicht noch einmal');
+  const S = P({ preise: pr({ 2028: 1000, 2029: 1000 }), capex: [{ id: 'c', name: 'Regal', preis: 18000, menge: 1, vonJahr: 2031, nutzungsdauer: 60 }], verteilung: { c: { anteile: { a: 1 } } } });
+  ok(r(S).hinweise.some((h) => /Regal: beginnt 2031, der Vertrag endet 2029/.test(h)), 'Investition nach Vertragsende: Hinweis');
+  const G3 = require('../src/grobkalkulation.js').erzeuge({ name: 'x', sop: '2028-01-01', eop: '2028-12-31', schichten: 3, mengen: { einlagerung: 100000 } }).projekt, R3 = K.rechne(G3);
+  ok(G3.positionen.filter((x) => x.id === 'op-stapler')[0].menge[2028] === 1 && R3.schicht['sm-grob'].wochen === 50 && !R3.hinweise.some((h) => /Arbeitswochen/.test(h)), 'Grobkalkulation, drei Schichten: 50 Wochen, ein Stapler');
+}
 console.log(fails ? fails + ' von ' + n + ' FEHLER' : 'Alle ' + n + ' Prüfungen bestanden'); process.exit(fails ? 1 : 0);

@@ -1981,6 +1981,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       if (nd > 0 && nd < mon - 0.05) out.push(n + ': Nutzungsdauer ' + nd + ' Monate endet vor dem Einsatz (' + String(Math.round(mon * 10) / 10).replace('.', ',') + ' Monate); Ersatz als eigene Investition planen');
       if (c.verwertung === 'weiter' && !(nd > 0)) out.push(n + ': Weiterverwendung ohne Nutzungsdauer; der Vertrag trägt den ganzen Anschaffungswert');
       if (c.verwertung && c.verwertung !== 'verkauf' && num(c.restwert) > 0) out.push(n + ': Restwert zählt nur bei Verkauf oder Rücknahme');
+      if (c.vonJahr > jl) out.push(n + ': beginnt ' + c.vonJahr + ', der Vertrag endet ' + jl + '; sie kostet hier 0 €. Beginn prüfen');
       if (!(nd > 0) && num(c.bisJahr) > jl && !(num(c.restwert) > 0)) out.push(n + ': Abschreibung bis ' + c.bisJahr + ', der Vertrag endet ' + jl + '; ohne Restwert trägt der Vertrag den ganzen Anschaffungswert. Bei Weiterverwendung die Nutzungsdauer angeben');
     });
     return out;
@@ -3258,7 +3259,9 @@ table.guv td, table.guv th { white-space: nowrap; }
     ctx.anlauf = anlaufKurve(P, ach, ctx);
     ctx.saison = saisonKontext(P, ach, ctx); ctx.kal = kal; ctx.massnahmen = massnahmenKontext(P, ach, ctx);
     var pers = personal(P, ach, kal, schicht, ctx), sp = spitzen(P, ach, kal, pers, ctx), oh = overhead(P, ach, ctx), cx = capex(P, ach, ctx), pos = positionen(P, ach, ctx, pers), imp = implementierung(P, ach, ctx, kal, pers, hinweise);
-    var umlauf = ctx.excel ? [] : kapitalbindung(o.umlaufZinsen, ach.jahre), mnk = massnahmenZeile(P, ach, ctx), alle = [].concat(pers, oh, cx, pos, imp, umlauf, mnk);
+    var umlauf = ctx.excel ? [] : kapitalbindung(o.umlaufZinsen, ach.jahre), mnk = massnahmenZeile(P, ach, ctx);
+    nurRest([].concat(cx, pos.filter(function (x) { return x.bezug === 'einmalig'; })), o.vertrag);
+    var alle = [].concat(pers, oh, cx, pos, imp, umlauf, mnk);
     // R8, Nr. 60: Nutzungsdauer gegen Vertrag und Verwertung
     if (!ctx.excel) hinweise.push.apply(hinweise, capexHinweise(P, ach, cx));
     // R10: Anlauf auf FTE oder Stunden aus der Übergabe; enthält die Planung im Prozesszeitentool den Anlauf schon, zählt er doppelt
@@ -3374,7 +3377,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     }
     return { jahre: ach.jahre, monate: ach.monate, laufzeitMonate: ach.laufzeitMonate, kalender: kal, schicht: schicht, personal: pers, overhead: oh, capex: cx, positionen: pos, implementierung: imp, kapitalbindung: umlauf, massnahmen: mnk,
       bloecke: bloecke, gv: gv, oto: oto, kostentraeger: KT.liste, laufzeitumsatz: KT.laufzeitumsatz, ueberleitung: KT.ueberleitung, cbd: KT.cbd, szenario: KT.szenario, verteilungSchluessel: KT.schluessel,
-      saetzeAbweichungen: satzAbweichungen(P, ach, alle), regiesaetze: regiesaetze(P, ach, alle), option: ctx.excel || o.ohneOption ? null : optionszeitraum(PE, ach, KT),
+      saetzeAbweichungen: satzAbweichungen(P, ach, alle), regiesaetze: regiesaetze(P, ach, alle), option: ctx.excel || o.ohneOption ? null : optionszeitraum(PE, ach, KT, cx.concat(pos)),
       anlauf: anlaufErgebnis(ctx.anlauf, pers, ach), spitze: sp, preise: preise, hinweise: hinweise, fehler: [], gesperrt: false };
   }
   // Mehrkosten des Anlaufs: Kosten des direkten Personals × (1 − 1 / Faktor) je Jahr; es zählt der Faktor, der je Funktion wirklich wirkt
@@ -3408,19 +3411,29 @@ table.guv td, table.guv th { white-space: nowrap; }
     (PX.capex || []).forEach(function (c) { setze(c, 'einsatzstunden'); });
     (PX.fahrten || []).forEach(function (l) { setze(l, 'fahrten'); setze(l, 'kilometer'); });
   }
+  // Im angebrochenen letzten Vertragsjahr hat der Vertrag Abschreibung, Restwert und einmalige Kosten schon getragen. Für die Option bleibt
+  // die Differenz zum vollen Jahr; geteilt durch den Monatsanteil, weil die Option das Jahr danach anteilig zählt (Nr. 111)
+  function nurRest(posten, v) {
+    if (!v || !(v.anteil > 0 && v.anteil < 1)) return;
+    posten.forEach(function (x) {
+      var alt = byId(v.posten, x.id);
+      ['kosten', 'kostenMgmt', 'zinsen', 'restwert'].forEach(function (f) { if (x[f]) x[f][v.jahr] = (num(x[f][v.jahr]) - num(alt && alt[f] && alt[f][v.jahr])) / v.anteil; });
+    });
+  }
   // Optionszeitraum über EOP (Nr. 27): Verlängerung, die der Kunde ziehen kann; nicht im Laufzeitumsatz und nicht in der Freigabe.
   // Preise: Preis des letzten Vertragsjahres, fortgeschrieben mit dem Index der Gleitklausel (Kundenformel: deren Index) des
   // Preisbausteins. Kosten und Risiko: aus einer Rechnung bis „Option bis“, ohne Implementierung; Umlagen vom Umsatz der Option; die Abschreibung bleibt in
   // ihren Jahren. Mengen ohne Angabe für die Optionsjahre wie das letzte Vertragsjahr. Ein angebrochenes Jahr zählt anteilig.
-  function optionszeitraum(P, ach, KT) {
+  function optionszeitraum(P, ach, KT, posten) {
     var bis = (P.zeitraum || {}).optionBis; if (!bis) return null;
     var PX = JSON.parse(JSON.stringify(P));
     PX.zeitraum.eop = bis; delete PX.zeitraum.optionBis;
     PX.implementierung = PX.implementierung || {}; PX.implementierung.umlage = 'jahr1';
     optionsMengen(PX, ach);
-    var RX = rechne(PX, { ohneOption: true, vertragsMonate: ach.monate });
+    var jl = ach.jahre[ach.jahre.length - 1], mX = zeitachse(PX.zeitraum.sop, bis).monate[jl];
+    var RX = rechne(PX, { ohneOption: true, vertragsMonate: ach.monate, vertrag: { jahr: jl, anteil: (mX - ach.monate[jl]) / mX, posten: posten } });
     if (RX.gesperrt) return { fehler: RX.fehler };
-    var jl = ach.jahre[ach.jahre.length - 1], jahre = [], anteil = {}, monate = {};
+    var jahre = [], anteil = {}, monate = {};
     RX.jahre.forEach(function (j) {
       var m = RX.monate[j] - (ach.monate[j] || 0);
       if (j >= jl && m > 1e-9) { jahre.push(j); monate[j] = m; anteil[j] = RX.monate[j] ? m / RX.monate[j] : 0; }
@@ -7748,6 +7761,12 @@ table.guv td, table.guv th { white-space: nowrap; }
     });
   }
 
+  // Drei Schichten: Der Samstagmorgen gehört zur Nachtschicht vom Freitag und ist kein sechster Betriebstag; ohne Korrektur gäbe es 41,7 Wochen
+  function schichtmodell(n) {
+    var m = { id: 'sm-grob', name: 'MO-FR ' + n, belegung: belegung(n) }; if (n === 3) m.wochenKorrektur = 250 / 5;
+    return m;
+  }
+
   var num = function (v) { return typeof v === 'number' && isFinite(v) ? v : 0; };
   var r6 = function (x) { return Math.round(x * 1e6) / 1e6; };
 
@@ -7798,7 +7817,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       anlauf: { leistungsgrad: K.ANLAUF_VORGABE.leistungsgrad, monate: K.ANLAUF_VORGABE.monate },
       lohn: { tarif: { 4: {}, 6: {} }, steigerungStandard: W('steigerung'), steigerungOverhead: W('steigerung'), praemien: W('praemien'), svAG: W('svAG'), lohnnebengemeinkosten: W('lohnnebengemeinkosten') },
       schichtzonen: { zonen: zonen(), zuschlaege: JSON.parse(JSON.stringify(ZONEN_SATZ)) },
-      schichtmodelle: [{ id: 'sm-grob', name: 'MO-FR ' + n, belegung: belegung(n) }],
+      schichtmodelle: [schichtmodell(n)],
       grob: { stand: STAND, schichten: n, feiertage: WERTE.feiertage.wert },
       preise: [], personal: [], overhead: [], capex: [], positionen: [], verteilung: {}
     };
