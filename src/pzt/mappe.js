@@ -20,7 +20,10 @@
  *
  * Rein (auch in Node):   stempel, kuerzel, dateiName, dateiname, mitFreigabe, eintrag, ordne, neueste, massgeblich, standortText, wann,
  *                        FORMATE, ORDNER
- * Browser:               kann, waehle, ausDateien, gemerkt, oeffne, lies, schreibe, gibFrei, vergiss, kuerzelLesen, kuerzelSetzen
+ * Browser:               kann, waehle, ausDateien, gemerkt, oeffne, lies, schreibe, gibFrei, merke, vergiss, kuerzelLesen,
+ *                        kuerzelSetzen
+ * waehle merkt den gewählten Ordner sofort. Bleibt es nach einer Rückfrage beim bisherigen, setzt merke(Ordner) ihn zurück; merke(null)
+ * vergisst ihn. Beide Aufrufe melden true oder false (Browser ohne Speicher).
  */
 (function (root) {
   'use strict';
@@ -100,7 +103,7 @@
     });
   }
   function gemerkt() { return kann() ? idb('readonly', function (s) { return s.get('ordner'); }).then(function (h) { return h || null; }, function () { return null; }) : Promise.resolve(null); }
-  function merke(h) { return idb('readwrite', function (s) { return s.put(h, 'ordner'); }).then(function () { return true; }, function () { return false; }); }
+  function merke(h) { if (!h) return vergiss(); return idb('readwrite', function (s) { return s.put(h, 'ordner'); }).then(function () { return true; }, function () { return false; }); }
   function vergiss() { return idb('readwrite', function (s) { return s.delete('ordner'); }).then(function () { return true; }, function () { return false; }); }
   function kuerzelLesen() { try { return kuerzel(root.localStorage.getItem(LS_KUERZEL)); } catch (e) { return ''; } }
   function kuerzelSetzen(t) { try { root.localStorage.setItem(LS_KUERZEL, kuerzel(t)); } catch (e) { /* ohne lokalen Speicher gilt das Kürzel nur für diesen Besuch */ } return kuerzel(t); }
@@ -195,7 +198,7 @@
   }
 
   var api = { FORMATE: FORMATE, ORDNER: ORDNER, stempel: stempel, kuerzel: kuerzel, dateiName: dateiName, dateiname: dateiname, standortText: standortText, mitFreigabe: mitFreigabe, eintrag: eintrag, ordne: ordne, neueste: neueste, massgeblich: massgeblich, wann: wann,
-    kann: kann, waehle: waehle, ausDateien: ausDateien, gemerkt: gemerkt, oeffne: oeffne, lies: lies, schreibe: schreibe, gibFrei: gibFrei, vergiss: vergiss, kuerzelLesen: kuerzelLesen, kuerzelSetzen: kuerzelSetzen };
+    kann: kann, waehle: waehle, ausDateien: ausDateien, gemerkt: gemerkt, oeffne: oeffne, lies: lies, schreibe: schreibe, gibFrei: gibFrei, merke: merke, vergiss: vergiss, kuerzelLesen: kuerzelLesen, kuerzelSetzen: kuerzelSetzen };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PZMAPPE = api;
 })(typeof window !== 'undefined' ? window : globalThis);

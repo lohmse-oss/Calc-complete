@@ -165,7 +165,8 @@ Stand liegt (`UE.standZu(P, U)`). Baustein: `src/pzt/mappe.js` (`PZMAPPE`), in a
 
 **`ls-vorgaben` Version 1** (Leitstand → Prozesszeitentool und Kalkulation, seit 18.12.2026, ENTSCHEIDUNGEN Nr. 57): `projekt`
 (`name`, `kunde`, `sop`, `eop`), `jahre[]`, `preisbausteine[]` (`id`, `name`, `einheit`, `mengen` je Jahr, optional `option`).
-Nur Jahresmengen; Monats- und Schichtprofile bleiben im Prozesszeitentool. Übernahme: `UE.uebernimmLeitstand(P, U, o)`, Verknüpfung
+Nur Jahresmengen; Monats- und Schichtprofile bleiben im Prozesszeitentool. Seit 31.12.2026 optional: `standorte[]` (`id`, `name`) und
+`preisbausteine[].mengenStandort` (Menge je Standort und Jahr). `mengen` ist dann ihre Summe; die Kalkulation rechnet nur mit `mengen`. Übernahme: `UE.uebernimmLeitstand(P, U, o)`, Verknüpfung
 über `preise[].ls`, Abgleich der Mengen wie bei den Planungswerkzeugen. Beispiel: `test/daten/ls-vorgaben-beispiel.json`.
 
 **`kalk-ergebnis` Version 1** (Kalkulation → Leitstand, seit 18.12.2026, ENTSCHEIDUNGEN Nr. 56): `projekt` (`name`, `kunde`,

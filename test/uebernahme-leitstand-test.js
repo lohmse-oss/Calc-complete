@@ -14,6 +14,15 @@ const pb = (P, ls) => (P.preise || []).filter((x) => x.ls === ls)[0];
 const hat = (r, re) => r.hinweise.some((h) => re.test(h));
 const O = { zeit: '2026-12-18T10:00:00.000Z', datei: 'ls-vorgaben-2026-12-17-120000-ls.json' };
 
+// ---------- 0. Mengen je Standort (optional): ändern nichts, gerechnet wird mit der Jahresmenge ----------
+{
+  const E = copy(D), P1 = projekt(), P2 = projekt(); E.standorte = [{ id: 's1', name: 'Nord' }, { id: 's2', name: 'Süd' }];
+  E.preisbausteine.forEach((b) => { b.mengenStandort = { s1: Object.fromEntries(Object.entries(b.mengen).map(([j, m]) => [j, m / 2])), s2: Object.fromEntries(Object.entries(b.mengen).map(([j, m]) => [j, m / 2])) }; });
+  const A1 = UE.uebernimmLeitstand(P1, copy(D), O).projekt, A2 = UE.uebernimmLeitstand(P2, E, O).projekt;
+  const kern = (P) => JSON.stringify(P.preise.map((x) => [x.ls, x.name, x.mengen]));
+  ok(kern(A1) === kern(A2) && A2.preise.some((x) => x.ls), 'Mengen je Standort ändern die Übernahme nicht');
+}
+
 // ---------- 1. Erkennen ----------
 ok(UE.erkenne(D) === UE.LS && UE.LS === 'leitstand', 'ls-vorgaben wird als Leitstand erkannt');
 ok(!UE.leer(D) && UE.leer({ format: 'ls-vorgaben', formatVersion: 1, preisbausteine: [] }), 'leer: ohne Preisbausteine');
