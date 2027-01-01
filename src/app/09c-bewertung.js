@@ -81,12 +81,12 @@
     var E = (P.risiko && P.risiko.ereignisse) || [];
     if (zeige('ereignisse')) {
     h += '<div class="card"><div class="card-kopf"><h3>Ereignisse' + lightMarke('ereignisse') + '</h3><div class="aktionen"><button type="button" class="btn klein" data-act="ev-neu">+ Ereignis</button>' + vorlagenWahl('ereignis', 'Vorlage', EREIGNIS_VORLAGEN.map(function (v) { return v.name; }), 'Typische Ereignisse ohne Betrag: Betrag oder Faktor und Wahrscheinlichkeit selbst eintragen') + '</div></div>' +
-      (E.length ? '<div class="tw"><table class="tb"><thead><tr><th>Ereignis</th><th class="z" title="Wahrscheinlichkeit, dass das Ereignis eintritt">Wahrsch.</th><th>Wirkung</th><th class="z" title="Faktor auf Menge oder Personalbedarf, bei Kosten der Betrag je Jahr">Faktor/<wbr>Betrag</th><th class="z">ab</th><th class="z">bis</th><th>Begründung</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
+      (E.length ? '<div class="tw"><table class="tb"><thead><tr><th>Ereignis</th><th class="z" title="Wahrscheinlichkeit, dass das Ereignis eintritt">Wahrsch.</th><th>Wirkung</th><th class="z" title="Faktor auf Menge oder Personalbedarf, bei Kosten der Betrag je Jahr, bei Malus der Betrag je Vorfall oder der Anteil am Monatsumsatz">Faktor/<wbr>Betrag</th><th class="z" title="Nur bei Malus: erwartete Vorfälle oder betroffene Monate je Jahr">je Jahr</th><th class="z">ab</th><th class="z">bis</th><th>Begründung</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
         E.map(function (e, k) {
           var b = ['risiko', 'ereignisse', k];
           return '<tr><td>' + eingabe(b.concat('name'), 'text', { klasse: 'zelle ev-name', label: 'Ereignis ' + (k + 1) + ' Bezeichnung' }) + '</td><td class="z">' + eingabe(b.concat('wahrscheinlichkeit'), 'pct', { klasse: 'zelle', label: 'Wahrscheinlichkeit' }) + '</td>' +
-            '<td>' + eingabe(b.concat('wirkung'), 'wahl', { klasse: 'zelle', label: 'Wirkung', leer: false, werte: [['kosten', 'Kosten (€ je Jahr)'], ['menge', 'Mengen (Faktor)'], ['personal', 'Personalbedarf (Faktor)']], nach: 'ereignis' }) + '</td>' +
-            '<td class="z">' + (e.wirkung === 'kosten' ? eingabe(b.concat('betrag'), 'euro', { klasse: 'zelle', label: 'Betrag je Jahr', dez: 0 }) : eingabe(b.concat('faktor'), 'zahl', { klasse: 'zelle', label: 'Faktor', platzhalter: 'z. B. 0,8' })) + '</td>' +
+            '<td>' + eingabe(b.concat('wirkung'), 'wahl', { klasse: 'zelle', label: 'Wirkung', leer: false, werte: [['kosten', 'Kosten (€ je Jahr)'], ['menge', 'Mengen (Faktor)'], ['personal', 'Personalbedarf (Faktor)'], ['malus', 'Malus (€ je Vorfall)'], ['malusAnteil', 'Malus (% vom Monatsumsatz)']], nach: 'ereignis' }) + '</td>' +
+            '<td class="z">' + ereignisWert(e, b) + '</td><td class="z">' + ereignisAnzahl(e, b) + '</td>' +
             '<td class="z">' + eingabe(b.concat('abJahr'), 'ganz', { klasse: 'zelle', label: 'ab Jahr' }) + '</td><td class="z">' + eingabe(b.concat('bisJahr'), 'ganz', { klasse: 'zelle', label: 'bis Jahr' }) + '</td>' +
             '<td>' + eingabe(b.concat('begruendung'), 'text', { klasse: 'zelle' + (e.begruendung ? '' : ' fehl-leer'), label: 'Begründung', platzhalter: 'Quelle der Schätzung' }) + '</td>' +
             '<td class="c"><button type="button" class="ib weg" data-act="ev-weg" data-k="' + k + '" aria-label="Ereignis löschen">✕</button></td></tr>';
@@ -117,16 +117,31 @@
   };
   // Vorlagen ohne Werte (Nr. 106): Ohne Betrag oder Faktor wirkt ein Ereignis nicht und steht unter „Zu prüfen“
   var EREIGNIS_VORLAGEN = [
-    { name: 'Fehler mit Folgekosten beim Kunden', wirkung: 'kosten' }, { name: 'Bandstillstand beim Kunden', wirkung: 'kosten' }, { name: 'Längerer Anlauf', wirkung: 'personal' },
+    { name: 'Fehler mit Folgekosten beim Kunden', wirkung: 'kosten' }, { name: 'Bandstillstand beim Kunden', wirkung: 'kosten' }, { name: 'Malus je Vorfall', wirkung: 'malus' }, { name: 'Malus vom Monatsumsatz', wirkung: 'malusAnteil' }, { name: 'Längerer Anlauf', wirkung: 'personal' },
     { name: 'Mengeneinbruch', wirkung: 'menge' }, { name: 'Vorzeitige Kündigung mit Restbuchwert', wirkung: 'kosten' }, { name: 'Ausfall eines Dienstleisters', wirkung: 'kosten' }];
   function ereignisNeu(v) {
     aendere(function (P) {
       var L, n = 1; P.risiko = P.risiko || {}; L = P.risiko.ereignisse = P.risiko.ereignisse || []; while (L.some(function (e) { return e.id === 'e' + n; })) n++;
-      L.push(Object.assign({ id: 'e' + n, name: v.name, wahrscheinlichkeit: 0.1, wirkung: v.wirkung }, v.wirkung === 'kosten' ? { betrag: 0 } : { faktor: 1 }));
+      L.push(Object.assign({ id: 'e' + n, name: v.name, wahrscheinlichkeit: 0.1, wirkung: v.wirkung }, Object.assign({}, EREIGNIS_WERTE[v.wirkung])));
     }, 'Ereignis ' + v.name + ' angelegt');
     S.fokusNach = 'risiko.ereignisse.' + (S.P.risiko.ereignisse.length - 1) + '.wahrscheinlichkeit'; zeichne();
   }
-  function ereignisLeer(e) { return e.wirkung === 'kosten' ? !e.betrag : e.faktor === 1; }
+  // Werte einer neuen Vorlage je Wirkung, ohne Wirkung auf das Ergebnis
+  var EREIGNIS_WERTE = { kosten: { betrag: 0 }, malus: { betrag: 0, anzahl: 12 }, malusAnteil: { satz: 0, anzahl: 3 }, menge: { faktor: 1 }, personal: { faktor: 1 } };
+  function ereignisLeer(e) {
+    if (e.wirkung === 'kosten') return !e.betrag;
+    if (e.wirkung === 'malus') return !e.betrag || !e.anzahl;
+    return e.wirkung === 'malusAnteil' ? !e.satz || !e.anzahl : e.faktor === 1;
+  }
+  function ereignisWert(e, b) {
+    if (e.wirkung === 'kosten' || e.wirkung === 'malus') return eingabe(b.concat('betrag'), 'euro', { klasse: 'zelle', label: e.wirkung === 'malus' ? 'Betrag je Vorfall' : 'Betrag je Jahr', dez: 0 });
+    if (e.wirkung === 'malusAnteil') return eingabe(b.concat('satz'), 'pct', { klasse: 'zelle', label: 'Anteil am Monatsumsatz' });
+    return eingabe(b.concat('faktor'), 'zahl', { klasse: 'zelle', label: 'Faktor', platzhalter: 'z. B. 0,8' });
+  }
+  function ereignisAnzahl(e, b) {
+    if (e.wirkung !== 'malus' && e.wirkung !== 'malusAnteil') return '<span class="dim">–</span>';
+    return eingabe(b.concat('anzahl'), 'zahl', { klasse: 'zelle', label: e.wirkung === 'malus' ? 'Vorfälle je Jahr' : 'Betroffene Monate je Jahr' });
+  }
   Object.assign(AKTIONEN, {
     'rk-setzen': function (t) {
       var id = t.getAttribute('data-id'), p = rkDaten().pr.params.filter(function (x) { return x.id === id; })[0]; if (!p) return;
@@ -237,7 +252,9 @@
   // Wirkung eines Ereignisses gewechselt: Faktor bzw. Betrag passt nicht mehr
   NACH_AENDERUNG.ereignis = function (P, p, v) {
     var e = hole(P, pfad(p).slice(0, -1)); if (!e) return;
-    if (v === 'kosten') { delete e.faktor; delete e.preise; if (e.betrag === undefined) e.betrag = 0; } else { delete e.betrag; if (e.faktor === undefined) e.faktor = 0.9; }
+    var soll = Object.assign({}, EREIGNIS_WERTE[v], v === 'menge' || v === 'personal' ? { faktor: 0.9 } : null);
+    ['faktor', 'betrag', 'satz', 'anzahl'].forEach(function (k) { if (!(k in soll)) delete e[k]; else if (e[k] === undefined) e[k] = soll[k]; });
+    if (v !== 'menge') delete e.preise;
   };
 
   // ───── Varianten & Verhandlung ─────

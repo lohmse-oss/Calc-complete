@@ -906,9 +906,11 @@ Risiko: Spannen, Ereignisse und Korrelationen für Kipppunkte, Tornado und Monte
 | `risiko.ereignisse[].id` | Text | ja |  | Kennung |
 | `risiko.ereignisse[].name` | Text |  |  | Bezeichnung |
 | `risiko.ereignisse[].wahrscheinlichkeit` | Zahl 0–1 | ja |  | Wahrscheinlichkeit, dass das Ereignis in der Laufzeit eintritt |
-| `risiko.ereignisse[].wirkung` | Auswahl: menge, personal, kosten | ja |  | Wirkung auf Mengen, Personalbedarf oder Kosten |
+| `risiko.ereignisse[].wirkung` | Auswahl: menge, personal, kosten, malus, malusAnteil | ja |  | Wirkung auf Mengen, Personalbedarf oder Kosten; malus = Betrag je Vorfall, malusAnteil = Anteil am Monatsumsatz (Nr. 117) |
 | `risiko.ereignisse[].faktor` | Zahl ≥ 0 |  |  | Faktor auf Mengen oder Personalbedarf in den betroffenen Jahren, z. B. 0,8 (nur bei wirkung menge/personal) |
-| `risiko.ereignisse[].betrag` | Zahl |  |  | Kosten je betroffenem Jahr in €, z. B. Anlaufverlust oder nicht erstatteter Restbuchwert (nur bei wirkung kosten) |
+| `risiko.ereignisse[].betrag` | Zahl |  |  | Kosten je betroffenem Jahr in €, z. B. Anlaufverlust oder nicht erstatteter Restbuchwert; bei Malus je Vorfall (nur bei wirkung kosten/malus) |
+| `risiko.ereignisse[].satz` | Zahl 0–1 |  |  | Malus als Anteil am Monatsumsatz, z. B. 2 % (nur bei wirkung malusAnteil) |
+| `risiko.ereignisse[].anzahl` | Zahl |  |  | Malus: erwartete Vorfälle oder betroffene Monate je vollem Jahr (nur bei wirkung malus/malusAnteil) |
 | `risiko.ereignisse[].abJahr` | ganze Zahl |  |  | erstes betroffenes Jahr, ohne Angabe das erste der Laufzeit |
 | `risiko.ereignisse[].bisJahr` | ganze Zahl |  |  | letztes betroffenes Jahr; ohne Angabe das Ende der Laufzeit, bei Kosten das erste betroffene Jahr |
 | `risiko.ereignisse[].preise` | Liste |  |  | betroffene Preisbausteine, ohne Angabe alle mit Planmenge (nur bei wirkung menge) |

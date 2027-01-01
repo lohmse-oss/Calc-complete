@@ -28,6 +28,9 @@
   // Mindestbesetzung eines Blocks: eine Zahl (gilt an jedem Tag) oder sieben Zahlen (Montag bis Sonntag, aus dem Wochenraster)
   function mindZahl(v, wt) { return Array.isArray(v) ? Math.max(0, num(v[wt]) || 0) : Math.max(0, num(v) || 0); }
   function mindMax(v) { return Array.isArray(v) ? v.reduce(function (a, x) { return Math.max(a, num(x) || 0); }, 0) : Math.max(0, num(v) || 0); }
+  // Mindestbesetzung, die sich je Wochentag unterscheidet: Dann rechnet die Zeile je Tag, auch ohne eigene Mengenverteilung (nur beim Aufrunden je Schicht)
+  function mindJeTag(z) { var m = z.mindest || {}; return z.runden !== 'tag' && !z.gemeinsam && Object.keys(m).some(function (b) { return Array.isArray(m[b]) && m[b].some(function (x, d) { return mindZahl(m[b], d) !== mindZahl(m[b], 0); }); }); }
+  var GLEICH = [0, 1, 2, 3, 4, 5, 6].map(function () { var r = []; for (var h = 0; h < 24; h++) r.push(1); return r; });
   function mindVereint(a, b) {
     if (a === undefined || a === null) return b; if (b === undefined || b === null) return a;
     if (!Array.isArray(a) && !Array.isArray(b)) return Math.max(num(a) || 0, num(b) || 0);
@@ -317,7 +320,7 @@
     Object.keys(gr).forEach(function (k) {
       var g = gr[k], Hd = hAnw * w[g.wt] / zs, namen = Object.keys(g.ti.bloecke), aS = namen.reduce(function (a, b) { return a + (num(anteile[b]) || 0); }, 0);
       namen.forEach(function (b) {
-        var bh = g.ti.bloecke[b], share = aS > 0 ? (num(anteile[b]) || 0) / aS : g.ti.stunden ? bh / g.ti.stunden : 0, bed = bh > 0 ? Hd * share / bh : 0, mi = num(mind[b]) || 0, pos = bh > 0 ? Math.max(mi, ceilTo(bed, einheit)) : 0;
+        var bh = g.ti.bloecke[b], share = aS > 0 ? (num(anteile[b]) || 0) / aS : g.ti.stunden ? bh / g.ti.stunden : 0, bed = bh > 0 ? Hd * share / bh : 0, mi = mindZahl(mind[b], g.wt), pos = bh > 0 ? Math.max(mi, ceilTo(bed, einheit)) : 0;
         var B = bl[b] = bl[b] || { stunden: 0, abd: 0, bedarf: 0, pos: 0 }; B.stunden += bh * g.c; B.abd += pos * bh * g.c; B.bedarf = Math.max(B.bedarf, bed); B.pos = Math.max(B.pos, pos); abd += pos * bh * g.c; tab[g.wt][b] = Math.max(tab[g.wt][b] || 0, pos);
       });
     });
@@ -372,7 +375,7 @@
       var g = gr[k], Hd = hAnw * w[k] / zs, bm = bereiche(g.key), namen = Object.keys(g.ti.bloecke);
       namen.forEach(function (b) {
         var bh = g.ti.bloecke[b], gw = gewicht(bm, b, g.wt);
-        var share = w[k] > 0 ? gw / w[k] : 0, bed = bh > 0 ? Hd * share / bh : 0, mi = num(mind[b]) || 0, pos = bh > 0 ? Math.max(mi, ceilTo(bed, einheit)) : 0;
+        var share = w[k] > 0 ? gw / w[k] : 0, bed = bh > 0 ? Hd * share / bh : 0, mi = mindZahl(mind[b], g.wt), pos = bh > 0 ? Math.max(mi, ceilTo(bed, einheit)) : 0;
         var B = bl[b] = bl[b] || { stunden: 0, abd: 0, bedarf: 0, pos: 0 }; B.stunden += bh * g.c; B.abd += pos * bh * g.c; B.bedarf = Math.max(B.bedarf, bed); B.pos = Math.max(B.pos, pos); abd += pos * bh * g.c; tab[g.wt][b] = Math.max(tab[g.wt][b] || 0, pos);
       });
     });
@@ -547,7 +550,8 @@
     var gm = gewichtsMatrix(z);
     var td = !pj && z.tagesanteile ? tagesJahr(regime, jahr, o, z, hT, einheit)
       : !pj && z.schichtGewichte ? tagesJahrSchicht(regime, jahr, o, z, hT, einheit)
-      : (!pj && gm && !istGleichverteilung(gm) && gm.some(function (r) { return r.some(function (x) { return x > 0; }); })) ? tagesJahrMatrix(regime, jahr, o, z, hT, einheit, gm) : null;
+      : (!pj && gm && !istGleichverteilung(gm) && gm.some(function (r) { return r.some(function (x) { return x > 0; }); })) ? tagesJahrMatrix(regime, jahr, o, z, hT, einheit, gm)
+      : !pj && mindJeTag(z) ? (Object.keys(z.anteile || {}).length ? tagesJahr(regime, jahr, o, Object.assign({}, z, { tagesanteile: [1, 1, 1, 1, 1, 1, 1] }), hT, einheit) : tagesJahrMatrix(regime, jahr, o, z, hT, einheit, GLEICH)) : null;
     var bloecke = blockFaktoren(PW, td ? tagesBloecke(td, z) : standardBloecke(bo, z, hAnw, einheit, PW));
     var abdF = pj ? pj.abdeckung : td ? td.abd : bloecke.reduce(function (a, b) { return a + b.positionen * b.stunden; }, 0), abd = arbeitsStunden(PW, bloecke, abdF), spitze = bloecke.reduce(function (a, b) { return Math.max(a, b.positionen); }, 0), zu = null;
     if (z.zuschlagRegel && (o.wochen === undefined || o.wochen === null)) { var gew = {}; bloecke.forEach(function (b) { gew[b.name] = td ? b.mittel : b.positionen; }); zu = zuschlagBerechnen(kategorieStundenK(regime, jahr, o, z.zuschlagRegel), z.zuschlagRegel, gew); var sfr = zuschlagSteuerfreiK(regime, jahr, o, z.zuschlagRegel, gew); zu.steuerfrei = sfr; zu.steuerfreiAnteil = sfr === null ? null : (zu.stunden ? sfr / zu.stunden : 0); }

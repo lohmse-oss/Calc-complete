@@ -42,6 +42,14 @@ function ok(b, t) { n++; if (!b) { fails++; console.log('FEHLER: ' + t); } }
   await geh('risiko'); await pg.selectOption('[data-vorlage="ereignis"]', { label: 'Mengeneinbruch' }); await warte(); await pg.selectOption('[data-vorlage="ereignis"]', { label: 'Fehler mit Folgekosten beim Kunden' }); await warte();
   ok((await P()).risiko.ereignisse.length === 2, 'Ereignisse aus Vorlagen'); ok((await texte('gelb')).some((t) => /^Ereignis ohne Wirkung/.test(t)), 'leere Ereignisse unter „Zu prüfen“'); await bild('risiko');
   ok(!(await texte('rot')).some((t) => /Ereignis/.test(t)), 'Vorlage sperrt nichts');
+  { // Malus (Nr. 117): zwei Formen mit Anzahl je Jahr, Wechsel der Wirkung räumt die Werte auf
+    const k = (await P()).risiko.ereignisse.length, feld = (n) => '[data-p="risiko.ereignisse.' + k + '.' + n + '"]';
+    await pg.click('[data-act="ev-neu"]'); await warte(); await pg.selectOption(feld('wirkung'), 'malusAnteil'); await warte();
+    let e = (await P()).risiko.ereignisse[k]; ok(e.satz === 0 && e.anzahl === 3 && !('betrag' in e), 'Malus vom Monatsumsatz: Anteil und Monate');
+    await pg.fill(feld('satz'), '2'); await pg.press(feld('satz'), 'Tab'); await warte(); e = (await P()).risiko.ereignisse[k]; ok(Math.abs(e.satz - 0.02) < 1e-9, 'Anteil ohne Prozentzeichen eingegeben');
+    await pg.selectOption(feld('wirkung'), 'malus'); await warte(); e = (await P()).risiko.ereignisse[k]; ok(e.betrag === 0 && e.anzahl === 3 && !('satz' in e), 'Malus je Vorfall: Betrag und Anzahl');
+    ok(await pg.locator(feld('anzahl')).count() === 1, 'Anzahl je Jahr sichtbar'); await pg.click('[data-act="ev-weg"][data-k="' + k + '"]'); await warte();
+  }
   // Preise gelten bis
   await geh('projekt'); await pg.evaluate(() => { document.querySelectorAll('details.fa-mehr').forEach((d) => { d.open = true; }); }); await pg.fill('#f-zeitraum-preiseBis', '2020-06-30'); await pg.keyboard.press('Tab'); await warte();
   ok((await texte('gelb')).some((t) => /^Die Preise galten bis 30\.06\.2020/.test(t)), 'abgelaufene Frist gemeldet'); await geh('angebot'); ok(/Preise gelten bis\s*30\.06\.2020/.test(await pg.textContent('.angebot')), 'Frist in der Preisanlage'); await bild('angebot');

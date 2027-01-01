@@ -1716,6 +1716,14 @@ Umgesetzt in `src/app/09q-abgeben.js`, `src/app/09g-mappe.js`. Absicherung: `tes
 
 Umgesetzt in `src/app/09q-abgeben.js`, `src/ergebnis.js`. Absicherung: `test/mappe-ui-test.js`.
 
+### 117 Malus im Risikoaufschlag
+
+- **Entscheidung (01.01.2027):** Malus dient nur zur Bestimmung des Risikoaufschlags. Er steht unter *Risiko › Ereignisse* in zwei Formen: Betrag je Vorfall × Vorfälle je Jahr oder Anteil am Monatsumsatz × betroffene Monate je Jahr.
+- **Folge:** Die Simulation rechnet ihn mit seiner Wahrscheinlichkeit ein und schlägt daraus den Risikosatz vor. Kosten, Preise und Umsatz des Angebots ändert er nicht von selbst. Ohne Jahresangabe gilt er über die ganze Laufzeit, angebrochene Jahre zählen anteilig. Gestaffelte Beträge je Monat: erwartete Stufe als Betrag, betroffene Monate als Anzahl.
+- **Grenze:** Basis des Anteils ist der geplante Umsatz der Preisbausteine. Ein Bonus wird nicht geführt, eine vertragliche Obergrenze ist im Betrag zu berücksichtigen.
+
+Umgesetzt in `src/risiko.js`, `src/schema.js`, `src/app/09c-bewertung.js`. Absicherung: `test/risiko-test.js`, `test/block4-ui-test.js`.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

@@ -3924,9 +3924,11 @@ table.guv td, table.guv th { white-space: nowrap; }
       ereignisse: liste('Ereignisrisiken mit Eintrittswahrscheinlichkeit (z. B. längerer Anlauf, Mengeneinbruch, vorzeitige Kündigung)', objekt('Ereignis', {
         id: T('Kennung', { pflicht: true }), name: T('Bezeichnung'),
         wahrscheinlichkeit: ANTEIL('Wahrscheinlichkeit, dass das Ereignis in der Laufzeit eintritt', { pflicht: true }),
-        wirkung: feld('wahl', 'Wirkung auf Mengen, Personalbedarf oder Kosten', { werte: ['menge', 'personal', 'kosten'], pflicht: true }),
+        wirkung: feld('wahl', 'Wirkung auf Mengen, Personalbedarf oder Kosten; malus = Betrag je Vorfall, malusAnteil = Anteil am Monatsumsatz (Nr. 117)', { werte: ['menge', 'personal', 'kosten', 'malus', 'malusAnteil'], pflicht: true }),
         faktor: SATZ('Faktor auf Mengen oder Personalbedarf in den betroffenen Jahren, z. B. 0,8', { nur: { feld: 'wirkung', werte: ['menge', 'personal'], stufe: 'fehler' } }),
-        betrag: Z('Kosten je betroffenem Jahr in €, z. B. Anlaufverlust oder nicht erstatteter Restbuchwert', { nur: { feld: 'wirkung', werte: ['kosten'], stufe: 'fehler' } }),
+        betrag: Z('Kosten je betroffenem Jahr in €, z. B. Anlaufverlust oder nicht erstatteter Restbuchwert; bei Malus je Vorfall', { nur: { feld: 'wirkung', werte: ['kosten', 'malus'], stufe: 'fehler' } }),
+        satz: ANTEIL('Malus als Anteil am Monatsumsatz, z. B. 2 %', { nur: { feld: 'wirkung', werte: ['malusAnteil'], stufe: 'fehler' } }),
+        anzahl: Z('Malus: erwartete Vorfälle oder betroffene Monate je vollem Jahr', { nur: { feld: 'wirkung', werte: ['malus', 'malusAnteil'], stufe: 'fehler' } }),
         abJahr: feld('ganz', 'erstes betroffenes Jahr, ohne Angabe das erste der Laufzeit'),
         bisJahr: feld('ganz', 'letztes betroffenes Jahr; ohne Angabe das Ende der Laufzeit, bei Kosten das erste betroffene Jahr'),
         preise: liste('betroffene Preisbausteine, ohne Angabe alle mit Planmenge', T('Preisbaustein', { verweis: 'preise' }),
@@ -6661,7 +6663,7 @@ table.guv td, table.guv th { white-space: nowrap; }
 (function (root) {
   'use strict';
   var K = root.PZKALK || (typeof require !== 'undefined' ? require('./kalk-kern.js') : null);
-  var MENGEN_ARTEN = ['stueck', 'stunde'], WIRKUNGEN = ['menge', 'personal', 'kosten'], QUELLEN = ['nachkalkulation', 'projekt'];
+  var MENGEN_ARTEN = ['stueck', 'stunde'], WIRKUNGEN = ['menge', 'personal', 'kosten', 'malus', 'malusAnteil'], QUELLEN = ['nachkalkulation', 'projekt'];
   var VERTEILUNGEN = ['dreieck', 'pert', 'gleich'];
 
   function ok(v) { return typeof v === 'number' && isFinite(v); }
@@ -6752,6 +6754,25 @@ table.guv td, table.guv th { white-space: nowrap; }
   }
 
   // ───────────── Ereignisse ─────────────
+  // Malus (Nr. 117): 'malus' = Betrag je Vorfall × Vorfälle je Jahr; 'malusAnteil' = Anteil am Monatsumsatz des Plans × betroffene Monate je Jahr.
+  // Wirkt nur in der Risikobewertung und damit auf den Vorschlag zum Risikosatz, nie auf Kosten oder Preise des Angebots.
+  function istMalus(e) { return e.wirkung === 'malus' || e.wirkung === 'malusAnteil'; }
+  function malusFehler(e) {
+    var f = [], anteil = e.wirkung === 'malusAnteil';
+    if (!istMalus(e)) return f;
+    if (!anteil && !ok(e.betrag)) f.push('Betrag fehlt');
+    if (!(ok(e.anzahl) && e.anzahl >= 0)) f.push((anteil ? 'betroffene Monate' : 'Vorfälle') + ' je Jahr fehlen');
+    else if (anteil && e.anzahl > 12) f.push('höchstens 12 betroffene Monate je Jahr');
+    if (anteil && !(ok(e.satz) && e.satz >= 0 && e.satz <= 1)) f.push('Anteil am Monatsumsatz fehlt (z. B. 2 %)');
+    return f;
+  }
+  function planUmsatz(B, j) { return B.pb.reduce(function (s, p) { return s + (ok(p.preise[j]) ? p.preise[j] * num(p.mengen[j]) : 0); }, 0); }
+  // Angebrochene Jahre: Vorfälle und betroffene Monate anteilig
+  function malusKosten(e, B, jahre) {
+    return jahre.reduce(function (s, j) {
+      return s + (e.wirkung === 'malus' ? e.betrag * e.anzahl * num(B.R0.monate[j]) / 12 : e.satz * planUmsatz(B, j) * e.anzahl / 12);
+    }, 0);
+  }
   function ereignisse(P) {
     var liste = [], fehler = [], hinweise = [], R = P.risiko || {}, ach = K.zeitachse(P.zeitraum.sop, P.zeitraum.eop, false), J = ach.jahre;
     var mengenIds = mengenBausteine(P).map(function (p) { return p.id; });
@@ -6763,13 +6784,14 @@ table.guv td, table.guv th { white-space: nowrap; }
       if (e.wirkung === 'menge' && !(ok(e.faktor) && e.faktor >= 0)) fehler.push(n + ': Faktor auf die Mengen fehlt (z. B. 0,8)');
       if (e.wirkung === 'personal' && !(ok(e.faktor) && e.faktor > 0)) fehler.push(n + ': Faktor auf den Personalbedarf fehlt (z. B. 1,15)');
       if (e.wirkung === 'kosten' && !ok(e.betrag)) fehler.push(n + ': Betrag fehlt');
+      malusFehler(e).forEach(function (t) { fehler.push(n + ': ' + t); });
       var von = e.abJahr === undefined ? J[0] : e.abJahr, bis = e.bisJahr === undefined ? (e.wirkung === 'kosten' ? von : J[J.length - 1]) : e.bisJahr;
       if (J.indexOf(von) < 0 || J.indexOf(bis) < 0 || bis < von) fehler.push(n + ': Jahre ' + von + ' bis ' + bis + ' liegen nicht in der Laufzeit ' + J[0] + '–' + J[J.length - 1]);
       var preise = Array.isArray(e.preise) && e.preise.length ? e.preise : mengenIds;
       preise.forEach(function (id) { if (mengenIds.indexOf(id) < 0) fehler.push(n + ': Preisbaustein „' + id + '“ hat keine Planmenge'); });
       if (fehler.length > f0) return;
       if (!e.begruendung) hinweise.push(n + ': Begründung fehlt (Quelle der Wahrscheinlichkeit und der Wirkung)');
-      liste.push({ id: e.id, label: e.name || e.id, wahrscheinlichkeit: e.wahrscheinlichkeit, wirkung: e.wirkung, faktor: e.faktor, betrag: e.betrag,
+      liste.push({ id: e.id, label: e.name || e.id, wahrscheinlichkeit: e.wahrscheinlichkeit, wirkung: e.wirkung, faktor: e.faktor, betrag: e.betrag, satz: e.satz, anzahl: e.anzahl,
         von: von, bis: bis, preise: e.wirkung === 'menge' ? preise : null, begruendung: e.begruendung || '' });
     });
     return { liste: liste, fehler: fehler, hinweise: hinweise };
@@ -6867,7 +6889,8 @@ table.guv td, table.guv th { white-space: nowrap; }
       (c.personal || []).forEach(function (f) { ['fteBrutto', 'fteNetto', 'stunden', 'pausenStunden'].forEach(function (k) { if (f[k] !== undefined && f[k] !== null) f[k] = skaliereJahre(f[k], e.faktor, B.jahre, e.von, e.bis); }); });
       return 0;
     }
-    return e.betrag * B.jahre.filter(function (j) { return j >= e.von && j <= e.bis; }).length;
+    var betroffen = B.jahre.filter(function (j) { return j >= e.von && j <= e.bis; });
+    return istMalus(e) ? malusKosten(e, B, betroffen) : e.betrag * betroffen.length;
   }
 
   // ───────────── Bewertung ─────────────
@@ -8364,6 +8387,9 @@ table.guv td, table.guv th { white-space: nowrap; }
   // Mindestbesetzung eines Blocks: eine Zahl (gilt an jedem Tag) oder sieben Zahlen (Montag bis Sonntag, aus dem Wochenraster)
   function mindZahl(v, wt) { return Array.isArray(v) ? Math.max(0, num(v[wt]) || 0) : Math.max(0, num(v) || 0); }
   function mindMax(v) { return Array.isArray(v) ? v.reduce(function (a, x) { return Math.max(a, num(x) || 0); }, 0) : Math.max(0, num(v) || 0); }
+  // Mindestbesetzung, die sich je Wochentag unterscheidet: Dann rechnet die Zeile je Tag, auch ohne eigene Mengenverteilung (nur beim Aufrunden je Schicht)
+  function mindJeTag(z) { var m = z.mindest || {}; return z.runden !== 'tag' && !z.gemeinsam && Object.keys(m).some(function (b) { return Array.isArray(m[b]) && m[b].some(function (x, d) { return mindZahl(m[b], d) !== mindZahl(m[b], 0); }); }); }
+  var GLEICH = [0, 1, 2, 3, 4, 5, 6].map(function () { var r = []; for (var h = 0; h < 24; h++) r.push(1); return r; });
   function mindVereint(a, b) {
     if (a === undefined || a === null) return b; if (b === undefined || b === null) return a;
     if (!Array.isArray(a) && !Array.isArray(b)) return Math.max(num(a) || 0, num(b) || 0);
@@ -8653,7 +8679,7 @@ table.guv td, table.guv th { white-space: nowrap; }
     Object.keys(gr).forEach(function (k) {
       var g = gr[k], Hd = hAnw * w[g.wt] / zs, namen = Object.keys(g.ti.bloecke), aS = namen.reduce(function (a, b) { return a + (num(anteile[b]) || 0); }, 0);
       namen.forEach(function (b) {
-        var bh = g.ti.bloecke[b], share = aS > 0 ? (num(anteile[b]) || 0) / aS : g.ti.stunden ? bh / g.ti.stunden : 0, bed = bh > 0 ? Hd * share / bh : 0, mi = num(mind[b]) || 0, pos = bh > 0 ? Math.max(mi, ceilTo(bed, einheit)) : 0;
+        var bh = g.ti.bloecke[b], share = aS > 0 ? (num(anteile[b]) || 0) / aS : g.ti.stunden ? bh / g.ti.stunden : 0, bed = bh > 0 ? Hd * share / bh : 0, mi = mindZahl(mind[b], g.wt), pos = bh > 0 ? Math.max(mi, ceilTo(bed, einheit)) : 0;
         var B = bl[b] = bl[b] || { stunden: 0, abd: 0, bedarf: 0, pos: 0 }; B.stunden += bh * g.c; B.abd += pos * bh * g.c; B.bedarf = Math.max(B.bedarf, bed); B.pos = Math.max(B.pos, pos); abd += pos * bh * g.c; tab[g.wt][b] = Math.max(tab[g.wt][b] || 0, pos);
       });
     });
@@ -8708,7 +8734,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       var g = gr[k], Hd = hAnw * w[k] / zs, bm = bereiche(g.key), namen = Object.keys(g.ti.bloecke);
       namen.forEach(function (b) {
         var bh = g.ti.bloecke[b], gw = gewicht(bm, b, g.wt);
-        var share = w[k] > 0 ? gw / w[k] : 0, bed = bh > 0 ? Hd * share / bh : 0, mi = num(mind[b]) || 0, pos = bh > 0 ? Math.max(mi, ceilTo(bed, einheit)) : 0;
+        var share = w[k] > 0 ? gw / w[k] : 0, bed = bh > 0 ? Hd * share / bh : 0, mi = mindZahl(mind[b], g.wt), pos = bh > 0 ? Math.max(mi, ceilTo(bed, einheit)) : 0;
         var B = bl[b] = bl[b] || { stunden: 0, abd: 0, bedarf: 0, pos: 0 }; B.stunden += bh * g.c; B.abd += pos * bh * g.c; B.bedarf = Math.max(B.bedarf, bed); B.pos = Math.max(B.pos, pos); abd += pos * bh * g.c; tab[g.wt][b] = Math.max(tab[g.wt][b] || 0, pos);
       });
     });
@@ -8883,7 +8909,8 @@ table.guv td, table.guv th { white-space: nowrap; }
     var gm = gewichtsMatrix(z);
     var td = !pj && z.tagesanteile ? tagesJahr(regime, jahr, o, z, hT, einheit)
       : !pj && z.schichtGewichte ? tagesJahrSchicht(regime, jahr, o, z, hT, einheit)
-      : (!pj && gm && !istGleichverteilung(gm) && gm.some(function (r) { return r.some(function (x) { return x > 0; }); })) ? tagesJahrMatrix(regime, jahr, o, z, hT, einheit, gm) : null;
+      : (!pj && gm && !istGleichverteilung(gm) && gm.some(function (r) { return r.some(function (x) { return x > 0; }); })) ? tagesJahrMatrix(regime, jahr, o, z, hT, einheit, gm)
+      : !pj && mindJeTag(z) ? (Object.keys(z.anteile || {}).length ? tagesJahr(regime, jahr, o, Object.assign({}, z, { tagesanteile: [1, 1, 1, 1, 1, 1, 1] }), hT, einheit) : tagesJahrMatrix(regime, jahr, o, z, hT, einheit, GLEICH)) : null;
     var bloecke = blockFaktoren(PW, td ? tagesBloecke(td, z) : standardBloecke(bo, z, hAnw, einheit, PW));
     var abdF = pj ? pj.abdeckung : td ? td.abd : bloecke.reduce(function (a, b) { return a + b.positionen * b.stunden; }, 0), abd = arbeitsStunden(PW, bloecke, abdF), spitze = bloecke.reduce(function (a, b) { return Math.max(a, b.positionen); }, 0), zu = null;
     if (z.zuschlagRegel && (o.wochen === undefined || o.wochen === null)) { var gew = {}; bloecke.forEach(function (b) { gew[b.name] = td ? b.mittel : b.positionen; }); zu = zuschlagBerechnen(kategorieStundenK(regime, jahr, o, z.zuschlagRegel), z.zuschlagRegel, gew); var sfr = zuschlagSteuerfreiK(regime, jahr, o, z.zuschlagRegel, gew); zu.steuerfrei = sfr; zu.steuerfreiAnteil = sfr === null ? null : (zu.stunden ? sfr / zu.stunden : 0); }
@@ -15321,12 +15348,12 @@ document.addEventListener('keydown', function (e) {
     var E = (P.risiko && P.risiko.ereignisse) || [];
     if (zeige('ereignisse')) {
     h += '<div class="card"><div class="card-kopf"><h3>Ereignisse' + lightMarke('ereignisse') + '</h3><div class="aktionen"><button type="button" class="btn klein" data-act="ev-neu">+ Ereignis</button>' + vorlagenWahl('ereignis', 'Vorlage', EREIGNIS_VORLAGEN.map(function (v) { return v.name; }), 'Typische Ereignisse ohne Betrag: Betrag oder Faktor und Wahrscheinlichkeit selbst eintragen') + '</div></div>' +
-      (E.length ? '<div class="tw"><table class="tb"><thead><tr><th>Ereignis</th><th class="z" title="Wahrscheinlichkeit, dass das Ereignis eintritt">Wahrsch.</th><th>Wirkung</th><th class="z" title="Faktor auf Menge oder Personalbedarf, bei Kosten der Betrag je Jahr">Faktor/<wbr>Betrag</th><th class="z">ab</th><th class="z">bis</th><th>Begründung</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
+      (E.length ? '<div class="tw"><table class="tb"><thead><tr><th>Ereignis</th><th class="z" title="Wahrscheinlichkeit, dass das Ereignis eintritt">Wahrsch.</th><th>Wirkung</th><th class="z" title="Faktor auf Menge oder Personalbedarf, bei Kosten der Betrag je Jahr, bei Malus der Betrag je Vorfall oder der Anteil am Monatsumsatz">Faktor/<wbr>Betrag</th><th class="z" title="Nur bei Malus: erwartete Vorfälle oder betroffene Monate je Jahr">je Jahr</th><th class="z">ab</th><th class="z">bis</th><th>Begründung</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>' +
         E.map(function (e, k) {
           var b = ['risiko', 'ereignisse', k];
           return '<tr><td>' + eingabe(b.concat('name'), 'text', { klasse: 'zelle ev-name', label: 'Ereignis ' + (k + 1) + ' Bezeichnung' }) + '</td><td class="z">' + eingabe(b.concat('wahrscheinlichkeit'), 'pct', { klasse: 'zelle', label: 'Wahrscheinlichkeit' }) + '</td>' +
-            '<td>' + eingabe(b.concat('wirkung'), 'wahl', { klasse: 'zelle', label: 'Wirkung', leer: false, werte: [['kosten', 'Kosten (€ je Jahr)'], ['menge', 'Mengen (Faktor)'], ['personal', 'Personalbedarf (Faktor)']], nach: 'ereignis' }) + '</td>' +
-            '<td class="z">' + (e.wirkung === 'kosten' ? eingabe(b.concat('betrag'), 'euro', { klasse: 'zelle', label: 'Betrag je Jahr', dez: 0 }) : eingabe(b.concat('faktor'), 'zahl', { klasse: 'zelle', label: 'Faktor', platzhalter: 'z. B. 0,8' })) + '</td>' +
+            '<td>' + eingabe(b.concat('wirkung'), 'wahl', { klasse: 'zelle', label: 'Wirkung', leer: false, werte: [['kosten', 'Kosten (€ je Jahr)'], ['menge', 'Mengen (Faktor)'], ['personal', 'Personalbedarf (Faktor)'], ['malus', 'Malus (€ je Vorfall)'], ['malusAnteil', 'Malus (% vom Monatsumsatz)']], nach: 'ereignis' }) + '</td>' +
+            '<td class="z">' + ereignisWert(e, b) + '</td><td class="z">' + ereignisAnzahl(e, b) + '</td>' +
             '<td class="z">' + eingabe(b.concat('abJahr'), 'ganz', { klasse: 'zelle', label: 'ab Jahr' }) + '</td><td class="z">' + eingabe(b.concat('bisJahr'), 'ganz', { klasse: 'zelle', label: 'bis Jahr' }) + '</td>' +
             '<td>' + eingabe(b.concat('begruendung'), 'text', { klasse: 'zelle' + (e.begruendung ? '' : ' fehl-leer'), label: 'Begründung', platzhalter: 'Quelle der Schätzung' }) + '</td>' +
             '<td class="c"><button type="button" class="ib weg" data-act="ev-weg" data-k="' + k + '" aria-label="Ereignis löschen">✕</button></td></tr>';
@@ -15357,16 +15384,31 @@ document.addEventListener('keydown', function (e) {
   };
   // Vorlagen ohne Werte (Nr. 106): Ohne Betrag oder Faktor wirkt ein Ereignis nicht und steht unter „Zu prüfen“
   var EREIGNIS_VORLAGEN = [
-    { name: 'Fehler mit Folgekosten beim Kunden', wirkung: 'kosten' }, { name: 'Bandstillstand beim Kunden', wirkung: 'kosten' }, { name: 'Längerer Anlauf', wirkung: 'personal' },
+    { name: 'Fehler mit Folgekosten beim Kunden', wirkung: 'kosten' }, { name: 'Bandstillstand beim Kunden', wirkung: 'kosten' }, { name: 'Malus je Vorfall', wirkung: 'malus' }, { name: 'Malus vom Monatsumsatz', wirkung: 'malusAnteil' }, { name: 'Längerer Anlauf', wirkung: 'personal' },
     { name: 'Mengeneinbruch', wirkung: 'menge' }, { name: 'Vorzeitige Kündigung mit Restbuchwert', wirkung: 'kosten' }, { name: 'Ausfall eines Dienstleisters', wirkung: 'kosten' }];
   function ereignisNeu(v) {
     aendere(function (P) {
       var L, n = 1; P.risiko = P.risiko || {}; L = P.risiko.ereignisse = P.risiko.ereignisse || []; while (L.some(function (e) { return e.id === 'e' + n; })) n++;
-      L.push(Object.assign({ id: 'e' + n, name: v.name, wahrscheinlichkeit: 0.1, wirkung: v.wirkung }, v.wirkung === 'kosten' ? { betrag: 0 } : { faktor: 1 }));
+      L.push(Object.assign({ id: 'e' + n, name: v.name, wahrscheinlichkeit: 0.1, wirkung: v.wirkung }, Object.assign({}, EREIGNIS_WERTE[v.wirkung])));
     }, 'Ereignis ' + v.name + ' angelegt');
     S.fokusNach = 'risiko.ereignisse.' + (S.P.risiko.ereignisse.length - 1) + '.wahrscheinlichkeit'; zeichne();
   }
-  function ereignisLeer(e) { return e.wirkung === 'kosten' ? !e.betrag : e.faktor === 1; }
+  // Werte einer neuen Vorlage je Wirkung, ohne Wirkung auf das Ergebnis
+  var EREIGNIS_WERTE = { kosten: { betrag: 0 }, malus: { betrag: 0, anzahl: 12 }, malusAnteil: { satz: 0, anzahl: 3 }, menge: { faktor: 1 }, personal: { faktor: 1 } };
+  function ereignisLeer(e) {
+    if (e.wirkung === 'kosten') return !e.betrag;
+    if (e.wirkung === 'malus') return !e.betrag || !e.anzahl;
+    return e.wirkung === 'malusAnteil' ? !e.satz || !e.anzahl : e.faktor === 1;
+  }
+  function ereignisWert(e, b) {
+    if (e.wirkung === 'kosten' || e.wirkung === 'malus') return eingabe(b.concat('betrag'), 'euro', { klasse: 'zelle', label: e.wirkung === 'malus' ? 'Betrag je Vorfall' : 'Betrag je Jahr', dez: 0 });
+    if (e.wirkung === 'malusAnteil') return eingabe(b.concat('satz'), 'pct', { klasse: 'zelle', label: 'Anteil am Monatsumsatz' });
+    return eingabe(b.concat('faktor'), 'zahl', { klasse: 'zelle', label: 'Faktor', platzhalter: 'z. B. 0,8' });
+  }
+  function ereignisAnzahl(e, b) {
+    if (e.wirkung !== 'malus' && e.wirkung !== 'malusAnteil') return '<span class="dim">–</span>';
+    return eingabe(b.concat('anzahl'), 'zahl', { klasse: 'zelle', label: e.wirkung === 'malus' ? 'Vorfälle je Jahr' : 'Betroffene Monate je Jahr' });
+  }
   Object.assign(AKTIONEN, {
     'rk-setzen': function (t) {
       var id = t.getAttribute('data-id'), p = rkDaten().pr.params.filter(function (x) { return x.id === id; })[0]; if (!p) return;
@@ -15477,7 +15519,9 @@ document.addEventListener('keydown', function (e) {
   // Wirkung eines Ereignisses gewechselt: Faktor bzw. Betrag passt nicht mehr
   NACH_AENDERUNG.ereignis = function (P, p, v) {
     var e = hole(P, pfad(p).slice(0, -1)); if (!e) return;
-    if (v === 'kosten') { delete e.faktor; delete e.preise; if (e.betrag === undefined) e.betrag = 0; } else { delete e.betrag; if (e.faktor === undefined) e.faktor = 0.9; }
+    var soll = Object.assign({}, EREIGNIS_WERTE[v], v === 'menge' || v === 'personal' ? { faktor: 0.9 } : null);
+    ['faktor', 'betrag', 'satz', 'anzahl'].forEach(function (k) { if (!(k in soll)) delete e[k]; else if (e[k] === undefined) e[k] = soll[k]; });
+    if (v !== 'menge') delete e.preise;
   };
 
   // ───── Varianten & Verhandlung ─────
@@ -16439,7 +16483,7 @@ document.addEventListener('keydown', function (e) {
   function angebotPruefung(P, R, add) {
     var bis = (P.zeitraum || {}).preiseBis, leer = ((P.risiko || {}).ereignisse || []).filter(ereignisLeer);
     if (bis && bis < heute()) add('gelb', 'Die Preise galten bis ' + datumDe(bis) + ': Frist verlängern oder Preise neu prüfen', 'projekt', 'Regel', { feld: 'zeitraum.preiseBis' });
-    if (leer.length) add('gelb', 'Ereignis ohne Wirkung: ' + namenKurz(leer) + '. ' + (leer[0].wirkung === 'kosten' ? 'Betrag' : 'Faktor') + ' eintragen oder löschen', 'risiko', 'Regel', {});
+    if (leer.length) add('gelb', 'Ereignis ohne Wirkung: ' + namenKurz(leer) + '. ' + (leer[0].wirkung === 'menge' || leer[0].wirkung === 'personal' ? 'Faktor' : leer[0].wirkung === 'malusAnteil' ? 'Anteil und Monate' : 'Betrag') + ' eintragen oder löschen', 'risiko', 'Regel', {});
   }
 
   // ───── Personal und Kosten je Bereich ─────

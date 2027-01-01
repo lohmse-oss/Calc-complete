@@ -383,9 +383,11 @@
       ereignisse: liste('Ereignisrisiken mit Eintrittswahrscheinlichkeit (z. B. längerer Anlauf, Mengeneinbruch, vorzeitige Kündigung)', objekt('Ereignis', {
         id: T('Kennung', { pflicht: true }), name: T('Bezeichnung'),
         wahrscheinlichkeit: ANTEIL('Wahrscheinlichkeit, dass das Ereignis in der Laufzeit eintritt', { pflicht: true }),
-        wirkung: feld('wahl', 'Wirkung auf Mengen, Personalbedarf oder Kosten', { werte: ['menge', 'personal', 'kosten'], pflicht: true }),
+        wirkung: feld('wahl', 'Wirkung auf Mengen, Personalbedarf oder Kosten; malus = Betrag je Vorfall, malusAnteil = Anteil am Monatsumsatz (Nr. 117)', { werte: ['menge', 'personal', 'kosten', 'malus', 'malusAnteil'], pflicht: true }),
         faktor: SATZ('Faktor auf Mengen oder Personalbedarf in den betroffenen Jahren, z. B. 0,8', { nur: { feld: 'wirkung', werte: ['menge', 'personal'], stufe: 'fehler' } }),
-        betrag: Z('Kosten je betroffenem Jahr in €, z. B. Anlaufverlust oder nicht erstatteter Restbuchwert', { nur: { feld: 'wirkung', werte: ['kosten'], stufe: 'fehler' } }),
+        betrag: Z('Kosten je betroffenem Jahr in €, z. B. Anlaufverlust oder nicht erstatteter Restbuchwert; bei Malus je Vorfall', { nur: { feld: 'wirkung', werte: ['kosten', 'malus'], stufe: 'fehler' } }),
+        satz: ANTEIL('Malus als Anteil am Monatsumsatz, z. B. 2 %', { nur: { feld: 'wirkung', werte: ['malusAnteil'], stufe: 'fehler' } }),
+        anzahl: Z('Malus: erwartete Vorfälle oder betroffene Monate je vollem Jahr', { nur: { feld: 'wirkung', werte: ['malus', 'malusAnteil'], stufe: 'fehler' } }),
         abJahr: feld('ganz', 'erstes betroffenes Jahr, ohne Angabe das erste der Laufzeit'),
         bisJahr: feld('ganz', 'letztes betroffenes Jahr; ohne Angabe das Ende der Laufzeit, bei Kosten das erste betroffene Jahr'),
         preise: liste('betroffene Preisbausteine, ohne Angabe alle mit Planmenge', T('Preisbaustein', { verweis: 'preise' }),

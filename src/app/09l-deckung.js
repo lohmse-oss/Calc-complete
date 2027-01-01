@@ -39,7 +39,7 @@
   function angebotPruefung(P, R, add) {
     var bis = (P.zeitraum || {}).preiseBis, leer = ((P.risiko || {}).ereignisse || []).filter(ereignisLeer);
     if (bis && bis < heute()) add('gelb', 'Die Preise galten bis ' + datumDe(bis) + ': Frist verlängern oder Preise neu prüfen', 'projekt', 'Regel', { feld: 'zeitraum.preiseBis' });
-    if (leer.length) add('gelb', 'Ereignis ohne Wirkung: ' + namenKurz(leer) + '. ' + (leer[0].wirkung === 'kosten' ? 'Betrag' : 'Faktor') + ' eintragen oder löschen', 'risiko', 'Regel', {});
+    if (leer.length) add('gelb', 'Ereignis ohne Wirkung: ' + namenKurz(leer) + '. ' + (leer[0].wirkung === 'menge' || leer[0].wirkung === 'personal' ? 'Faktor' : leer[0].wirkung === 'malusAnteil' ? 'Anteil und Monate' : 'Betrag') + ' eintragen oder löschen', 'risiko', 'Regel', {});
   }
 
   // ───── Personal und Kosten je Bereich ─────

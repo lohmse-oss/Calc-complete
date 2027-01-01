@@ -27,7 +27,7 @@
 (function (root) {
   'use strict';
   var K = root.PZKALK || (typeof require !== 'undefined' ? require('./kalk-kern.js') : null);
-  var MENGEN_ARTEN = ['stueck', 'stunde'], WIRKUNGEN = ['menge', 'personal', 'kosten'], QUELLEN = ['nachkalkulation', 'projekt'];
+  var MENGEN_ARTEN = ['stueck', 'stunde'], WIRKUNGEN = ['menge', 'personal', 'kosten', 'malus', 'malusAnteil'], QUELLEN = ['nachkalkulation', 'projekt'];
   var VERTEILUNGEN = ['dreieck', 'pert', 'gleich'];
 
   function ok(v) { return typeof v === 'number' && isFinite(v); }
@@ -118,6 +118,25 @@
   }
 
   // ───────────── Ereignisse ─────────────
+  // Malus (Nr. 117): 'malus' = Betrag je Vorfall × Vorfälle je Jahr; 'malusAnteil' = Anteil am Monatsumsatz des Plans × betroffene Monate je Jahr.
+  // Wirkt nur in der Risikobewertung und damit auf den Vorschlag zum Risikosatz, nie auf Kosten oder Preise des Angebots.
+  function istMalus(e) { return e.wirkung === 'malus' || e.wirkung === 'malusAnteil'; }
+  function malusFehler(e) {
+    var f = [], anteil = e.wirkung === 'malusAnteil';
+    if (!istMalus(e)) return f;
+    if (!anteil && !ok(e.betrag)) f.push('Betrag fehlt');
+    if (!(ok(e.anzahl) && e.anzahl >= 0)) f.push((anteil ? 'betroffene Monate' : 'Vorfälle') + ' je Jahr fehlen');
+    else if (anteil && e.anzahl > 12) f.push('höchstens 12 betroffene Monate je Jahr');
+    if (anteil && !(ok(e.satz) && e.satz >= 0 && e.satz <= 1)) f.push('Anteil am Monatsumsatz fehlt (z. B. 2 %)');
+    return f;
+  }
+  function planUmsatz(B, j) { return B.pb.reduce(function (s, p) { return s + (ok(p.preise[j]) ? p.preise[j] * num(p.mengen[j]) : 0); }, 0); }
+  // Angebrochene Jahre: Vorfälle und betroffene Monate anteilig
+  function malusKosten(e, B, jahre) {
+    return jahre.reduce(function (s, j) {
+      return s + (e.wirkung === 'malus' ? e.betrag * e.anzahl * num(B.R0.monate[j]) / 12 : e.satz * planUmsatz(B, j) * e.anzahl / 12);
+    }, 0);
+  }
   function ereignisse(P) {
     var liste = [], fehler = [], hinweise = [], R = P.risiko || {}, ach = K.zeitachse(P.zeitraum.sop, P.zeitraum.eop, false), J = ach.jahre;
     var mengenIds = mengenBausteine(P).map(function (p) { return p.id; });
@@ -129,13 +148,14 @@
       if (e.wirkung === 'menge' && !(ok(e.faktor) && e.faktor >= 0)) fehler.push(n + ': Faktor auf die Mengen fehlt (z. B. 0,8)');
       if (e.wirkung === 'personal' && !(ok(e.faktor) && e.faktor > 0)) fehler.push(n + ': Faktor auf den Personalbedarf fehlt (z. B. 1,15)');
       if (e.wirkung === 'kosten' && !ok(e.betrag)) fehler.push(n + ': Betrag fehlt');
+      malusFehler(e).forEach(function (t) { fehler.push(n + ': ' + t); });
       var von = e.abJahr === undefined ? J[0] : e.abJahr, bis = e.bisJahr === undefined ? (e.wirkung === 'kosten' ? von : J[J.length - 1]) : e.bisJahr;
       if (J.indexOf(von) < 0 || J.indexOf(bis) < 0 || bis < von) fehler.push(n + ': Jahre ' + von + ' bis ' + bis + ' liegen nicht in der Laufzeit ' + J[0] + '–' + J[J.length - 1]);
       var preise = Array.isArray(e.preise) && e.preise.length ? e.preise : mengenIds;
       preise.forEach(function (id) { if (mengenIds.indexOf(id) < 0) fehler.push(n + ': Preisbaustein „' + id + '“ hat keine Planmenge'); });
       if (fehler.length > f0) return;
       if (!e.begruendung) hinweise.push(n + ': Begründung fehlt (Quelle der Wahrscheinlichkeit und der Wirkung)');
-      liste.push({ id: e.id, label: e.name || e.id, wahrscheinlichkeit: e.wahrscheinlichkeit, wirkung: e.wirkung, faktor: e.faktor, betrag: e.betrag,
+      liste.push({ id: e.id, label: e.name || e.id, wahrscheinlichkeit: e.wahrscheinlichkeit, wirkung: e.wirkung, faktor: e.faktor, betrag: e.betrag, satz: e.satz, anzahl: e.anzahl,
         von: von, bis: bis, preise: e.wirkung === 'menge' ? preise : null, begruendung: e.begruendung || '' });
     });
     return { liste: liste, fehler: fehler, hinweise: hinweise };
@@ -233,7 +253,8 @@
       (c.personal || []).forEach(function (f) { ['fteBrutto', 'fteNetto', 'stunden', 'pausenStunden'].forEach(function (k) { if (f[k] !== undefined && f[k] !== null) f[k] = skaliereJahre(f[k], e.faktor, B.jahre, e.von, e.bis); }); });
       return 0;
     }
-    return e.betrag * B.jahre.filter(function (j) { return j >= e.von && j <= e.bis; }).length;
+    var betroffen = B.jahre.filter(function (j) { return j >= e.von && j <= e.bis; });
+    return istMalus(e) ? malusKosten(e, B, betroffen) : e.betrag * betroffen.length;
   }
 
   // ───────────── Bewertung ─────────────

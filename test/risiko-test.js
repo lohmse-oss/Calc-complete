@@ -136,6 +136,19 @@ const LE3 = laufMit(PE, {}, [e3]);
 ok(Math.abs(LE3.szenario.kosten[2028] - L0.szenario.kosten[2028]) < 1e-6 && LE3.szenario.kosten[2029] > L0.szenario.kosten[2029] + 1000
   && Math.abs(LE3.szenario.kosten[2030] - L0.szenario.kosten[2030]) < 1e-6, 'Personalereignis nur 2029 (Werte „wie Vorjahr“ aufgelöst)');
 
+{ // Malus (Nr. 117): Betrag je Vorfall und Anteil am Monatsumsatz
+  const PM2 = fallA((P) => { P.risiko = { ereignisse: [{ id: 'm1', wahrscheinlichkeit: 0.5, wirkung: 'malus', betrag: 250, anzahl: 24, begruendung: 'Lastenheft' },
+    { id: 'm2', wahrscheinlichkeit: 0.5, wirkung: 'malusAnteil', satz: 0.02, anzahl: 3, abJahr: 2029, bisJahr: 2029, begruendung: 'Lastenheft' }] }; }), em = RS.ereignisse(PM2);
+  ok(!em.fehler.length && em.liste[0].von === J[0] && em.liste[0].bis === J[J.length - 1], 'Malus gilt ohne Angabe über die ganze Laufzeit');
+  const L1 = laufMit(PM2, {}, [em.liste[0]]), L2 = laufMit(PM2, {}, [em.liste[1]]), mon = summe(J.map((j) => R0.monate[j]));
+  near(L1.selbstkosten - L0.selbstkosten, 250 * 24 * mon / 12, 'Malus je Vorfall: Betrag × Vorfälle, angebrochene Jahre anteilig', 1e-6);
+  const um29 = summe(R0.kostentraeger.filter((p) => p.imLaufzeitumsatz).map((p) => p.preise[2029] * p.mengen[2029]));
+  near(L2.selbstkosten - L0.selbstkosten, 0.02 * um29 * 3 / 12, 'Malus vom Monatsumsatz: Anteil × betroffene Monate', 1e-6);
+  ok(K.rechne(PM2).laufzeitumsatz.angebot === R0.laufzeitumsatz.angebot, 'Malus ändert Kosten und Preise des Angebots nicht');
+  const fm = RS.ereignisse(fallA((P) => { P.risiko = { ereignisse: [{ id: 'a', wahrscheinlichkeit: 0.1, wirkung: 'malus', betrag: 1 }, { id: 'b', wahrscheinlichkeit: 0.1, wirkung: 'malusAnteil', satz: 0.1, anzahl: 13 }] }; }));
+  ok(fm.fehler.length === 2 && /Vorfälle je Jahr fehlen/.test(fm.fehler[0]) && /höchstens 12/.test(fm.fehler[1]), 'Malus: fehlende Angaben gemeldet');
+}
+
 // ── 6 Tornado ──
 const T = RS.tornado(PE);
 ok(T.zeilen.every((z, i) => !i || T.zeilen[i - 1].wirkung >= z.wirkung) && T.zeilen[0].id === 'menge.alle', 'Tornado nach Wirkung sortiert, Menge vorn');
