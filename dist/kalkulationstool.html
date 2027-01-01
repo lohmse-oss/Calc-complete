@@ -3117,12 +3117,24 @@ table.guv td, table.guv th { white-space: nowrap; }
   // Gerundete Stückpreise treffen die Zielmarge selten genau: Bis 0,05 Prozentpunkte darunter gilt sie als gehalten (Nr. 96)
   var ZIEL_TOLERANZ = 0.0005;
   function haeltZiel(marge, ziel, excel) { return typeof marge === 'number' && typeof ziel === 'number' && marge >= ziel - (excel ? 1e-12 : ZIEL_TOLERANZ); }
+  // Rundung kostet Umsatz und die Zielmarge ist verfehlt (Nr. 118): bei sehr kleinen Stückpreisen kann ein ganzer Preis auf 0 fallen
+  function rundungsVerlust(zeilen, E, ziel, excel) {
+    var v = zeilen.reduce(function (a, z) { return a + (z.art === 'rundung' ? z.betrag : 0); }, 0);
+    // ohne Zielmarge zählt, ob das Angebot die Selbstkosten deckt
+    return !excel && -v > ZIEL_TOLERANZ * Math.abs(E.selbstkosten) && !haeltZiel(E.marge, ziel === null ? 0 : ziel, excel) ? -v : 0;
+  }
+  function rundungsGrund(verlust, E, ziel) {
+    return 'Gerundete Preise liegen ' + euro(verlust).slice(1) + ' unter der Kalkulation; ' + (ziel === null ? 'EBITA-Marge negativ' : 'Ziel-EBITA-Marge ' + pct(ziel) + ' unterschritten') +
+      ' (' + (E.marge === null ? '–' : pct(E.marge)) + '); Mengen und Nachkommastellen prüfen';
+  }
   function freigabeStufe(P, zeilen, E, excel) {
     var rot = zeilen.filter(function (z) { return z.ampel === 'rot'; }), unter = zeilen.some(function (z) { return (z.art === 'hand' || z.art === 'staffel') && z.betrag < 0; });
     var ziel = E.zielWirksam = zielWirksam(P, E, excel), gpMin = P.gpMindest, gp = E.gpMargeWalkaway;
     E.gpUnterschritten = !excel && typeof gpMin === 'number' && gp !== null && gp < gpMin - 1e-9;
     if (rot.length) return { stufe: 'gesperrt', grund: sperrGrund(rot) };
     if (E.gpUnterschritten) return { stufe: 'geschaeftsfuehrung', grund: 'Walkaway mit ' + pct(gp) + ' GP-Marge unter dem Mindestwert ' + pct(gpMin) };
+    var verlust = unter ? 0 : rundungsVerlust(zeilen, E, ziel, excel);
+    if (verlust) return { stufe: 'geschaeftsfuehrung', grund: rundungsGrund(verlust, E, ziel) };
     if (!unter) return { stufe: 'regulaer', grund: 'keine Preise unter der Kalkulation' };
     if (ziel === null) return { stufe: 'geschaeftsfuehrung', grund: 'Preise unter der Kalkulation; die Ziel-EBITA-Marge der Gesellschaft fehlt' };
     var haelt = haeltZiel(E.marge, ziel, excel);
@@ -8674,6 +8686,9 @@ table.guv td, table.guv th { white-space: nowrap; }
     return { jahr: jahr, tageWoche: tw, werktage: wBer, stundenTag: stdTag, soll: soll, tage: tage, quote: quote, abzug: ab, anwesenheit: anw, anwesenheitstage: stdTag ? anw / stdTag : 0, bruttofaktor: anw > 0 ? soll / anw : null };
   }
 
+  // Je Block und Wochentag: Stunden, Köpfe und davon die Köpfe, die nur die Mindestbesetzung stellt (Grundlage für leitungDazu)
+  function merkeFrei(B, tag, stunden, pos, ohne) { (B.frei = B.frei || []).push({ tag: tag, stunden: stunden, pos: pos, frei: Math.max(0, pos - ohne) }); }
+
   // ---------- Verteilung auf Wochentage (Einsatzmodell, ab 1.100) ----------
   // z.tagesanteile = 7 Gewichte (Montag bis Sonntag) für das Volumen je Betriebstag. Jeder Betriebstag erhält Hd = Stunden × Gewicht des Wochentags ÷ Σ(Gewicht × Betriebstage dieses Wochentags im Jahr),
   // je Block des Tages gilt der Anteil z.anteile (sonst nach Betriebsstunden) und die Positionen werden je Tag aufgerundet (mindestens die Mindestbesetzung). Ergebnis: Abdeckungsstunden als Summe über alle Tage,
@@ -8691,7 +8706,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       var g = gr[k], Hd = hAnw * w[g.wt] / zs, namen = Object.keys(g.ti.bloecke), aS = namen.reduce(function (a, b) { return a + (num(anteile[b]) || 0); }, 0);
       namen.forEach(function (b) {
         var bh = g.ti.bloecke[b], share = aS > 0 ? (num(anteile[b]) || 0) / aS : g.ti.stunden ? bh / g.ti.stunden : 0, bed = bh > 0 ? Hd * share / bh : 0, mi = mindZahl(mind[b], g.wt), pos = bh > 0 ? Math.max(mi, ceilTo(bed, einheit)) : 0;
-        var B = bl[b] = bl[b] || { stunden: 0, abd: 0, bedarf: 0, pos: 0 }; B.stunden += bh * g.c; B.abd += pos * bh * g.c; B.bedarf = Math.max(B.bedarf, bed); B.pos = Math.max(B.pos, pos); abd += pos * bh * g.c; tab[g.wt][b] = Math.max(tab[g.wt][b] || 0, pos);
+        var B = bl[b] = bl[b] || { stunden: 0, abd: 0, bedarf: 0, pos: 0 }; merkeFrei(B, g.wt, bh * g.c, pos, bh > 0 ? ceilTo(bed, einheit) : 0); B.stunden += bh * g.c; B.abd += pos * bh * g.c; B.bedarf = Math.max(B.bedarf, bed); B.pos = Math.max(B.pos, pos); abd += pos * bh * g.c; tab[g.wt][b] = Math.max(tab[g.wt][b] || 0, pos);
       });
     });
     return { abd: abd, bloecke: bl, tabelle: tab, betriebstage: n, anteile: w.map(function (x) { return x / w.reduce(function (a, b) { return a + b; }, 0); }) };
@@ -8746,7 +8761,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       namen.forEach(function (b) {
         var bh = g.ti.bloecke[b], gw = gewicht(bm, b, g.wt);
         var share = w[k] > 0 ? gw / w[k] : 0, bed = bh > 0 ? Hd * share / bh : 0, mi = mindZahl(mind[b], g.wt), pos = bh > 0 ? Math.max(mi, ceilTo(bed, einheit)) : 0;
-        var B = bl[b] = bl[b] || { stunden: 0, abd: 0, bedarf: 0, pos: 0 }; B.stunden += bh * g.c; B.abd += pos * bh * g.c; B.bedarf = Math.max(B.bedarf, bed); B.pos = Math.max(B.pos, pos); abd += pos * bh * g.c; tab[g.wt][b] = Math.max(tab[g.wt][b] || 0, pos);
+        var B = bl[b] = bl[b] || { stunden: 0, abd: 0, bedarf: 0, pos: 0 }; merkeFrei(B, g.wt, bh * g.c, pos, bh > 0 ? ceilTo(bed, einheit) : 0); B.stunden += bh * g.c; B.abd += pos * bh * g.c; B.bedarf = Math.max(B.bedarf, bed); B.pos = Math.max(B.pos, pos); abd += pos * bh * g.c; tab[g.wt][b] = Math.max(tab[g.wt][b] || 0, pos);
       });
     });
     return { abd: abd, bloecke: bl, tabelle: tab, betriebstage: n, gewichte: m };
@@ -8801,7 +8816,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       g.fen.forEach(function (w) {
         var b = w.block, be = hAnw * gew(g, w) / zs / w.dauer, mi = mindZahl(mind[b], g.wt), ohne = plan(w, be, mi), pos = Math.max(mi, ohne);
         if (mi > 0) mit[g.wt][b] = Math.max(mit[g.wt][b] || 0, mi);
-        var B = bl[b] = bl[b] || { stunden: 0, abd: 0, bedarf: 0, pos: 0, mind: 0 }, mh = Math.max(0, mi - ohne) * w.dauer * g.c; mStd += mh; B.mind += mh; B.stunden += w.dauer * g.c; B.abd += pos * w.dauer * g.c; B.bedarf = Math.max(B.bedarf, be); B.pos = Math.max(B.pos, pos);
+        var B = bl[b] = bl[b] || { stunden: 0, abd: 0, bedarf: 0, pos: 0, mind: 0 }, mh = Math.max(0, mi - ohne) * w.dauer * g.c; mStd += mh; B.mind += mh; merkeFrei(B, g.wt, w.dauer * g.c, pos, ohne); B.stunden += w.dauer * g.c; B.abd += pos * w.dauer * g.c; B.bedarf = Math.max(B.bedarf, be); B.pos = Math.max(B.pos, pos);
         abd += pos * w.dauer * g.c; std += w.dauer * g.c; tab[g.wt][b] = Math.max(tab[g.wt][b] || 0, pos); bed[g.wt][b] = Math.max(bed[g.wt][b] || 0, be);
       });
     });
@@ -8873,13 +8888,14 @@ table.guv td, table.guv th { white-space: nowrap; }
     var l = namen.map(function (b) {
       var bh = bo.bloecke[b], ant = aSum > 0 ? (num(anteile[b]) || 0) / aSum : (summeBh ? bh / summeBh : 0), pf = PW ? PW.bloecke[b] : null, hB = pf ? PW.hPz / pf.nutz + PW.hPr : hAnw;
       var bedarf = bh > 0 ? hB * ant / bh : 0, mi = mindMax((z.mindest || {})[b]);
-      return { name: b, stunden: bh, anteil: ant, bedarf: bedarf, mindest: mi, positionen: bh > 0 ? Math.max(mi, ceilTo(bedarf, einheit)) : 0 };
+      return { name: b, stunden: bh, anteil: ant, bedarf: bedarf, mindest: mi, ohneMindest: ceilTo(bedarf, einheit), positionen: bh > 0 ? Math.max(mi, ceilTo(bedarf, einheit)) : 0 };
     });
-    if (z.runden === 'tag') koepfeJeTag(l.map(function (x) { return { bedarf: x.bedarf, dauer: x.stunden }; })).forEach(function (n, i) { l[i].positionen = Math.max(l[i].mindest, n); });
+    if (z.runden === 'tag') koepfeJeTag(l.map(function (x) { return { bedarf: x.bedarf, dauer: x.stunden }; })).forEach(function (n, i) { l[i].ohneMindest = n; l[i].positionen = Math.max(l[i].mindest, n); });
+    l.forEach(function (x) { x.frei = [{ stunden: x.stunden, pos: x.positionen, frei: Math.max(0, x.positionen - x.ohneMindest) }]; delete x.ohneMindest; });
     return l;
   }
   function tagesBloecke(td, z) {
-    return Object.keys(td.bloecke).map(function (b) { var B = td.bloecke[b]; return { name: b, stunden: B.stunden, anteil: td.abd > 0 ? B.abd / td.abd : 0, bedarf: B.bedarf, mindest: mindMax((z.mindest || {})[b]), positionen: B.pos, mittel: B.stunden > 0 ? B.abd / B.stunden : 0 }; });
+    return Object.keys(td.bloecke).map(function (b) { var B = td.bloecke[b]; return { name: b, stunden: B.stunden, anteil: td.abd > 0 ? B.abd / td.abd : 0, bedarf: B.bedarf, mindest: mindMax((z.mindest || {})[b]), positionen: B.pos, mittel: B.stunden > 0 ? B.abd / B.stunden : 0, frei: B.frei }; });
   }
   // Faktoren der Pausenregelung an die Blöcke schreiben (Arbeitsstunden und Pausenstunden je Fensterstunde)
   function blockFaktoren(PW, bloecke) {
@@ -8894,6 +8910,43 @@ table.guv td, table.guv th { white-space: nowrap; }
   // Arbeits- und Pausenstunden eines Blocks mit p Positionen (Leitung, Abdeckung, Übergabe)
   function blockArbeit(b, p) { return p * b.stunden * (b.arbeitFaktor > 0 ? b.arbeitFaktor : 1); }
   function blockPause(b, p) { return p * b.stunden * (b.pausenFaktor > 0 ? b.pausenFaktor : 0); }
+  // Leitung über die Spanne (p Köpfe) in einem Block: Sie füllt zuerst Köpfe, die nur die Mindestbesetzung stellt; erst darüber kommen welche
+  // hinzu (je Schicht gilt der größere Wert). mittel = zusätzliche Köpfe im Mittel der Stunden, spitze = höchste Besetzung danach
+  function leitungDazu(b, p) {
+    var l = b.frei || [], dazu = l.reduce(function (a, x) { return a + x.stunden * Math.max(0, p - x.frei); }, 0);
+    if (!l.some(function (x) { return x.frei > 0; }) || !(b.stunden > 0)) return { mittel: p, spitze: b.positionen + p };
+    return { mittel: dazu / b.stunden, spitze: l.reduce(function (a, x) { return Math.max(a, x.pos + Math.max(0, p - x.frei)); }, 0) };
+  }
+  // Köpfe der Leitung auch in die Tabelle je Wochentag und Block schreiben
+  function leitungInTabelle(z, lei) {
+    if (!z.wochentage) return;
+    var neu = z.wochentage.tabelle.map(function (t) { return Object.assign({}, t); });
+    z.positionen.bloecke.forEach(function (b) {
+      var p = lei[b.name]; if (!p) return;
+      (b.frei || []).forEach(function (x) { neu[x.tag][b.name] = Math.max(neu[x.tag][b.name] || 0, x.pos + Math.max(0, p - x.frei)); });
+    });
+    z.wochentage.tabelle = neu;
+  }
+  // Köpfe der Leitung in die gerechnete Zeile übernehmen: Stunden, Pausen, FTE, Köpfe je Block und Schichtzuschlag
+  function leitungEintragen(z, lei, dazu, mehr, kx, jahr) {
+    leitungInTabelle(z, lei);
+    z.leitung = lei; z.abdeckung.stunden += mehr.arbeit;
+    pauseDazu(z.pause, mehr.arbeit, mehr.pause);
+    z.abdeckung.fteNetto = z.brutto.sollProKopf ? z.abdeckung.stunden / z.brutto.sollProKopf : 0;
+    z.brutto.fte = z.brutto.anwesenheitProKopf ? z.abdeckung.stunden / z.brutto.anwesenheitProKopf : 0;
+    // Die Leitungspositionen zählen als Köpfe je Block (Übergabe: Köpfe, Blöcke) und tragen den Schichtzuschlag ihres Blocks (bis 2.13 ohne beides, Version 2.14)
+    var gewL = {};
+    z.positionen.bloecke.forEach(function (b) {
+      var D = dazu[b.name] || { mittel: 0, spitze: b.positionen };
+      gewL[b.name] = blockGewicht(b) + D.mittel;
+      b.positionen = D.spitze; if (b.mittel !== undefined && b.stunden > 0) b.mittel += D.mittel;
+    });
+    z.positionen.spitze = z.positionen.bloecke.reduce(function (a, b) { return Math.max(a, b.positionen); }, 0);
+    if (kx && kx.regel && (kx.o.wochen === undefined || kx.o.wochen === null)) {
+      var zuL = zuschlagBerechnen(kategorieStundenK(kx.rg, jahr, kx.o, kx.regel), kx.regel, gewL), sfL = zuschlagSteuerfreiK(kx.rg, jahr, kx.o, kx.regel, gewL);
+      zuL.steuerfrei = sfL; zuL.steuerfreiAnteil = sfL === null ? null : (zuL.stunden ? sfL / zuL.stunden : 0); z.zuschlag = zuL;
+    }
+  }
   function blockGewicht(b) { return b.mittel !== undefined ? b.mittel : b.positionen; }
   function arbeitsStunden(PW, bloecke, abdF) {
     return PW ? bloecke.reduce(function (a, b) { return a + blockArbeit(b, blockGewicht(b)); }, 0) : abdF;
@@ -9015,6 +9068,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       return zz;
     });
     // E11 Leitung: je Bereich und Block = ceil(Positionen der geführten Qualifikationen / Spanne); bei spanneSchicht mindestens 1, wenn geführt wird.
+    // Eine Mindestbesetzung der Leitung kommt nicht obendrauf: Je Block gilt der größere Wert (PZT-93).
     // Die Leitung erhöht die Abdeckungsstunden der leitenden Zeile (und damit Netto-/Brutto-FTE); sie ist eine abgeleitete Position, kein eigener Leistungsbedarf.
     var nachBereich = {};
     zeilen.forEach(function (z) { if (!z.fehler) { var k = z.bereichId || z.bereich || ''; (nachBereich[k] = nachBereich[k] || []).push(z); } });
@@ -9022,7 +9076,7 @@ table.guv td, table.guv th { white-space: nowrap; }
       if (z.fehler) return; var N = num(z.spanne); if (!(N > 0)) return;
       var grp = nachBereich[z.bereichId || z.bereich || ''] || [];
       var gef = (Array.isArray(z.fuehrt) && z.fuehrt.length ? z.fuehrt : grp.filter(function (x) { return !(num(x.spanne) > 0); }).map(function (x) { return x.funktionId; }));
-      var lei = {}, extra = 0, extraP = 0;
+      var lei = {}, dazu = {}, geleitet = false, extra = 0, extraP = 0;
       (z.positionen.bloecke || []).forEach(function (b) {
         var sum = 0;
         grp.forEach(function (x) {
@@ -9032,28 +9086,12 @@ table.guv td, table.guv th { white-space: nowrap; }
         });
         if (!(sum > 0)) return;
         var p = Math.ceil(sum / N - 1e-9); if (z.spanneSchicht) p = Math.max(1, p);
-        lei[b.name] = p; extra += blockArbeit(b, p); extraP += blockPause(b, p);
+        var D = dazu[b.name] = leitungDazu(b, p);
+        lei[b.name] = p; geleitet = geleitet || b.stunden > 0; extra += blockArbeit(b, D.mittel); extraP += blockPause(b, D.mittel);
       });
-      if (extra > 0) {
-        z.leitung = lei; z.abdeckung.stunden += extra;
-        pauseDazu(z.pause, extra, extraP);
-        z.abdeckung.fteNetto = z.brutto.sollProKopf ? z.abdeckung.stunden / z.brutto.sollProKopf : 0;
-        z.brutto.fte = z.brutto.anwesenheitProKopf ? z.abdeckung.stunden / z.brutto.anwesenheitProKopf : 0;
-        // Die Leitungspositionen zählen als Köpfe je Block (Übergabe: Köpfe, Blöcke) und tragen den Schichtzuschlag ihres Blocks (bis 2.13 ohne beides, Version 2.14)
-        var gewL = {};
-        z.positionen.bloecke.forEach(function (b) {
-          var p = lei[b.name] || 0;
-          gewL[b.name] = (b.mittel !== undefined ? b.mittel : b.positionen) + p;
-          b.positionen += p; if (b.mittel !== undefined && b.stunden > 0) b.mittel += p;
-        });
-        z.positionen.spitze = z.positionen.bloecke.reduce(function (a, b) { return Math.max(a, b.positionen); }, 0);
-        var kx = kontext[z.id];
-        if (kx && kx.regel && (kx.o.wochen === undefined || kx.o.wochen === null)) {
-          var zuL = zuschlagBerechnen(kategorieStundenK(kx.rg, jahr, kx.o, kx.regel), kx.regel, gewL), sfL = zuschlagSteuerfreiK(kx.rg, jahr, kx.o, kx.regel, gewL);
-          zuL.steuerfrei = sfL; zuL.steuerfreiAnteil = sfL === null ? null : (zuL.stunden ? sfL / zuL.stunden : 0); z.zuschlag = zuL;
-        }
-      }
+      if (geleitet) leitungEintragen(z, lei, dazu, { arbeit: extra, pause: extraP }, kontext[z.id], jahr);
     });
+    zeilen.forEach(function (z) { if (!z.fehler) z.positionen.bloecke.forEach(function (b) { delete b.frei; }); });
     // Pool je Funktion: die Köpfe aller Bereiche zusammen, einmal gerundet (Springer decken mehrere Bereiche ab). Liegen Bereiche in verschiedenen Ländern, gibt es je Land einen eigenen Pool.
     var pools = {}, einheit = e.poolEinheit === undefined || e.poolEinheit === null ? 1 : num(e.poolEinheit) || 0, laenderZ = {};
     zeilen.forEach(function (z) { if (!z.fehler) laenderZ[z.land || ''] = 1; });
@@ -9823,31 +9861,43 @@ table.guv td, table.guv th { white-space: nowrap; }
     return T.join(' ; ');
   }
   function markiere(el) { try { el.select(); } catch (e) { /* Feldart ohne Markierung */ } }
+  // Im Feld stehen keine Tausenderpunkte; beim Verlassen ohne Änderung kommt die Anzeige zurück
+  function feldOhnePunkte(el, mitMaus) {
+    el._zahlText = null;
+    if (!GRUPPIERT.test(el.value)) return;
+    var roh = el.value.replace(/\./g, ''), ganz = el.selectionStart === 0 && el.selectionEnd === el.value.length;
+    el._zahlText = el.value; el._zahlRoh = roh;
+    if (el.defaultValue === el.value) el.defaultValue = roh;   // Werkzeuge erkennen „unverändert“ am Vorgabewert
+    el.value = roh;
+    if (ganz && !mitMaus) markiere(el);
+  }
+  function feldMitPunkten(el) {
+    if (!el || !el._zahlText) return;
+    if (el.defaultValue === el._zahlRoh) el.defaultValue = el._zahlText;
+    if (el.value === el._zahlRoh) el.value = el._zahlText;
+    el._zahlText = null;
+  }
   function anzeige(fenster, auswahl) {
-    var maus = null;
+    var maus = null, frisch = null;   // frisch: Feld, das mit der Tastatur erreicht und noch nicht bearbeitet ist
     function istFeld(el) { return !!(el && el.matches && el.matches(auswahl) && !el.readOnly); }
-    fenster.addEventListener('mousedown', function (e) { maus = istFeld(e.target) && e.target !== document.activeElement ? e.target : null; }, true);
-    // Nur ein Klick ohne Ziehen markiert: Wer mit der Maus einen Teil auswählt, behält ihn
+    fenster.addEventListener('mousedown', function (e) {
+      var el = e.target; maus = istFeld(el) && (el !== document.activeElement || el === frisch) ? el : null; frisch = null;
+    }, true);
+    fenster.addEventListener('keydown', function (e) { if (e.target === frisch) frisch = null; }, true);
+    // Nur ein Klick ohne Ziehen markiert: Wer mit der Maus einen Teil auswählt, behält ihn. Nach der Tabulatortaste markiert auch der erste
+    // Klick in das schon aktive Feld; sonst landet die neue Zahl mitten in der alten. Der nächste Klick setzt die Schreibmarke
     fenster.addEventListener('click', function (e) {
-      var el = maus; maus = null;
-      if (el && el === e.target && el === document.activeElement && el.selectionStart === el.selectionEnd) markiere(el);
+      var el = maus, wert = el && el.value; maus = null;
+      if (!el || el !== e.target || el !== document.activeElement) return;
+      if (el.selectionStart === el.selectionEnd) markiere(el);
+      // Nach der Tabulatortaste ist schon alles markiert; der Browser hebt das erst nach dem Klick auf. Ist schon getippt, bleibt es dabei
+      else if (el.selectionStart === 0 && el.selectionEnd === el.value.length) setTimeout(function () { if (el === document.activeElement && el.value === wert) markiere(el); }, 0);
     }, true);
     fenster.addEventListener('focusin', function (e) {
       var el = e.target; if (!istFeld(el)) return;
-      el._zahlText = null;
-      if (!GRUPPIERT.test(el.value)) return;
-      var roh = el.value.replace(/\./g, ''), ganz = el.selectionStart === 0 && el.selectionEnd === el.value.length;
-      el._zahlText = el.value; el._zahlRoh = roh;
-      if (el.defaultValue === el.value) el.defaultValue = roh;   // Werkzeuge erkennen „unverändert“ am Vorgabewert
-      el.value = roh;
-      if (ganz && maus !== el) markiere(el);
+      frisch = maus === el ? null : el; feldOhnePunkte(el, maus === el);
     }, true);
-    fenster.addEventListener('focusout', function (e) {
-      var el = e.target; if (!el || !el._zahlText) return;
-      if (el.defaultValue === el._zahlRoh) el.defaultValue = el._zahlText;
-      if (el.value === el._zahlRoh) el.value = el._zahlText;
-      el._zahlText = null;
-    }, true);
+    fenster.addEventListener('focusout', function (e) { feldMitPunkten(e.target); }, true);
   }
 
   var api = { lesen: lesen, rechnen: rechnen, feld: feld, umfeld: umfeld, anzeige: anzeige };
@@ -14490,7 +14540,7 @@ document.addEventListener('keydown', function (e) {
     if (typeof P.zielmarge !== 'number') add('gelb', 'Ziel-EBITA-Marge der Gesellschaft fehlt: Die Freigabe kann Preise unter der Kalkulation nicht einstufen', 'projekt', 'Regel', { feld: 'zielmarge' });
     gpPruefung(P, add);
     [laufzeitPruefung, restbuchwertPruefung, zuschlagPruefung, annahmenPruefung, planungPruefungen, wertePruefung, indexPruefung, beitragPruefung, overheadPruefung, massnahmenPruefung, abrechnungPruefung].forEach(function (f) { f(P, add); });
-    [untergrenzePruefung, zielPruefungen, vorschlagPruefungen, einmaligPruefungen, guvPruefung, deckungPruefung, angebotPruefung].forEach(function (f) { f(P, R, add); });
+    [untergrenzePruefung, mengenPruefung, zielPruefungen, vorschlagPruefungen, einmaligPruefungen, guvPruefung, deckungPruefung, angebotPruefung].forEach(function (f) { f(P, R, add); });
     var st = (P.saetze || {}).standard || {};
     if (!K.SATZ_FELDER.some(function (f) { return st[f]; })) add('gelb', 'Standardsätze der Gesellschaft fehlen: Gewinn, Risiko und Umlagen sind 0', 'zuschlaege', 'Regel', { feld: 'saetze.standard.gewinn' });
     // Sozialversicherung des Arbeitgebers: ohne Satz rechnet der Kern mit 0 %. Bewusst keine Vorbelegung, weil die Sätze je Land
@@ -14625,7 +14675,7 @@ document.addEventListener('keydown', function (e) {
     if (R) {
       var f = freigabeJetzt();
       h += '<div class="card"><div class="freigabe"><span class="dot ' + (f.stufe === 'gesperrt' ? 'rot' : f.stufe === 'regulaer' ? 'gruen' : 'gelb') + '" style="width:14px;height:14px"></span><div><div class="stufe">Freigabe: ' + esc(FREIGABE[f.stufe] || f.stufe) + '</div><div class="dim">' + esc(f.grund) + '</div></div></div>' +
-        '<p class="hinweis">Regulär: keine Preise unter der Kalkulation. Zu prüfen: Preis unter den Selbstkosten der Simulation bei der gewählten Sicherheit oder neuer Stand noch nicht übernommen; Punkt unten mit Begründung abhaken. Vertriebsleitung: Preise unter der Kalkulation bei gehaltener Ziel-EBITA-Marge. Geschäftsführung: Preise unter der Kalkulation, und die Ziel-EBITA-Marge ist unterschritten oder nicht gesetzt; außerdem immer bei einer GP-Marge im Walkaway unter dem Mindestwert. Gesperrt: Fehlerzeilen in der Überleitung.</p></div>';
+        '<p class="hinweis">Regulär: keine Preise unter der Kalkulation. Zu prüfen: Preis unter den Selbstkosten der Simulation bei der gewählten Sicherheit, neuer Stand noch nicht übernommen oder Menge wahrscheinlich vertippt; Punkt unten mit Begründung abhaken. Vertriebsleitung: Preise unter der Kalkulation bei gehaltener Ziel-EBITA-Marge. Geschäftsführung: Preise von Hand, im Staffelpreis oder durch Rundung unter der Kalkulation, und die Ziel-EBITA-Marge ist unterschritten oder nicht gesetzt; außerdem immer bei einer GP-Marge im Walkaway unter dem Mindestwert. Gesperrt: Fehlerzeilen in der Überleitung.</p></div>';
     }
     var gruppen = [['rot', 'Fehler'], ['gelb', 'Zu prüfen'], ['info', 'Hinweise']];
     h += '<div class="card"><div class="card-kopf"><h3>Prüfungen</h3><div class="aktionen"><span class="chip ' + (q.stufe === 'rot' ? 'rot' : q.stufe === 'gelb' ? 'gelb' : q.stufe === 'gruen' ? 'ok' : '') + '">' + esc(q.text) + '</span></div></div>';
@@ -15696,7 +15746,7 @@ document.addEventListener('keydown', function (e) {
     var summeJetzt = V.pruefsumme(stripVerwaltung(P)), gleich = L.filter(function (s) { return summeJetzt === s.pruefsumme; })[0];
     h += '<div class="card"><h3>Stand einfrieren</h3><div class="felder eng">' +
       '<div class="feld"><label for="st-titel">Titel</label><input type="text" id="st-titel" value="' + esc(S.standTitel || ('Runde ' + (L.length + 1))) + '" autocomplete="off"></div>' +
-      '<div class="feld"><label for="st-bearb">Bearbeiter</label><input type="text" id="st-bearb" value="' + esc(k.bearbeiter || '') + '" placeholder="Pflicht für die Freigabe" autocomplete="off"></div></div>' +
+      '<div class="feld"><label for="st-bearb">Bearbeiter</label><input type="text" id="st-bearb" value="' + esc(k.bearbeiter || '') + '" placeholder="Name (Pflicht)" aria-required="true" title="Die Freigabe erteilt eine zweite Person; dafür muss feststehen, wer den Stand bearbeitet hat." autocomplete="off"></div></div>' +
       '<div class="aktionen" style="margin-top:10px"><button type="button" class="btn prim" data-act="st-frieren"' + (ok() ? '' : ' disabled') + '>Einfrieren</button>' +
       (gleich ? '<span class="dim" style="margin-left:10px">Der Arbeitsstand entspricht „' + esc(gleich.titel || gleich.id) + '“.</span>' : '') + '</div>' +
       (ok() ? '<p class="hinweis">Freigabestufe heute: <b>' + esc(FREIGABE[freigabeJetzt().stufe]) + '</b> – ' + esc(freigabeJetzt().grund) + '.</p>' : '<p class="hinweis red">Gesperrt: Eine Kalkulation mit Fehlern lässt sich nicht einfrieren.</p>') + '</div>';
@@ -15743,6 +15793,7 @@ document.addEventListener('keydown', function (e) {
   Object.assign(AKTIONEN, {
     'st-frieren': function () {
       var t = ($('#st-titel') || {}).value || '', b = (($('#st-bearb') || {}).value || '').trim();
+      if (!b) { melde('Bitte den Bearbeiter eintragen. Ohne ihn lässt sich der Stand nicht freigeben.'); S.standTitel = t; var fb = $('#st-bearb'); if (fb) fb.focus(); return; }
       var st = V.friere(S.P, { titel: t.trim(), bearbeiter: b, freigabepunkte: freigabeFuerStand() });
       if (st.gesperrt) { melde('Einfrieren nicht möglich: ' + st.fehler[0]); return; }
       if ((S.P.staende || []).some(function (x) { return x.id === st.id; })) st.id += '-' + ((S.P.staende || []).length + 1);
@@ -16408,6 +16459,27 @@ document.addEventListener('keydown', function (e) {
     var satz = K.saetze(P, 'standard', R.jahre[0]).risiko, v = (P.risiko || {}).vorschlag;
     if (istZahl(G.risikosatzNoetig) && G.risikosatzNoetig > satz + 0.00005 && !(v && istZahl(v.satz)))
       add('gelb', 'Risikosatz ' + pct(satz, 1) + ' reicht für ' + sicher + ' nicht; nötig sind ' + pct(G.risikosatzNoetig, 1), 'risiko', 'Regel', { feld: 'saetze.standard.risiko' });
+  }
+  // Menge wahrscheinlich vertippt (Nr. 119): mindestens das Zehnfache oder höchstens ein Zehntel der übernommenen Menge, ohne übernommene
+  // Menge das Hundertfache zwischen zwei Jahren. Die Eingabe bleibt führend, die Freigabe braucht aber eine Begründung
+  function mengeJahr(m, j) { var v = m && typeof m === 'object' ? m[j] : m; return istZahl(v) && v > 0 ? v : null; }
+  function weitWeg(a, b, faktor) { return a !== null && b !== null && (a / b >= faktor || b / a >= faktor); }
+  function mengenSprung(p, jahre) {
+    var g = p.abgleich && p.abgleich.werte ? p.abgleich.werte.mengen : null, vor = null, treffer = null;
+    if (p.uebersteuert && p.uebersteuert.mengen) return null;
+    jahre.forEach(function (j) {
+      var v = mengeJahr(p.mengen, j), soll = mengeJahr(g, j), ref = soll !== null ? soll : vor;
+      if (!treffer && weitWeg(v, ref, soll !== null ? 10 : 100)) treffer = (p.name || p.id) + ' ' + j + ': ' + zahl(v, 0) + ' statt ' + zahl(ref, 0) + (soll !== null ? '' : ' im Vorjahr');
+      if (v !== null) vor = v;
+    });
+    return treffer;
+  }
+  function mengenPruefung(P, R, add) {
+    if (!R || !R.jahre) return;
+    (P.preise || []).forEach(function (p, i) {
+      var t = mengenSprung(p, R.jahre);
+      if (t) add('gelb', 'Menge wahrscheinlich vertippt: ' + t, 'preise', 'Freigabe prüfen', { feld: 'preise.' + i + '.mengen', sel: p.id, freigabe: true });
+    });
   }
   // Offene und begründete Punkte der Freigabe
   function freigabePunkte() {

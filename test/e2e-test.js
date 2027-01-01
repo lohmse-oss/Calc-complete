@@ -416,7 +416,7 @@ function seiteHilfen() {
     // Stand einfrieren: ein Schritt
     await pg.evaluate(() => E2E.geh('staende'));
     const F0 = await akte();
-    await pg.evaluate(async () => { const b = document.querySelector('#main [data-act="st-frieren"]'); if (b) { b.click(); await E2E.warte(); } });
+    await pg.evaluate(async () => { const b = document.querySelector('#main [data-act="st-frieren"]'); if (b) { document.querySelector('#st-bearb').value = 'Anna Kalk'; b.click(); await E2E.warte(); } });
     ok(await akte() !== F0 && JSON.parse(await akte()).staende.length >= 1, 'Stand eingefroren');
     await pg.evaluate(() => E2E.taste('z')); ok(await akte() === F0, 'Rückgängig nimmt das Einfrieren zurück');
     // Fokus im Eingabefeld: Strg+Z gehört dem Feld, nicht dem Projekt

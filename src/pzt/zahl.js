@@ -198,31 +198,43 @@
     return T.join(' ; ');
   }
   function markiere(el) { try { el.select(); } catch (e) { /* Feldart ohne Markierung */ } }
+  // Im Feld stehen keine Tausenderpunkte; beim Verlassen ohne Änderung kommt die Anzeige zurück
+  function feldOhnePunkte(el, mitMaus) {
+    el._zahlText = null;
+    if (!GRUPPIERT.test(el.value)) return;
+    var roh = el.value.replace(/\./g, ''), ganz = el.selectionStart === 0 && el.selectionEnd === el.value.length;
+    el._zahlText = el.value; el._zahlRoh = roh;
+    if (el.defaultValue === el.value) el.defaultValue = roh;   // Werkzeuge erkennen „unverändert“ am Vorgabewert
+    el.value = roh;
+    if (ganz && !mitMaus) markiere(el);
+  }
+  function feldMitPunkten(el) {
+    if (!el || !el._zahlText) return;
+    if (el.defaultValue === el._zahlRoh) el.defaultValue = el._zahlText;
+    if (el.value === el._zahlRoh) el.value = el._zahlText;
+    el._zahlText = null;
+  }
   function anzeige(fenster, auswahl) {
-    var maus = null;
+    var maus = null, frisch = null;   // frisch: Feld, das mit der Tastatur erreicht und noch nicht bearbeitet ist
     function istFeld(el) { return !!(el && el.matches && el.matches(auswahl) && !el.readOnly); }
-    fenster.addEventListener('mousedown', function (e) { maus = istFeld(e.target) && e.target !== document.activeElement ? e.target : null; }, true);
-    // Nur ein Klick ohne Ziehen markiert: Wer mit der Maus einen Teil auswählt, behält ihn
+    fenster.addEventListener('mousedown', function (e) {
+      var el = e.target; maus = istFeld(el) && (el !== document.activeElement || el === frisch) ? el : null; frisch = null;
+    }, true);
+    fenster.addEventListener('keydown', function (e) { if (e.target === frisch) frisch = null; }, true);
+    // Nur ein Klick ohne Ziehen markiert: Wer mit der Maus einen Teil auswählt, behält ihn. Nach der Tabulatortaste markiert auch der erste
+    // Klick in das schon aktive Feld; sonst landet die neue Zahl mitten in der alten. Der nächste Klick setzt die Schreibmarke
     fenster.addEventListener('click', function (e) {
-      var el = maus; maus = null;
-      if (el && el === e.target && el === document.activeElement && el.selectionStart === el.selectionEnd) markiere(el);
+      var el = maus, wert = el && el.value; maus = null;
+      if (!el || el !== e.target || el !== document.activeElement) return;
+      if (el.selectionStart === el.selectionEnd) markiere(el);
+      // Nach der Tabulatortaste ist schon alles markiert; der Browser hebt das erst nach dem Klick auf. Ist schon getippt, bleibt es dabei
+      else if (el.selectionStart === 0 && el.selectionEnd === el.value.length) setTimeout(function () { if (el === document.activeElement && el.value === wert) markiere(el); }, 0);
     }, true);
     fenster.addEventListener('focusin', function (e) {
       var el = e.target; if (!istFeld(el)) return;
-      el._zahlText = null;
-      if (!GRUPPIERT.test(el.value)) return;
-      var roh = el.value.replace(/\./g, ''), ganz = el.selectionStart === 0 && el.selectionEnd === el.value.length;
-      el._zahlText = el.value; el._zahlRoh = roh;
-      if (el.defaultValue === el.value) el.defaultValue = roh;   // Werkzeuge erkennen „unverändert“ am Vorgabewert
-      el.value = roh;
-      if (ganz && maus !== el) markiere(el);
+      frisch = maus === el ? null : el; feldOhnePunkte(el, maus === el);
     }, true);
-    fenster.addEventListener('focusout', function (e) {
-      var el = e.target; if (!el || !el._zahlText) return;
-      if (el.defaultValue === el._zahlRoh) el.defaultValue = el._zahlText;
-      if (el.value === el._zahlRoh) el.value = el._zahlText;
-      el._zahlText = null;
-    }, true);
+    fenster.addEventListener('focusout', function (e) { feldMitPunkten(e.target); }, true);
   }
 
   var api = { lesen: lesen, rechnen: rechnen, feld: feld, umfeld: umfeld, anzeige: anzeige };

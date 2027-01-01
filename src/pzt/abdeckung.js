@@ -315,6 +315,9 @@
     return { jahr: jahr, tageWoche: tw, werktage: wBer, stundenTag: stdTag, soll: soll, tage: tage, quote: quote, abzug: ab, anwesenheit: anw, anwesenheitstage: stdTag ? anw / stdTag : 0, bruttofaktor: anw > 0 ? soll / anw : null };
   }
 
+  // Je Block und Wochentag: Stunden, Köpfe und davon die Köpfe, die nur die Mindestbesetzung stellt (Grundlage für leitungDazu)
+  function merkeFrei(B, tag, stunden, pos, ohne) { (B.frei = B.frei || []).push({ tag: tag, stunden: stunden, pos: pos, frei: Math.max(0, pos - ohne) }); }
+
   // ---------- Verteilung auf Wochentage (Einsatzmodell, ab 1.100) ----------
   // z.tagesanteile = 7 Gewichte (Montag bis Sonntag) für das Volumen je Betriebstag. Jeder Betriebstag erhält Hd = Stunden × Gewicht des Wochentags ÷ Σ(Gewicht × Betriebstage dieses Wochentags im Jahr),
   // je Block des Tages gilt der Anteil z.anteile (sonst nach Betriebsstunden) und die Positionen werden je Tag aufgerundet (mindestens die Mindestbesetzung). Ergebnis: Abdeckungsstunden als Summe über alle Tage,
@@ -332,7 +335,7 @@
       var g = gr[k], Hd = hAnw * w[g.wt] / zs, namen = Object.keys(g.ti.bloecke), aS = namen.reduce(function (a, b) { return a + (num(anteile[b]) || 0); }, 0);
       namen.forEach(function (b) {
         var bh = g.ti.bloecke[b], share = aS > 0 ? (num(anteile[b]) || 0) / aS : g.ti.stunden ? bh / g.ti.stunden : 0, bed = bh > 0 ? Hd * share / bh : 0, mi = mindZahl(mind[b], g.wt), pos = bh > 0 ? Math.max(mi, ceilTo(bed, einheit)) : 0;
-        var B = bl[b] = bl[b] || { stunden: 0, abd: 0, bedarf: 0, pos: 0 }; B.stunden += bh * g.c; B.abd += pos * bh * g.c; B.bedarf = Math.max(B.bedarf, bed); B.pos = Math.max(B.pos, pos); abd += pos * bh * g.c; tab[g.wt][b] = Math.max(tab[g.wt][b] || 0, pos);
+        var B = bl[b] = bl[b] || { stunden: 0, abd: 0, bedarf: 0, pos: 0 }; merkeFrei(B, g.wt, bh * g.c, pos, bh > 0 ? ceilTo(bed, einheit) : 0); B.stunden += bh * g.c; B.abd += pos * bh * g.c; B.bedarf = Math.max(B.bedarf, bed); B.pos = Math.max(B.pos, pos); abd += pos * bh * g.c; tab[g.wt][b] = Math.max(tab[g.wt][b] || 0, pos);
       });
     });
     return { abd: abd, bloecke: bl, tabelle: tab, betriebstage: n, anteile: w.map(function (x) { return x / w.reduce(function (a, b) { return a + b; }, 0); }) };
@@ -387,7 +390,7 @@
       namen.forEach(function (b) {
         var bh = g.ti.bloecke[b], gw = gewicht(bm, b, g.wt);
         var share = w[k] > 0 ? gw / w[k] : 0, bed = bh > 0 ? Hd * share / bh : 0, mi = mindZahl(mind[b], g.wt), pos = bh > 0 ? Math.max(mi, ceilTo(bed, einheit)) : 0;
-        var B = bl[b] = bl[b] || { stunden: 0, abd: 0, bedarf: 0, pos: 0 }; B.stunden += bh * g.c; B.abd += pos * bh * g.c; B.bedarf = Math.max(B.bedarf, bed); B.pos = Math.max(B.pos, pos); abd += pos * bh * g.c; tab[g.wt][b] = Math.max(tab[g.wt][b] || 0, pos);
+        var B = bl[b] = bl[b] || { stunden: 0, abd: 0, bedarf: 0, pos: 0 }; merkeFrei(B, g.wt, bh * g.c, pos, bh > 0 ? ceilTo(bed, einheit) : 0); B.stunden += bh * g.c; B.abd += pos * bh * g.c; B.bedarf = Math.max(B.bedarf, bed); B.pos = Math.max(B.pos, pos); abd += pos * bh * g.c; tab[g.wt][b] = Math.max(tab[g.wt][b] || 0, pos);
       });
     });
     return { abd: abd, bloecke: bl, tabelle: tab, betriebstage: n, gewichte: m };
@@ -442,7 +445,7 @@
       g.fen.forEach(function (w) {
         var b = w.block, be = hAnw * gew(g, w) / zs / w.dauer, mi = mindZahl(mind[b], g.wt), ohne = plan(w, be, mi), pos = Math.max(mi, ohne);
         if (mi > 0) mit[g.wt][b] = Math.max(mit[g.wt][b] || 0, mi);
-        var B = bl[b] = bl[b] || { stunden: 0, abd: 0, bedarf: 0, pos: 0, mind: 0 }, mh = Math.max(0, mi - ohne) * w.dauer * g.c; mStd += mh; B.mind += mh; B.stunden += w.dauer * g.c; B.abd += pos * w.dauer * g.c; B.bedarf = Math.max(B.bedarf, be); B.pos = Math.max(B.pos, pos);
+        var B = bl[b] = bl[b] || { stunden: 0, abd: 0, bedarf: 0, pos: 0, mind: 0 }, mh = Math.max(0, mi - ohne) * w.dauer * g.c; mStd += mh; B.mind += mh; merkeFrei(B, g.wt, w.dauer * g.c, pos, ohne); B.stunden += w.dauer * g.c; B.abd += pos * w.dauer * g.c; B.bedarf = Math.max(B.bedarf, be); B.pos = Math.max(B.pos, pos);
         abd += pos * w.dauer * g.c; std += w.dauer * g.c; tab[g.wt][b] = Math.max(tab[g.wt][b] || 0, pos); bed[g.wt][b] = Math.max(bed[g.wt][b] || 0, be);
       });
     });
@@ -514,13 +517,14 @@
     var l = namen.map(function (b) {
       var bh = bo.bloecke[b], ant = aSum > 0 ? (num(anteile[b]) || 0) / aSum : (summeBh ? bh / summeBh : 0), pf = PW ? PW.bloecke[b] : null, hB = pf ? PW.hPz / pf.nutz + PW.hPr : hAnw;
       var bedarf = bh > 0 ? hB * ant / bh : 0, mi = mindMax((z.mindest || {})[b]);
-      return { name: b, stunden: bh, anteil: ant, bedarf: bedarf, mindest: mi, positionen: bh > 0 ? Math.max(mi, ceilTo(bedarf, einheit)) : 0 };
+      return { name: b, stunden: bh, anteil: ant, bedarf: bedarf, mindest: mi, ohneMindest: ceilTo(bedarf, einheit), positionen: bh > 0 ? Math.max(mi, ceilTo(bedarf, einheit)) : 0 };
     });
-    if (z.runden === 'tag') koepfeJeTag(l.map(function (x) { return { bedarf: x.bedarf, dauer: x.stunden }; })).forEach(function (n, i) { l[i].positionen = Math.max(l[i].mindest, n); });
+    if (z.runden === 'tag') koepfeJeTag(l.map(function (x) { return { bedarf: x.bedarf, dauer: x.stunden }; })).forEach(function (n, i) { l[i].ohneMindest = n; l[i].positionen = Math.max(l[i].mindest, n); });
+    l.forEach(function (x) { x.frei = [{ stunden: x.stunden, pos: x.positionen, frei: Math.max(0, x.positionen - x.ohneMindest) }]; delete x.ohneMindest; });
     return l;
   }
   function tagesBloecke(td, z) {
-    return Object.keys(td.bloecke).map(function (b) { var B = td.bloecke[b]; return { name: b, stunden: B.stunden, anteil: td.abd > 0 ? B.abd / td.abd : 0, bedarf: B.bedarf, mindest: mindMax((z.mindest || {})[b]), positionen: B.pos, mittel: B.stunden > 0 ? B.abd / B.stunden : 0 }; });
+    return Object.keys(td.bloecke).map(function (b) { var B = td.bloecke[b]; return { name: b, stunden: B.stunden, anteil: td.abd > 0 ? B.abd / td.abd : 0, bedarf: B.bedarf, mindest: mindMax((z.mindest || {})[b]), positionen: B.pos, mittel: B.stunden > 0 ? B.abd / B.stunden : 0, frei: B.frei }; });
   }
   // Faktoren der Pausenregelung an die Blöcke schreiben (Arbeitsstunden und Pausenstunden je Fensterstunde)
   function blockFaktoren(PW, bloecke) {
@@ -535,6 +539,43 @@
   // Arbeits- und Pausenstunden eines Blocks mit p Positionen (Leitung, Abdeckung, Übergabe)
   function blockArbeit(b, p) { return p * b.stunden * (b.arbeitFaktor > 0 ? b.arbeitFaktor : 1); }
   function blockPause(b, p) { return p * b.stunden * (b.pausenFaktor > 0 ? b.pausenFaktor : 0); }
+  // Leitung über die Spanne (p Köpfe) in einem Block: Sie füllt zuerst Köpfe, die nur die Mindestbesetzung stellt; erst darüber kommen welche
+  // hinzu (je Schicht gilt der größere Wert). mittel = zusätzliche Köpfe im Mittel der Stunden, spitze = höchste Besetzung danach
+  function leitungDazu(b, p) {
+    var l = b.frei || [], dazu = l.reduce(function (a, x) { return a + x.stunden * Math.max(0, p - x.frei); }, 0);
+    if (!l.some(function (x) { return x.frei > 0; }) || !(b.stunden > 0)) return { mittel: p, spitze: b.positionen + p };
+    return { mittel: dazu / b.stunden, spitze: l.reduce(function (a, x) { return Math.max(a, x.pos + Math.max(0, p - x.frei)); }, 0) };
+  }
+  // Köpfe der Leitung auch in die Tabelle je Wochentag und Block schreiben
+  function leitungInTabelle(z, lei) {
+    if (!z.wochentage) return;
+    var neu = z.wochentage.tabelle.map(function (t) { return Object.assign({}, t); });
+    z.positionen.bloecke.forEach(function (b) {
+      var p = lei[b.name]; if (!p) return;
+      (b.frei || []).forEach(function (x) { neu[x.tag][b.name] = Math.max(neu[x.tag][b.name] || 0, x.pos + Math.max(0, p - x.frei)); });
+    });
+    z.wochentage.tabelle = neu;
+  }
+  // Köpfe der Leitung in die gerechnete Zeile übernehmen: Stunden, Pausen, FTE, Köpfe je Block und Schichtzuschlag
+  function leitungEintragen(z, lei, dazu, mehr, kx, jahr) {
+    leitungInTabelle(z, lei);
+    z.leitung = lei; z.abdeckung.stunden += mehr.arbeit;
+    pauseDazu(z.pause, mehr.arbeit, mehr.pause);
+    z.abdeckung.fteNetto = z.brutto.sollProKopf ? z.abdeckung.stunden / z.brutto.sollProKopf : 0;
+    z.brutto.fte = z.brutto.anwesenheitProKopf ? z.abdeckung.stunden / z.brutto.anwesenheitProKopf : 0;
+    // Die Leitungspositionen zählen als Köpfe je Block (Übergabe: Köpfe, Blöcke) und tragen den Schichtzuschlag ihres Blocks (bis 2.13 ohne beides, Version 2.14)
+    var gewL = {};
+    z.positionen.bloecke.forEach(function (b) {
+      var D = dazu[b.name] || { mittel: 0, spitze: b.positionen };
+      gewL[b.name] = blockGewicht(b) + D.mittel;
+      b.positionen = D.spitze; if (b.mittel !== undefined && b.stunden > 0) b.mittel += D.mittel;
+    });
+    z.positionen.spitze = z.positionen.bloecke.reduce(function (a, b) { return Math.max(a, b.positionen); }, 0);
+    if (kx && kx.regel && (kx.o.wochen === undefined || kx.o.wochen === null)) {
+      var zuL = zuschlagBerechnen(kategorieStundenK(kx.rg, jahr, kx.o, kx.regel), kx.regel, gewL), sfL = zuschlagSteuerfreiK(kx.rg, jahr, kx.o, kx.regel, gewL);
+      zuL.steuerfrei = sfL; zuL.steuerfreiAnteil = sfL === null ? null : (zuL.stunden ? sfL / zuL.stunden : 0); z.zuschlag = zuL;
+    }
+  }
   function blockGewicht(b) { return b.mittel !== undefined ? b.mittel : b.positionen; }
   function arbeitsStunden(PW, bloecke, abdF) {
     return PW ? bloecke.reduce(function (a, b) { return a + blockArbeit(b, blockGewicht(b)); }, 0) : abdF;
@@ -656,6 +697,7 @@
       return zz;
     });
     // E11 Leitung: je Bereich und Block = ceil(Positionen der geführten Qualifikationen / Spanne); bei spanneSchicht mindestens 1, wenn geführt wird.
+    // Eine Mindestbesetzung der Leitung kommt nicht obendrauf: Je Block gilt der größere Wert (PZT-93).
     // Die Leitung erhöht die Abdeckungsstunden der leitenden Zeile (und damit Netto-/Brutto-FTE); sie ist eine abgeleitete Position, kein eigener Leistungsbedarf.
     var nachBereich = {};
     zeilen.forEach(function (z) { if (!z.fehler) { var k = z.bereichId || z.bereich || ''; (nachBereich[k] = nachBereich[k] || []).push(z); } });
@@ -663,7 +705,7 @@
       if (z.fehler) return; var N = num(z.spanne); if (!(N > 0)) return;
       var grp = nachBereich[z.bereichId || z.bereich || ''] || [];
       var gef = (Array.isArray(z.fuehrt) && z.fuehrt.length ? z.fuehrt : grp.filter(function (x) { return !(num(x.spanne) > 0); }).map(function (x) { return x.funktionId; }));
-      var lei = {}, extra = 0, extraP = 0;
+      var lei = {}, dazu = {}, geleitet = false, extra = 0, extraP = 0;
       (z.positionen.bloecke || []).forEach(function (b) {
         var sum = 0;
         grp.forEach(function (x) {
@@ -673,28 +715,12 @@
         });
         if (!(sum > 0)) return;
         var p = Math.ceil(sum / N - 1e-9); if (z.spanneSchicht) p = Math.max(1, p);
-        lei[b.name] = p; extra += blockArbeit(b, p); extraP += blockPause(b, p);
+        var D = dazu[b.name] = leitungDazu(b, p);
+        lei[b.name] = p; geleitet = geleitet || b.stunden > 0; extra += blockArbeit(b, D.mittel); extraP += blockPause(b, D.mittel);
       });
-      if (extra > 0) {
-        z.leitung = lei; z.abdeckung.stunden += extra;
-        pauseDazu(z.pause, extra, extraP);
-        z.abdeckung.fteNetto = z.brutto.sollProKopf ? z.abdeckung.stunden / z.brutto.sollProKopf : 0;
-        z.brutto.fte = z.brutto.anwesenheitProKopf ? z.abdeckung.stunden / z.brutto.anwesenheitProKopf : 0;
-        // Die Leitungspositionen zählen als Köpfe je Block (Übergabe: Köpfe, Blöcke) und tragen den Schichtzuschlag ihres Blocks (bis 2.13 ohne beides, Version 2.14)
-        var gewL = {};
-        z.positionen.bloecke.forEach(function (b) {
-          var p = lei[b.name] || 0;
-          gewL[b.name] = (b.mittel !== undefined ? b.mittel : b.positionen) + p;
-          b.positionen += p; if (b.mittel !== undefined && b.stunden > 0) b.mittel += p;
-        });
-        z.positionen.spitze = z.positionen.bloecke.reduce(function (a, b) { return Math.max(a, b.positionen); }, 0);
-        var kx = kontext[z.id];
-        if (kx && kx.regel && (kx.o.wochen === undefined || kx.o.wochen === null)) {
-          var zuL = zuschlagBerechnen(kategorieStundenK(kx.rg, jahr, kx.o, kx.regel), kx.regel, gewL), sfL = zuschlagSteuerfreiK(kx.rg, jahr, kx.o, kx.regel, gewL);
-          zuL.steuerfrei = sfL; zuL.steuerfreiAnteil = sfL === null ? null : (zuL.stunden ? sfL / zuL.stunden : 0); z.zuschlag = zuL;
-        }
-      }
+      if (geleitet) leitungEintragen(z, lei, dazu, { arbeit: extra, pause: extraP }, kontext[z.id], jahr);
     });
+    zeilen.forEach(function (z) { if (!z.fehler) z.positionen.bloecke.forEach(function (b) { delete b.frei; }); });
     // Pool je Funktion: die Köpfe aller Bereiche zusammen, einmal gerundet (Springer decken mehrere Bereiche ab). Liegen Bereiche in verschiedenen Ländern, gibt es je Land einen eigenen Pool.
     var pools = {}, einheit = e.poolEinheit === undefined || e.poolEinheit === null ? 1 : num(e.poolEinheit) || 0, laenderZ = {};
     zeilen.forEach(function (z) { if (!z.fehler) laenderZ[z.land || ''] = 1; });
