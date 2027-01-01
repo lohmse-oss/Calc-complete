@@ -26,6 +26,27 @@
     if (istZahl(G.risikosatzNoetig) && G.risikosatzNoetig > satz + 0.00005 && !(v && istZahl(v.satz)))
       add('gelb', 'Risikosatz ' + pct(satz, 1) + ' reicht für ' + sicher + ' nicht; nötig sind ' + pct(G.risikosatzNoetig, 1), 'risiko', 'Regel', { feld: 'saetze.standard.risiko' });
   }
+  // Menge wahrscheinlich vertippt (Nr. 119): mindestens das Zehnfache oder höchstens ein Zehntel der übernommenen Menge, ohne übernommene
+  // Menge das Hundertfache zwischen zwei Jahren. Die Eingabe bleibt führend, die Freigabe braucht aber eine Begründung
+  function mengeJahr(m, j) { var v = m && typeof m === 'object' ? m[j] : m; return istZahl(v) && v > 0 ? v : null; }
+  function weitWeg(a, b, faktor) { return a !== null && b !== null && (a / b >= faktor || b / a >= faktor); }
+  function mengenSprung(p, jahre) {
+    var g = p.abgleich && p.abgleich.werte ? p.abgleich.werte.mengen : null, vor = null, treffer = null;
+    if (p.uebersteuert && p.uebersteuert.mengen) return null;
+    jahre.forEach(function (j) {
+      var v = mengeJahr(p.mengen, j), soll = mengeJahr(g, j), ref = soll !== null ? soll : vor;
+      if (!treffer && weitWeg(v, ref, soll !== null ? 10 : 100)) treffer = (p.name || p.id) + ' ' + j + ': ' + zahl(v, 0) + ' statt ' + zahl(ref, 0) + (soll !== null ? '' : ' im Vorjahr');
+      if (v !== null) vor = v;
+    });
+    return treffer;
+  }
+  function mengenPruefung(P, R, add) {
+    if (!R || !R.jahre) return;
+    (P.preise || []).forEach(function (p, i) {
+      var t = mengenSprung(p, R.jahre);
+      if (t) add('gelb', 'Menge wahrscheinlich vertippt: ' + t, 'preise', 'Freigabe prüfen', { feld: 'preise.' + i + '.mengen', sel: p.id, freigabe: true });
+    });
+  }
   // Offene und begründete Punkte der Freigabe
   function freigabePunkte() {
     return { offen: (S.pruef || []).filter(function (c) { return c.freigabe; }), begruendet: (S.geprueft || []).filter(function (x) { return x.b.freigabe; }) };

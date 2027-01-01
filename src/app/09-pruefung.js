@@ -132,7 +132,7 @@
     if (typeof P.zielmarge !== 'number') add('gelb', 'Ziel-EBITA-Marge der Gesellschaft fehlt: Die Freigabe kann Preise unter der Kalkulation nicht einstufen', 'projekt', 'Regel', { feld: 'zielmarge' });
     gpPruefung(P, add);
     [laufzeitPruefung, restbuchwertPruefung, zuschlagPruefung, annahmenPruefung, planungPruefungen, wertePruefung, indexPruefung, beitragPruefung, overheadPruefung, massnahmenPruefung, abrechnungPruefung].forEach(function (f) { f(P, add); });
-    [untergrenzePruefung, zielPruefungen, vorschlagPruefungen, einmaligPruefungen, guvPruefung, deckungPruefung, angebotPruefung].forEach(function (f) { f(P, R, add); });
+    [untergrenzePruefung, mengenPruefung, zielPruefungen, vorschlagPruefungen, einmaligPruefungen, guvPruefung, deckungPruefung, angebotPruefung].forEach(function (f) { f(P, R, add); });
     var st = (P.saetze || {}).standard || {};
     if (!K.SATZ_FELDER.some(function (f) { return st[f]; })) add('gelb', 'Standardsätze der Gesellschaft fehlen: Gewinn, Risiko und Umlagen sind 0', 'zuschlaege', 'Regel', { feld: 'saetze.standard.gewinn' });
     // Sozialversicherung des Arbeitgebers: ohne Satz rechnet der Kern mit 0 %. Bewusst keine Vorbelegung, weil die Sätze je Land
@@ -267,7 +267,7 @@
     if (R) {
       var f = freigabeJetzt();
       h += '<div class="card"><div class="freigabe"><span class="dot ' + (f.stufe === 'gesperrt' ? 'rot' : f.stufe === 'regulaer' ? 'gruen' : 'gelb') + '" style="width:14px;height:14px"></span><div><div class="stufe">Freigabe: ' + esc(FREIGABE[f.stufe] || f.stufe) + '</div><div class="dim">' + esc(f.grund) + '</div></div></div>' +
-        '<p class="hinweis">Regulär: keine Preise unter der Kalkulation. Zu prüfen: Preis unter den Selbstkosten der Simulation bei der gewählten Sicherheit oder neuer Stand noch nicht übernommen; Punkt unten mit Begründung abhaken. Vertriebsleitung: Preise unter der Kalkulation bei gehaltener Ziel-EBITA-Marge. Geschäftsführung: Preise unter der Kalkulation, und die Ziel-EBITA-Marge ist unterschritten oder nicht gesetzt; außerdem immer bei einer GP-Marge im Walkaway unter dem Mindestwert. Gesperrt: Fehlerzeilen in der Überleitung.</p></div>';
+        '<p class="hinweis">Regulär: keine Preise unter der Kalkulation. Zu prüfen: Preis unter den Selbstkosten der Simulation bei der gewählten Sicherheit, neuer Stand noch nicht übernommen oder Menge wahrscheinlich vertippt; Punkt unten mit Begründung abhaken. Vertriebsleitung: Preise unter der Kalkulation bei gehaltener Ziel-EBITA-Marge. Geschäftsführung: Preise von Hand, im Staffelpreis oder durch Rundung unter der Kalkulation, und die Ziel-EBITA-Marge ist unterschritten oder nicht gesetzt; außerdem immer bei einer GP-Marge im Walkaway unter dem Mindestwert. Gesperrt: Fehlerzeilen in der Überleitung.</p></div>';
     }
     var gruppen = [['rot', 'Fehler'], ['gelb', 'Zu prüfen'], ['info', 'Zur Kenntnis']];
     h += '<div class="card"><div class="card-kopf"><h3>Prüfungen</h3><div class="aktionen"><span class="chip ' + (q.stufe === 'rot' ? 'rot' : q.stufe === 'gelb' ? 'gelb' : q.stufe === 'gruen' ? 'ok' : '') + '">' + esc(q.text) + '</span></div></div>';

@@ -1724,6 +1724,21 @@ Umgesetzt in `src/app/09q-abgeben.js`, `src/ergebnis.js`. Absicherung: `test/map
 
 Umgesetzt in `src/risiko.js`, `src/schema.js`, `src/app/09c-bewertung.js`. Absicherung: `test/risiko-test.js`, `test/block4-ui-test.js`.
 
+### 118 Verlust durch gerundete Preise
+
+- **Entscheidung (01.01.2027):** Kostet die Rundung der Preise mehr als 0,05 % der Selbstkosten und ist die Zielmarge dadurch oder ohnehin verfehlt, gibt die Geschäftsführung frei. Bisher hieß ein solches Angebot „regulär“, weil kein Preis von Hand gesetzt war.
+- **Woran es auffiel:** Bei sehr kleinen Stückpreisen fällt ein Preis durch die Rundung auf 0,0000 €. Meist steckt eine falsche Menge dahinter; der Grund nennt deshalb Mengen und Nachkommastellen.
+- **Grenze:** Ohne Zielmarge gilt dasselbe, sobald die EBITA-Marge negativ ist. Der Excel-Modus rechnet unverändert.
+
+Umgesetzt in `rundungsVerlust` (`src/kalk-kern.js`). Absicherung: `test/kostentraeger-test.js`.
+
+### 119 Vertippte Mengen und Stand ohne Bearbeiter
+
+- **Entscheidung (01.01.2027):** Liegt eine Menge beim Zehnfachen oder bei einem Zehntel der übernommenen Menge oder weiter weg, steht das unter *Zu prüfen* und die Freigabe braucht eine Begründung. Ohne übernommene Menge gilt das ab dem Hundertfachen zwischen zwei Jahren. Die Eingabe der Kalkulation bleibt führend; gesperrt wird nichts.
+- **Stand einfrieren:** Der Bearbeiter ist Pflicht. Ohne ihn war der Stand nie freizugeben (Nr. 28), die Meldung kam aber erst bei der Freigabe.
+
+Umgesetzt in `mengenPruefung` (`src/app/09k-freigabe.js`) und `st-frieren` (`src/app/09d-abgabe.js`). Absicherung: `test/ui-test.js`.
+
 ## Noch offen (Werte, keine Grundsatzfragen)
 
 Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.

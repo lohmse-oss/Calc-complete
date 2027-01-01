@@ -514,6 +514,21 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
   ok(ug.unter.length === 1 && /unter den Selbstkosten/.test(ug.unter[0]), 'Unter den Selbstkosten: Zu prüfen');
   // Einfrieren, Freigabe (vier Augen), Angebot
   await geh('staende');
+  // ohne Bearbeiter kein Stand (Nr. 119)
+  await pg.fill('#st-titel', 'Runde 1'); await pg.fill('#st-bearb', ''); await pg.click('#main [data-act="st-frieren"]'); await pg.waitForTimeout(100);
+  ok(await pg.evaluate(() => !(window.KALK_TEST.S.P.staende || []).length && document.activeElement.id === 'st-bearb'), 'Ohne Bearbeiter wird nicht eingefroren, der Fokus steht im Feld');
+  // Menge wahrscheinlich vertippt (Nr. 119)
+  const mv = await pg.evaluate(() => {
+    const T = window.KALK_TEST, S = T.S, i = S.P.preise.findIndex((p) => p.mengen && typeof p.mengen === 'object'), j = S.R.jahre[1], alt = JSON.parse(JSON.stringify(S.P.preise[i]));
+    const L = () => S.pruef.filter((x) => /wahrscheinlich vertippt/.test(x.text) && x.freigabe).map((x) => x.text), setze = (f) => T.aendere((P) => { f(P.preise[i]); }, 'Test');
+    const o = { vor: L().length }, m = S.R.jahre.reduce((a, y) => { a[y] = 30000; return a; }, {});
+    setze((p) => { p.mengen = Object.assign({}, m); p.abgleich = { werte: { mengen: Object.assign({}, m) } }; }); o.gleich = L().length;
+    setze((p) => { p.mengen[j] = 36000; }); o.klein = L().length;
+    setze((p) => { p.mengen[j] = 3000030000; }); o.gross = L();
+    setze((p) => { p.uebersteuert = { mengen: 'Kunde bestätigt' }; }); o.begruendet = L().length;
+    setze((p) => { delete p.uebersteuert; delete p.abgleich; }); o.sprung = L().length;
+    T.aendere((P) => { P.preise[i] = alt; }, 'Test'); o.nach = L().length; return o; });
+  ok(!mv.vor && !mv.gleich && !mv.klein && mv.gross.length === 1 && /3\.000\.030\.000 statt 30\.000/.test(mv.gross[0]) && !mv.begruendet && mv.sprung === 1 && !mv.nach, 'Menge vertippt: Begründung nötig ' + JSON.stringify(mv));
   await pg.fill('#st-titel', 'Runde 1'); await pg.fill('#st-bearb', 'Anna Kalk');
   await pg.click('#main [data-act="st-frieren"]'); await pg.waitForTimeout(150);
   let stv = await pg.evaluate(() => window.KALK_TEST.S.P.staende);

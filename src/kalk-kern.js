@@ -1787,12 +1787,24 @@
   // Gerundete Stückpreise treffen die Zielmarge selten genau: Bis 0,05 Prozentpunkte darunter gilt sie als gehalten (Nr. 96)
   var ZIEL_TOLERANZ = 0.0005;
   function haeltZiel(marge, ziel, excel) { return typeof marge === 'number' && typeof ziel === 'number' && marge >= ziel - (excel ? 1e-12 : ZIEL_TOLERANZ); }
+  // Rundung kostet Umsatz und die Zielmarge ist verfehlt (Nr. 118): bei sehr kleinen Stückpreisen kann ein ganzer Preis auf 0 fallen
+  function rundungsVerlust(zeilen, E, ziel, excel) {
+    var v = zeilen.reduce(function (a, z) { return a + (z.art === 'rundung' ? z.betrag : 0); }, 0);
+    // ohne Zielmarge zählt, ob das Angebot die Selbstkosten deckt
+    return !excel && -v > ZIEL_TOLERANZ * Math.abs(E.selbstkosten) && !haeltZiel(E.marge, ziel === null ? 0 : ziel, excel) ? -v : 0;
+  }
+  function rundungsGrund(verlust, E, ziel) {
+    return 'Gerundete Preise liegen ' + euro(verlust).slice(1) + ' unter der Kalkulation; ' + (ziel === null ? 'EBITA-Marge negativ' : 'Ziel-EBITA-Marge ' + pct(ziel) + ' unterschritten') +
+      ' (' + (E.marge === null ? '–' : pct(E.marge)) + '); Mengen und Nachkommastellen prüfen';
+  }
   function freigabeStufe(P, zeilen, E, excel) {
     var rot = zeilen.filter(function (z) { return z.ampel === 'rot'; }), unter = zeilen.some(function (z) { return (z.art === 'hand' || z.art === 'staffel') && z.betrag < 0; });
     var ziel = E.zielWirksam = zielWirksam(P, E, excel), gpMin = P.gpMindest, gp = E.gpMargeWalkaway;
     E.gpUnterschritten = !excel && typeof gpMin === 'number' && gp !== null && gp < gpMin - 1e-9;
     if (rot.length) return { stufe: 'gesperrt', grund: sperrGrund(rot) };
     if (E.gpUnterschritten) return { stufe: 'geschaeftsfuehrung', grund: 'Walkaway mit ' + pct(gp) + ' GP-Marge unter dem Mindestwert ' + pct(gpMin) };
+    var verlust = unter ? 0 : rundungsVerlust(zeilen, E, ziel, excel);
+    if (verlust) return { stufe: 'geschaeftsfuehrung', grund: rundungsGrund(verlust, E, ziel) };
     if (!unter) return { stufe: 'regulaer', grund: 'keine Preise unter der Kalkulation' };
     if (ziel === null) return { stufe: 'geschaeftsfuehrung', grund: 'Preise unter der Kalkulation; die Ziel-EBITA-Marge der Gesellschaft fehlt' };
     var haelt = haeltZiel(E.marge, ziel, excel);
