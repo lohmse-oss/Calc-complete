@@ -21,7 +21,7 @@ const LISTEN = [['preise', 'preise'], ['personal', 'personal'], ['overhead', 'ov
   await pg.focus('#dd-datei summary'); await pg.keyboard.press('ArrowDown'); await ruhe();
   const fokus = () => pg.evaluate(() => { const e = document.activeElement; return e.getAttribute('data-act') || e.tagName; });
   ok(await fokus() === 'neu', 'Datei-Menü: ↓ öffnet und steht auf dem ersten Eintrag (' + await fokus() + ')');
-  ok(await pg.$$eval('#dd-datei .dd-menu > button', (b) => b.map((x) => x.querySelector('b').textContent).join('|')) === 'Neue Kalkulation|Öffnen …|Speichern|Projektmappe …|Importieren|Exportieren|Beispiel laden|Hilfe', 'Datei-Menü: Reihenfolge der ersten Ebene');
+  ok(await pg.$$eval('#dd-datei .dd-menu > button', (b) => b.map((x) => x.querySelector('b').textContent).join('|')) === 'Neu|Öffnen …|Speichern|Projektmappe …|Importieren|Exportieren|Beispiel laden|Hilfe', 'Datei-Menü: Reihenfolge der ersten Ebene');
   for (let i = 0; i < 4; i++) await pg.keyboard.press('ArrowDown');
   await pg.keyboard.press('ArrowRight'); ok(await pg.isVisible('#dd-import'), '→ öffnet „Importieren“');
   await pg.keyboard.press('ArrowDown'); ok(await fokus() === 'ue-laden', '↓ führt in die Gruppe');

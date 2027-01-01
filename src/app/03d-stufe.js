@@ -1,4 +1,4 @@
-  /* Umfang der Ansicht (U11, ENTSCHEIDUNGEN Nr. 38): „Light“ blendet Sonderfunktionen aus, „Voll“ zeigt alles. Die Wahl gilt je Browser
+  /* Umfang der Ansicht (U11, ENTSCHEIDUNGEN Nr. 38): „Einfach“ (intern light) blendet Sonderfunktionen aus, „Alles“ (intern voll) zeigt alles. Die Wahl gilt je Browser
    * (localStorage), neue Nutzer starten in Light. Ausgeblendet heißt nicht gelöscht: Nutzt die Kalkulation eine Funktion schon, bleibt
    * sie sichtbar und trägt die Marke „in Light ausgeblendet, hier genutzt“. Rechnung, Prüfungen und Arbeitsliste sind gleich. */
   var STUFE_KEY = 'kalk-stufe';
@@ -42,7 +42,7 @@
   function genutzt(k) { return !!S.P && !!LIGHT[k] && LIGHT[k](S.P); }
   function zeige(k) { return !istLight() || genutzt(k); }
   function lightMarke(k) {
-    return istLight() && genutzt(k) ? ' <span class="chip lm" title="Diese Funktion blendet Light aus; die Kalkulation nutzt sie, deshalb bleibt sie sichtbar">in Light ausgeblendet, hier genutzt</span>' : '';
+    return istLight() && genutzt(k) ? ' <span class="chip lm" title="Diese Funktion blendet „Einfach“ aus; die Kalkulation nutzt sie, deshalb bleibt sie sichtbar">in „Einfach“ ausgeblendet, hier genutzt</span>' : '';
   }
   function schrittSichtbar(id) {
     var k = LIGHT_SCHRITTE[id];
@@ -54,7 +54,7 @@
     var k = LIGHT_SCHRITTE[id];
     if (!k || !istLight()) return '';
     if (genutzt(k)) return '<p class="lb">' + lightMarke(k) + '</p>';
-    return '<div class="lb" role="note">Dieser Schritt ist in Light ausgeblendet. <button type="button" class="btn klein" data-act="stufe" data-s="voll">Voll anzeigen</button></div>';
+    return '<div class="lb" role="note">Dieser Schritt ist in „Einfach“ ausgeblendet. <button type="button" class="btn klein" data-act="stufe" data-s="voll">Alles anzeigen</button></div>';
   }
   function zeichneStufe() {
     $$('#stufe button').forEach(function (b) { var an = b.getAttribute('data-s') === S.stufe; b.classList.toggle('on', an); b.setAttribute('aria-pressed', String(an)); });
@@ -65,6 +65,6 @@
     if (s === S.stufe) return;
     S.stufe = s;
     try { localStorage.setItem(STUFE_KEY, s); } catch (e) { /* */ }
-    melde(s === 'voll' ? 'Voll: alle Funktionen sichtbar' : 'Light: Sonderfunktionen ausgeblendet, genutzte bleiben sichtbar');
+    melde(s === 'voll' ? 'Alles: alle Funktionen sichtbar' : 'Einfach: Sonderfunktionen ausgeblendet, genutzte bleiben sichtbar');
     zeichne();
   };

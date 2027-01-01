@@ -1744,3 +1744,11 @@ Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.
   schlägt der Kern symmetrische Spannen vor, und die Simulation gibt kein Urteil (KONZEPT-RECHENKERN.md, Abschnitt 8). Ebenso die
   Korrelation von Tarif und Inflation (Vorschlag 0,5).
   Umgesetzt sind der feste Startwert, der Laufzeitumsatz als Umsatzbasis und die Menge als Treiber.
+
+### 120 Menüs und Wörter wie in den anderen Werkzeugen
+
+- **Ansicht:** Die Stufen heißen *Einfach* und *Alles* statt *Light* und *Voll*. Die gemerkte Wahl je Browser bleibt gültig.
+- **Nummern:** Ein in *Einfach* ausgeblendeter Schritt zählt nicht mit, die Nummerierung hat keine Lücke. Die Nummern können sich deshalb zwischen
+  beiden Ansichten unterscheiden; Verweise im Text folgen der gezeigten Nummer.
+- **Zustände:** Gruppen auf der Startseite heißen *Fehler*, *Zu prüfen*, *In Ordnung* und *Offen*.
+- **Menü und Tasten:** *Neu*, *Preisblatt als CSV*, *Kostenausweis CBD als CSV*. Strg+K öffnet die Suche wie die Taste /.

@@ -41,6 +41,7 @@ Wer ein Werkzeug abweichend baut, hält die Abweichung unter *Abweichungen* fest
 ## Zustände
 
 - Angezeigt werden die Wörter **Fehler**, **Zu prüfen**, **In Ordnung** und **Offen**, dazu **Hinweis** für Meldungen ohne Pflicht.
+  Nicht „Warnung“, „Prüfbedarf“, „In Bearbeitung“, „Vollständig“ oder „Stimmt“ als Name eines Zustands.
 - Jeder Zustand hat Form und Wort, nie nur eine Farbe: Fehler rot gefüllt oder ×, Zu prüfen orange Raute, In Ordnung ✓ auf blauem Tonwert,
   Hinweis Umriss, Offen gestrichelt.
 - Ein leeres Pflichtfeld hat einen gestrichelten Rand, kein Sternchen. Eine Null allein ist kein Fehler.
@@ -50,6 +51,7 @@ Wer ein Werkzeug abweichend baut, hält die Abweichung unter *Abweichungen* fest
 
 - Links Name des Werkzeugs, dann Projekt; rechts Speicherstand, Suche, Hauptaktion, **Datei ▾** und **?**.
 - **Genau eine Hauptaktion** je Ansicht. Alle anderen Knöpfe haben einen Rahmen oder sind Textknöpfe.
+- **/** und **Strg+K** öffnen die Suche, **Strg+S** speichert.
 - Umschalter zeigen ihren Zustand mit `aria-pressed`. Reine Symbolknöpfe tragen einen Namen und einen Tooltip.
 - Bedienelemente sind 32 px hoch, Radius 6 px. Die Kopfzeile bleibt beim Rollen stehen.
 
@@ -63,7 +65,10 @@ Wer ein Werkzeug abweichend baut, hält die Abweichung unter *Abweichungen* fest
 
 ## Menüs, Datei und Projektmappe
 
-- Datei-Menü, erste Ebene: Neu, Öffnen …, Speichern | Projektmappe … | Importieren ▸, Exportieren ▸ | Beispiel laden, Hilfe.
+- Datei-Menü, erste Ebene: Neu, Öffnen …, Speichern | Projektmappe … | Importieren ▸, Exportieren ▸ | Beispiel laden, Hilfe. Höchstens neun Einträge.
+  Was keine Dateifunktion ist, steht an seiner Stelle in der Arbeit, nicht im Datei-Menü.
+- Überall gleiche Wörter: **Neu**, **Öffnen …**, **Speichern**, **Projektmappe öffnen**, **KI-Ergebnis laden …** (unter Importieren),
+  **Übergabe an die Kalkulation**, Ausgaben als „… als Excel“, „… als CSV“, „… als PNG“, **Beispiel laden**, **Hilfe**.
 - ↑ ↓ wandern, → öffnet eine Gruppe, ← schließt sie, Esc schließt das Menü. Es schließt auch nach der Auswahl und beim Klick daneben.
 - Projektmappe: Knopf **Übernehmen …**, danach **Erneut übernehmen …**; Zustand „neu“ oder „übernommen“. Eine jüngere Fassung, die für den
   Empfänger nichts ändert, gilt als übernommen.
@@ -138,7 +143,8 @@ Für selten geänderte Werte, die viel Breite kosten, etwa Jahresreihen. Die Zel
 
 | Werkzeug | Abweichung |
 |---|---|
-| Kalkulation | Ohne Logo und Firmennamen, Schrift Arial. Bereiche als nummerierte Seitenleiste, Kennzahlen rechts; Hauptaktion *Speichern* |
+| Kalkulation | Ohne Logo und Firmennamen, Schrift Arial. Umfang der Ansicht *Einfach* oder *Alles*; ausgeblendete Schritte zählen in der Nummerierung nicht mit. Bereiche als nummerierte Seitenleiste, Kennzahlen rechts; Hauptaktion *Speichern* |
 | Lagerplaner | *Eingabefelder* gelten seit 24.12.2026; Tab überspringt dort auch Schieberegler neben einem Zahlenfeld und die Knöpfe zum Zurücksetzen auf den Standardwert. *Importieren* und *Exportieren* klappen im Datei-Menü als Gruppen auf; *Optimieren* steht in der Werkzeugleiste des Registers Layout. Die Bedarfsübersicht der Anfragevorlage (21 Spalten) rollt bei 1.366 px seitlich, die Bezeichnung haftet. Seitenleiste mit Gruppen. Schnellplanung ist ein eigener Eintrag erster Ebene zwischen Start und Eingabe-Assistent, mit Schrittleiste wie im Assistenten. Hauptaktion der Startseite ist der nächste Schritt; Schnellplanung und, solange er läuft, der Eingabe-Assistent stehen daneben, *Speichern* ist dort ein normaler Knopf |
 | Leitstand | Reiter statt Stationen; kein Datei-Menü, Dateien stehen in der Projektmappe |
-| Prozesszeitentool 3 | Stationen im Kopf statt Seitenleiste |
+| Prozesszeitentool 3 | Stationen im Kopf statt Seitenleiste; *Als neue Planung speichern …* zusätzlich im Datei-Menü |
+| PCF | Folgt nur bei Kopf und Datei-Menü: *Öffnen …*, *Speichern* (beim Pflegen), *Ergebnis laden …*, *Hilfe*; keine Projektmappe, Strg+K öffnet die Befehlspalette |

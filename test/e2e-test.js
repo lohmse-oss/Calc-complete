@@ -753,7 +753,7 @@ function seiteHilfen() {
     const aus = await pg.evaluate(async () => {
       const r = {};
       await E2E.geh('risiko'); r.ev = !!document.querySelector('[data-act="ev-neu"]');
-      await E2E.geh('angebot'); r.kf = !!document.querySelector('#main [data-p^="kundenformat."]'); r.kfHinweis = /In Light ausgeblendet/.test(document.querySelector('#main').textContent);
+      await E2E.geh('angebot'); r.kf = !!document.querySelector('#main [data-p^="kundenformat."]'); r.kfHinweis = /In „Einfach“ ausgeblendet/.test(document.querySelector('#main').textContent);
       await E2E.geh('zuschlaege'); r.jw = !!document.querySelector('[data-act="satz-jahre"]');
       await E2E.geh('projekt'); r.opt = !!document.querySelector('[data-p="zeitraum.optionBis"]');
       await E2E.geh('personal'); if (!document.querySelector('#main .card.detail')) { document.querySelector('#main tr.wahl').click(); await E2E.warte(); }
@@ -778,7 +778,7 @@ function seiteHilfen() {
     await pg.evaluate(() => E2E.taste('z'));
     // ausgeblendeter Schritt über die Adresse: Hinweis mit Umschalter
     await pg.evaluate(() => E2E.geh('varianten'));
-    ok(await pg.evaluate(() => /in Light ausgeblendet/.test(document.querySelector('#main .lb').textContent) && Array.from(document.querySelectorAll('#nav [data-go]')).some((b) => b.getAttribute('data-go') === 'varianten')), 'U11: Schritt über die Adresse erreichbar, mit Hinweis');
+    ok(await pg.evaluate(() => /in „Einfach“ ausgeblendet/.test(document.querySelector('#main .lb').textContent) && Array.from(document.querySelectorAll('#nav [data-go]')).some((b) => b.getAttribute('data-go') === 'varianten')), 'U11: Schritt über die Adresse erreichbar, mit Hinweis');
     if (await pg.evaluate(() => typeof axe !== 'undefined')) {
       await pg.emulateMedia({ reducedMotion: 'reduce' });
       for (const v of ['start', 'varianten', 'angebot']) {
@@ -790,7 +790,7 @@ function seiteHilfen() {
     }
     await pg.evaluate(() => E2E.geh('varianten'));
     await pg.click('#main .lb [data-act="stufe"]'); await pg.waitForTimeout(100);
-    ok(await pg.evaluate(() => window.KALK_TEST.S.stufe === 'voll' && !document.querySelector('#main .lb') && localStorage.getItem('kalk-stufe') === 'voll'), 'U11: „Voll anzeigen“ schaltet um');
+    ok(await pg.evaluate(() => window.KALK_TEST.S.stufe === 'voll' && !document.querySelector('#main .lb') && localStorage.getItem('kalk-stufe') === 'voll'), 'U11: „Alles anzeigen“ schaltet um');
     // neue Nutzer starten in Light
     const pn = await ctx.newPage(); await pn.goto(URL); await pn.evaluate(() => localStorage.removeItem('kalk-stufe')); await pn.reload(); await pn.waitForTimeout(150);
     ok(await pn.evaluate(() => document.querySelector('#stufe [data-s="light"]').getAttribute('aria-pressed') === 'true'), 'U11: ohne gemerkte Wahl Start in Light');

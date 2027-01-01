@@ -52,9 +52,9 @@
   }
   function gruppenStatus(g) {
     var regs = REG.filter(function (r) { return r.g === g.id; }).map(function (r) { return r.id; }), c = (S.pruef || []).filter(function (x) { return regs.indexOf(x.reg) >= 0; });
-    if (c.some(function (x) { return x.ampel === 'rot'; })) return ['gelb', 'Prüfbedarf'];
-    if (c.some(function (x) { return x.ampel === 'gelb'; })) return ['info', 'In Bearbeitung'];
-    return hatEingaben() ? ['ok', 'Vollständig'] : ['', 'Offen'];
+    if (c.some(function (x) { return x.ampel === 'rot'; })) return ['rot', 'Fehler'];
+    if (c.some(function (x) { return x.ampel === 'gelb'; })) return ['gelb', 'Zu prüfen'];
+    return hatEingaben() ? ['ok', 'In Ordnung'] : ['', 'Offen'];
   }
 
   // Arbeitsliste bis zur Abgabe (U1, ENTSCHEIDUNGEN Nr. 36): Meilensteine, dann was die Freigabe sperrt und was zu prüfen ist, jeweils in der
