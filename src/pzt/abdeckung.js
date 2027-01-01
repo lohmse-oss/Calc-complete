@@ -116,15 +116,26 @@
   // mitKalender(cache, fn): Während fn laufen betrieb(), anwesenheit(), kategorieStunden(), zuschlagSteuerfrei() (Aufrufe über die Fassungen …K und die Schnittstelle) und die Tagesgruppierung des Wochenrasters
   // über cache (ein einfaches Objekt des Aufrufers). Schlüssel ist der Inhalt der Eingaben (Regime bzw. Tarif, Jahr, Optionen), die Ergebnisse sind eingefroren.
   // Ohne mitKalender rechnet alles wie bisher. Viele Rechnungen mit demselben Kalender (Kapazität, Sensitivität) sparen so die Schleifen über die Tage des Jahres.
-  var KAL = null;
+  var KAL = null, TEXTE = null;
   function frieren(o) { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.keys(o).forEach(function (k) { frieren(o[k]); }); Object.freeze(o); } return o; }
+  // Kurzes Kennzeichen für den Inhalt eines Regimes oder Tarifs: gleicher Inhalt = gleiche Nummer im Zwischenspeicher. Den langen Text bildet jeder
+  // mitKalender-Lauf je Objekt nur einmal, denn dasselbe Regime wird je Jahr, Zeile und Ruhetag abgefragt.
+  function kennung(o) {
+    if (!TEXTE || !o || typeof o !== 'object') return JSON.stringify(o);
+    var n = TEXTE.get(o); if (n !== undefined) return n;
+    var t = '#|' + JSON.stringify(o); n = KAL[t]; if (n === undefined) { n = KAL['#'] = (KAL['#'] || 0) + 1; KAL[t] = n; }
+    TEXTE.set(o, n); return n;
+  }
   function gemerkt(art, args, fn) {
     if (!KAL) return fn();
-    var k = art + '|' + JSON.stringify(args), v = KAL[k];
+    var k = art + '|' + kennung(args[0]) + '|' + JSON.stringify(args.slice(1)), v = KAL[k];
     if (v === undefined) { v = frieren(fn()); KAL[k] = v; }
     return v;
   }
-  function mitKalender(cache, fn) { var alt = KAL; KAL = cache && typeof cache === 'object' ? cache : null; try { return fn(); } finally { KAL = alt; } }
+  function mitKalender(cache, fn) {
+    var alt = KAL, texte = TEXTE; KAL = cache && typeof cache === 'object' ? cache : null; TEXTE = KAL && typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+    try { return fn(); } finally { KAL = alt; TEXTE = texte; }
+  }
   function betriebK(regime, jahr, o) { return KAL ? gemerkt('b', [regime, jahr, o || null], function () { return betrieb(regime, jahr, o); }) : betrieb(regime, jahr, o); }
   function betrieb(regime, jahr, o) {
     o = o || {}; var r = bereich(jahr, o), feier = feiertageMap(o, jahr), res = { jahr: jahr, stunden: 0, bloecke: {}, perWochentag: [0, 0, 0, 0, 0, 0, 0], perKw: {}, betriebstage: 0, kalendertage: 0, feiertageBetrieb: 0, feiertageRuhe: 0, wochen: null };
