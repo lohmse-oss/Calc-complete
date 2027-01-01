@@ -53,6 +53,7 @@ Monte-Carlo-Simulation.
 | Entscheidungen für den Umbau des Kerns, Nr. 1–30 (Stand 11.12.2026) | `docs/ENTSCHEIDUNGEN.md` |
 | Offene Punkte mit Zuständigkeit (Stammdaten, Werte, Pilot, Betrieb) | `docs/OFFENE-PUNKTE.md` |
 | Literaturabgleich an den Originalen (29.12.2026): neun Fachquellen im Volltext gegen Code und Dokumentation gelesen, alle Fundstellen gegengelesen; keine Änderung an Code oder Werten | `docs/LITERATURABGLEICH-ORIGINALE.md`, Anhang `docs/LITERATURABGLEICH-ORIGINALE-ANHANG.md` |
+| Freigabe: Verlust durch gerundete Preise geht an die Geschäftsführung (Nr. 118); wahrscheinlich vertippte Mengen brauchen eine Begründung, Einfrieren braucht einen Bearbeiter (Nr. 119) | `src/kalk-kern.js`, `src/app/09k-freigabe.js`, `src/app/09d-abgabe.js` |
 
 **Oberfläche:** `dist/kalkulationstool.html` im Browser öffnen (Doppelklick genügt), dann „Beispiel öffnen“ oder „Neue
 Kalkulation“. Gespeichert wird als Datei; bis dahin hält der Browser einen Entwurf. Übergaben der Planungswerkzeuge lädt

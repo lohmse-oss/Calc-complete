@@ -52,7 +52,7 @@
     var summeJetzt = V.pruefsumme(stripVerwaltung(P)), gleich = L.filter(function (s) { return summeJetzt === s.pruefsumme; })[0];
     h += '<div class="card"><h3>Stand einfrieren</h3><div class="felder eng">' +
       '<div class="feld"><label for="st-titel">Titel</label><input type="text" id="st-titel" value="' + esc(S.standTitel || ('Runde ' + (L.length + 1))) + '" autocomplete="off"></div>' +
-      '<div class="feld"><label for="st-bearb">Bearbeiter</label><input type="text" id="st-bearb" value="' + esc(k.bearbeiter || '') + '" placeholder="Pflicht für die Freigabe" autocomplete="off"></div></div>' +
+      '<div class="feld"><label for="st-bearb">Bearbeiter</label><input type="text" id="st-bearb" value="' + esc(k.bearbeiter || '') + '" placeholder="Name (Pflicht)" aria-required="true" title="Die Freigabe erteilt eine zweite Person; dafür muss feststehen, wer den Stand bearbeitet hat." autocomplete="off"></div></div>' +
       '<div class="aktionen" style="margin-top:10px"><button type="button" class="btn prim" data-act="st-frieren"' + (ok() ? '' : ' disabled') + '>Einfrieren</button>' +
       (gleich ? '<span class="dim" style="margin-left:10px">Der Arbeitsstand entspricht „' + esc(gleich.titel || gleich.id) + '“.</span>' : '') + '</div>' +
       (ok() ? '<p class="hinweis">Freigabestufe heute: <b>' + esc(FREIGABE[freigabeJetzt().stufe]) + '</b> – ' + esc(freigabeJetzt().grund) + '.</p>' : '<p class="hinweis red">Gesperrt: Eine Kalkulation mit Fehlern lässt sich nicht einfrieren.</p>') + '</div>';
@@ -99,6 +99,7 @@
   Object.assign(AKTIONEN, {
     'st-frieren': function () {
       var t = ($('#st-titel') || {}).value || '', b = (($('#st-bearb') || {}).value || '').trim();
+      if (!b) { melde('Bitte den Bearbeiter eintragen. Ohne ihn lässt sich der Stand nicht freigeben.'); S.standTitel = t; var fb = $('#st-bearb'); if (fb) fb.focus(); return; }
       var st = V.friere(S.P, { titel: t.trim(), bearbeiter: b, freigabepunkte: freigabeFuerStand() });
       if (st.gesperrt) { melde('Einfrieren nicht möglich: ' + st.fehler[0]); return; }
       if ((S.P.staende || []).some(function (x) { return x.id === st.id; })) st.id += '-' + ((S.P.staende || []).length + 1);

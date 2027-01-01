@@ -144,6 +144,14 @@ ok(hz && hz.ampel === 'gelb' && hz.betrag < 0, 'Preis von Hand mit Begründung: 
 near(hz.betrag, (cent(pb1.preisKalkuliert) - 0.5) * pb1.menge - pb1.umsatzKalkuliert, 'Wirkung des Handpreises', 1e-6);
 ok(RH.ueberleitung.freigabe.stufe === 'vertriebsleitung', 'Zielmarge gehalten: Vertriebsleitung');
 ok(mitHandpreis('Wettbewerbspreis', 0.2).ueberleitung.freigabe.stufe === 'geschaeftsfuehrung', 'Zielmarge verfehlt: Geschäftsführung');
+{ // Rundung (Nr. 118): Bei sehr großen Mengen fällt der Stückpreis unter die vierte Nachkommastelle
+  const P = projekt(); P.zielmarge = 0.05;
+  P.preise.forEach((p) => { Object.keys(p.mengen || {}).forEach((j) => { p.mengen[j] *= 1e7; }); });
+  const R = K.rechne(P), f = R.ueberleitung.freigabe; delete P.zielmarge; const o = K.rechne(P).ueberleitung.freigabe;
+  ok(o.stufe === 'geschaeftsfuehrung' && /EBITA-Marge negativ/.test(o.grund), 'Verlust durch Rundung ohne Zielmarge: Geschäftsführung (' + o.stufe + ', ' + o.grund + ')');
+  ok(RT.ueberleitung.freigabe.stufe === 'regulaer', 'Übliche Rundung: regulär');
+  ok(!R.ueberleitung.zeilen.some((z) => z.art === 'hand') && f.stufe === 'geschaeftsfuehrung' && /Gerundete Preise/.test(f.grund), 'Verlust durch Rundung: Geschäftsführung (' + f.stufe + ', ' + f.grund + ')');
+}
 ok(mitHandpreis('').ueberleitung.freigabe.stufe === 'gesperrt', 'Preis von Hand ohne Begründung: rot');
 
 // ── 9 Bezug auf eine andere Position ──
