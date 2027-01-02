@@ -110,7 +110,7 @@
   function ergebnisAblegen() {
     var d = ergebnisJetzt();
     if (!d) { melde('Die Kalkulation ist gesperrt; erst die Fehler in den Prüfungen beheben.'); return Promise.resolve(null); }
-    return ergebnisSchreiben(d).then(function (r) { melde(r.text); return r; });
+    return ergebnisSchreiben(d).then(function (r) { melde(r.text, r.ok ? { text: SUITE.knopfText('leitstand'), suite: 'leitstand' } : null); return r; });
   }
   // Zuerst der Arbeitsstand, dann das Ergebnis: Es nennt die Datei, aus der es stammt (Nr. 115). r.text = Meldung
   function ergebnisSchreiben(d) {
@@ -131,6 +131,8 @@
   }
   AKTIONEN['mappe-ergebnis'] = function () { ergebnisFreigeben(); };
   document.addEventListener('change', function (ev) { if (ev.target && ev.target.id === 'mappe-kuerzel') ev.target.value = MP.kuerzelSetzen(ev.target.value); });
+  // Nach der Freigabe geht es im Leitstand weiter (src/pzt/suite.js)
+  function leitstandKnopf() { return '<button type="button" class="btn klein prim" data-suite="leitstand">' + esc(SUITE.knopfText('leitstand')) + '</button>'; }
   // Eigene Zeile der Tabelle: letzte Freigabe des Ergebnisses und Knopf zum Freigeben
   function ergebnisZeile() {
     var st = ergebnisStand(), e = st.e, sperre = ergebnisSperre(), rechnet = !sperre;
@@ -138,7 +140,7 @@
       : !e ? '<span class="chip">noch nicht freigegeben</span>' : st.gleich ? '<span class="chip ok">' + (e.daten.abgabe ? 'abgegeben, ' : '') + 'entspricht dem Arbeitsstand</span>' : '<span class="chip gelb">weicht vom Arbeitsstand ab</span>';
     return '<tr data-mappe="' + ERG.FORMAT + '"><td class="name">' + esc(MP.FORMATE[ERG.FORMAT]) + '<span class="sub">' + (e ? esc(e.pfad) : 'für den Leitstand: Management-Summary, OtO-Werte, GuV je Jahr, Preise') + '</span></td>' +
       '<td>' + (e && e.von ? esc(e.von) : '–') + '</td><td>' + (e ? esc(MP.wann(e.zeit)) : '–') + '</td><td>' + chip + '</td>' +
-      '<td class="c"><button type="button" class="btn klein' + (rechnet && !st.gleich ? ' prim' : '') + '" data-act="mappe-ergebnis"' + (rechnet ? '' : ' disabled') + ' title="Legt das Ergebnis als neue Datei in den Unterordner freigaben. Der Leitstand zeigt es an.">Ergebnis freigeben</button></td></tr>';
+      '<td class="c"><button type="button" class="btn klein' + (rechnet && !st.gleich ? ' prim' : '') + '" data-act="mappe-ergebnis"' + (rechnet ? '' : ' disabled') + ' title="Legt das Ergebnis als neue Datei in den Unterordner freigaben. Der Leitstand zeigt es an.">Ergebnis freigeben</button>' + (st.gleich ? ' ' + leitstandKnopf() : '') + '</td></tr>';
   }
 
   var MAPPE_STAND = { neu: '<span class="chip gelb">neu</span>', uebernommen: '<span class="chip ok">übernommen</span>', aelter: '<span class="chip" title="In der Kalkulation liegt schon ein jüngerer Stand.">älter als die Übernahme</span>',

@@ -1767,3 +1767,10 @@ Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.
   beiden Ansichten unterscheiden; Verweise im Text folgen der gezeigten Nummer.
 - **Zustände:** Gruppen auf der Startseite heißen *Fehler*, *Zu prüfen*, *In Ordnung* und *Offen*.
 - **Menü und Tasten:** *Neu*, *Preisblatt als CSV*, *Kostenausweis CBD als CSV*. Strg+K öffnet die Suche wie die Taste /.
+
+### 121 Werkzeugleiste der Logistik-Suite
+
+- Ganz oben steht wie in den anderen Werkzeugen eine schmale Leiste: links Projekt · Kunde · Standort, rechts die Werkzeuge. Der Projektname im Kopf entfällt; ein Klick links führt zu *Projekt & Zeitraum*.
+- Ein Klick auf ein Werkzeug holt dessen Tab nach vorn oder öffnet die Datei aus demselben Ordner. Ein offenes Werkzeug wird nicht neu geladen.
+- Nach der Freigabe des Ergebnisses führt ein Knopf in den Leitstand.
+- Baustein `src/pzt/suite.js`, unveränderte Kopie aus dem Prozesszeitentool.

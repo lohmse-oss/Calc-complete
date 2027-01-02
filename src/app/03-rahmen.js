@@ -163,9 +163,8 @@
     if (r.teil) r = REG_BY[r.teil];
     $('#h-titel').innerHTML = r.n ? '<span class="num">' + r.n + '</span>' + esc(r.titel) : esc(r.titel);
     $('#h-titel').title = gr ? gr.titel + ' · Schritt ' + r.n : '';
-    var t = titel(), k = S.P && S.P.kopf || {};
-    $('#proj').innerHTML = S.P ? esc(t || 'Neue Kalkulation') + (k.kunde ? ' · ' + esc(k.kunde) : '') : '';
-    $('#proj').title = S.P ? 'Projektbezeichnung ändern (Klick)' : '';
+    var k = S.P && S.P.kopf || {};
+    SUITE.projekt({ name: titel(), kunde: k.kunde, standort: k.standort });
     $('#btn-undo').hidden = !S.undo.length; $('#btn-redo').hidden = !S.redo.length; zeichneStufe();
     var dv = $('#dd-verlauf'); dv.hidden = !S.undo.length && !S.redo.length; if (dv.hidden) dv.open = false; else if (dv.open) zeichneVerlauf();
     $('#btn-undo').title = 'Rückgängig' + (S.undo.length && S.undo[S.undo.length - 1].text ? ': ' + S.undo[S.undo.length - 1].text : '') + ' (Strg+Z)';
@@ -531,14 +530,4 @@
     var pop = $('#qs-pop'), bs = $$('button', pop), i = bs.findIndex(function (b) { return b.classList.contains('on'); });
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!bs.length) return; if (i >= 0) bs[i].classList.remove('on'); i = (i + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length; bs[i].classList.add('on'); }
     if (e.key === 'Enter' && i >= 0) { e.preventDefault(); bs[i].click(); $('#q').blur(); }
-  });
-  // Projektbezeichnung im Kopf: Klick macht daraus ein Eingabefeld
-  $('#proj').addEventListener('click', function () {
-    if (!S.P || $('#proj input')) return;
-    var p = $('#proj'), alt = (S.P.kopf && S.P.kopf.name) || '';
-    p.innerHTML = '<input type="text" aria-label="Projektbezeichnung" value="' + esc(alt) + '">';
-    var i = p.querySelector('input'); i.focus(); i.select();
-    var fertig = function (uebernehmen) { var v = i.value.trim(); i.onblur = null; if (uebernehmen && v !== alt) aendere(function (P) { setze(P, 'kopf.name', v || undefined); }, 'Projektbezeichnung geändert'); else zeichneKopf(); };
-    i.onblur = function () { fertig(true); };
-    i.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); fertig(true); } if (e.key === 'Escape') { e.preventDefault(); fertig(false); } };
   });
