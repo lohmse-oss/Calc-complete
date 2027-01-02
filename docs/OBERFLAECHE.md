@@ -8,7 +8,7 @@ Wer ein Werkzeug abweichend baut, hält die Abweichung unter *Abweichungen* fest
 
 ## Grundsätze
 
-1. **Kein Register ohne eigene Entscheidung.** Doppelungen werden zusammengeführt. Keine Gruppe mit nur einem Eintrag.
+1. **Kein Register ohne eigene Entscheidung.** Doppelungen werden zusammengeführt. Keine Gruppe mit nur einem Eintrag, auch nicht in einer verkürzten Ansicht.
 2. **Reihenfolge nach dem Arbeitsfluss:** Eingabe, Planung, Ergebnis, Analyse. Nummerierte Bereiche sind durchgehend nummeriert.
 3. **Wenig Text.** Erklärungen stehen als Tooltip am Begriff, nicht als Absatz auf dem Bildschirm.
 4. **Schnelle Eingabe wie in Excel:** Tabulator, Enter, Pfeiltasten, Einfügen aus der Zwischenablage, Rückgängig mit Strg+Z.
@@ -71,6 +71,8 @@ Wer ein Werkzeug abweichend baut, hält die Abweichung unter *Abweichungen* fest
 - Der aktive Bereich hat eine orange Markierung und `aria-current`. Bereiche zeigen ihren Zustand als Form.
 - Eine Seite mit vielen Karten hat oben eine haftende Leiste: Register, daneben Sprungmarken ab drei Karten, in einer Zeile.
 - Häufige Funktionen stehen offen an immer gleicher Stelle, seltene unter **⋯**.
+- Die Startseite wiederholt das Menü nicht. Eine Übersicht der Schritte zeigt dort den Stand je Schritt, mit denselben Nummern wie im Menü.
+- Eine Fläche, die rollt und kein Bedienelement enthält, ist mit Tab erreichbar und rollt mit den Pfeiltasten.
 - Der Sprung aus einer Meldung oder der Suche öffnet das richtige Register und setzt den Fokus. Ein verdecktes Register zeigt eine Marke,
   wenn dort etwas zu prüfen ist.
 

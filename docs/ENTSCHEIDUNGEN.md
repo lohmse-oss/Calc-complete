@@ -1774,3 +1774,13 @@ Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.
 - Ein Klick auf ein Werkzeug holt dessen Tab nach vorn oder öffnet die Datei aus demselben Ordner. Ein offenes Werkzeug wird nicht neu geladen.
 - Nach der Freigabe des Ergebnisses führt ein Knopf in den Leitstand.
 - Baustein `src/pzt/suite.js`, unveränderte Kopie aus dem Prozesszeitentool.
+
+### 124 Startseite ohne doppeltes Menü, Bewertung und Abgabe in einer Gruppe
+
+- **Entscheidung (02.01.2027):** Ohne Kalkulation zeigt die Startseite die Arbeitsschritte nicht mehr als Kacheln; sie wiederholten nur das Menü. Offen steht
+  dort die Verfahrensanweisung.
+- **Mit Kalkulation** heißt der Block *Stand je Arbeitsschritt* und zeigt, was je Schritt erfasst ist. Er startet zugeklappt und enthält nur Schritte, die auch
+  im Menü stehen. Bisher trug ein in *Einfach* ausgeblendeter Schritt dort die Nummer 0.
+- **Gruppe *Bewertung & Abgabe*:** In *Einfach* hatte die Gruppe *Bewertung* nur einen Eintrag (vgl. Nr. 44). Reihenfolge und Nummern bleiben gleich.
+
+Umgesetzt in `standZeile` (`src/app/04-start.js`) und `GRUPPEN` (`src/app/03-rahmen.js`). Absicherung: `test/bedienung-test.js`.

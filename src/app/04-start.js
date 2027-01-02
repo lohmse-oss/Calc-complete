@@ -102,6 +102,16 @@
     return c.some(function (x) { return x.ampel === 'rot'; }) ? 'rot' : c.some(function (x) { return x.ampel === 'gelb'; }) ? 'gelb' : '';
   }
 
+  // Eine Gruppe im Stand je Arbeitsschritt: nur Schritte, die auch im Menü stehen
+  function standZeile(g) {
+    var st = gruppenStatus(g);
+    return '<div class="flow-row"><div class="flow-t"><b>' + esc(g.titel) + '</b><span>' + esc(g.zweck) + '</span><span class="chip ' + st[0] + '" style="margin-top:6px">' + st[1] + '</span></div><div class="flow-tiles">' +
+      REG.filter(function (r) { return r.g === g.id && !r.teil && schrittSichtbar(r.id); }).map(function (r) {
+        var t = teileVon(r.id).filter(function (x) { return schrittSichtbar(x.id); }).map(function (x) { return regStand(x.id); }).filter(Boolean).join(' · ');
+        return '<button type="button" class="tile" data-go="' + r.id + '"><b><span class="n">' + r.n + '</span>' + esc(r.titel) + '</b><span>' + esc(t) + '</span></button>';
+      }).join('') + '</div></div>';
+  }
+
   ANSICHTEN.start = function () {
     var h = '';
     if (!S.P) {
@@ -117,15 +127,8 @@
         '<div class="hero-akt"><button type="button" data-act="oeffnen">Datei öffnen …</button><button type="button" data-act="neu">Neu</button></div></section>';
       h += arbeitsliste();
     }
-    var ablaufOffen = !S.P || !hatEingaben();
-    h += '<details class="card klapp"' + (ablaufOffen ? ' open' : '') + '><summary><h3>Alle Arbeitsschritte</h3></summary><div class="flow">' + GRUPPEN.map(function (g) {
-      var st = S.P ? gruppenStatus(g) : ['', 'Offen'];
-      return '<div class="flow-row"><div class="flow-t"><b>' + esc(g.titel) + '</b><span>' + esc(g.zweck) + '</span>' + (S.P ? '<span class="chip ' + st[0] + '" style="margin-top:6px">' + st[1] + '</span>' : '') + '</div><div class="flow-tiles">' +
-        REG.filter(function (r) { return r.g === g.id && !r.teil; }).map(function (r) {
-          var st = S.P ? teileVon(r.id).filter(function (t) { return schrittSichtbar(t.id); }).map(function (t) { return regStand(t.id); }).filter(Boolean).join(' · ') : r.kurz;
-          return '<button type="button" class="tile" data-go="' + r.id + '"><b><span class="n">' + r.n + '</span>' + esc(r.titel) + '</b><span>' + esc(st) + '</span></button>';
-        }).join('') + '</div></div>';
-    }).join('') + '</div></details>';
+    // Ohne Kalkulation wäre die Übersicht nur das Menü ein zweites Mal (ENTSCHEIDUNGEN Nr. 124); mit ihr zeigt sie den Stand je Schritt
+    if (S.P) h += '<details class="card klapp" id="schritt-stand"><summary><h3>Stand je Arbeitsschritt</h3></summary><div class="flow">' + GRUPPEN.map(standZeile).join('') + '</div></details>';
     h += '<details class="card klapp"><summary><h3>Rechenschema</h3></summary><div class="schema">' +
       '<div><b>1 Mengen</b>Preisbausteine mit Planmenge je Jahr; Teiljahre nach Monaten</div>' +
       '<div><b>2 Kosten</b>Personal: AG-Lohn × produktive Stunden × Brutto-FTE; Investitionen: AfA + Zinsen + Wartung − Restwert; Monatspositionen: Preis × Menge × Monate</div>' +
@@ -134,7 +137,7 @@
       '<div><b>5 Preis</b><code>Umsatz des Bausteins ÷ Menge</code> nach Preisregel, gerundet (unter 10 € auf vier Stellen, sonst auf Cent)</div>' +
       '<div><b>6 Überleitung</b><code>Laufzeitumsatz = Σ Preis × Menge</code>; EBITA = Laufzeitumsatz − Selbstkosten ohne kalkulatorische Zinsen − Umlagen; Gross Profit = EBITA + HV + BU</div>' +
       '</div><p class="hinweis">Rechenregeln: KONZEPT-RECHENKERN.md, Abschnitte 4 und 5. Standard ist die Kostenträger-Stückkostenrechnung (Entscheidungen vom 09.12.2026).</p></details>';
-    h += '<details class="card klapp"><summary><h3>Verfahrensanweisung</h3></summary><ol class="va">' +
+    h += '<details class="card klapp"' + (S.P && hatEingaben() ? '' : ' open') + '><summary><h3>Verfahrensanweisung</h3></summary><ol class="va">' +
       '<li><b>Kopfdaten und Laufzeit</b> erfassen, Preisregel und Ziel-EBITA-Marge der Gesellschaft setzen (' + schritt('projekt') + ').</li>' +
       '<li><b>Übergaben</b> aus Prozesszeitentool und Lagerplaner übernehmen; jede Änderung vorher ansehen, Übersteuerungen begründen (' + schritt('uebernahme') + ').</li>' +
       '<li><b>Kalender und Lohn</b> prüfen: Feiertage des Bundeslands, Tarif je Lohngruppe im Startjahr, Steigerungen (' + schritt('kalender') + ').</li>' +
