@@ -1775,6 +1775,22 @@ Vollständige Liste mit Zuständigkeiten: `docs/OFFENE-PUNKTE.md`.
 - Nach der Freigabe des Ergebnisses führt ein Knopf in den Leitstand.
 - Baustein `src/pzt/suite.js`, unveränderte Kopie aus dem Prozesszeitentool.
 
+### 122 Zuschlagswerk nach der Übernahme
+
+- **Entscheidung (02.01.2027):** Ein Zuschlagswerk gilt auch für Funktionen, die vorher aus dem Prozesszeitentool übernommen wurden. Ändert es sich, rechnet die Kalkulation den Schichtzuschlag sofort neu und meldet die Zahl der Funktionen. Werte von Hand bleiben.
+- **Bisher:** Der Zuschlag entstand nur bei der Übernahme. Lag er vor 22 Uhr, fehlte er ohne Hinweis.
+- **Ältere Kalkulationen:** Die nötige Zeitstruktur ist dort nicht gespeichert. Fehlt der Zuschlag, steht das unter *Zu prüfen*, und die Freigabe braucht eine Begründung oder eine erneute Übernahme. Eine spätere Änderung des Zuschlagswerks bemerkt das Werkzeug dort nicht.
+- **Ohne Sätze:** Ein Zuschlagswerk mit lauter Nullen zählt wie keines.
+
+Umgesetzt in `zuschlagNachziehen` (`src/uebernahme.js`) und `zuschlagPruefung` (`src/app/09-pruefung.js`). Absicherung: `test/uebernahme-ohne-tarif-test.js`, `test/ui-test.js`.
+
+### 123 Gleiche Kosten mehrfach
+
+- **Entscheidung (02.01.2027):** Stehen Investitionen, Monatspositionen oder indirekte Stellen mit gleichem Namen, Preis, gleicher Menge und gleichem Zeitraum mehrfach da, steht das unter *Zu prüfen* und die Freigabe braucht eine Begründung. Gelöscht wird nichts von selbst.
+- **Grenze:** Ein anderer Name genügt, damit zwei Zeilen als verschieden gelten.
+
+Umgesetzt in `doppeltPruefung` (`src/app/09k-freigabe.js`). Absicherung: `test/ui-test.js`.
+
 ### 124 Startseite ohne doppeltes Menü, Bewertung und Abgabe in einer Gruppe
 
 - **Entscheidung (02.01.2027):** Ohne Kalkulation zeigt die Startseite die Arbeitsschritte nicht mehr als Kacheln; sie wiederholten nur das Menü. Offen steht

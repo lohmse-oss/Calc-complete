@@ -4,6 +4,7 @@
 //   Verlassen oder mit Enter einmal weiter. Die Wahl im Kalender (Maus) geht sofort durch.
 // - „1.4.28“, „1/4/2028“ und „1.4.“ (Jahr bleibt): Der Browser überliest den Punkt. Beim ersten Trennzeichen wird das Feld deshalb zum
 //   Textfeld und beim Verlassen wieder zum Datumsfeld. Nur Ziffern („01042028“, „010428“) liest der Browser selbst.
+// - „2028-04-01“: nach vier Ziffern und dem Bindestrich ebenfalls als Text. Gesperrte Felder bleiben, wie sie sind.
 // - Jahre mit zwei Stellen liegen ab 2000. Was kein Datum zwischen 1900 und 2199 ist, wird gemeldet, und der alte Wert bleibt.
 // - Einfügen liest dieselben Schreibweisen und 2028-04-01.
 function datumFeld(el) { return !!(el && el.tagName === 'INPUT' && (el.type === 'date' || el._datumText)); }
@@ -67,13 +68,20 @@ function datumWeiter(el) {
 // Bisheriges Datum vor der ersten Taste: Das Werkzeug kann es im aktiven Feld geändert haben, zum Beispiel mit Rückgängig. Sonst gilt
 // dasselbe Datum, noch einmal getippt, als unverändert und geht verloren
 function datumStand(el) { if (!datumGetippt(el)) el._datumAlt = el.value; }
+// Erstes Trennzeichen nach den Ziffern: Anfang für das Textfeld oder ''. „2028-“ ist ein Jahr; der Browser läse 20 als Tag
+function datumAnfang(ziffern, taste) {
+  if (/^[.,\/-]$/.test(taste) && /^\d{1,2}$/.test(ziffern)) return ziffern + '.';
+  return taste === '-' && /^(19|20|21)\d\d$/.test(ziffern) ? ziffern + '-' : '';
+}
+function datumFrei(el) { return datumFeld(el) && !el.readOnly && !el.disabled; }
 function datumTaste(e) {
-  var el = e.target; if (!datumFeld(el) || e.ctrlKey || e.metaKey || e.altKey) return;
+  var el = e.target; if (!datumFrei(el) || e.ctrlKey || e.metaKey || e.altKey) return;
   datumStand(el);
   if (e.key === 'Enter') { if (!datumWeiter(el)) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
   if (e.key === 'Escape') { if (datumGetippt(el)) datumSetzen(el, el._datumAlt || ''); return; }
   if (el._datumText || e.key === 'Tab') { el._datumZiffern = null; return; }
-  if (/^[.,\/-]$/.test(e.key) && /^\d{1,2}$/.test(el._datumZiffern || '')) { e.preventDefault(); datumAlsText(el, el._datumZiffern + '.'); return; }
+  var anfang = datumAnfang(el._datumZiffern || '', e.key);
+  if (anfang) { e.preventDefault(); datumAlsText(el, anfang); return; }
   el._datumTippt = true;
   // Nach Pfeil oder Löschen ist offen, in welchem Teil des Datums die Ziffern landen: dann liest nur der Browser
   if (/^\d$/.test(e.key)) { if (el._datumZiffern !== null) el._datumZiffern = (el._datumZiffern || '') + e.key; }
@@ -81,7 +89,7 @@ function datumTaste(e) {
 }
 function datumHalte(e) { if (e.isTrusted && datumGetippt(e.target)) e.stopImmediatePropagation(); }
 function datumEinfuegen(e) {
-  var el = e.target; if (!datumFeld(el) || el.readOnly || el.disabled || !e.clipboardData) return;
+  var el = e.target; if (!datumFrei(el) || !e.clipboardData) return;
   datumStand(el);
   var text = e.clipboardData.getData('text/plain').trim(), wert = datumLesen(text, el._datumAlt);
   e.preventDefault(); e.stopImmediatePropagation();

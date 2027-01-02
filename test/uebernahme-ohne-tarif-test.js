@@ -82,6 +82,20 @@ const C = UE.uebernimm(C0, U2, { lohngruppen: LG }), fC = C.projekt.personal.fin
 ok(fC.schichtzuschlag[2027] === 0.3 && UE.uebersteuerungen(C.projekt).some((u) => u.id === fV.id && u.feld === 'schichtzuschlag'), 'von Hand geänderter Schichtzuschlag bleibt und gilt als übersteuert');
 ok(C.zuordnung.every((z) => !z.neu) && C.projekt.personal.length === 3, 'erneute Übernahme legt nichts doppelt an');
 
+// --- Zuschlagswerk erst nach der Übernahme (Nr. 122) ---
+{
+  const felder = (P) => P.personal.map((f) => [f.id, f.schichtzuschlag, f.schichtzuschlagSteuerfrei, f.abgleich.werte]), gleich = (X, Y) => JSON.stringify(felder(X)) === JSON.stringify(felder(Y));
+  const S = copy(A.projekt); ok(UE.zuschlagNachziehen(S) === 0 && gleich(S, A.projekt), 'ohne Zuschlagswerk nichts zu tun');
+  S.zuschlagswerk = copy(WERK); ok(UE.zuschlagNachziehen(S) > 0 && gleich(S, B.projekt), 'nachträglich gewählt: derselbe Zuschlag wie bei der Übernahme mit Zuschlagswerk');
+  ok(UE.zuschlagNachziehen(S) === 0 && SC.pruefe(S).fehler.length === 0 && !UE.uebersteuerungen(S).length, 'zweiter Lauf ändert nichts, Akte gültig, nichts gilt als übersteuert');
+  const fr = copy(S); fr.zuschlagswerk.nachtVon = 14; fr.zuschlagswerk.nachtBis = 22; fr.zuschlagswerk.saetze.nacht = 0.1; UE.zuschlagNachziehen(fr);
+  J.forEach((y) => near(fr.personal.find((f) => f.id === fS.id).schichtzuschlag[y], 0.05, 'Zuschlag 10 % ab 14 Uhr, zwei gleiche Schichten ' + y, 1e-6));
+  const hand = copy(S); hand.personal.find((f) => f.id === fV.id).schichtzuschlag = { 2027: 0.3, 2028: 0.3, 2029: 0.3 }; hand.zuschlagswerk.saetze.nacht = 0.5; UE.zuschlagNachziehen(hand);
+  ok(hand.personal.find((f) => f.id === fV.id).schichtzuschlag[2027] === 0.3, 'Zuschlag von Hand bleibt');
+  const nul = copy(S); Object.keys(nul.zuschlagswerk.saetze).forEach((k) => { nul.zuschlagswerk.saetze[k] = 0; }); delete nul.zuschlagswerk.sonder; UE.zuschlagNachziehen(nul); ok(gleich(nul, A.projekt), 'Zuschlagswerk ohne Sätze zählt wie keines');
+  delete S.zuschlagswerk; UE.zuschlagNachziehen(S); ok(gleich(S, A.projekt), 'Zuschlagswerk entfernt: kein Zuschlag mehr');
+}
+
 // --- Wechsel von Formatversion 1 auf 2 im selben Projekt ---
 const D1 = UE.uebernimm(projektPzt(), U1, { lohngruppen: LG });
 ok(D1.projekt.personal.every((f) => f.bedarf === 'pzt' && f.fteBrutto), 'Formatversion 1 unverändert: Bedarf aus der Übernahme mit Brutto-FTE');
