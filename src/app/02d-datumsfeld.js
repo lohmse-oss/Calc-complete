@@ -64,8 +64,12 @@ function datumWeiter(el) {
   else if (wert !== alt) datumSenden(el);
   return wert !== null;
 }
+// Bisheriges Datum vor der ersten Taste: Das Werkzeug kann es im aktiven Feld geändert haben, zum Beispiel mit Rückgängig. Sonst gilt
+// dasselbe Datum, noch einmal getippt, als unverändert und geht verloren
+function datumStand(el) { if (!datumGetippt(el)) el._datumAlt = el.value; }
 function datumTaste(e) {
   var el = e.target; if (!datumFeld(el) || e.ctrlKey || e.metaKey || e.altKey) return;
+  datumStand(el);
   if (e.key === 'Enter') { if (!datumWeiter(el)) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
   if (e.key === 'Escape') { if (datumGetippt(el)) datumSetzen(el, el._datumAlt || ''); return; }
   if (el._datumText || e.key === 'Tab') { el._datumZiffern = null; return; }
@@ -78,6 +82,7 @@ function datumTaste(e) {
 function datumHalte(e) { if (e.isTrusted && datumGetippt(e.target)) e.stopImmediatePropagation(); }
 function datumEinfuegen(e) {
   var el = e.target; if (!datumFeld(el) || el.readOnly || el.disabled || !e.clipboardData) return;
+  datumStand(el);
   var text = e.clipboardData.getData('text/plain').trim(), wert = datumLesen(text, el._datumAlt);
   e.preventDefault(); e.stopImmediatePropagation();
   if (!wert) { datumMelden('„' + text.slice(0, 30) + '“ ist kein gültiges Datum. Beispiel: 1.4.28'); return; }
