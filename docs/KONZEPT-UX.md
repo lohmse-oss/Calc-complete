@@ -351,7 +351,7 @@ mit Sprung zu den Preisbausteinen. Fehlt der Stundensatz, trägt das Feld den ro
 Spitze des Jahres. Die E2E-Prüfung (Abschnitt 16) deckt Anlegen, Wirkung, geleerten Monat, Prüfhinweis, Regel je Lohngruppe,
 Felddurchlauf mit Rückgängig, Barrierefreiheit und Entfernen ab.
 
-**Light und Voll** (U11, ENTSCHEIDUNGEN Nr. 38). Ein Umschalter im Kopf wählt den Umfang; die Wahl gilt je Browser, neue Nutzer
+**Einfach und Alles** (U11, ENTSCHEIDUNGEN Nr. 38; bis 01.01.2027 hießen die Stufen Light und Voll, Nr. 120). Ein Umschalter im Kopf wählt den Umfang; die Wahl gilt je Browser, neue Nutzer
 starten in Light. Light blendet aus: die Schritte Sonderprozesse und Varianten & Verhandlung, die Schichtmodelle, wenn alle Funktionen
 des eigenen Personals mit Brutto-FTE und Schichtzuschlag aus der Übergabe kommen, Ereignisse der Simulation, den Kostenausweis im
 Format des Kunden (Open Book), Sätze je Jahr und je Kostenposition (die Satzmatrix bleibt mit Schnellwahl), den Optionszeitraum,

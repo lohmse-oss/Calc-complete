@@ -42,11 +42,12 @@
   // U18 (ENTSCHEIDUNGEN Nr. 39): Ein Eintrag mit teil ist ein Reiter des Schritts teil, keine eigene Nummer in der Navigation.
   // Die Kennung bleibt Ansicht, Adresse und Ziel von „Gehe zu“, Arbeitsliste, Suche und Prüfhinweisen.
   var REG_BY = {}; REG.forEach(function (r) { REG_BY[r.id] = r; });
-  (function () { var n = 0; REG.forEach(function (r) { r.n = r.teil ? REG_BY[r.teil].n : ++n; }); })();
+  // Nummern ohne Lücke: Ein in „Einfach“ ausgeblendeter Schritt zählt nicht mit (n = 0). Gilt je Zeichnung, denn eine genutzte Funktion bleibt sichtbar.
+  function nummeriere() { var n = 0; REG.forEach(function (r) { r.n = r.teil ? REG_BY[r.teil].n : schrittSichtbar(r.id) ? ++n : 0; }); }
   function haupt(id) { var r = REG_BY[id]; return r && r.teil ? r.teil : id; }
   function teileVon(id) { var h = haupt(id); return REG.filter(function (r) { return r.id === h || r.teil === h; }); }
   // Verweis auf einen Arbeitsschritt im Text („Schritt 6“, bei einem Reiter „Schritt 6, Investitionen“)
-  function schritt(id) { var r = REG_BY[id]; return 'Schritt ' + r.n + (r.teil ? ', ' + r.titel : ''); }
+  function schritt(id) { var r = REG_BY[id]; return 'Schritt ' + (r.n || '„' + r.titel + '“') + (r.teil ? ', ' + r.titel : ''); }
   REG_BY.start = { id: 'start', titel: 'Start', hilfe: 'Neue Kalkulation anlegen, eine Datei öffnen oder das Beispiel laden. Der Arbeitsablauf führt von oben nach unten durch die Schritte.' };
   REG_BY.ueber = { id: 'ueber', titel: 'Über', hilfe: 'Version, Rechenkern und Hinweise zur Nutzung.' };
   var ANSICHTEN = {};   // id → function () → html (in den Teildateien 04–09 belegt)
@@ -68,6 +69,7 @@
     });
   }
   function zeichneJetzt() {
+    nummeriere();
     var main = $('#main'), ae = document.activeElement, fk = ae && ae !== document.body ? (ae.getAttribute('data-p') || ae.id || '') : '';
     var sel = ae && typeof ae.selectionStart === 'number' ? [ae.selectionStart, ae.selectionEnd] : null, imPop = !!(ae && ae.closest && ae.closest('#ue-pop'));
     var scroll = main.scrollTop, gleich = main.getAttribute('data-view') === S.view;
@@ -130,7 +132,7 @@
     if (!REG_BY[view]) view = 'start';
     if (sel !== undefined) S.sel[view] = sel;
     if (location.hash !== '#/' + view) history.pushState(null, '', '#/' + view);
-    S.view = view; if (REG_BY[view].n) S.reiter[haupt(view)] = view;
+    S.view = view; if (REG_BY[view].g) S.reiter[haupt(view)] = view;
     document.body.classList.remove('sb-auf'); $('#sb-backdrop').hidden = true;
     zeichne();
     $('#main').scrollTop = 0;
@@ -187,7 +189,7 @@
     var nav = $('#nav'), zaehl = {};
     (S.pruef || []).forEach(function (c) { if (!c.reg || c.ampel === 'info' || c.ampel === 'gruen') return; var k = REG_BY[c.reg] ? haupt(c.reg) : c.reg, z = zaehl[k] = zaehl[k] || { rot: 0, gelb: 0 }; z[c.ampel]++; });
     function eintrag(r, top) {
-      var z = zaehl[r.id], badge = z && z.rot ? '<span class="badge rot" title="' + z.rot + ' Fehler">' + z.rot + '</span>' : (z && z.gelb ? '<span class="badge gelb" title="' + z.gelb + ' Hinweise">' + z.gelb + '</span>' : '');
+      var z = zaehl[r.id], badge = z && z.rot ? '<span class="badge rot" title="' + z.rot + ' Fehler">' + z.rot + '</span>' : (z && z.gelb ? '<span class="badge gelb" title="' + z.gelb + ' zu prüfen">' + z.gelb + '</span>' : '');
       var an = S.view === r.id || (REG_BY[S.view] && haupt(S.view) === r.id), ziel = S.reiter[r.id] && REG_BY[S.reiter[r.id]] ? S.reiter[r.id] : r.id;
       return '<button type="button" class="nav' + (top ? ' top' : '') + (an ? ' on' : '') + '" data-go="' + ziel + '"' + (an ? ' aria-current="page"' : '') + '>' +
         (r.n ? '<span class="n">' + r.n + '</span>' : '') + '<span class="t">' + esc(r.titel) + '</span>' + badge + '</button>';
@@ -480,7 +482,8 @@
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
       // In einem Feld mit ungespeicherter Eingabe gilt das Rückgängig des Browsers; sonst das der Kalkulation
       var k = e.key.toLowerCase(), nativ = /INPUT|TEXTAREA/.test(el.tagName) && !(el.hasAttribute('data-p') && el.value === el.defaultValue);
-      if (k === 's') { e.preventDefault(); eingabeAbschliessen(el); speichern(); }
+      if (k === 'k') { e.preventDefault(); $('#q').focus(); $('#q').select(); }
+      else if (k === 's') { e.preventDefault(); eingabeAbschliessen(el); speichern(); }
       else if (k === 'z' && !nativ) { e.preventDefault(); if (e.shiftKey) wiederholen(); else rueckgaengig(); }
       else if (k === 'y' && !nativ) { e.preventDefault(); wiederholen(); }
     }

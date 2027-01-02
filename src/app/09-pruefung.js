@@ -238,7 +238,7 @@
   };
   // Zeile einer Prüfung mit „Gehe zu“ (Fokus auf das Feld) und „Beheben“
   function pruefZeile(c, kurz) {
-    var r = REG_BY[c.reg], i = S.pruef.indexOf(c), geh = r && r.n && c.reg !== 'pruefung', sicht = geh ? (c.feld ? 'Gehe zu' : (kurz ? 'Schritt ' : 'Zu Schritt ') + r.n) : '';
+    var r = REG_BY[c.reg], i = S.pruef.indexOf(c), geh = r && r.g && c.reg !== 'pruefung', sicht = geh ? (c.feld ? 'Gehe zu' : (kurz ? '' : 'Zu ') + schritt(haupt(r.id))) : '';
     return '<div class="pz ' + c.ampel + '"><span class="dot ' + c.ampel + '"></span><div class="tx">' + esc(c.text) + '<small>' + esc(c.quelle) + (r && r.n ? ' · Schritt ' + r.n + ' ' + r.titel : '') + '</small></div>' +
       '<div class="pz-akt">' + (c.fix ? '<button type="button" class="btn klein prim" data-act="pf-fix" data-i="' + i + '">' + esc(c.fix.text) + '</button>' : '') +
       (geh ? '<button type="button" class="btn klein" data-go="' + c.reg + '"' + (c.sel !== undefined ? ' data-sel="' + esc(c.sel) + '"' : '') + (c.feld ? ' data-feld="' + esc(c.feld) + '"' : '') +
@@ -269,7 +269,7 @@
       h += '<div class="card"><div class="freigabe"><span class="dot ' + (f.stufe === 'gesperrt' ? 'rot' : f.stufe === 'regulaer' ? 'gruen' : 'gelb') + '" style="width:14px;height:14px"></span><div><div class="stufe">Freigabe: ' + esc(FREIGABE[f.stufe] || f.stufe) + '</div><div class="dim">' + esc(f.grund) + '</div></div></div>' +
         '<p class="hinweis">Regulär: keine Preise unter der Kalkulation. Zu prüfen: Preis unter den Selbstkosten der Simulation bei der gewählten Sicherheit, neuer Stand noch nicht übernommen oder Menge wahrscheinlich vertippt; Punkt unten mit Begründung abhaken. Vertriebsleitung: Preise unter der Kalkulation bei gehaltener Ziel-EBITA-Marge. Geschäftsführung: Preise von Hand, im Staffelpreis oder durch Rundung unter der Kalkulation, und die Ziel-EBITA-Marge ist unterschritten oder nicht gesetzt; außerdem immer bei einer GP-Marge im Walkaway unter dem Mindestwert. Gesperrt: Fehlerzeilen in der Überleitung.</p></div>';
     }
-    var gruppen = [['rot', 'Fehler'], ['gelb', 'Zu prüfen'], ['info', 'Zur Kenntnis']];
+    var gruppen = [['rot', 'Fehler'], ['gelb', 'Zu prüfen'], ['info', 'Hinweise']];
     h += '<div class="card"><div class="card-kopf"><h3>Prüfungen</h3><div class="aktionen"><span class="chip ' + (q.stufe === 'rot' ? 'rot' : q.stufe === 'gelb' ? 'gelb' : q.stufe === 'gruen' ? 'ok' : '') + '">' + esc(q.text) + '</span></div></div>';
     var leer = true;
     gruppen.forEach(function (g) {
