@@ -529,6 +529,16 @@ const de = (v) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).f
     setze((p) => { delete p.uebersteuert; delete p.abgleich; }); o.sprung = L().length;
     T.aendere((P) => { P.preise[i] = alt; }, 'Test'); o.nach = L().length; return o; });
   ok(!mv.vor && !mv.gleich && !mv.klein && mv.gross.length === 1 && /3\.000\.030\.000 statt 30\.000/.test(mv.gross[0]) && !mv.begruendet && mv.sprung === 1 && !mv.nach, 'Menge vertippt: Begründung nötig ' + JSON.stringify(mv));
+  // Gleiche Kosten mehrfach (Nr. 123) und Zuschlagswerk nach einer älteren Übernahme (Nr. 122)
+  const dz = await pg.evaluate(() => {
+    const T = window.KALK_TEST, S = T.S, alt = JSON.stringify(S.P), j = S.R.jahre[0], o = {}, L = (r) => S.pruef.filter((x) => r.test(x.text) && x.freigabe).length, D = /^Wahrscheinlich doppelt/, Z = /^Zuschlagswerk gilt nicht/;
+    const neu = (id, name, menge) => ({ id, name, preis: 45, menge, vonJahr: j, bisJahr: j });
+    o.vor = L(D); T.aendere((P) => { P.capex = (P.capex || []).concat(neu('dd1', 'Regal', 10), neu('dd2', 'Regal', 20)); }, 'Test'); o.andere = L(D);
+    T.aendere((P) => { P.capex.push(Object.assign(neu('dd3', 'regal ', 10), { nutzungsdauer: 36 })); }, 'Test'); o.doppelt = L(D);
+    T.aendere((P) => { P.capex[P.capex.length - 1].name = 'Regal Halle 2'; }, 'Test'); o.name = L(D);
+    o.zvor = L(Z); T.aendere((P) => { P.zuschlagswerk = { name: 'Test', nachtVon: 14, nachtBis: 22, saetze: { nacht: 0.1 } }; const f = P.personal[0]; ['schichtzuschlag', 'herkunft', 'abgleich', 'schichtmodell'].forEach((k) => delete f[k]); f.pzt = 'tst'; f.bedarf = 'stunden'; }, 'Test'); o.zalt = L(Z);
+    T.aendere((P) => { const A = JSON.parse(alt); Object.keys(P).forEach((k) => delete P[k]); Object.assign(P, A); }, 'Test'); o.nach = L(D) + L(Z); return o; });
+  ok(!dz.vor && !dz.andere && dz.doppelt === 1 && !dz.name && !dz.zvor && dz.zalt === 1 && !dz.nach, 'Doppelte Kosten und Zuschlagswerk ohne Wirkung brauchen eine Begründung ' + JSON.stringify(dz));
   await pg.fill('#st-titel', 'Runde 1'); await pg.fill('#st-bearb', 'Anna Kalk');
   await pg.click('#main [data-act="st-frieren"]'); await pg.waitForTimeout(150);
   let stv = await pg.evaluate(() => window.KALK_TEST.S.P.staende);

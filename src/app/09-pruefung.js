@@ -92,11 +92,22 @@
     var a = f.zeitarten || {};
     return Object.keys(a).some(function (j) { return Object.keys(a[j] || {}).some(function (k) { return k !== 'werktag' && a[j][k] > 0; }); });
   }
+  // Nur Tagstunden an Werktagen und Nacht erst ab 22 Uhr: Das Zuschlagswerk ergäbe auch nach erneuter Übernahme nichts
+  function nurTag(f) {
+    var w = S.P.zuschlagswerk || {}, a = f.zeitarten || {}, J = Object.keys(a);
+    return J.length > 0 && !(w.nachtVon < 22) && !(w.nachtBis > 6) && J.every(function (j) { return Object.keys(a[j] || {}).every(function (k) { return k === 'werktag' || !(a[j][k] > 0); }); });
+  }
+  function werkWirktNicht(f) {
+    var Z = (((S.P.quellen || {}).prozesszeitentool) || {}).zeitstruktur;
+    return f.herkunft !== 'fremd' && !!f.pzt && f.bedarf === 'stunden' && !(Z && Z.einsatz && Z.einsatz[f.pzt]) && (f.schichtzuschlag === undefined || f.schichtzuschlag === null) && !nurTag(f);
+  }
   function zuschlagPruefung(P, add) {
+    // Ältere Übernahme ohne gemerkte Zeitstruktur: Das Zuschlagswerk kam erst danach und gilt für diese Funktionen nicht (Nr. 122)
+    var alt = P.zuschlagswerk ? (P.personal || []).filter(werkWirktNicht) : [];
+    if (alt.length) { add('gelb', 'Zuschlagswerk gilt nicht für ' + anz(alt.length, 'Funktion', 'Funktionen') + ' aus dem Prozesszeitentool: Es wurde nach der Übernahme eingetragen. Übergabe des Prozesszeitentools erneut übernehmen', 'uebernahme', 'Freigabe prüfen', { freigabe: true }); return; }
     var L = (P.personal || []).filter(ohneZuschlag); if (!L.length) return;
     add('gelb', 'Schichtzuschlag fehlt: ' + anz(L.length, 'Funktion arbeitet', 'Funktionen arbeiten') + ' nachts, am Wochenende oder an Feiertagen, gerechnet wird ohne Zuschlag. ' +
-      (P.zuschlagswerk ? '' : 'Zuschlagswerk unter Kalender, Lohn & Schicht wählen, dann die ') + (P.zuschlagswerk ? 'Die ' : '') + 'Übergabe des Prozesszeitentools erneut übernehmen',
-      P.zuschlagswerk ? 'uebernahme' : 'kalender', 'Regel');
+      (P.zuschlagswerk ? 'Sätze im Zuschlagswerk unter Kalender, Lohn & Schicht eintragen' : 'Zuschlagswerk unter Kalender, Lohn & Schicht wählen'), 'kalender', 'Regel');
   }
   function pruefungen() {
     var P = S.P, out = [], R = S.R;
@@ -131,7 +142,7 @@
     if (!(P.preise || []).length) add('gelb', 'Noch kein Preisbaustein: Ohne Preise gibt es keinen Laufzeitumsatz', 'preise', 'Regel');
     if (typeof P.zielmarge !== 'number') add('gelb', 'Ziel-EBITA-Marge der Gesellschaft fehlt: Die Freigabe kann Preise unter der Kalkulation nicht einstufen', 'projekt', 'Regel', { feld: 'zielmarge' });
     gpPruefung(P, add);
-    [laufzeitPruefung, restbuchwertPruefung, zuschlagPruefung, annahmenPruefung, planungPruefungen, wertePruefung, indexPruefung, beitragPruefung, overheadPruefung, massnahmenPruefung, abrechnungPruefung].forEach(function (f) { f(P, add); });
+    [laufzeitPruefung, restbuchwertPruefung, zuschlagPruefung, doppeltPruefung, annahmenPruefung, planungPruefungen, wertePruefung, indexPruefung, beitragPruefung, overheadPruefung, massnahmenPruefung, abrechnungPruefung].forEach(function (f) { f(P, add); });
     [untergrenzePruefung, mengenPruefung, zielPruefungen, vorschlagPruefungen, einmaligPruefungen, guvPruefung, deckungPruefung, angebotPruefung].forEach(function (f) { f(P, R, add); });
     var st = (P.saetze || {}).standard || {};
     if (!K.SATZ_FELDER.some(function (f) { return st[f]; })) add('gelb', 'Standardsätze der Gesellschaft fehlen: Gewinn, Risiko und Umlagen sind 0', 'zuschlaege', 'Regel', { feld: 'saetze.standard.gewinn' });
