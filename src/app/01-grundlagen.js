@@ -106,11 +106,12 @@
   function aendere(fn, text) {
     var vor = JSON.stringify(S.P), wo = ort();
     fn(S.P);
-    var nach = JSON.stringify(S.P);
+    var zuschlag = UE.zuschlagNachziehen(S.P), nach = JSON.stringify(S.P);
     if (nach === vor) return false;
     S.undo.push({ p: vor, text: text || '', ort: wo, zeit: Date.now() }); if (S.undo.length > 200) S.undo.shift();
     S.redo = []; S.dirty = nach !== S.gespeichertP;
     nachAenderung();
+    if (zuschlag) melde('Schichtzuschlag neu gerechnet: ' + anz(zuschlag, 'Funktion', 'Funktionen') + ' aus dem Prozesszeitentool');
     return true;
   }
   // E2: Der Entwurf wird nach einer Änderung verzögert gesichert (eine Serialisierung je Eingabepause statt je Tastendruck);

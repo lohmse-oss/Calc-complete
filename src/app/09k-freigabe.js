@@ -47,6 +47,26 @@
       if (t) add('gelb', 'Menge wahrscheinlich vertippt: ' + t, 'preise', 'Freigabe prüfen', { feld: 'preise.' + i + '.mengen', sel: p.id, freigabe: true });
     });
   }
+  // Gleiche Kosten mehrfach angelegt (Nr. 123): Name, Preis, Menge, Zeitraum und Zuordnung stimmen überein. Angaben, die den Zweck nicht
+  // unterscheiden (Nutzungsdauer, Zinsen, Zuschläge), zählen nicht mit; Positionen aus den Werkzeugen haben eine eigene Kennung
+  var DOPPELT_OHNE = ['id', 'name', 'nutzungsdauer', 'zinsen', 'verwertung', 'restwert', 'saetze', 'richtwert', 'abgleich', 'uebersteuert'];
+  var DOPPELT_LISTEN = [['capex', 'preis', 'capex'], ['positionen', 'preisMonat', null], ['overhead', 'jahresgehalt', 'overhead']];
+  function kostenGleich(x) {
+    var o = {}; Object.keys(x).sort().forEach(function (k) { if (DOPPELT_OHNE.indexOf(k) < 0 && x[k] !== null && x[k] !== undefined) o[k] = x[k]; });
+    return String(x.name || '').trim().toLowerCase() + '|' + JSON.stringify(o);
+  }
+  function mengeNull(m) { return m === 0 || (!!m && typeof m === 'object' && Object.keys(m).every(function (j) { return !m[j]; })); }
+  function doppeltPruefung(P, add) {
+    DOPPELT_LISTEN.forEach(function (d) {
+      var je = {};
+      (P[d[0]] || []).forEach(function (x) { if (String(x.name || '').trim() && x[d[1]] > 0 && !mengeNull(x.menge)) { var k = kostenGleich(x); (je[k] = je[k] || []).push(x); } });
+      Object.keys(je).forEach(function (k) {
+        var L = je[k]; if (L.length < 2) return;
+        add('gelb', 'Wahrscheinlich doppelt: „' + L[0].name + '“ steht ' + L.length + '-mal mit gleichem Preis und gleicher Menge da. Überzählige Zeilen löschen oder die Namen unterscheiden', d[2] || ansichtVon(L[1]), 'Freigabe prüfen',
+          Object.assign(ortPosition(L[1].id, 'name'), { freigabe: true }));
+      });
+    });
+  }
   // Offene und begründete Punkte der Freigabe
   function freigabePunkte() {
     return { offen: (S.pruef || []).filter(function (c) { return c.freigabe; }), begruendet: (S.geprueft || []).filter(function (x) { return x.b.freigabe; }) };

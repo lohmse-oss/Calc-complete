@@ -88,6 +88,10 @@ Stand der Übernahmen aus den Planungswerkzeugen.
 | `quellen.prozesszeitentool.betrieb` | Objekt |  |  | Land und Region der Feiertage in der Planung, Vorschlag für den Kalender (Nr. 68) |
 | `quellen.prozesszeitentool.betrieb.land` | Text |  |  | Land (Kürzel) |
 | `quellen.prozesszeitentool.betrieb.region` | Text |  |  | Region bzw. Bundesland (Kürzel) |
+| `quellen.prozesszeitentool.zeitstruktur` | Objekt |  |  | Zeitstruktur der letzten Übernahme (Nr. 122): Daraus rechnet der Schichtzuschlag neu, wenn sich das Zuschlagswerk ändert |
+| `quellen.prozesszeitentool.zeitstruktur.betrieb` | Objekt (frei) |  |  | Betriebszeiten aus dem Prozesszeitentool |
+| `quellen.prozesszeitentool.zeitstruktur.einsatz` | Objekt (frei) |  |  | Personenstunden je Funktion, Jahr und Schicht |
+| `quellen.prozesszeitentool.zeitstruktur.werk` | Text |  |  | Zuschlagswerk, mit dem zuletzt gerechnet wurde |
 | `quellen.lagerplaner` | Objekt |  |  | Letzte Übernahme aus dem Lagerplaner |
 | `quellen.lagerplaner.uebernommen` | Text |  |  | Zeitpunkt der Übernahme |
 | `quellen.lagerplaner.datei` | Text |  |  | Dateiname |
