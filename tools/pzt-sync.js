@@ -6,7 +6,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const i = process.argv.indexOf('--pzt'), PZT = path.resolve(i > 0 ? process.argv[i + 1] : path.join(__dirname, '..', '..', 'Prozessplaner'));
-const DATEIEN = ['abdeckung.js', 'arbeitsanzeige.js', 'feiertage.js', 'mappe.js', 'pruefvermerke.js', 'zahl.js'];
+const DATEIEN = ['abdeckung.js', 'arbeitsanzeige.js', 'feiertage.js', 'mappe.js', 'pruefvermerke.js', 'suite.js', 'zahl.js'];
 // Bausteine der Oberfläche liegen in beiden Werkzeugen unter anderem Namen: [im Prozesszeitentool, hier]
 const OBERFLAECHE = [['src/v3/app/02e-datumsfeld.js', 'src/app/02d-datumsfeld.js'], ['src/v3/app/02m-erklaerung.js', 'src/app/02e-erklaerung.js'], ['docs/OBERFLAECHE.md', 'docs/OBERFLAECHE.md']];
 DATEIEN.map((f) => ['src/' + f, 'src/pzt/' + f]).concat(OBERFLAECHE).forEach(([a, f]) => {

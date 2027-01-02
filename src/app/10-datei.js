@@ -186,6 +186,7 @@
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') entwurfJetzt(); });
 
   // ───── Start ─────
+  SUITE.start({ ich: 'kalkulation', vor: document.querySelector('.app'), projektTipp: 'Zu den Projektdaten', beimProjekt: function () { geheZu(S.P ? 'projekt' : 'start'); } });
   (function start() {
     var leiste = null;
     try { leiste = localStorage.getItem(LEISTE_KEY); var vg = localStorage.getItem(VGL_KEY); if (VGL_ARTEN.some(function (x) { return x[0] === vg; })) S.vgl = vg; } catch (e) { /* */ }

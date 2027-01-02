@@ -63,6 +63,7 @@ function baue() {
     '/*__PZABD__*/': safe(rd('src/pzt/abdeckung.js')),
     '/*__PZVERMERKE__*/': safe(rd('src/pzt/pruefvermerke.js')),
     '/*__PZARBEIT__*/': safe(rd('src/pzt/arbeitsanzeige.js')),
+    '/*__PZSUITE__*/': safe(rd('src/pzt/suite.js')),
     '/*__PZMAPPE__*/': safe(rd('src/pzt/mappe.js')),
     '/*__PZZAHL__*/': safe(rd('src/pzt/zahl.js')),
     '/*__SCHICHTHILFE__*/': safe(rd('src/schichthilfe.js')),

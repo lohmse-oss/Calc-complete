@@ -88,7 +88,7 @@
     }).join('') + '</ol>';
     var nh = naechsterHinweis(naechst);
     if (nh) h += '<div class="ms-naechst"><span><b>Nächster Schritt:</b> ' + esc(nh.text) + '</span>' + nh.knopf + '</div>';
-    else h += '<p class="hinweis">Alles erledigt: Das Angebot kommt aus dem freigegebenen Stand.</p>';
+    else h += '<div class="ms-naechst"><span>Alles erledigt: Das Angebot kommt aus dem freigegebenen Stand.' + (MAPPE ? ' Weiter im Leitstand: dort Abweichungen klären und den Bericht ansehen.' : '') + '</span>' + (MAPPE ? leitstandKnopf() : '') + '</div>';
     if (rot.length) h += '<h4 class="al-h">Sperrt die Freigabe (' + rot.length + ')</h4>' + pruefListe(rot, true);
     if (gelb.length) h += '<h4 class="al-h">Zu prüfen (' + gelb.length + ')</h4>' + pruefListe(gelb, true);
     if (!rot.length && !gelb.length) h += '<p class="leer-text">Keine offenen Prüfungen.</p>';

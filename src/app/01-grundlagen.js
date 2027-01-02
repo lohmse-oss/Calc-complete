@@ -175,10 +175,11 @@
 
   // ───── Meldungen ─────
   var toastT = null;
-  // melde(text, aktion): aktion = { text, act } setzt einen Knopf daneben (AKTIONEN); die Meldung steht dann länger
+  // melde(text, aktion): aktion = { text, act } setzt einen Knopf daneben (AKTIONEN), { text, suite } öffnet ein anderes Werkzeug; die
+  // Meldung steht dann länger
   function melde(text, aktion) {
     var t = $('#toast'); t.textContent = text; t.classList.add('an'); t.classList.toggle('mit-aktion', !!aktion);
-    if (aktion) t.insertAdjacentHTML('beforeend', ' <button type="button" class="btn klein" data-act="' + aktion.act + '">' + esc(aktion.text) + '</button>');
+    if (aktion) t.insertAdjacentHTML('beforeend', ' <button type="button" class="btn klein" ' + (aktion.suite ? 'data-suite="' + aktion.suite : 'data-act="' + aktion.act) + '">' + esc(aktion.text) + '</button>');
     clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('an'); }, aktion ? 8000 : 3200);
   }
   // Dialog: frage(titel, html, knöpfe) → Promise mit dem Wert des gewählten Knopfs (Esc: null)

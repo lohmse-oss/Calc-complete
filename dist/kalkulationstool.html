@@ -78,10 +78,32 @@ input[type=range] { accent-color: var(--stark); }
 :where(input, select, textarea):disabled { background-color: transparent; border-color: var(--line); opacity: .55; }
 .dlg-liste, .ue-dlg .dlg-k, .ue-dlg .tw, .qs-pop, .dd-menu, .ue-pop { scrollbar-width: thin; scrollbar-color: var(--rollbalken) transparent; }
 
+/* SUITE-ANFANG – Werkzeugleiste der Logistik-Suite (src/suite.js); in allen Werkzeugen gleich, Vorlage im Prozesszeitentool */
+:root { --suite-h: 30px; --suite-fl: #1C2668; --suite-tinte: #FFFFFF; --suite-tinte2: #D4D6E8; --suite-an: #344091; --suite-akzent: #F29400; --suite-hell: #FFFFFF; --suite-dunkel: #1B1F24; }
+.suite { position: relative; box-sizing: border-box; display: flex; align-items: stretch; justify-content: space-between; gap: 16px; flex: none; height: var(--suite-h); padding: 0 20px; background: var(--suite-fl); color: var(--suite-tinte2); font-size: 13px; line-height: 20px; }
+.suite .suite-projekt { display: block; flex: 0 1 auto; align-self: center; min-width: 0; min-height: 24px; height: 24px; margin: 0; padding: 2px 6px; margin-left: -6px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; line-height: 20px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.suite button.suite-projekt { cursor: pointer; }
+.suite button.suite-projekt:hover { background: var(--suite-an); color: var(--suite-tinte); }
+.suite .suite-projekt b { color: var(--suite-tinte); font-weight: 700; }
+.suite nav { flex: none; }
+.suite ul { display: flex; height: 100%; margin: 0; padding: 0; list-style: none; }
+.suite li { display: flex; margin: 0; padding: 0; }
+.suite .suite-werkzeug { display: flex; align-items: center; padding: 0 12px; border-bottom: 2px solid transparent; border-top: 2px solid transparent; color: var(--suite-tinte2); font-weight: 400; text-decoration: none; white-space: nowrap; }
+.suite a.suite-werkzeug:hover { background: var(--suite-an); color: var(--suite-tinte); }
+.suite .suite-werkzeug[aria-current] { background: var(--suite-an); border-bottom-color: var(--suite-akzent); color: var(--suite-tinte); font-weight: 700; }
+.suite :focus-visible { outline: 2px solid var(--suite-akzent); outline-offset: -2px; }
+.suite-kurz { display: none; }
+.suite .suite-hinweis { position: absolute; top: calc(100% + 6px); right: 20px; z-index: 90; display: flex; align-items: flex-start; gap: 10px; max-width: min(460px, calc(100vw - 40px)); padding: 8px 8px 8px 14px; border: 1px solid var(--suite-fl); border-left: 5px solid var(--suite-akzent); border-radius: 6px; background: var(--suite-hell); color: var(--suite-dunkel); }
+.suite .suite-hinweis[hidden] { display: none; }
+.suite .suite-hinweis button { flex: none; width: 24px; min-height: 24px; height: 24px; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+@media (max-width: 860px) { .suite { padding: 0 12px; gap: 8px; } .suite .suite-werkzeug { padding: 0 8px; } .suite-lang { display: none; } .suite-kurz { display: inline; } }
+@media print { .suite { display: none !important; } }
+/* SUITE-ENDE */
+
 /* ───── Rahmen ───── */
-.app { height: 100%; }
+.app { height: calc(100% - var(--suite-h)); }
 .main { margin-left: var(--sb); height: 100%; display: flex; flex-direction: column; min-width: 0; transition: margin-left .2s ease; }
-.sidebar { position: fixed; inset: 0 auto 0 0; width: var(--sb); background: var(--side); border-right: 1px solid var(--line); color: var(--text); display: flex; flex-direction: column; gap: 1px; padding: 14px 12px; overflow-y: auto; z-index: 40; transition: transform .2s ease; scrollbar-width: thin; scrollbar-color: var(--rollbalken) transparent; }
+.sidebar { position: fixed; inset: var(--suite-h) auto 0 0; width: var(--sb); background: var(--side); border-right: 1px solid var(--line); color: var(--text); display: flex; flex-direction: column; gap: 1px; padding: 14px 12px; overflow-y: auto; z-index: 40; transition: transform .2s ease; scrollbar-width: thin; scrollbar-color: var(--rollbalken) transparent; }
 .sb-brand { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--side-line); padding: 4px 6px 12px; margin-bottom: 8px; color: var(--text); cursor: pointer; }
 .sb-brand b { font-size: 15px; letter-spacing: .01em; }
 .sb-brand .sb-ver { font-size: 11px; color: var(--side-mute); font-weight: 400; margin-left: 4px; }
@@ -103,14 +125,11 @@ input[type=range] { accent-color: var(--stark); }
 .sb-foot { margin-top: auto; padding: 10px 6px 0; border-top: 1px solid var(--side-line); font-size: 12px; color: var(--side-mute); line-height: 1.5; }
 body.sb-zu .sidebar { transform: translateX(-100%); }
 body.sb-zu .main { margin-left: 0; }
-.sb-backdrop { position: fixed; inset: 0; background: var(--dlg-schleier); z-index: 35; }
+.sb-backdrop { position: fixed; inset: var(--suite-h) 0 0; background: var(--dlg-schleier); z-index: 35; }
 
 header.top { background: var(--brand); color: var(--text); display: flex; align-items: center; gap: 8px; min-height: var(--hdr-h); padding: 0 16px; flex-wrap: nowrap; border-bottom: 1px solid var(--line); position: relative; z-index: 30; }
 header.top h1 { font-size: 16px; margin: 0 4px 0 2px; font-weight: 700; white-space: nowrap; flex: 0 0 auto; max-width: 30vw; min-width: 90px; overflow: hidden; text-overflow: ellipsis; }
 header.top h1 .num { color: var(--side-mute); font-weight: 700; margin-right: 6px; }
-header.top .proj { color: var(--side-ink); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px; min-width: min(80px, 8vw); flex: 0 8 auto; cursor: text; border-radius: 4px; padding: 2px 4px; }
-header.top .proj:hover { background: var(--ueber); }
-header.top .proj input { width: 260px; height: 26px; border: 1px solid var(--rand); background: var(--feld); color: var(--text); border-radius: 4px; padding: 0 6px; }
 header.top .spacer { flex: 1; }
 .hb { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: var(--ctl-h); border-radius: 6px; padding: 0 12px; font-weight: 700; font-size: 12.5px; list-style: none; cursor: pointer; line-height: 1; white-space: nowrap; background: transparent; color: var(--side-text); border: 1px solid var(--rand); }
 .hb:hover { background: var(--ueber); border-color: var(--stark); }
@@ -127,7 +146,7 @@ header.top .jahr select { height: var(--ctl-h); background-color: var(--feld); c
 .qs { position: relative; flex: 0 4 auto; min-width: 90px; }
 header.top input#q { width: clamp(90px, 16vw, 240px); max-width: 100%; height: var(--ctl-h); border: 1px solid var(--rand); background: var(--feld); color: var(--text); border-radius: 6px; padding: 0 10px; font-size: 12.5px; }
 header.top input#q::placeholder { color: var(--platzhalter); }
-header.top input#q:focus, header.top .jahr select:focus, header.top .proj input:focus { border-color: var(--fokus); outline: 1px solid var(--fokus); outline-offset: 0; }
+header.top input#q:focus, header.top .jahr select:focus { border-color: var(--fokus); outline: 1px solid var(--fokus); outline-offset: 0; }
 .qs-pop { position: absolute; left: 0; top: calc(100% + 6px); min-width: 320px; max-height: 60vh; overflow: auto; background: var(--card); color: var(--text); border: 1px solid var(--rand); border-radius: var(--rc); box-shadow: var(--schatten); padding: 6px; z-index: 60; }
 .qs-pop button { display: block; width: 100%; text-align: left; background: transparent; border: 0; border-radius: 6px; padding: 7px 10px; cursor: pointer; font-size: 12.5px; }
 .qs-pop button span { color: var(--muted); font-size: 11.5px; margin-left: 6px; }
@@ -144,7 +163,7 @@ details.dd:not([open]) > .dd-menu { display: none; }
 .dd-menu button span { display: block; font-size: 11.5px; color: var(--muted); margin-top: 1px; }
 .dd-menu .dd-kopf { display: flex; justify-content: space-between; align-items: center; } .dd-kopf::after { content: "▸"; color: var(--muted); } .dd-kopf[aria-expanded="true"]::after { content: "▾"; }
 .dd-gruppe { margin-left: 10px; padding-left: 6px; border-left: 2px solid var(--line); } .dd-gruppe[hidden] { display: none; }
-.dd-menu { max-height: calc(100vh - 70px); overflow-y: auto; }
+.dd-menu { max-height: calc(100vh - 70px - var(--suite-h)); overflow-y: auto; }
 .dd-sep { border: 0; border-top: 1px solid var(--line); margin: 4px; }
 
 .shell { flex: 1; min-height: 0; display: flex; overflow: hidden; }
@@ -558,7 +577,7 @@ dialog#dlg::backdrop { background: var(--dlg-schleier); }
 
 /* Breakpoints */
 @media (max-width: 1599px) { header.top input#q { width: 170px; } header.top .jl { display: none; } }
-@media (max-width: 1420px) { header.top { padding: 0 12px; } header.top input#q { width: 150px; } header.top .proj { max-width: 220px; } }
+@media (max-width: 1420px) { header.top { padding: 0 12px; } header.top input#q { width: 150px; } }
 @media (max-width: 1279px) { :root { --kpi-w: 280px; } header.top .saved, header.top .jl { display: none; } header.top input#q { width: 120px; } .flow-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .schema { grid-template-columns: repeat(3, minmax(0, 1fr)); } .zwei { grid-template-columns: 1fr; } }
 @media (max-width: 1024px) { :root { --sb: 0px; } .sidebar { width: 248px; transform: translateX(-100%); } body.sb-auf .sidebar { transform: none; box-shadow: var(--schatten); } .main { margin-left: 0; } header.top { padding: 8px 12px; } .flow-row { grid-template-columns: 1fr; } .hero { grid-template-columns: 1fr; } .hero-akt { justify-content: flex-start; } ol.va { columns: 1; } }
 @media (max-width: 860px) { header.top { flex-wrap: wrap; } .shell { flex-direction: column; overflow: auto; } main { overflow: visible; } aside#status { width: auto; flex: none; border-left: 0; border-bottom: 1px solid var(--line); order: -1; } .shell.status-zu aside#status { --kpi-w: auto; } .shell.status-zu aside#status .st-head { flex-direction: row; } .shell.status-zu aside#status .st-title { writing-mode: horizontal-tb; transform: none; } .flow-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .wf { grid-template-columns: 120px minmax(0, 1fr) 100px; } }
@@ -924,7 +943,6 @@ table.guv td, table.guv th { white-space: nowrap; }
 <header class="top">
   <button class="hb ico sb-toggle" id="sb-toggle" type="button" aria-label="Seitenleiste ein- oder ausblenden" aria-controls="nav" title="Seitenleiste ein- oder ausblenden">☰</button>
   <h1 id="h-titel"></h1>
-  <span class="proj" id="proj"></span>
   <button class="hb ico" data-act="undo" id="btn-undo" type="button" hidden aria-label="Rückgängig" title="Letzte Änderung rückgängig machen (Strg+Z)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
   <button class="hb ico" data-act="redo" id="btn-redo" type="button" hidden aria-label="Wiederholen" title="Rückgängig gemachte Änderung wiederholen (Strg+Umschalt+Z)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
   <details class="dd" id="dd-verlauf" hidden>
@@ -9625,6 +9643,180 @@ table.guv td, table.guv th { white-space: nowrap; }
   root.PZARBEIT = { an: an, mit: mit, seite: seite, laeuft: function () { return L.length; } };
 })(window);
 </script>
+<script>/* Werkzeugleiste der Logistik-Suite: derselbe schmale Streifen ganz oben in allen fünf Werkzeugen. Links steht das Projekt (Projekt ·
+ * Kunde · Standort), rechts stehen die Werkzeuge; das offene ist markiert. Ein Klick holt das Werkzeug nach vorn oder öffnet es in einem
+ * neuen Tab. Ein schon offenes Werkzeug wird nie neu geladen, ungesicherte Eingaben bleiben also stehen.
+ *
+ * Wo liegt das andere Werkzeug? Jedes merkt sich beim Start seine eigene Adresse im Browser (ORTE). Ist ein Werkzeug dort noch nicht
+ * bekannt, gilt sein üblicher Dateiname im selben Ordner (datei). Meldet sich das geöffnete Werkzeug nicht, sagt die Leiste es beim
+ * Zurückkehren und vergisst die gemerkte Adresse.
+ * Ist es schon offen? Die Werkzeuge rufen sich über einen BroadcastChannel. Nach vorn holen lässt sich nur ein Tab derselben Gruppe (aus
+ * der Leiste geöffnet); liegt das Werkzeug in einem fremden Tab, nennt es ein Hinweis statt eines zweiten Fensters.
+ *
+ * Dieselbe Datei liegt in fünf Repositorys und bleibt gleich: Prozessplaner src/suite.js (Vorlage), Calc-complete src/pzt/suite.js,
+ * Lagerplaner src/js/00h-suite.js, Leitstand src/js/05-suite.js, PCF (in der HTML-Datei). Die Gestaltung steht in jedem Stylesheet
+ * zwischen SUITE-ANFANG und SUITE-ENDE (Vorlage: src/v3/style.css). Verteilen: node tools/suite.js --schreiben <Ordner> …
+ *
+ * start({ ich, vor, leer, projektTipp, beimProjekt, feld })   baut die Leiste; vor = Element, vor dem sie steht; feld = eigenes Element statt des
+ *                                                       Projektknopfs (Lagerplaner: Eingabefelder), leer = Text ohne Projekt
+ * projekt({ name, kunde, standort })                    zeigt das Projekt; oeffne(id) öffnet ein Werkzeug; knopfText(id) „Lagerplaner öffnen“
+ * Jedes Element mit data-suite="<id>" öffnet das Werkzeug beim Klick.
+ */
+var SUITE = (function (root) {
+  'use strict';
+  var WERKZEUGE = [
+    { id: 'leitstand', name: 'Leitstand', kurz: 'LS', datei: 'Leitstand.html', zweck: 'Vorgaben, Abgleich und Bericht zum Angebot' },
+    { id: 'lagerplaner', name: 'Lagerplaner', kurz: 'LP', datei: 'Lagerplaner.html', zweck: 'Lager auslegen, Layout und Investition' },
+    { id: 'prozesszeiten', name: 'Prozesszeitentool', kurz: 'PZT', datei: 'prozesszeitentool.html', zweck: 'Prozesse, Zeiten und Personalbedarf' },
+    { id: 'kalkulation', name: 'Kalkulation', kurz: 'Kalk', datei: 'kalkulationstool.html', zweck: 'Kosten, Preise und Angebot' },
+    { id: 'pcf', name: 'PCF', kurz: 'PCF', datei: 'PCF_2026.11_Process_Framework.html', zweck: 'Prozesskatalog zum Nachschlagen' }
+  ];
+  var ORTE = 'logistik-suite.orte', KANAL = 'logistik-suite', ANTWORT_MS = 150, LADEN_MS = 2500;
+  var ICH = '', GRUPPE = '', BOX = null, KNOPF = null, LEER = 'Neues Projekt', KANAL_OFFEN = null;
+  var ANTWORTEN = [], ERWARTET = {}, GEFRAGT = {}, HINWEIS_ZU = '';
+
+  function werkzeug(id) { return WERKZEUGE.filter(function (w) { return w.id === id; })[0] || null; }
+  function knopfText(id) { return werkzeug(id).name + ' öffnen'; }
+  function text(v) { return typeof v === 'string' ? v.trim() : ''; }
+  // Anzeige des Projekts: [Name, Rest]; ohne Namen ist der erste Teil leer
+  function projektTeile(p) {
+    p = p || {};
+    return [text(p.name), [text(p.kunde), text(p.standort)].filter(Boolean).join(' · ')];
+  }
+
+  // ---------- Orte der Werkzeuge
+  function orte() { try { return JSON.parse(root.localStorage.getItem(ORTE)) || {}; } catch (e) { return {}; } }
+  function ortMerken(id, adresse) {
+    var o = orte();
+    if (adresse) o[id] = adresse; else delete o[id];
+    try { root.localStorage.setItem(ORTE, JSON.stringify(o)); } catch (e) { /* Browser ohne Speicher: es gilt der Dateiname */ }
+  }
+  // Nur Adressen derselben Art (Datei zu Datei, Server zu demselben Server)
+  function passt(adresse, hier) {
+    try { var a = new URL(adresse), h = new URL(hier); return a.protocol === h.protocol && a.host === h.host && /\.html?$/i.test(a.pathname); } catch (e) { return false; }
+  }
+  function ort(id, hier, bekannt) {
+    var a = bekannt[id];
+    return typeof a === 'string' && passt(a, hier) ? a : new URL(werkzeug(id).datei, hier).href;
+  }
+  function ortJetzt(id) { return ort(id, root.location.href, orte()); }
+
+  // ---------- Verständigung der offenen Werkzeuge
+  function fensterName(id) { return 'suite-' + GRUPPE + '-' + id; }
+  function gruppeAus(name) { var m = /^suite-([a-z0-9]+)-[a-z]+$/.exec(name || ''); return m ? m[1] : ''; }
+  function sende(art, an) { if (KANAL_OFFEN) KANAL_OFFEN.postMessage({ art: art, an: an || '', von: ICH, gruppe: GRUPPE }); }
+  function empfange(ev) {
+    var n = ev.data || {};
+    if (n.art === 'frage' && n.an === ICH) sende('da');
+    if (n.art !== 'da') return;
+    ANTWORTEN.push(n);
+    delete ERWARTET[n.von];
+    if (HINWEIS_ZU === n.von) hinweis('');
+  }
+  function kanalStart() {
+    if (typeof root.BroadcastChannel !== 'function') return;
+    try { KANAL_OFFEN = new root.BroadcastChannel(KANAL); } catch (e) { return; }
+    KANAL_OFFEN.onmessage = empfange;
+    sende('da');
+  }
+  function gruppenVon(id) { return ANTWORTEN.filter(function (n) { return n.von === id; }).map(function (n) { return n.gruppe; }); }
+  // Gruppen der Tabs, in denen das Werkzeug gerade offen ist
+  function offenIn(id) {
+    if (!KANAL_OFFEN) return Promise.resolve([]);
+    ANTWORTEN = [];
+    sende('frage', id);
+    return new Promise(function (fertig) { setTimeout(fertig, ANTWORT_MS); }).then(function () { return gruppenVon(id); });
+  }
+
+  // ---------- Öffnen
+  function leer(w) { try { return w.location.href === 'about:blank'; } catch (e) { return false; } }
+  // Der leere Aufruf findet einen offenen Tab der Gruppe, ohne ihn neu zu laden
+  function nachVorn(id) {
+    var w = root.open('', fensterName(id));
+    if (!w) { hinweis('Der Browser hat den neuen Tab blockiert. Bitte Pop-ups für diese Seite erlauben.'); return; }
+    if (leer(w) || ERWARTET[id]) { w.location.replace(ortJetzt(id)); if (KANAL_OFFEN) ERWARTET[id] = Date.now(); }
+    w.focus();
+  }
+  function oeffne(id) {
+    if (!werkzeug(id) || id === ICH) return Promise.resolve();
+    hinweis('');
+    return offenIn(id).then(function (gruppen) {
+      if (!gruppen.length || gruppen.indexOf(GRUPPE) >= 0 || GEFRAGT[id]) { GEFRAGT[id] = false; nachVorn(id); return; }
+      GEFRAGT[id] = true;
+      hinweis(werkzeug(id).name + ' ist schon in einem anderen Tab offen. Ein weiterer Klick öffnet einen zweiten.');
+    });
+  }
+  // Zurück in diesem Fenster: Hat sich ein geöffnetes Werkzeug nicht gemeldet, lag die Datei wohl nicht dort
+  function zurueck() {
+    Object.keys(ERWARTET).forEach(function (id) {
+      if (Date.now() - ERWARTET[id] < LADEN_MS) return;
+      ortMerken(id, null);
+      hinweis(werkzeug(id).name + ' nicht gefunden? Die Datei „' + werkzeug(id).datei + '“ in denselben Ordner legen oder das Werkzeug einmal selbst öffnen.', id);
+    });
+  }
+
+  // ---------- Leiste
+  function el(art, klasse, inhalt) { var e = document.createElement(art); if (klasse) e.className = klasse; if (inhalt) e.textContent = inhalt; return e; }
+  function hinweis(t, id) {
+    HINWEIS_ZU = id || '';
+    var k = BOX && BOX.querySelector('.suite-hinweis'); if (!k) return;
+    k.querySelector('span').textContent = t; k.hidden = !t;
+  }
+  function eintrag(w) {
+    var li = el('li'), an = w.id === ICH, e = el(an ? 'span' : 'a', 'suite-werkzeug');
+    e.appendChild(el('span', 'suite-lang', w.name)); e.appendChild(el('span', 'suite-kurz', w.kurz));
+    if (an) e.setAttribute('aria-current', 'page');
+    else { e.href = ortJetzt(w.id); e.setAttribute('data-suite', w.id); e.title = knopfText(w.id) + ': ' + w.zweck; }
+    li.appendChild(e);
+    return li;
+  }
+  function projektKnopf(o) {
+    KNOPF = el(o.beimProjekt ? 'button' : 'span', 'suite-projekt');
+    if (o.beimProjekt) { KNOPF.type = 'button'; KNOPF.addEventListener('click', o.beimProjekt); }
+    if (o.projektTipp) KNOPF.title = o.projektTipp;
+    return KNOPF;
+  }
+  function projekt(p) {
+    if (!KNOPF) return;
+    var t = projektTeile(p), neu = t.join('\n'); if (KNOPF._stand === neu) return;
+    KNOPF._stand = neu; KNOPF.textContent = '';
+    KNOPF.appendChild(t[0] ? el('b', '', t[0]) : el('i', '', LEER));
+    if (t[1]) KNOPF.appendChild(el('span', '', ' · ' + t[1]));
+  }
+  function hinweisKasten() {
+    var k = el('div', 'suite-hinweis'), zu = el('button', '', '×');
+    k.setAttribute('role', 'status'); k.hidden = true;
+    zu.type = 'button'; zu.setAttribute('aria-label', 'Hinweis schließen'); zu.addEventListener('click', function () { hinweis(''); });
+    k.appendChild(el('span')); k.appendChild(zu);
+    return k;
+  }
+  function beimKlick(ev) {
+    var z = ev.target.closest && ev.target.closest('[data-suite]');
+    if (!z || ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+    ev.preventDefault();
+    oeffne(z.getAttribute('data-suite'));
+  }
+  function start(o) {
+    ICH = o.ich; GRUPPE = gruppeAus(root.name) || Math.random().toString(36).slice(2, 10);
+    root.name = fensterName(ICH);
+    ortMerken(ICH, root.location.href.replace(/[?#].*$/, ''));
+    LEER = o.leer || LEER;
+    BOX = el('section', 'suite'); BOX.setAttribute('aria-label', 'Logistik-Suite');
+    BOX.appendChild(o.feld || projektKnopf(o));
+    var nav = el('nav'), ul = el('ul'); nav.setAttribute('aria-label', 'Werkzeuge der Logistik-Suite');
+    WERKZEUGE.forEach(function (w) { ul.appendChild(eintrag(w)); });
+    nav.appendChild(ul); BOX.appendChild(nav); BOX.appendChild(hinweisKasten());
+    o.vor.parentNode.insertBefore(BOX, o.vor);
+    projekt(null);
+    document.addEventListener('click', beimKlick);
+    root.addEventListener('focus', zurueck);
+    kanalStart();
+  }
+
+  return { WERKZEUGE: WERKZEUGE, start: start, projekt: projekt, oeffne: oeffne, knopfText: knopfText, projektTeile: projektTeile, ort: ort, gruppeAus: gruppeAus };
+})(typeof window !== 'undefined' ? window : this);
+if (typeof module !== 'undefined' && module.exports) module.exports = SUITE;
+</script>
 <script>/* Prüfvermerke: Warnungen und Hinweise einer Prüfung abhaken, mit Grund und Kürzel (ALLE-8). Gemeinsamer Baustein von Prozesszeitentool
  * und Kalkulationstool, ohne Oberfläche; Browser: window.PZVERMERKE, Node: require.
  * Ein Vermerk gilt für genau die Meldung, die dastand: Stufe, Text (mit seinen Zahlen) und Ort. Ändert sich ein Wert, lautet der Text
@@ -10194,10 +10386,11 @@ table.guv td, table.guv th { white-space: nowrap; }
 
   // ───── Meldungen ─────
   var toastT = null;
-  // melde(text, aktion): aktion = { text, act } setzt einen Knopf daneben (AKTIONEN); die Meldung steht dann länger
+  // melde(text, aktion): aktion = { text, act } setzt einen Knopf daneben (AKTIONEN), { text, suite } öffnet ein anderes Werkzeug; die
+  // Meldung steht dann länger
   function melde(text, aktion) {
     var t = $('#toast'); t.textContent = text; t.classList.add('an'); t.classList.toggle('mit-aktion', !!aktion);
-    if (aktion) t.insertAdjacentHTML('beforeend', ' <button type="button" class="btn klein" data-act="' + aktion.act + '">' + esc(aktion.text) + '</button>');
+    if (aktion) t.insertAdjacentHTML('beforeend', ' <button type="button" class="btn klein" ' + (aktion.suite ? 'data-suite="' + aktion.suite : 'data-act="' + aktion.act) + '">' + esc(aktion.text) + '</button>');
     clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('an'); }, aktion ? 8000 : 3200);
   }
   // Dialog: frage(titel, html, knöpfe) → Promise mit dem Wert des gewählten Knopfs (Esc: null)
@@ -10907,9 +11100,8 @@ document.addEventListener('keydown', function (e) {
     if (r.teil) r = REG_BY[r.teil];
     $('#h-titel').innerHTML = r.n ? '<span class="num">' + r.n + '</span>' + esc(r.titel) : esc(r.titel);
     $('#h-titel').title = gr ? gr.titel + ' · Schritt ' + r.n : '';
-    var t = titel(), k = S.P && S.P.kopf || {};
-    $('#proj').innerHTML = S.P ? esc(t || 'Neue Kalkulation') + (k.kunde ? ' · ' + esc(k.kunde) : '') : '';
-    $('#proj').title = S.P ? 'Projektbezeichnung ändern (Klick)' : '';
+    var k = S.P && S.P.kopf || {};
+    SUITE.projekt({ name: titel(), kunde: k.kunde, standort: k.standort });
     $('#btn-undo').hidden = !S.undo.length; $('#btn-redo').hidden = !S.redo.length; zeichneStufe();
     var dv = $('#dd-verlauf'); dv.hidden = !S.undo.length && !S.redo.length; if (dv.hidden) dv.open = false; else if (dv.open) zeichneVerlauf();
     $('#btn-undo').title = 'Rückgängig' + (S.undo.length && S.undo[S.undo.length - 1].text ? ': ' + S.undo[S.undo.length - 1].text : '') + ' (Strg+Z)';
@@ -11275,16 +11467,6 @@ document.addEventListener('keydown', function (e) {
     var pop = $('#qs-pop'), bs = $$('button', pop), i = bs.findIndex(function (b) { return b.classList.contains('on'); });
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!bs.length) return; if (i >= 0) bs[i].classList.remove('on'); i = (i + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length; bs[i].classList.add('on'); }
     if (e.key === 'Enter' && i >= 0) { e.preventDefault(); bs[i].click(); $('#q').blur(); }
-  });
-  // Projektbezeichnung im Kopf: Klick macht daraus ein Eingabefeld
-  $('#proj').addEventListener('click', function () {
-    if (!S.P || $('#proj input')) return;
-    var p = $('#proj'), alt = (S.P.kopf && S.P.kopf.name) || '';
-    p.innerHTML = '<input type="text" aria-label="Projektbezeichnung" value="' + esc(alt) + '">';
-    var i = p.querySelector('input'); i.focus(); i.select();
-    var fertig = function (uebernehmen) { var v = i.value.trim(); i.onblur = null; if (uebernehmen && v !== alt) aendere(function (P) { setze(P, 'kopf.name', v || undefined); }, 'Projektbezeichnung geändert'); else zeichneKopf(); };
-    i.onblur = function () { fertig(true); };
-    i.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); fertig(true); } if (e.key === 'Escape') { e.preventDefault(); fertig(false); } };
   });
 
   // ───── Jahreswerte und Tabellen schneller füllen (U6, ENTSCHEIDUNGEN Nr. 36) ─────
@@ -11967,7 +12149,7 @@ document.addEventListener('keydown', function (e) {
     }).join('') + '</ol>';
     var nh = naechsterHinweis(naechst);
     if (nh) h += '<div class="ms-naechst"><span><b>Nächster Schritt:</b> ' + esc(nh.text) + '</span>' + nh.knopf + '</div>';
-    else h += '<p class="hinweis">Alles erledigt: Das Angebot kommt aus dem freigegebenen Stand.</p>';
+    else h += '<div class="ms-naechst"><span>Alles erledigt: Das Angebot kommt aus dem freigegebenen Stand.' + (MAPPE ? ' Weiter im Leitstand: dort Abweichungen klären und den Bericht ansehen.' : '') + '</span>' + (MAPPE ? leitstandKnopf() : '') + '</div>';
     if (rot.length) h += '<h4 class="al-h">Sperrt die Freigabe (' + rot.length + ')</h4>' + pruefListe(rot, true);
     if (gelb.length) h += '<h4 class="al-h">Zu prüfen (' + gelb.length + ')</h4>' + pruefListe(gelb, true);
     if (!rot.length && !gelb.length) h += '<p class="leer-text">Keine offenen Prüfungen.</p>';
@@ -16183,7 +16365,7 @@ document.addEventListener('keydown', function (e) {
   function ergebnisAblegen() {
     var d = ergebnisJetzt();
     if (!d) { melde('Die Kalkulation ist gesperrt; erst die Fehler in den Prüfungen beheben.'); return Promise.resolve(null); }
-    return ergebnisSchreiben(d).then(function (r) { melde(r.text); return r; });
+    return ergebnisSchreiben(d).then(function (r) { melde(r.text, r.ok ? { text: SUITE.knopfText('leitstand'), suite: 'leitstand' } : null); return r; });
   }
   // Zuerst der Arbeitsstand, dann das Ergebnis: Es nennt die Datei, aus der es stammt (Nr. 115). r.text = Meldung
   function ergebnisSchreiben(d) {
@@ -16204,6 +16386,8 @@ document.addEventListener('keydown', function (e) {
   }
   AKTIONEN['mappe-ergebnis'] = function () { ergebnisFreigeben(); };
   document.addEventListener('change', function (ev) { if (ev.target && ev.target.id === 'mappe-kuerzel') ev.target.value = MP.kuerzelSetzen(ev.target.value); });
+  // Nach der Freigabe geht es im Leitstand weiter (src/pzt/suite.js)
+  function leitstandKnopf() { return '<button type="button" class="btn klein prim" data-suite="leitstand">' + esc(SUITE.knopfText('leitstand')) + '</button>'; }
   // Eigene Zeile der Tabelle: letzte Freigabe des Ergebnisses und Knopf zum Freigeben
   function ergebnisZeile() {
     var st = ergebnisStand(), e = st.e, sperre = ergebnisSperre(), rechnet = !sperre;
@@ -16211,7 +16395,7 @@ document.addEventListener('keydown', function (e) {
       : !e ? '<span class="chip">noch nicht freigegeben</span>' : st.gleich ? '<span class="chip ok">' + (e.daten.abgabe ? 'abgegeben, ' : '') + 'entspricht dem Arbeitsstand</span>' : '<span class="chip gelb">weicht vom Arbeitsstand ab</span>';
     return '<tr data-mappe="' + ERG.FORMAT + '"><td class="name">' + esc(MP.FORMATE[ERG.FORMAT]) + '<span class="sub">' + (e ? esc(e.pfad) : 'für den Leitstand: Management-Summary, OtO-Werte, GuV je Jahr, Preise') + '</span></td>' +
       '<td>' + (e && e.von ? esc(e.von) : '–') + '</td><td>' + (e ? esc(MP.wann(e.zeit)) : '–') + '</td><td>' + chip + '</td>' +
-      '<td class="c"><button type="button" class="btn klein' + (rechnet && !st.gleich ? ' prim' : '') + '" data-act="mappe-ergebnis"' + (rechnet ? '' : ' disabled') + ' title="Legt das Ergebnis als neue Datei in den Unterordner freigaben. Der Leitstand zeigt es an.">Ergebnis freigeben</button></td></tr>';
+      '<td class="c"><button type="button" class="btn klein' + (rechnet && !st.gleich ? ' prim' : '') + '" data-act="mappe-ergebnis"' + (rechnet ? '' : ' disabled') + ' title="Legt das Ergebnis als neue Datei in den Unterordner freigaben. Der Leitstand zeigt es an.">Ergebnis freigeben</button>' + (st.gleich ? ' ' + leitstandKnopf() : '') + '</td></tr>';
   }
 
   var MAPPE_STAND = { neu: '<span class="chip gelb">neu</span>', uebernommen: '<span class="chip ok">übernommen</span>', aelter: '<span class="chip" title="In der Kalkulation liegt schon ein jüngerer Stand.">älter als die Übernahme</span>',
@@ -17061,6 +17245,7 @@ document.addEventListener('keydown', function (e) {
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') entwurfJetzt(); });
 
   // ───── Start ─────
+  SUITE.start({ ich: 'kalkulation', vor: document.querySelector('.app'), projektTipp: 'Zu den Projektdaten', beimProjekt: function () { geheZu(S.P ? 'projekt' : 'start'); } });
   (function start() {
     var leiste = null;
     try { leiste = localStorage.getItem(LEISTE_KEY); var vg = localStorage.getItem(VGL_KEY); if (VGL_ARTEN.some(function (x) { return x[0] === vg; })) S.vgl = vg; } catch (e) { /* */ }

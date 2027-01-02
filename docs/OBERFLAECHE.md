@@ -47,9 +47,20 @@ Wer ein Werkzeug abweichend baut, hält die Abweichung unter *Abweichungen* fest
 - Ein leeres Pflichtfeld hat einen gestrichelten Rand, kein Sternchen. Eine Null allein ist kein Fehler.
 - In Dateien und Schnittstellen bleiben die Werte rot, gelb und grün unverändert.
 
+## Werkzeugleiste der Suite
+
+- Ganz oben steht in allen fünf Werkzeugen derselbe Streifen (30 px, dunkles Blau `#1C2668`): links das Projekt, rechts Leitstand,
+  Lagerplaner, Prozesszeitentool, Kalkulation und PCF. Das offene Werkzeug ist markiert. Unter 860 px stehen Kürzel.
+- Projekt immer als **Projekt** · Kunde · Standort, ohne Angaben „Neues Projekt“. Ein Klick führt zu den Projektdaten. Kein zweites
+  Mal im Kopf darunter.
+- Ein Klick auf ein Werkzeug holt dessen Tab nach vorn oder öffnet einen neuen; neu geladen wird nie. Die Werkzeuge liegen mit ihrem
+  üblichen Dateinamen in einem Ordner. Wer eines woanders liegen hat, öffnet es einmal selbst, dann ist der Ort bekannt.
+- Baustein `src/suite.js`, Gestaltung im Block `SUITE-ANFANG` bis `SUITE-ENDE` in `src/v3/style.css`; verteilen mit
+  `node tools/suite.js --schreiben <Ordner der anderen Repositories>`.
+
 ## Kopf
 
-- Links Name des Werkzeugs, dann Projekt; rechts Speicherstand, Suche, Hauptaktion, **Datei ▾** und **?**.
+- Links Name des Werkzeugs; rechts Speicherstand, Suche, Hauptaktion, **Datei ▾** und **?**.
 - **Genau eine Hauptaktion** je Ansicht. Alle anderen Knöpfe haben einen Rahmen oder sind Textknöpfe.
 - **/** und **Strg+K** öffnen die Suche, **Strg+S** speichert.
 - Umschalter zeigen ihren Zustand mit `aria-pressed`. Reine Symbolknöpfe tragen einen Namen und einen Tooltip.
@@ -128,6 +139,8 @@ Für selten geänderte Werte, die viel Breite kosten, etwa Jahresreihen. Die Zel
 ## Geführter Ablauf und Abhaken
 
 - **Nächster Schritt:** genau einer, mit Knopf. Reihenfolge: neue Stände der Mappe, Fehler, offene Arbeitsschritte, Warnungen, Freigabe.
+- **Nach der Freigabe** nennt der nächste Schritt das Werkzeug, in dem es weitergeht, mit Knopf „<Werkzeug> öffnen“. Der Leitstand nennt es
+  ebenso für jeden offenen Schritt.
 - **Zurück im Fenster:** Mappe still nachlesen und nur melden, wenn etwas dazugekommen ist. Ein offener Dialog bleibt ungestört.
 - **Alles Neue übernehmen:** die Abgleiche nacheinander („1 von 2“). *Abbrechen* beendet die Folge.
 - **Abhaken:** nur Warnungen und Hinweise, mit Grund und Kürzel. Der Vermerk gilt für genau diesen Text an dieser Stelle. Abgehaktes zählt
@@ -144,7 +157,7 @@ Für selten geänderte Werte, die viel Breite kosten, etwa Jahresreihen. Die Zel
 | Werkzeug | Abweichung |
 |---|---|
 | Kalkulation | Ohne Logo und Firmennamen, Schrift Arial. Umfang der Ansicht *Einfach* oder *Alles*; ausgeblendete Schritte zählen in der Nummerierung nicht mit. Bereiche als nummerierte Seitenleiste, Kennzahlen rechts; Hauptaktion *Speichern* |
-| Lagerplaner | *Eingabefelder* gelten seit 24.12.2026; Tab überspringt dort auch Schieberegler neben einem Zahlenfeld und die Knöpfe zum Zurücksetzen auf den Standardwert. *Importieren* und *Exportieren* klappen im Datei-Menü als Gruppen auf; *Optimieren* steht in der Werkzeugleiste des Registers Layout. Die Bedarfsübersicht der Anfragevorlage (21 Spalten) rollt bei 1.366 px seitlich, die Bezeichnung haftet. Seitenleiste mit Gruppen. Schnellplanung ist ein eigener Eintrag erster Ebene zwischen Start und Eingabe-Assistent, mit Schrittleiste wie im Assistenten. Hauptaktion der Startseite ist der nächste Schritt; Schnellplanung und, solange er läuft, der Eingabe-Assistent stehen daneben, *Speichern* ist dort ein normaler Knopf |
+| Lagerplaner | Projekt und Kunde lassen sich in der Werkzeugleiste direkt ändern. *Eingabefelder* gelten seit 24.12.2026; Tab überspringt dort auch Schieberegler neben einem Zahlenfeld und die Knöpfe zum Zurücksetzen auf den Standardwert. *Importieren* und *Exportieren* klappen im Datei-Menü als Gruppen auf; *Optimieren* steht in der Werkzeugleiste des Registers Layout. Die Bedarfsübersicht der Anfragevorlage (21 Spalten) rollt bei 1.366 px seitlich, die Bezeichnung haftet. Seitenleiste mit Gruppen. Schnellplanung ist ein eigener Eintrag erster Ebene zwischen Start und Eingabe-Assistent, mit Schrittleiste wie im Assistenten. Hauptaktion der Startseite ist der nächste Schritt; Schnellplanung und, solange er läuft, der Eingabe-Assistent stehen daneben, *Speichern* ist dort ein normaler Knopf |
 | Leitstand | Reiter statt Stationen; kein Datei-Menü, Dateien stehen in der Projektmappe |
 | Prozesszeitentool 3 | Stationen im Kopf statt Seitenleiste; *Als neue Planung speichern …* zusätzlich im Datei-Menü |
-| PCF | Folgt nur bei Kopf und Datei-Menü: *Öffnen …*, *Speichern* (beim Pflegen), *Ergebnis laden …*, *Hilfe*; keine Projektmappe, Strg+K öffnet die Befehlspalette |
+| PCF | In der Werkzeugleiste „Prozesskatalog für alle Projekte“, mit geladenem Ergebnis dessen Projekt. Folgt sonst nur bei Kopf und Datei-Menü: *Öffnen …*, *Speichern* (beim Pflegen), *Ergebnis laden …*, *Hilfe*; keine Projektmappe, Strg+K öffnet die Befehlspalette |
