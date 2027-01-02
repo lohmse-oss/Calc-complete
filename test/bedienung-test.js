@@ -17,6 +17,22 @@ const LISTEN = [['preise', 'preise'], ['personal', 'personal'], ['overhead', 'ov
   const geh = async (v) => { await pg.evaluate((x) => { location.hash = '#/' + x; window.dispatchEvent(new PopStateEvent('popstate')); }, v); await ruhe(); };
   const P = (f, a) => pg.evaluate(new Function('a', 'const S = window.KALK_TEST.S; return (' + f + ')(S.P, a, S);'), a);
 
+  // ---------- Startseite und Gruppen (Nr. 124), in beiden Ansichten ----------
+  const gruppen = () => pg.evaluate(() => { const g = []; document.querySelectorAll('#nav > *').forEach((e) => { if (e.classList.contains('nav-grp')) g.push(0); else if (e.classList.contains('sb-sep')) g.push(null); else if (g.length && g[g.length - 1] !== null && e.classList.contains('nav')) g[g.length - 1]++; }); return g.filter((x) => x !== null); });
+  ok(!(await pg.$('#schritt-stand')) && !(await pg.$('.tile')), 'Start ohne Kalkulation: keine Kacheln, die das Menü wiederholen');
+  ok(await pg.isVisible('ol.va'), 'Start ohne Kalkulation: Verfahrensanweisung offen');
+  for (const stufe of ['light', 'voll']) {
+    await pg.evaluate((s) => localStorage.setItem('kalk-stufe', s), stufe); await pg.reload();
+    const g = await gruppen(); ok(g.length === 4 && g.every((x) => x > 1), stufe + ': keine Gruppe mit nur einem Eintrag (' + g.join(',') + ')');
+    await pg.click('#dd-datei summary'); await pg.click('#dd-datei [data-act="neu"]'); await pg.waitForTimeout(200);
+    if (await pg.evaluate(() => document.querySelector('#dlg').open)) { await pg.keyboard.press('Escape'); await ruhe(); }
+    if (!(await pg.evaluate(() => !!window.KALK_TEST.S.P))) { await pg.click('#dd-datei summary'); await pg.click('#dd-datei [data-act="beispiel"]'); await pg.waitForTimeout(200); }
+    await geh('start');
+    const t = await pg.evaluate(() => ({ kachel: [...document.querySelectorAll('#schritt-stand .tile')].map((e) => e.getAttribute('data-go') + e.querySelector('.n').textContent), nav: [...document.querySelectorAll('#nav .nav .n')].map((e) => e.textContent), zu: !document.querySelector('#schritt-stand').open }));
+    ok(t.zu && t.kachel.length === t.nav.length && t.kachel.every((k, i) => k.replace(/^\D+/, '') === String(i + 1)), stufe + ': Stand je Arbeitsschritt zugeklappt, dieselben Nummern wie im Menü (' + t.kachel.join(',') + ')');
+    await pg.evaluate(() => localStorage.clear()); await pg.evaluate(() => localStorage.setItem('kalk-stufe', 'voll')); await pg.reload();
+  }
+
   // ---------- Datei-Menü ----------
   await pg.focus('#dd-datei summary'); await pg.keyboard.press('ArrowDown'); await ruhe();
   const fokus = () => pg.evaluate(() => { const e = document.activeElement; return e.getAttribute('data-act') || e.tagName; });

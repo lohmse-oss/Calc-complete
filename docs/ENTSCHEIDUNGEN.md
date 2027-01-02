@@ -1790,3 +1790,13 @@ Umgesetzt in `zuschlagNachziehen` (`src/uebernahme.js`) und `zuschlagPruefung` (
 - **Grenze:** Ein anderer Name genügt, damit zwei Zeilen als verschieden gelten.
 
 Umgesetzt in `doppeltPruefung` (`src/app/09k-freigabe.js`). Absicherung: `test/ui-test.js`.
+
+### 124 Startseite ohne doppeltes Menü, Bewertung und Abgabe in einer Gruppe
+
+- **Entscheidung (02.01.2027):** Ohne Kalkulation zeigt die Startseite die Arbeitsschritte nicht mehr als Kacheln; sie wiederholten nur das Menü. Offen steht
+  dort die Verfahrensanweisung.
+- **Mit Kalkulation** heißt der Block *Stand je Arbeitsschritt* und zeigt, was je Schritt erfasst ist. Er startet zugeklappt und enthält nur Schritte, die auch
+  im Menü stehen. Bisher trug ein in *Einfach* ausgeblendeter Schritt dort die Nummer 0.
+- **Gruppe *Bewertung & Abgabe*:** In *Einfach* hatte die Gruppe *Bewertung* nur einen Eintrag (vgl. Nr. 44). Reihenfolge und Nummern bleiben gleich.
+
+Umgesetzt in `standZeile` (`src/app/04-start.js`) und `GRUPPEN` (`src/app/03-rahmen.js`). Absicherung: `test/bedienung-test.js`.

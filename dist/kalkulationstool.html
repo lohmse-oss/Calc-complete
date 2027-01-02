@@ -10999,8 +10999,8 @@ document.addEventListener('keydown', function (e) {
     { id: 'rahmen', titel: 'Rahmen', zweck: 'Laufzeit, Übergaben der Planungswerkzeuge, Kalender, Lohn und Schichtmodelle und was abgerechnet wird (Preisbausteine mit Mengen je Jahr): die Grundlagen jeder Kostenrechnung' },
     { id: 'ressourcen', titel: 'Ressourcen', zweck: 'Was die Leistung kostet: Personal, Investitionen, Betrieb, Flächen, Fremdleistungen' },
     { id: 'preisbildung', titel: 'Preisbildung', zweck: 'Wie aus Kosten Preise werden: Zuschläge, Verteilung, Preisblatt' },
-    { id: 'bewertung', titel: 'Bewertung', zweck: 'Wie robust das Angebot ist: Kipppunkte, Tornado, Monte-Carlo, Varianten und Verhandlung' },
-    { id: 'abgabe', titel: 'Abgabe', zweck: 'Ob und wie das Angebot rausgeht: Prüfungen, Summary, Stände mit Freigabe nach vier Augen, Angebotsunterlage' }
+    // In „Einfach“ bliebe von der Bewertung nur das Risiko übrig; deshalb steht sie mit der Abgabe in einer Gruppe (ENTSCHEIDUNGEN Nr. 124)
+    { id: 'abgabe', titel: 'Bewertung & Abgabe', zweck: 'Wie robust das Angebot ist und ob es rausgeht: Risiko, Varianten, Prüfungen, Summary, Stände mit Freigabe nach vier Augen, Angebotsunterlage' }
   ];
   // Register (Arbeitsschritte), durchgehend nummeriert. hilfe steht über den Kennzahlen.
   var REG = [
@@ -11026,8 +11026,8 @@ document.addEventListener('keydown', function (e) {
     { id: 'preisblatt', g: 'preisbildung', titel: 'Preisblatt', tab: 'Preise', kurz: 'Preise, fix/variabel, Preis-Mengen-Kurve', hilfe: 'Preise je Baustein aus Kosten, Zuschlägen und Verteilung, gerundet (unter 10 € auf vier Stellen, sonst auf Cent). Fix und variabel zeigen, welcher Teil bei anderer Menge bleibt; die Kurve zeigt, wie sich der kalkulierte Preis dann ändert.' },
     { id: 'ziele', g: 'preisbildung', teil: 'preisblatt', titel: 'Zielvorgaben', kurz: 'Budget, Obergrenzen und Einzelpreise des Kunden', hilfe: 'Vorgaben des Kunden erfassen und zurückrechnen: Lücke in Umsatz, Gross Profit und EBITA, Zielpreise und Kostenziel. Der Angebotspreis ändert sich dadurch nicht.' },
     { id: 'vorschlaege', g: 'preisbildung', teil: 'preisblatt', titel: 'Preisvorschläge', kurz: 'Preisstruktur, Jahrespreise, Rundung, Staffeln', hilfe: 'Vorschläge zu Preisstruktur, Jahrespreisen, Rundung und Staffeln unter den Vorgaben des Kunden, jeweils mit Wirkung auf Umsatz und Gross Profit. Übernommen wird nur, was Sie wählen.' },
-    { id: 'risiko', g: 'bewertung', titel: 'Risiko & Szenarien', kurz: 'Kipppunkte, Tornado, Spannen, Ereignisse, Monte-Carlo', hilfe: 'Kipppunkte zeigen, ab welchem Wert eines Parameters die Ziel-EBITA-Marge bzw. das Ergebnis kippt. Der Tornado ordnet die Parameter nach Wirkung. Spannen und Ereignisse lassen sich je Projekt setzen; die Simulation prüft, ob der Risikosatz reicht. Ein Urteil gibt es erst mit Spannen aus der Nachkalkulation.' },
-    { id: 'varianten', g: 'bewertung', titel: 'Varianten & Verhandlung', kurz: 'Hebel, Vergleich, Verhandlungsspielraum', hilfe: 'Eine Variante ist eine Änderung gegenüber dem Arbeitsstand (Mengen, Tarif, Inflation, Sätze, Personal, Miete). Die Tabelle stellt sie nebeneinander. Der Verhandlungsspielraum reicht vom Angebot bis zum Walkaway (Preis ohne Verhandlungsaufschlag); darunter beginnt die Freigabe durch Vertriebsleitung oder Geschäftsführung.' },
+    { id: 'risiko', g: 'abgabe', titel: 'Risiko & Szenarien', kurz: 'Kipppunkte, Tornado, Spannen, Ereignisse, Monte-Carlo', hilfe: 'Kipppunkte zeigen, ab welchem Wert eines Parameters die Ziel-EBITA-Marge bzw. das Ergebnis kippt. Der Tornado ordnet die Parameter nach Wirkung. Spannen und Ereignisse lassen sich je Projekt setzen; die Simulation prüft, ob der Risikosatz reicht. Ein Urteil gibt es erst mit Spannen aus der Nachkalkulation.' },
+    { id: 'varianten', g: 'abgabe', titel: 'Varianten & Verhandlung', kurz: 'Hebel, Vergleich, Verhandlungsspielraum', hilfe: 'Eine Variante ist eine Änderung gegenüber dem Arbeitsstand (Mengen, Tarif, Inflation, Sätze, Personal, Miete). Die Tabelle stellt sie nebeneinander. Der Verhandlungsspielraum reicht vom Angebot bis zum Walkaway (Preis ohne Verhandlungsaufschlag); darunter beginnt die Freigabe durch Vertriebsleitung oder Geschäftsführung.' },
     { id: 'pruefung', g: 'abgabe', titel: 'Prüfungen & Überleitung', kurz: 'Ampel, Überleitung, Freigabestufe', hilfe: 'Fehler sperren die Freigabe. Die Überleitung erklärt jeden Euro zwischen kalkuliertem Umsatz und Laufzeitumsatz (Preis × Menge).' },
     { id: 'summary', g: 'abgabe', titel: 'Management-Summary', kurz: 'OtO-Werte, GuV je Jahr, FTE, Umsatz je Stunde, Option', hilfe: 'Die Werte für die Entscheidungsvorlage (OtO): Umsatz und EBITA p. a., Investitionen, Leasing, FTE, Umsatz je Stunde, Regiesätze und der Optionszeitraum. Druckbar.' },
     { id: 'staende', g: 'abgabe', titel: 'Stände & Freigabe', kurz: 'Einfrieren, vier Augen, Angebotsrunden, Ausgang', hilfe: 'Abgegeben wird ein eingefrorener Stand, nie der Arbeitsstand. Einfrieren hält Eingaben, Kennzahlen und Freigabestufe mit Prüfsumme fest. Freigeben kann nur eine zweite Person mit der Rolle, die die Freigabestufe verlangt. Stände lassen sich vergleichen (Angebotsrunden). Nach der Entscheidung des Kunden den Ausgang festhalten.' },
@@ -12220,6 +12220,16 @@ document.addEventListener('keydown', function (e) {
     return c.some(function (x) { return x.ampel === 'rot'; }) ? 'rot' : c.some(function (x) { return x.ampel === 'gelb'; }) ? 'gelb' : '';
   }
 
+  // Eine Gruppe im Stand je Arbeitsschritt: nur Schritte, die auch im Menü stehen
+  function standZeile(g) {
+    var st = gruppenStatus(g);
+    return '<div class="flow-row"><div class="flow-t"><b>' + esc(g.titel) + '</b><span>' + esc(g.zweck) + '</span><span class="chip ' + st[0] + '" style="margin-top:6px">' + st[1] + '</span></div><div class="flow-tiles">' +
+      REG.filter(function (r) { return r.g === g.id && !r.teil && schrittSichtbar(r.id); }).map(function (r) {
+        var t = teileVon(r.id).filter(function (x) { return schrittSichtbar(x.id); }).map(function (x) { return regStand(x.id); }).filter(Boolean).join(' · ');
+        return '<button type="button" class="tile" data-go="' + r.id + '"><b><span class="n">' + r.n + '</span>' + esc(r.titel) + '</b><span>' + esc(t) + '</span></button>';
+      }).join('') + '</div></div>';
+  }
+
   ANSICHTEN.start = function () {
     var h = '';
     if (!S.P) {
@@ -12235,15 +12245,8 @@ document.addEventListener('keydown', function (e) {
         '<div class="hero-akt"><button type="button" data-act="oeffnen">Datei öffnen …</button><button type="button" data-act="neu">Neu</button></div></section>';
       h += arbeitsliste();
     }
-    var ablaufOffen = !S.P || !hatEingaben();
-    h += '<details class="card klapp"' + (ablaufOffen ? ' open' : '') + '><summary><h3>Alle Arbeitsschritte</h3></summary><div class="flow">' + GRUPPEN.map(function (g) {
-      var st = S.P ? gruppenStatus(g) : ['', 'Offen'];
-      return '<div class="flow-row"><div class="flow-t"><b>' + esc(g.titel) + '</b><span>' + esc(g.zweck) + '</span>' + (S.P ? '<span class="chip ' + st[0] + '" style="margin-top:6px">' + st[1] + '</span>' : '') + '</div><div class="flow-tiles">' +
-        REG.filter(function (r) { return r.g === g.id && !r.teil; }).map(function (r) {
-          var st = S.P ? teileVon(r.id).filter(function (t) { return schrittSichtbar(t.id); }).map(function (t) { return regStand(t.id); }).filter(Boolean).join(' · ') : r.kurz;
-          return '<button type="button" class="tile" data-go="' + r.id + '"><b><span class="n">' + r.n + '</span>' + esc(r.titel) + '</b><span>' + esc(st) + '</span></button>';
-        }).join('') + '</div></div>';
-    }).join('') + '</div></details>';
+    // Ohne Kalkulation wäre die Übersicht nur das Menü ein zweites Mal (ENTSCHEIDUNGEN Nr. 124); mit ihr zeigt sie den Stand je Schritt
+    if (S.P) h += '<details class="card klapp" id="schritt-stand"><summary><h3>Stand je Arbeitsschritt</h3></summary><div class="flow">' + GRUPPEN.map(standZeile).join('') + '</div></details>';
     h += '<details class="card klapp"><summary><h3>Rechenschema</h3></summary><div class="schema">' +
       '<div><b>1 Mengen</b>Preisbausteine mit Planmenge je Jahr; Teiljahre nach Monaten</div>' +
       '<div><b>2 Kosten</b>Personal: AG-Lohn × produktive Stunden × Brutto-FTE; Investitionen: AfA + Zinsen + Wartung − Restwert; Monatspositionen: Preis × Menge × Monate</div>' +
@@ -12252,7 +12255,7 @@ document.addEventListener('keydown', function (e) {
       '<div><b>5 Preis</b><code>Umsatz des Bausteins ÷ Menge</code> nach Preisregel, gerundet (unter 10 € auf vier Stellen, sonst auf Cent)</div>' +
       '<div><b>6 Überleitung</b><code>Laufzeitumsatz = Σ Preis × Menge</code>; EBITA = Laufzeitumsatz − Selbstkosten ohne kalkulatorische Zinsen − Umlagen; Gross Profit = EBITA + HV + BU</div>' +
       '</div><p class="hinweis">Rechenregeln: KONZEPT-RECHENKERN.md, Abschnitte 4 und 5. Standard ist die Kostenträger-Stückkostenrechnung (Entscheidungen vom 09.12.2026).</p></details>';
-    h += '<details class="card klapp"><summary><h3>Verfahrensanweisung</h3></summary><ol class="va">' +
+    h += '<details class="card klapp"' + (S.P && hatEingaben() ? '' : ' open') + '><summary><h3>Verfahrensanweisung</h3></summary><ol class="va">' +
       '<li><b>Kopfdaten und Laufzeit</b> erfassen, Preisregel und Ziel-EBITA-Marge der Gesellschaft setzen (' + schritt('projekt') + ').</li>' +
       '<li><b>Übergaben</b> aus Prozesszeitentool und Lagerplaner übernehmen; jede Änderung vorher ansehen, Übersteuerungen begründen (' + schritt('uebernahme') + ').</li>' +
       '<li><b>Kalender und Lohn</b> prüfen: Feiertage des Bundeslands, Tarif je Lohngruppe im Startjahr, Steigerungen (' + schritt('kalender') + ').</li>' +
